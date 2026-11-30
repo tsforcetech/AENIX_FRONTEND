@@ -8,3 +8,4 @@ src/api/generated
 playwright-report
 test-results
 contracts
+docs/reference/
