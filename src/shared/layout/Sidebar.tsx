@@ -15,6 +15,28 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
+  if (item.pending)
+    return (
+      <span
+        aria-disabled="true"
+        title={collapsed ? `${item.label} (coming soon)` : undefined}
+        className={clsx(
+          'flex h-9 cursor-default items-center gap-3 rounded-lg px-2.5 text-body-s font-medium text-fg-muted',
+          collapsed && 'justify-center px-0',
+        )}
+      >
+        <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.8} />
+        <span className={clsx('min-w-0 flex-1 truncate', collapsed && 'sr-only')}>{item.label}</span>
+        <span
+          className={clsx(
+            'rounded-full bg-surface-muted px-1.5 text-[10px] font-semibold',
+            collapsed && 'sr-only',
+          )}
+        >
+          Soon
+        </span>
+      </span>
+    );
   return (
     <Link
       to={item.to}

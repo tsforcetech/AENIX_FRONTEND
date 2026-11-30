@@ -21,7 +21,8 @@ const personas: ['Staff' | 'Customer' | 'Vendor', NavGroup[]][] = [
 
 for (const [persona, groups] of personas) {
   test.describe(`${persona} menu`, () => {
-    for (const item of groups.flatMap((g) => g.items)) {
+    // Items marked pending are not links yet (shown as "Soon"); they join this test when their package lands.
+    for (const item of groups.flatMap((g) => g.items).filter((i) => !i.pending)) {
       test(`${item.label} (${item.to})`, async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));
