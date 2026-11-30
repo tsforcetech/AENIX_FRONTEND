@@ -27,6 +27,10 @@ import { variancesRoutes } from '@/features/variances/routes';
 import { expensesRoutes } from '@/features/expenses/routes';
 import { fixedAssetsRoutes } from '@/features/fixed-assets/routes';
 import { mastersRoutes } from '@/features/masters/routes';
+import { myWorkRoutes } from '@/features/my-work/routes';
+import { projectsRoutes } from '@/features/projects/routes';
+import { billingRoutes } from '@/features/billing/routes';
+import { accountsRoutes } from '@/features/accounts/routes';
 import { appLayoutRoute, rootRoute } from './routes-base';
 
 const indexRoute = createRoute({
@@ -72,6 +76,10 @@ const routeTree = rootRoute.addChildren([
     ...expensesRoutes(p),
     ...fixedAssetsRoutes(p),
     ...mastersRoutes(p),
+    ...myWorkRoutes(p),
+    ...projectsRoutes(p),
+    ...billingRoutes(p),
+    ...accountsRoutes(p),
   ]),
 ]);
 
