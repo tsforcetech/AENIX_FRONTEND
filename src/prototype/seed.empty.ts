@@ -73,3 +73,21 @@ export const assetCategories: typeof Seed.assetCategories = [];
 export const reasonCodes: typeof Seed.reasonCodes = [];
 export const numberSeries: typeof Seed.numberSeries = [];
 export const customerRates: typeof Seed.customerRates = [];
+
+// ===== V2 H1 MASTERS — add below this line (owned by H1) =====
+// ----- end H1 -----
+
+// ===== V2 H2 SALES — add below this line (owned by H2) =====
+// ----- end H2 -----
+
+// ===== V2 H3 EXECUTION — add below this line (owned by H3) =====
+// ----- end H3 -----
+
+// ===== V2 H4 WAREHOUSE — add below this line (owned by H4) =====
+// ----- end H4 -----
+
+// ===== V2 H5 ACCOUNTS — add below this line (owned by H5) =====
+// ----- end H5 -----
+
+// ===== V2 H6 REPORTS-PORTALS — add below this line (owned by H6) =====
+// ----- end H6 -----

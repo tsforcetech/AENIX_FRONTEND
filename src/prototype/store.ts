@@ -64,6 +64,18 @@ function initialState() {
     reasonCodes: structuredClone(seed.reasonCodes),
     numberSeries: structuredClone(seed.numberSeries),
     customerRates: structuredClone(seed.customerRates),
+    // ===== V2 H1 MASTERS — add collections below (owned by H1) =====
+    // ----- end H1 -----
+    // ===== V2 H2 SALES — add collections below (owned by H2) =====
+    // ----- end H2 -----
+    // ===== V2 H3 EXECUTION — add collections below (owned by H3) =====
+    // ----- end H3 -----
+    // ===== V2 H4 WAREHOUSE — add collections below (owned by H4) =====
+    // ----- end H4 -----
+    // ===== V2 H5 ACCOUNTS — add collections below (owned by H5) =====
+    // ----- end H5 -----
+    // ===== V2 H6 REPORTS-PORTALS — add collections below (owned by H6) =====
+    // ----- end H6 -----
     session: null as SessionPrincipal | null,
   };
 }
@@ -75,7 +87,7 @@ export type ProtoDb = ReturnType<typeof initialState>;
  * is kept in this tab's sessionStorage so a reload does not lose the demo. Never used outside
  * prototype mode; real sessions follow ADR-004 and never touch web storage.
  */
-const STORAGE_KEY = 'aenix-prototype-db-v9'; // bump when the sample schema changes
+const STORAGE_KEY = 'aenix-prototype-db-v10'; // bump when the sample schema changes
 
 function load(): ProtoDb {
   if (!PROTOTYPE_MODE) return initialState();
