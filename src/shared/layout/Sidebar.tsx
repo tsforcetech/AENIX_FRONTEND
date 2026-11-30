@@ -1,6 +1,7 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import clsx from 'clsx';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useState } from 'react';
 import type { NavGroup, NavItem } from '@/app/navigation';
 import { Logo } from '@/shared/ui/Logo';
 
@@ -14,6 +15,28 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
+  if (item.pending)
+    return (
+      <span
+        aria-disabled="true"
+        title={collapsed ? `${item.label} (coming soon)` : undefined}
+        className={clsx(
+          'flex h-9 cursor-default items-center gap-3 rounded-lg px-2.5 text-body-s font-medium text-fg-muted',
+          collapsed && 'justify-center px-0',
+        )}
+      >
+        <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.8} />
+        <span className={clsx('min-w-0 flex-1 truncate', collapsed && 'sr-only')}>{item.label}</span>
+        <span
+          className={clsx(
+            'rounded-full bg-surface-muted px-1.5 text-[10px] font-semibold',
+            collapsed && 'sr-only',
+          )}
+        >
+          Soon
+        </span>
+      </span>
+    );
   return (
     <Link
       to={item.to}
@@ -64,25 +87,29 @@ export function Sidebar({
         )}
       </div>
       <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
-        {groups.map((g) => (
-          <div key={g.label}>
-            <p
-              className={clsx(
-                'mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted',
-                collapsed && 'sr-only',
-              )}
-            >
-              {g.label}
-            </p>
-            <ul className="space-y-0.5">
-              {g.items.map((it) => (
-                <li key={it.to}>
-                  <NavLink item={it} collapsed={collapsed} onNavigate={onNavigate} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {groups.map((g) =>
+          g.collapsible && !collapsed ? (
+            <CollapsibleGroup key={g.label} group={g} onNavigate={onNavigate} />
+          ) : (
+            <div key={g.label}>
+              <p
+                className={clsx(
+                  'mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted',
+                  collapsed && 'sr-only',
+                )}
+              >
+                {g.label}
+              </p>
+              <ul className="space-y-0.5">
+                {g.items.map((it) => (
+                  <li key={it.to}>
+                    <NavLink item={it} collapsed={collapsed} onNavigate={onNavigate} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+        )}
       </nav>
       <div className="space-y-0.5 border-t border-border-subtle px-3 py-3">
         {footerItems.map((it) => (
@@ -107,6 +134,38 @@ export function Sidebar({
           </button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** A secondary menu group that opens on demand (open by default when it holds the current page). */
+function CollapsibleGroup({ group, onNavigate }: { group: NavGroup; onNavigate?: () => void }) {
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const holdsCurrent = group.items.some((it) => path === it.to || path.startsWith(`${it.to}/`));
+  const [open, setOpen] = useState(holdsCurrent);
+  const id = `nav-${group.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open || holdsCurrent}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        className="mb-1.5 flex w-full items-center gap-1 rounded-md px-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted hover:text-fg"
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className={clsx('size-3.5 transition-transform', (open || holdsCurrent) && 'rotate-90')}
+        />
+        {group.label}
+      </button>
+      <ul id={id} hidden={!(open || holdsCurrent)} className="space-y-0.5">
+        {group.items.map((it) => (
+          <li key={it.to}>
+            <NavLink item={it} collapsed={false} onNavigate={onNavigate} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

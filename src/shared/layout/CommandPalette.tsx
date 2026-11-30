@@ -32,7 +32,9 @@ export function CommandPalette({
     () => [
       ...actions,
       ...groups.flatMap((g) =>
-        g.items.map((i) => ({ label: i.label, to: i.to, group: `Go to · ${g.label}` })),
+        g.items
+          .filter((i) => !i.pending)
+          .map((i) => ({ label: i.label, to: i.to, group: `Go to · ${g.label}` })),
       ),
     ],
     [groups, actions],
