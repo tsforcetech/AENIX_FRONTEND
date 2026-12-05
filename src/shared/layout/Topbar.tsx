@@ -1,7 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { Bell, ChevronDown, LogOut, Menu, Plus, Search } from 'lucide-react';
-import { signOut, type SessionPrincipal } from '@/shared/auth/session';
+import { useState } from 'react';
+import { PROTOTYPE_MODE } from '@/prototype/config';
+import { useSignOut, type SessionPrincipal } from '@/shared/auth/session';
 import { Avatar } from '@/shared/ui/Avatar';
 import { formatRelative } from '@/shared/utils/format';
 import { protoDb, useProtoDb } from '@/prototype/store';
@@ -126,6 +128,8 @@ function CreateMenu({ items }: { items: QuickCreate[] }) {
 function UserMenu({ principal }: { principal: SessionPrincipal }) {
   const { open, setOpen, ref } = usePopover();
   const navigate = useNavigate();
+  const signOut = useSignOut();
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div ref={ref} className="relative">
       <button
@@ -151,9 +155,13 @@ function UserMenu({ principal }: { principal: SessionPrincipal }) {
           <div className="my-1 h-px bg-border-subtle" />
           <button
             type="button"
+            disabled={signingOut}
             onClick={() => {
-              signOut();
-              void navigate({ to: '/login' });
+              setSigningOut(true);
+              void signOut().finally(() => {
+                setSigningOut(false);
+                void navigate({ to: '/login' });
+              });
             }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-body-s text-fg hover:bg-surface-muted"
           >
@@ -201,7 +209,7 @@ export function Topbar({
       </button>
       <div className="ml-auto flex items-center gap-1.5">
         <CreateMenu items={quickCreate} />
-        <Notifications principal={principal} />
+        {PROTOTYPE_MODE ? <Notifications principal={principal} /> : null}
         <UserMenu principal={principal} />
       </div>
     </div>

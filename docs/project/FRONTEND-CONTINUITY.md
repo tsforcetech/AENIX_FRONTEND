@@ -97,3 +97,12 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Built: Masters hub (`/masters`), 12 generic master lists + warehouses master, services (add / edit / deactivate), buying and selling rates (add / edit / expire / Excel import), pricing order customer rate → price list → cost + 20%, customer and vendor edit, masters used in forms (currencies, places, reasons, categories, payment terms, asset categories).
 - Checks: format, lint, typecheck clean; unit 170/170; build OK; e2e 99 passed, 2 skipped (0 WCAG 2.1 AA violations).
 - Next: 12 must-have masters still to add (contacts and addresses, prospects, pipeline stages, lead sources, sales team, quotation terms, Incoterms, vendor contacts, equipment types, cargo types, item / SKU, branches / cost centres); API-DEP-47.
+
+### 2026-12-05 — FE-INT-01 Wave 0 + 1: real API infrastructure, identity, first master (branch `feature/fe-int-01-api-auth`)
+
+- Owner direction: integrate with the real AENIX API (`https://aenix.flowb.io/`) per the handoff package at AENIX `48194a3` (backend source `9a39dbf`, contract `1.0.0-p12-002`). Installer on hold.
+- Preflight (read-only): live 200, ready **503**, version `1.0.0-phase0` / `Production` / `Aenix_Dev`, CSRF OK, **no CORS** headers → same-origin hosting required. See `docs/integration/API-DISCREPANCIES.md` (API-ISS-001…008).
+- Built: runtime `config.json`, API transport (cookies, CSRF, correlation, error normalisation, no write replay), login + MFA challenge/enrolment + `/me` + logout + expiry, permission-based real-mode navigation with "Not connected yet" gating (no mock data in production), M012 customer categories (list/create/deactivate).
+- Checks: format, lint, typecheck clean; unit 184/184; build OK; e2e 142 passed, 2 skipped (10 production-bundle tests against a simulated API).
+- Not done: live login/mutation verification (no test identity / test environment confirmed). Traceability: `docs/integration/traceability.csv` (416 rows).
+- Next: FE-INT-02 (Wave 2 masters and pricing) after live verification of FE-INT-01 — see `docs/integration/FE-INT-01-HANDOVER.md` §6.

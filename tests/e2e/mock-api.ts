@@ -1,0 +1,205 @@
+import type { Page, Request, Route } from '@playwright/test';
+
+/**
+ * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
+ * real production bundle can be exercised without touching the live server. Shapes follow the
+ * pinned backend source (IdentityEndpoints.cs, ExtendedMasterEndpoints.cs). Never used by the app.
+ */
+export const API = 'https://aenix.flowb.io';
+
+export interface MockUser {
+  userCategory: 'Internal' | 'CustomerPortal' | 'VendorPortal' | 'System';
+  permissions: string[];
+  mfa: 'none' | 'challenge' | 'enroll';
+}
+
+export interface MockState {
+  authenticated: boolean;
+  csrfHeadersSeen: (string | null)[];
+  categories: Record<string, unknown>[];
+  posts: { url: string; body: unknown; csrf: string | null }[];
+  deactivateConflict: boolean;
+}
+
+// Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
+const ORIGIN = 'http://localhost:4173';
+const cors = {
+  'Access-Control-Allow-Origin': ORIGIN,
+  'Access-Control-Allow-Credentials': 'true',
+  Vary: 'Origin',
+};
+const json = (route: Route, status: number, body: unknown) =>
+  route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+
+export async function mockApi(page: Page, user: MockUser, init: Partial<MockState> = {}): Promise<MockState> {
+  const state: MockState = {
+    authenticated: false,
+    csrfHeadersSeen: [],
+    categories: [
+      {
+        id: '11111111-1111-1111-1111-111111111111',
+        companyId: 'c',
+        code: 'RETAIL',
+        name: 'Retail',
+        defaultPriceListId: null,
+        serviceClassification: 'B2B',
+        defaultPaymentTermsId: null,
+        postingProfileCode: 'AR-STD',
+        documentPolicyCode: null,
+        isActive: true,
+        concurrencyStamp: 'stamp-1',
+      },
+      {
+        id: '22222222-2222-2222-2222-222222222222',
+        companyId: 'c',
+        code: 'OLD',
+        name: 'Legacy',
+        defaultPriceListId: null,
+        serviceClassification: null,
+        defaultPaymentTermsId: null,
+        postingProfileCode: null,
+        documentPolicyCode: null,
+        isActive: false,
+        concurrencyStamp: 'stamp-2',
+      },
+    ],
+    posts: [],
+    deactivateConflict: false,
+    ...init,
+  };
+  // Block any other outside host so a test can never reach a real server by accident.
+  await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) =>
+    route.request().url().startsWith(API) ? route.fallback() : route.abort(),
+  );
+  const me = () => ({
+    id: '9a1b2c3d-0000-0000-0000-000000000001',
+    userName: 'tester',
+    email: 'tester@example.com',
+    firstName: 'Test',
+    lastName: 'User',
+    userCategory: user.userCategory,
+    isActive: true,
+    twoFactorEnabled: user.mfa !== 'enroll',
+    roles: ['Test role'],
+    permissions: user.permissions,
+    scopes: [{ scopeType: 'Company', scopeValue: 'DEFAULT', isAllowed: true }],
+  });
+  await page.route(`${API}/**`, async (route: Route, req: Request) => {
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const method = req.method();
+    if (method === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: {
+          ...cors,
+          'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE',
+          'Access-Control-Allow-Headers': req.headers()['access-control-request-headers'] ?? '*',
+        },
+      });
+    const csrf = req.headers()['x-xsrf-token'] ?? null;
+    if (method !== 'GET') state.csrfHeadersSeen.push(csrf);
+    if (method !== 'GET' && csrf !== 'tok')
+      return json(route, 400, { title: 'Antiforgery token validation failed', status: 400 });
+    if (path === '/api/v1/identity/auth/csrf')
+      return json(route, 200, { headerName: 'X-XSRF-TOKEN', requestToken: 'tok' });
+    if (path === '/api/v1/meta/version')
+      return json(route, 200, {
+        application: 'AENIX ERP API',
+        version: 'test',
+        environment: 'Test',
+        timestampUtc: '2026-12-05T00:00:00Z',
+      });
+    if (path === '/api/v1/identity/auth/login') {
+      const body = req.postDataJSON() as { userNameOrEmail: string; password: string };
+      if (body.password !== 'correct-password') return json(route, 401, { error: 'Invalid credentials.' });
+      if (user.mfa === 'none') {
+        state.authenticated = true;
+        return json(route, 200, {
+          success: true,
+          requiresMfa: false,
+          user: me(),
+          message: 'Login successful.',
+          mfaState: null,
+        });
+      }
+      return json(route, 200, {
+        success: true,
+        requiresMfa: true,
+        user: null,
+        message: 'MFA',
+        mfaState: user.mfa === 'enroll' ? 'EnrollmentRequired' : 'ChallengeRequired',
+      });
+    }
+    if (path === '/api/v1/identity/auth/mfa/challenge') {
+      const b = req.postDataJSON() as { code: string | null; recoveryCode: string | null };
+      if (b.code !== '123456' && b.recoveryCode !== 'RC-1')
+        return json(route, 401, { error: 'Invalid MFA verification code or recovery code.' });
+      state.authenticated = true;
+      return json(route, 200, { success: true, user: me(), message: 'MFA verification successful.' });
+    }
+    if (path === '/api/v1/identity/auth/mfa/setup')
+      return json(route, 200, {
+        key: 'ABCDEF',
+        formattedKey: 'abcd ef',
+        qrCodeUri: 'otpauth://totp/AENIX%20ERP:tester?secret=ABCDEF&issuer=AENIX%20ERP',
+      });
+    if (path === '/api/v1/identity/auth/mfa/verify') {
+      const b = req.postDataJSON() as { code: string };
+      if (b.code !== '654321')
+        return json(route, 400, {
+          error: "Invalid verification code. Code='000000', StoredKeyNull=False, User='tester@example.com'",
+        });
+      state.authenticated = true;
+      return json(route, 200, { success: true, recoveryCodes: ['RC-1', 'RC-2'], message: 'ok' });
+    }
+    if (path === '/api/v1/identity/auth/logout') {
+      state.authenticated = false;
+      return json(route, 200, { message: 'Logged out successfully.' });
+    }
+    if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
+    if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    if (path === '/api/v1/commercial/payment-terms')
+      return json(route, 200, [{ id: 'pt-1', code: 'N30', name: '30 days', creditDays: 30, isActive: true }]);
+    if (path === '/api/v1/master/customer-categories' && method === 'GET') {
+      if (!user.permissions.includes('master.reference.view'))
+        return json(route, 403, { title: 'Forbidden', status: 403 });
+      return json(route, 200, state.categories);
+    }
+    if (path === '/api/v1/master/customer-categories' && method === 'POST') {
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      const created = {
+        id: '33333333-3333-3333-3333-333333333333',
+        companyId: 'c',
+        ...body,
+        code: String(body.code).toUpperCase(),
+        isActive: true,
+        concurrencyStamp: 'stamp-3',
+      };
+      state.categories.push(created);
+      return json(route, 201, created);
+    }
+    const deact = path.match(/^\/api\/v1\/master\/customer-categories\/([^/]+)\/deactivate$/);
+    if (deact && method === 'POST') {
+      state.posts.push({ url: path, body: req.postDataJSON(), csrf });
+      if (state.deactivateConflict)
+        return json(route, 409, {
+          title: 'Conflict',
+          status: 409,
+          detail: 'CustomerCategory not found or concurrency conflict.',
+        });
+      state.categories = state.categories.map((c) => (c.id === deact[1] ? { ...c, isActive: false } : c));
+      return json(route, 200, { id: deact[1], status: 'Inactive' });
+    }
+    return json(route, 404, { title: 'NotFound', status: 404 });
+  });
+  return state;
+}
+
+export async function signInReal(page: Page, password = 'correct-password') {
+  await page.goto('/login');
+  await page.getByLabel('Email or user ID').fill('tester');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}

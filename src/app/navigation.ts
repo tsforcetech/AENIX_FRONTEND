@@ -63,6 +63,8 @@ export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
+  /** Real mode: server permission code required to show this item (UX only; the API enforces). */
+  permission?: string;
   /** Screen not built yet: shown as "Soon" and not clickable until its work package lands. */
   pending?: boolean;
   /** Phase in DEVELOPMENT-STAGES that delivers the real (API-backed) module. */
