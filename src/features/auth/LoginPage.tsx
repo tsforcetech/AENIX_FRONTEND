@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Navigate, useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { getRouteApi, Navigate, useNavigate } from '@tanstack/react-router';
 import clsx from 'clsx';
 import {
   ArrowRight,
@@ -17,13 +18,18 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import { prototypeLoginHint } from '@/prototype/seed';
-import { prototypeSignIn, useSession, type ActorType } from '@/shared/auth/session';
+import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
+import { afterIdentityChange, identityApi } from '@/shared/auth/identity-api';
+import { prototypeSignIn, SESSION_QUERY_KEY, useSession, type ActorType } from '@/shared/auth/session';
 import { Button } from '@/shared/ui/Button';
 import { TextField } from '@/shared/ui/Field';
 import { Logo } from '@/shared/ui/Logo';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { MfaChallengeStep, MfaEnrollStep } from './MfaSteps';
 import { RouteNetwork } from './RouteNetwork';
+
+const route = getRouteApi('/login');
 
 const schema = z.object({
   identifier: z.string().trim().min(1, 'Enter your work email or user ID').max(254),
@@ -62,7 +68,10 @@ export function LoginPage() {
   const session = useSession();
   const [persona, setPersona] = useState<ActorType>('staff');
   const [showPassword, setShowPassword] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
+  const [loginError, setLoginError] = useState<string>();
+  const [step, setStep] = useState<'password' | 'challenge' | 'enroll'>('password');
+  const qc = useQueryClient();
+  const { redirect } = route.useSearch();
   const {
     register,
     handleSubmit,
@@ -76,9 +85,32 @@ export function LoginPage() {
     },
   });
 
+  /** Session is fully authenticated: new antiforgery token, reload /me, go to the requested page. */
+  const completeSignIn = async () => {
+    await afterIdentityChange();
+    await qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
+  };
+
   const onSubmit = async (values: FormValues) => {
     if (!PROTOTYPE_MODE) {
-      setUnavailable(true);
+      setLoginError(undefined);
+      try {
+        const res = await identityApi.login(values.identifier.trim(), values.password);
+        // The pre-MFA session cookie is a new identity: refresh the antiforgery token for the MFA calls.
+        await afterIdentityChange();
+        if (res.requiresMfa) {
+          setStep(res.mfaState === 'EnrollmentRequired' ? 'enroll' : 'challenge');
+          return;
+        }
+        await completeSignIn();
+      } catch (e) {
+        // 401 here means wrong credentials (server text "Invalid credentials."), not an expired session.
+        setLoginError(
+          isProblemDetailsError(e) && e.status === 401
+            ? (e.problem.detail ?? 'Invalid credentials.')
+            : userMessageFor(e),
+        );
+      }
       return;
     }
     await new Promise((r) => setTimeout(r, 450));
@@ -88,8 +120,12 @@ export function LoginPage() {
 
   if (session.status === 'authenticated') {
     const home = personas.find((p) => p.value === session.principal?.actorType)?.home ?? '/home';
-    return <Navigate to={home} replace />;
+    return <Navigate to={redirect ?? home} replace />;
   }
+  const backToPassword = () => {
+    setStep('password');
+    setLoginError(undefined);
+  };
 
   return (
     <main
@@ -147,70 +183,74 @@ export function LoginPage() {
             </fieldset>
           ) : null}
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-5">
-            <TextField
-              label="Email or user ID"
-              autoComplete="username"
-              placeholder="name@company.com"
-              error={errors.identifier?.message}
-              {...register('identifier')}
-            />
-            <div className="relative">
+          {step === 'challenge' ? (
+            <MfaChallengeStep onDone={completeSignIn} onCancel={backToPassword} />
+          ) : step === 'enroll' ? (
+            <MfaEnrollStep onDone={completeSignIn} onCancel={backToPassword} />
+          ) : (
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-5">
               <TextField
-                label="Password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                error={errors.password?.message}
-                labelAside={
-                  <button
-                    type="button"
-                    className="text-caption font-medium text-brand hover:underline"
-                    onClick={() =>
-                      toast({
-                        title: 'Password reset',
-                        body: 'Reset by email is enabled once the identity service is connected.',
-                      })
-                    }
-                  >
-                    Forgot password?
-                  </button>
-                }
-                className="[&_input]:pr-10"
-                {...register('password')}
+                label="Email or user ID"
+                autoComplete="username"
+                placeholder="name@company.com"
+                error={errors.identifier?.message}
+                {...register('identifier')}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                className="absolute right-2 top-[31px] grid size-8 place-items-center rounded-md text-fg-muted hover:text-fg"
-              >
-                {showPassword ? (
-                  <EyeOff aria-hidden="true" className="size-4" />
-                ) : (
-                  <Eye aria-hidden="true" className="size-4" />
-                )}
-              </button>
-            </div>
-            <label className="flex items-center gap-2 text-body-s text-fg-secondary">
-              <input
-                type="checkbox"
-                className="size-4 rounded border-border accent-[var(--color-brand)]"
-                {...register('remember')}
-              />
-              Remember this device
-            </label>
-            <Button type="submit" busy={isSubmitting} className="h-11 w-full text-[15px]">
-              Sign in <ArrowRight aria-hidden="true" />
-            </Button>
-            {unavailable ? (
-              <StatusMessage
-                kind="denied"
-                title="Sign-in isn’t available yet"
-                description="The AENIX identity service (ADR-004) is not connected in this build."
-              />
-            ) : null}
-          </form>
+              <div className="relative">
+                <TextField
+                  label="Password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  error={errors.password?.message}
+                  labelAside={
+                    <button
+                      type="button"
+                      className="text-caption font-medium text-brand hover:underline"
+                      onClick={() =>
+                        toast({
+                          title: 'Password reset',
+                          body: PROTOTYPE_MODE
+                            ? 'Reset by email is enabled once the identity service is connected.'
+                            : 'Contact your AENIX administrator to reset your password.',
+                        })
+                      }
+                    >
+                      Forgot password?
+                    </button>
+                  }
+                  className="[&_input]:pr-10"
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-[31px] grid size-8 place-items-center rounded-md text-fg-muted hover:text-fg"
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" className="size-4" />
+                  ) : (
+                    <Eye aria-hidden="true" className="size-4" />
+                  )}
+                </button>
+              </div>
+              {PROTOTYPE_MODE ? (
+                <label className="flex items-center gap-2 text-body-s text-fg-secondary">
+                  <input
+                    type="checkbox"
+                    className="size-4 rounded border-border accent-[var(--color-brand)]"
+                    {...register('remember')}
+                  />
+                  Remember this device
+                </label>
+              ) : null}
+              <Button type="submit" busy={isSubmitting} className="h-11 w-full text-[15px]">
+                Sign in <ArrowRight aria-hidden="true" />
+              </Button>
+              {loginError ? <StatusMessage kind="error" title={loginError} /> : null}
+            </form>
+          )}
           {PROTOTYPE_MODE ? (
             <p className="mt-4 text-center text-caption text-fg-muted">
               Prototype: any credentials work. No data leaves your browser.

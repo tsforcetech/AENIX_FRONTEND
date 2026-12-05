@@ -27,6 +27,7 @@ import { variancesRoutes } from '@/features/variances/routes';
 import { expensesRoutes } from '@/features/expenses/routes';
 import { fixedAssetsRoutes } from '@/features/fixed-assets/routes';
 import { mastersRoutes } from '@/features/masters/routes';
+import { masterDataRoutes } from '@/features/master-data/routes';
 import { myWorkRoutes } from '@/features/my-work/routes';
 import { projectsRoutes } from '@/features/projects/routes';
 import { billingRoutes } from '@/features/billing/routes';
@@ -41,7 +42,20 @@ const indexRoute = createRoute({
   },
 });
 
-const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: 'login', component: LoginPage });
+/** Only same-app paths are accepted as a post-login redirect (no open redirect). */
+export function validateLoginSearch(search: Record<string, unknown>): { redirect?: string } {
+  const r = search.redirect;
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') && !r.startsWith('/login')
+    ? { redirect: r.slice(0, 500) }
+    : {};
+}
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'login',
+  validateSearch: validateLoginSearch,
+  component: LoginPage,
+});
 const homeRoute = createRoute({ getParentRoute: () => appLayoutRoute, path: 'home', component: HomePage });
 
 const p = appLayoutRoute;
@@ -75,6 +89,7 @@ const routeTree = rootRoute.addChildren([
     ...variancesRoutes(p),
     ...expensesRoutes(p),
     ...fixedAssetsRoutes(p),
+    ...masterDataRoutes(p),
     ...mastersRoutes(p),
     ...myWorkRoutes(p),
     ...projectsRoutes(p),

@@ -7,7 +7,10 @@ import type { SessionPrincipal } from '@/shared/auth/session';
  */
 export type PermissionCode = `${string}.${string}.${string}`;
 
-export function hasPermission(principal: SessionPrincipal | undefined, code: PermissionCode): boolean {
+export function hasPermission(
+  principal: SessionPrincipal | undefined,
+  code: PermissionCode | string,
+): boolean {
   if (!principal) return false;
   return principal.permissions.some(
     (p) => p === '*' || p === code || (p.endsWith('.*') && code.startsWith(p.slice(0, -1))),

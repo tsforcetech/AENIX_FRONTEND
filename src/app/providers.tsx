@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { PROTOTYPE_MODE } from '@/prototype/config';
+import { onSessionExpired } from '@/shared/api/http';
+import { SESSION_QUERY_KEY } from '@/shared/auth/session';
 import { isProblemDetailsError } from '@/shared/api/problem-details';
 import { router } from './router';
 
@@ -26,6 +29,15 @@ export function createQueryClient(): QueryClient {
 
 export function AppProviders() {
   const [queryClient] = useState(createQueryClient);
+  useEffect(() => {
+    if (PROTOTYPE_MODE) return;
+    // A protected call returned 401: the server session ended. Drop all cached data (account
+    // isolation) and mark the session anonymous; RequireSession returns the user to sign-in.
+    return onSessionExpired(() => {
+      queryClient.clear();
+      queryClient.setQueryData(SESSION_QUERY_KEY, null);
+    });
+  }, [queryClient]);
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

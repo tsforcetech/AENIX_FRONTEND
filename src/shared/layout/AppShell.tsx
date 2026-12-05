@@ -1,4 +1,3 @@
-import { Outlet } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -8,7 +7,12 @@ import {
   staffNavigation,
   vendorPortalNavigation,
 } from '@/app/navigation';
+import { liveCustomerNavigation, liveStaffNavigation, liveVendorNavigation } from '@/app/live';
+import type { NavGroup } from '@/app/navigation';
+import { LiveGate } from '@/features/live/LiveGate';
+import { PROTOTYPE_MODE } from '@/prototype/config';
 import type { SessionPrincipal } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { PrototypeBanner } from './PrototypeBanner';
 import { Sidebar } from './Sidebar';
@@ -29,13 +33,21 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const groups =
-    principal.actorType === 'customer'
-      ? customerPortalNavigation
-      : principal.actorType === 'vendor'
-        ? vendorPortalNavigation
-        : staffNavigation;
-  const quickCreate = principal.actorType === 'staff' ? staffQuickCreate : [];
+  const groups = visibleGroups(
+    PROTOTYPE_MODE
+      ? principal.actorType === 'customer'
+        ? customerPortalNavigation
+        : principal.actorType === 'vendor'
+          ? vendorPortalNavigation
+          : staffNavigation
+      : principal.actorType === 'customer'
+        ? liveCustomerNavigation
+        : principal.actorType === 'vendor'
+          ? liveVendorNavigation
+          : liveStaffNavigation,
+    principal,
+  );
+  const quickCreate = PROTOTYPE_MODE && principal.actorType === 'staff' ? staffQuickCreate : [];
   const paletteActions: PaletteAction[] = quickCreate.map((q) => ({
     label: q.label,
     to: q.to,
@@ -65,7 +77,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
         >
           <Sidebar
             groups={groups}
-            footerItems={principal.actorType === 'staff' ? [settingsNav] : []}
+            footerItems={PROTOTYPE_MODE && principal.actorType === 'staff' ? [settingsNav] : []}
             collapsed={collapsed}
             onToggle={() => setCollapsed(!collapsed)}
           />
@@ -90,7 +102,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
               </button>
               <Sidebar
                 groups={groups}
-                footerItems={principal.actorType === 'staff' ? [settingsNav] : []}
+                footerItems={PROTOTYPE_MODE && principal.actorType === 'staff' ? [settingsNav] : []}
                 collapsed={false}
                 onNavigate={() => setMobileOpen(false)}
               />
@@ -110,7 +122,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
             tabIndex={-1}
             className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 outline-none lg:px-8 lg:py-8"
           >
-            <Outlet />
+            <LiveGate principal={principal} />
           </main>
         </div>
       </div>
@@ -122,4 +134,15 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
       />
     </div>
   );
+}
+
+/** Real mode: hide items the server-returned permissions don't grant; drop empty groups. */
+function visibleGroups(groups: NavGroup[], principal: SessionPrincipal): NavGroup[] {
+  if (PROTOTYPE_MODE) return groups;
+  return groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !i.permission || hasPermission(principal, i.permission)),
+    }))
+    .filter((g) => g.items.length > 0);
 }
