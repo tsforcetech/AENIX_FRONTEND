@@ -111,6 +111,13 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
       'M085',
     ],
   },
+  // Operations (FE-INT-03-E): billing workbench — unbilled charges, obligations, preparations, history.
+  {
+    path: '/ops/billing',
+    actors: ['staff'],
+    permission: 'operations.billing.view',
+    ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
+  },
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -155,6 +162,7 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/purchase-orders': { to: '/ops/purchase-orders', permission: 'operations.procurement.po_view' },
   '/fleet': { to: '/ops/fleet', permission: 'operations.fleet.trip_view' },
   '/warehouse': { to: '/ops/warehouse', permission: 'operations.warehouse.view' },
+  '/billing': { to: '/ops/billing', permission: 'operations.billing.view' },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
