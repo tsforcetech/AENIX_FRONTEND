@@ -13,3 +13,4 @@ test-results
 !.env.artifact
 !.env.example
 .claude/worktrees/
+dist-pages-app

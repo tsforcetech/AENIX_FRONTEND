@@ -104,7 +104,16 @@ const history =
     ? createMemoryHistory({ initialEntries: ['/login'] })
     : undefined;
 
-export const router = createRouter({ routeTree, history, defaultPreload: 'intent', scrollRestoration: true });
+// Served under a sub-path when deployed that way (e.g. GitHub Pages /AENIX_FRONTEND/app/); "/" otherwise.
+const basepath = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
+export const router = createRouter({
+  routeTree,
+  history,
+  basepath,
+  defaultPreload: 'intent',
+  scrollRestoration: true,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

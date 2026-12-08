@@ -115,3 +115,10 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Dev-only dependencies for tests: `jsqr` 1.4.0, `pngjs` 7.0.0 (the e2e test decodes the on-screen QR).
 - Not done: FE-INT-01-B live browser acceptance — needs the production build hosted same-origin on `aenix.flowb.io` (or an allowed origin) and an operator to sign in; no credentials are used by the agent.
 - Next eligible slice: FE-INT-02-A enterprise initialization (`GET /api/v1/master/setup-readiness`, company profile `GET/PUT /api/v1/master/company`, organization structure).
+
+### 2026-12-08 — Real build also published on GitHub Pages `/app/` (branch `feature/pages-real-app`)
+
+- Owner request: "publish real version in live", choosing GitHub Pages despite API-ISS-003.
+- The router now honours the Vite base path (`basepath` from `BASE_URL`; `/` unchanged). The Pages workflow also builds the production bundle with base `/AENIX_FRONTEND/app/`, and the root `404.html` serves it for deep links. The prototype stays at the site root.
+- Known limitation: sign-in from `tsforcetech.github.io` fails until the API allows that origin (CORS) and its cookie policy permits cross-site use (SameSite=Lax today). That is a backend security decision and is not changed here. Same-origin hosting on `aenix.flowb.io` remains the recommended path.
+- Checks: format, lint, typecheck clean; unit 191/191; build OK; e2e 143 passed, 2 skipped. Local Pages simulation: `/app/login` renders the sign-in page, `/app/` shows "server could not be reached", prototype root unchanged.
