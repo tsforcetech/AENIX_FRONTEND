@@ -1,0 +1,3911 @@
+{
+  "contractVersion": "1.0.0-p12-002",
+  "sha256": "cabe13b76cb56984eff1067b290bee6d56ac8db10cb11edf0fa6bae8c74f1cc0",
+  "schemas": {
+    "BranchDto": {
+      "required": [
+        "id",
+        "companyId",
+        "code",
+        "name",
+        "city",
+        "addressLine1",
+        "phone",
+        "email",
+        "status",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "addressLine1": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "BusinessDivision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "defaultCostCentreCode": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "CompanyDto": {
+      "required": [
+        "id",
+        "code",
+        "legalName",
+        "tradeName",
+        "tagline",
+        "website",
+        "trn",
+        "addressLine1",
+        "addressLine2",
+        "city",
+        "state",
+        "countryCode",
+        "postalCode",
+        "phone",
+        "email",
+        "tradeLicenseNumber",
+        "currencyCode",
+        "status",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "legalName": {
+          "type": "string"
+        },
+        "tradeName": {
+          "type": ["null", "string"]
+        },
+        "tagline": {
+          "type": ["null", "string"]
+        },
+        "website": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "addressLine1": {
+          "type": ["null", "string"]
+        },
+        "addressLine2": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "state": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "postalCode": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "tradeLicenseNumber": {
+          "type": ["null", "string"]
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tradeLicenseExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "logoUrl": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateBranchRequest": {
+      "required": ["code", "name", "city", "addressLine1", "phone", "email"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "addressLine1": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateBusinessDivisionRequest": {
+      "required": ["code", "name", "description", "defaultCostCentreCode"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "defaultCostCentreCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateCityRequest": {
+      "required": ["countryCode", "stateCode", "code", "name", "alternateName"],
+      "type": "object",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "stateCode": {
+          "type": ["null", "string"]
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "alternateName": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateCompanyTypeRequest": {
+      "required": ["code", "name", "jurisdiction", "description"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": ["null", "string"]
+        },
+        "description": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateCostAllocationProfileRequest": {
+      "required": ["code", "name", "resourceScope", "sourceCostPool", "allocationBasis"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "resourceScope": {
+          "type": "string"
+        },
+        "sourceCostPool": {
+          "type": "string"
+        },
+        "allocationBasis": {
+          "type": "string"
+        }
+      }
+    },
+    "CreateCountryRequest": {
+      "required": ["isoAlpha2", "name", "callingCode", "defaultCurrencyCode"],
+      "type": "object",
+      "properties": {
+        "isoAlpha2": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "callingCode": {
+          "type": ["null", "string"]
+        },
+        "defaultCurrencyCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateCurrencyRequest": {
+      "required": ["isoCode", "name", "symbol"],
+      "type": "object",
+      "properties": {
+        "isoCode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": ["null", "string"]
+        },
+        "minorUnitPrecision": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 2
+        },
+        "isBaseCurrency": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreateCustomerRequest": {
+      "required": [
+        "code",
+        "name",
+        "categoryCode",
+        "industry",
+        "countryCode",
+        "city",
+        "trn",
+        "paymentTermsDays",
+        "creditLimit"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "industry": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "creditLimit": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "primaryContact": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/CreatePartyContactRequest"
+            }
+          ]
+        },
+        "primaryAddress": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/CreatePartyAddressRequest"
+            }
+          ]
+        },
+        "creditDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "CreateDepartmentRequest": {
+      "required": ["code", "name", "divisionId", "parentDepartmentId", "managerEmployeeId"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "parentDepartmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "CreateDesignationRequest": {
+      "required": ["code", "name", "description"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateDocumentPrintFormatRequest": {
+      "required": [
+        "documentType",
+        "code",
+        "name",
+        "language",
+        "headerFooterConfigJson",
+        "permittedFieldsJson",
+        "validFrom",
+        "validTo"
+      ],
+      "type": "object",
+      "properties": {
+        "documentType": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "headerFooterConfigJson": {
+          "type": ["null", "string"]
+        },
+        "permittedFieldsJson": {
+          "type": ["null", "string"]
+        },
+        "validFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "validTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreateDocumentTypeRequest": {
+      "required": ["code", "name", "categoryId", "description"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "requiresNumber": {
+          "type": "boolean",
+          "default": false
+        },
+        "requiresIssueDate": {
+          "type": "boolean",
+          "default": false
+        },
+        "requiresExpiryDate": {
+          "type": "boolean",
+          "default": false
+        },
+        "requiresAttachment": {
+          "type": "boolean",
+          "default": true
+        },
+        "requiresVerification": {
+          "type": "boolean",
+          "default": false
+        },
+        "isConfidential": {
+          "type": "boolean",
+          "default": false
+        },
+        "reminderDaysBeforeExpiry": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "CreateDriverAllowanceTypeRequest": {
+      "required": ["code", "name", "uomCode", "defaultUnitAmount"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "defaultUnitAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string",
+          "default": "AED"
+        }
+      }
+    },
+    "CreateDriverRequest": {
+      "required": [
+        "driverCode",
+        "fullName",
+        "ownershipType",
+        "employeeId",
+        "vendorId",
+        "phone",
+        "licenseNumber",
+        "licenseClass",
+        "licenseExpiry",
+        "assignedBranchId"
+      ],
+      "type": "object",
+      "properties": {
+        "driverCode": {
+          "type": "string"
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "employeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "licenseNumber": {
+          "type": "string"
+        },
+        "licenseClass": {
+          "type": ["null", "string"]
+        },
+        "licenseExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "assignedBranchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "eligibleVehicleTypesJson": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateEmployeeRequest": {
+      "required": [
+        "employeeCode",
+        "fullName",
+        "designationId",
+        "departmentId",
+        "divisionId",
+        "workPhone",
+        "workEmail",
+        "managerEmployeeId",
+        "linkedUserId"
+      ],
+      "type": "object",
+      "properties": {
+        "employeeCode": {
+          "type": "string"
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "designationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "departmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "workPhone": {
+          "type": ["null", "string"]
+        },
+        "workEmail": {
+          "type": ["null", "string"]
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "linkedUserId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "isDriver": {
+          "type": "boolean",
+          "default": false
+        },
+        "isWarehouseOperator": {
+          "type": "boolean",
+          "default": false
+        },
+        "isFleetSupervisor": {
+          "type": "boolean",
+          "default": false
+        },
+        "isProjectManager": {
+          "type": "boolean",
+          "default": false
+        },
+        "isSalesperson": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreateEquipmentRequest": {
+      "required": [
+        "code",
+        "name",
+        "equipmentTypeCode",
+        "serialOrAssetTag",
+        "ownershipType",
+        "ownerVendorId",
+        "warehouseId",
+        "capacity",
+        "capacityUom",
+        "fuelTypeId",
+        "costCentreCode"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "equipmentTypeCode": {
+          "type": "string"
+        },
+        "serialOrAssetTag": {
+          "type": ["null", "string"]
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "ownerVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "capacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "fuelTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costCentreCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateExchangeRateRequest": {
+      "required": ["sourceCurrencyCode", "targetCurrencyCode", "effectiveDate", "rate"],
+      "type": "object",
+      "properties": {
+        "sourceCurrencyCode": {
+          "type": "string"
+        },
+        "targetCurrencyCode": {
+          "type": "string"
+        },
+        "effectiveDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "rate": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "rateType": {
+          "type": "string",
+          "default": "Spot"
+        },
+        "source": {
+          "type": ["null", "string"],
+          "default": "Manual"
+        }
+      }
+    },
+    "CreateIndustryRequest": {
+      "required": ["code", "name", "parentIndustryId", "description"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentIndustryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreatePartyAddressRequest": {
+      "required": [
+        "addressType",
+        "addressLine1",
+        "addressLine2",
+        "city",
+        "state",
+        "countryCode",
+        "postalCode"
+      ],
+      "type": "object",
+      "properties": {
+        "addressType": {
+          "type": "string"
+        },
+        "addressLine1": {
+          "type": "string"
+        },
+        "addressLine2": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": "string"
+        },
+        "state": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "postalCode": {
+          "type": ["null", "string"]
+        },
+        "isDefault": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreatePartyCategoryRequest": {
+      "required": [
+        "code",
+        "name",
+        "defaultPriceListId",
+        "serviceClassification",
+        "defaultPaymentTermsId",
+        "postingProfileCode",
+        "documentPolicyCode"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "defaultPriceListId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceClassification": {
+          "type": ["null", "string"]
+        },
+        "defaultPaymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        },
+        "documentPolicyCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreatePartyContactRequest": {
+      "required": ["fullName", "email", "phone", "jobTitle"],
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string"
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "jobTitle": {
+          "type": ["null", "string"]
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreatePartyDocumentRequirementRequest": {
+      "required": [
+        "partyType",
+        "partyCategoryCode",
+        "documentTypeId",
+        "isRequired",
+        "applicableStage",
+        "reminderDays",
+        "verificationRole"
+      ],
+      "type": "object",
+      "properties": {
+        "partyType": {
+          "type": "string"
+        },
+        "partyCategoryCode": {
+          "type": ["null", "string"]
+        },
+        "documentTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "applicableStage": {
+          "type": "string"
+        },
+        "reminderDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "verificationRole": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateRouteRequest": {
+      "required": [
+        "code",
+        "name",
+        "originLocationId",
+        "destinationLocationId",
+        "transportMode",
+        "estimatedDistance",
+        "distanceUom",
+        "estimatedDurationHours",
+        "standardTollEstimate"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "originLocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destinationLocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transportMode": {
+          "type": "string"
+        },
+        "estimatedDistance": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "distanceUom": {
+          "type": ["null", "string"]
+        },
+        "estimatedDurationHours": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "standardTollEstimate": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "CreateServiceCategoryRequest": {
+      "required": ["code", "name", "parentCategoryId", "divisionId", "defaultPostingProfileCode"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultPostingProfileCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateServiceDocumentMappingRequest": {
+      "required": ["documentTypeId", "isRequired", "applicableStage", "providedBy", "verificationRole"],
+      "type": "object",
+      "properties": {
+        "documentTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "applicableStage": {
+          "type": "string"
+        },
+        "providedBy": {
+          "type": "string"
+        },
+        "verificationRole": {
+          "type": ["null", "string"]
+        },
+        "allowReuse": {
+          "type": "boolean",
+          "default": false
+        },
+        "multiplicity": {
+          "type": "string",
+          "default": "Single"
+        }
+      }
+    },
+    "CreateServicePackageRequest": {
+      "required": [
+        "code",
+        "name",
+        "categoryId",
+        "currencyCode",
+        "validFrom",
+        "validTo",
+        "pricingMode",
+        "fixedPrice",
+        "components"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "validTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "pricingMode": {
+          "type": "string"
+        },
+        "fixedPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ServicePackageComponentInput"
+          }
+        }
+      }
+    },
+    "CreateServiceRequest": {
+      "required": ["code", "name", "description", "serviceTypeCode", "transportMode", "uomCode"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "serviceTypeCode": {
+          "type": "string"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "transportModeCode": {
+          "type": ["null", "string"]
+        },
+        "serviceCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "chargeTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": ["null", "string"]
+        },
+        "standardCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "standardSellingPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "vatTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vatRateId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "taxInclusive": {
+          "type": "boolean",
+          "default": false
+        },
+        "minimumCharge": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "defaultBillingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultExecutionMethodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allowedExecutionMethods": {
+          "type": ["null", "string"]
+        },
+        "internalCostProfileCode": {
+          "type": ["null", "string"]
+        },
+        "permittedCostOverride": {
+          "type": "boolean",
+          "default": true
+        },
+        "permittedPriceOverride": {
+          "type": "boolean",
+          "default": true
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateStateRequest": {
+      "required": ["countryCode", "code", "name"],
+      "type": "object",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "CreateTransportLocationRequest": {
+      "required": ["code", "name", "countryCode", "stateCode", "cityId", "locationType", "unLocode"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "stateCode": {
+          "type": ["null", "string"]
+        },
+        "cityId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "locationType": {
+          "type": "string"
+        },
+        "unLocode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateUomConversionRequest": {
+      "required": ["productId", "fromUomCode", "toUomCode", "factor"],
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fromUomCode": {
+          "type": "string"
+        },
+        "toUomCode": {
+          "type": "string"
+        },
+        "factor": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "precision": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 4
+        },
+        "validFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "validTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        }
+      }
+    },
+    "CreateUomRequest": {
+      "required": ["code", "name", "dimensionClass"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "dimensionClass": {
+          "type": "string"
+        },
+        "precision": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 2
+        },
+        "standardUnitCode": {
+          "type": ["null", "string"]
+        },
+        "symbol": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateVatRateRequest": {
+      "required": ["code", "name", "jurisdiction", "percentage", "vatTypeId", "effectiveFrom", "effectiveTo"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "percentage": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "vatTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        }
+      }
+    },
+    "CreateVatTypeRequest": {
+      "required": [
+        "code",
+        "name",
+        "calculationBasis",
+        "legalTreatment",
+        "direction",
+        "eligibilityConditions",
+        "effectiveFrom",
+        "effectiveTo"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "calculationBasis": {
+          "type": "string"
+        },
+        "legalTreatment": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "eligibilityConditions": {
+          "type": ["null", "string"]
+        },
+        "effectiveFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        }
+      }
+    },
+    "CreateVehicleRequest": {
+      "required": [
+        "vehicleCode",
+        "registrationNumber",
+        "vehicleTypeCode",
+        "ownershipType",
+        "vendorId",
+        "branchId",
+        "defaultDriverId",
+        "fuelTypeId",
+        "costCentreCode",
+        "insuranceExpiry",
+        "registrationExpiry"
+      ],
+      "type": "object",
+      "properties": {
+        "vehicleCode": {
+          "type": "string"
+        },
+        "registrationNumber": {
+          "type": "string"
+        },
+        "vehicleTypeCode": {
+          "type": "string"
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "branchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultDriverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fuelTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costCentreCode": {
+          "type": ["null", "string"]
+        },
+        "insuranceExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "registrationExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "capacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "equipmentTypeCode": {
+          "type": ["null", "string"]
+        },
+        "currentOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "odometerUom": {
+          "type": "string",
+          "default": "KM"
+        },
+        "permitRequired": {
+          "type": "boolean",
+          "default": false
+        },
+        "maintenanceIntervalDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "maintenanceIntervalKm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "operationalSafetyStatus": {
+          "type": "string",
+          "default": "Safe"
+        }
+      }
+    },
+    "CreateVendorRequest": {
+      "required": [
+        "code",
+        "name",
+        "categoryCode",
+        "countryCode",
+        "city",
+        "trn",
+        "rating",
+        "paymentTermsDays"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "rating": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "primaryContact": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/CreatePartyContactRequest"
+            }
+          ]
+        },
+        "primaryAddress": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/CreatePartyAddressRequest"
+            }
+          ]
+        },
+        "creditDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "CreateWarehouseRequest": {
+      "required": ["branchCode", "code", "name", "warehouseType", "vendorCode", "city", "palletCapacity"],
+      "type": "object",
+      "properties": {
+        "branchCode": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "warehouseType": {
+          "type": "string"
+        },
+        "vendorCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "palletCapacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "location": {
+          "type": ["null", "string"]
+        },
+        "capacitySqFt": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "CustomerDto": {
+      "required": [
+        "id",
+        "companyId",
+        "code",
+        "name",
+        "categoryCode",
+        "industry",
+        "countryCode",
+        "city",
+        "trnMasked",
+        "status",
+        "paymentTermsDays",
+        "creditLimit",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc",
+        "contacts",
+        "addresses"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "industry": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trnMasked": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "creditLimit": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PartyContactDto"
+          }
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PartyAddressDto"
+          }
+        },
+        "creditDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "DeactivateMasterRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "DeactivateRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "DeactivateResponse": {
+      "required": ["id", "status", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "Department": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "parentDepartmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "Designation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "DocumentPrintFormat": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "language": {
+          "type": "string"
+        },
+        "headerFooterConfigJson": {
+          "type": ["null", "string"]
+        },
+        "permittedFieldsJson": {
+          "type": ["null", "string"]
+        },
+        "validFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "validTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "DocumentTypeMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "requiresNumber": {
+          "type": "boolean"
+        },
+        "requiresIssueDate": {
+          "type": "boolean"
+        },
+        "requiresExpiryDate": {
+          "type": "boolean"
+        },
+        "requiresAttachment": {
+          "type": "boolean"
+        },
+        "requiresVerification": {
+          "type": "boolean"
+        },
+        "isConfidential": {
+          "type": "boolean"
+        },
+        "reminderDaysBeforeExpiry": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "DriverMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "driverCode": {
+          "type": "string"
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "employeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "licenseNumber": {
+          "type": "string"
+        },
+        "licenseClass": {
+          "type": ["null", "string"]
+        },
+        "licenseExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "assignedBranchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "eligibleVehicleTypesJson": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "Employee": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "employeeCode": {
+          "type": "string"
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "designationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "departmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "workPhone": {
+          "type": ["null", "string"]
+        },
+        "workEmail": {
+          "type": ["null", "string"]
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "linkedUserId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "isDriver": {
+          "type": "boolean"
+        },
+        "isWarehouseOperator": {
+          "type": "boolean"
+        },
+        "isFleetSupervisor": {
+          "type": "boolean"
+        },
+        "isProjectManager": {
+          "type": "boolean"
+        },
+        "isSalesperson": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "EnterpriseAdminMfaReadinessDto": {
+      "required": [
+        "adminAccountActive",
+        "adminPermissionCount",
+        "adminHasCompanyScope",
+        "adminMfaEnrolled",
+        "adminLiveMfaSessionObserved",
+        "authenticationNote"
+      ],
+      "type": "object",
+      "properties": {
+        "adminAccountActive": {
+          "type": "boolean"
+        },
+        "adminPermissionCount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "adminHasCompanyScope": {
+          "type": "boolean"
+        },
+        "adminMfaEnrolled": {
+          "type": "boolean"
+        },
+        "adminLiveMfaSessionObserved": {
+          "type": "boolean"
+        },
+        "authenticationNote": {
+          "type": "string"
+        }
+      }
+    },
+    "EnterpriseCompanyReadinessDto": {
+      "required": [
+        "companyId",
+        "code",
+        "legalName",
+        "countryCode",
+        "currencyCode",
+        "hasCustomizedLegalName",
+        "hasTrn",
+        "hasTradeLicense",
+        "hasAddress",
+        "hasContactInfo"
+      ],
+      "type": "object",
+      "properties": {
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "legalName": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "hasCustomizedLegalName": {
+          "type": "boolean"
+        },
+        "hasTrn": {
+          "type": "boolean"
+        },
+        "hasTradeLicense": {
+          "type": "boolean"
+        },
+        "hasAddress": {
+          "type": "boolean"
+        },
+        "hasContactInfo": {
+          "type": "boolean"
+        }
+      }
+    },
+    "EnterpriseFinancialReadinessDto": {
+      "required": [
+        "isPostingRestricted",
+        "hasApprovedActivePolicy",
+        "hasPostingProfiles",
+        "fin001ControlState",
+        "notes"
+      ],
+      "type": "object",
+      "properties": {
+        "isPostingRestricted": {
+          "type": "boolean"
+        },
+        "hasApprovedActivePolicy": {
+          "type": "boolean"
+        },
+        "hasPostingProfiles": {
+          "type": "boolean"
+        },
+        "fin001ControlState": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "EnterpriseSetupCountsDto": {
+      "required": [
+        "activeBranches",
+        "activeDivisions",
+        "activeDepartments",
+        "activeDesignations",
+        "activeEmployees",
+        "activeUsers",
+        "activeRoles",
+        "usersWithMfa",
+        "activeCompanyScopes",
+        "activeCountries",
+        "activeCurrencies",
+        "activeVatRates",
+        "activeNumberingSeries",
+        "activeWarehouses",
+        "activeCustomers",
+        "activeVendors",
+        "activeServices",
+        "financialYears",
+        "financialPeriods",
+        "chartOfAccounts",
+        "activeFinancialPolicies",
+        "notificationTemplates",
+        "notificationRules",
+        "jobSchedules",
+        "activeWorkers"
+      ],
+      "type": "object",
+      "properties": {
+        "activeBranches": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeDivisions": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeDepartments": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeDesignations": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeEmployees": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeUsers": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeRoles": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "usersWithMfa": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeCompanyScopes": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeCountries": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeCurrencies": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeVatRates": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeNumberingSeries": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeWarehouses": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeCustomers": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeVendors": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeServices": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "financialYears": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "financialPeriods": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "chartOfAccounts": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeFinancialPolicies": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "notificationTemplates": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "notificationRules": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "jobSchedules": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeWorkers": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "activeVehicles": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 0
+        },
+        "activeDrivers": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 0
+        },
+        "activePostingProfiles": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 0
+        }
+      }
+    },
+    "EnterpriseSetupReadinessDto": {
+      "required": ["checkedAtUtc", "company", "counts", "steps"],
+      "type": "object",
+      "properties": {
+        "checkedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "company": {
+          "$ref": "#/components/schemas/EnterpriseCompanyReadinessDto"
+        },
+        "counts": {
+          "$ref": "#/components/schemas/EnterpriseSetupCountsDto"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/EnterpriseSetupStepDto"
+          }
+        },
+        "authorizedCategories": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "restrictedCategories": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "administratorReadiness": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/EnterpriseAdminMfaReadinessDto"
+            }
+          ]
+        },
+        "financialReadiness": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/EnterpriseFinancialReadinessDto"
+            }
+          ]
+        }
+      }
+    },
+    "EnterpriseSetupStepDto": {
+      "required": ["key", "category", "label", "status", "isMandatory", "count", "notes"],
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "isMandatory": {
+          "type": "boolean"
+        },
+        "count": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "notes": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "EquipmentMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "equipmentTypeCode": {
+          "type": "string"
+        },
+        "serialOrAssetTag": {
+          "type": ["null", "string"]
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "ownerVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "capacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "fuelTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costCentreCode": {
+          "type": ["null", "string"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "MasterHubCountsDto": {
+      "required": ["totalBranches", "totalWarehouses", "totalCustomers", "totalVendors", "totalServices"],
+      "type": "object",
+      "properties": {
+        "totalBranches": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "totalWarehouses": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "totalCustomers": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "totalVendors": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "totalServices": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "PartyAddressDto": {
+      "required": [
+        "id",
+        "partyType",
+        "partyId",
+        "addressType",
+        "addressLine1",
+        "addressLine2",
+        "city",
+        "state",
+        "countryCode",
+        "postalCode",
+        "isDefault",
+        "status",
+        "createdAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "partyType": {
+          "type": "string"
+        },
+        "partyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "addressType": {
+          "type": "string"
+        },
+        "addressLine1": {
+          "type": "string"
+        },
+        "addressLine2": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": "string"
+        },
+        "state": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "postalCode": {
+          "type": ["null", "string"]
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "purpose": {
+          "type": ["null", "string"]
+        },
+        "contactPersonId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "PartyCategoryMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "defaultPriceListId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceClassification": {
+          "type": ["null", "string"]
+        },
+        "defaultPaymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        },
+        "documentPolicyCode": {
+          "type": ["null", "string"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "PartyContactDto": {
+      "required": [
+        "id",
+        "partyType",
+        "partyId",
+        "fullName",
+        "email",
+        "phone",
+        "jobTitle",
+        "isPrimary",
+        "status",
+        "createdAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "partyType": {
+          "type": "string"
+        },
+        "partyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fullName": {
+          "type": "string"
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "jobTitle": {
+          "type": ["null", "string"]
+        },
+        "isPrimary": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "designation": {
+          "type": ["null", "string"]
+        },
+        "department": {
+          "type": ["null", "string"]
+        },
+        "responsibility": {
+          "type": ["null", "string"]
+        },
+        "mobile": {
+          "type": ["null", "string"]
+        },
+        "whatsApp": {
+          "type": ["null", "string"]
+        },
+        "purpose": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ProblemDetails": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string",
+          "nullable": true
+        },
+        "correlationId": {
+          "type": "string"
+        },
+        "traceId": {
+          "type": "string"
+        }
+      },
+      "required": ["type", "title", "status", "detail", "correlationId", "traceId"]
+    },
+    "ReferenceCodeDto": {
+      "required": ["id", "category", "code", "name", "description", "displayOrder", "isActive"],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "category": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "displayOrder": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "isActive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RouteMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "originLocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destinationLocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transportMode": {
+          "type": "string"
+        },
+        "estimatedDistance": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "distanceUom": {
+          "type": ["null", "string"]
+        },
+        "estimatedDurationHours": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "standardTollEstimate": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "ServiceCategoryMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultPostingProfileCode": {
+          "type": ["null", "string"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "ServiceDto": {
+      "required": [
+        "id",
+        "companyId",
+        "code",
+        "name",
+        "description",
+        "serviceTypeCode",
+        "transportMode",
+        "uomCode",
+        "status",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "serviceTypeCode": {
+          "type": "string"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serviceCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "chargeTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "standardCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "standardSellingPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "vatTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vatRateId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "taxInclusive": {
+          "type": "boolean"
+        },
+        "minimumCharge": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "defaultBillingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultExecutionMethodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allowedExecutionMethods": {
+          "type": ["null", "string"]
+        },
+        "internalCostProfileCode": {
+          "type": ["null", "string"]
+        },
+        "permittedCostOverride": {
+          "type": "boolean"
+        },
+        "permittedPriceOverride": {
+          "type": "boolean"
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        },
+        "readinessStatus": {
+          "type": "string"
+        },
+        "readinessCheckedAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "transportModeCode": {
+          "type": ["null", "string"]
+        },
+        "estimatedProfit": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "estimatedMarginPercent": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "ServicePackageComponentInput": {
+      "required": ["serviceId", "defaultQuantity", "uomCode"],
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "defaultQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "isRequired": {
+          "type": "boolean",
+          "default": true
+        },
+        "executionMethodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "billingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "TransportLocationMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "stateCode": {
+          "type": ["null", "string"]
+        },
+        "cityId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "locationType": {
+          "type": "string"
+        },
+        "unLocode": {
+          "type": ["null", "string"]
+        },
+        "isActive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "UpdateBranchRequest": {
+      "required": ["name", "city", "addressLine1", "phone", "email", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "addressLine1": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateCompanyRequest": {
+      "required": [
+        "legalName",
+        "tradeName",
+        "tagline",
+        "website",
+        "trn",
+        "addressLine1",
+        "addressLine2",
+        "city",
+        "state",
+        "countryCode",
+        "postalCode",
+        "phone",
+        "email",
+        "tradeLicenseNumber",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "legalName": {
+          "type": "string"
+        },
+        "tradeName": {
+          "type": ["null", "string"]
+        },
+        "tagline": {
+          "type": ["null", "string"]
+        },
+        "website": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "addressLine1": {
+          "type": ["null", "string"]
+        },
+        "addressLine2": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "state": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "postalCode": {
+          "type": ["null", "string"]
+        },
+        "phone": {
+          "type": ["null", "string"]
+        },
+        "email": {
+          "type": ["null", "string"]
+        },
+        "tradeLicenseNumber": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "country": {
+          "type": ["null", "string"]
+        },
+        "currencyCode": {
+          "type": ["null", "string"]
+        },
+        "tradeLicenseExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "logoUrl": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "UpdateCustomerRequest": {
+      "required": [
+        "name",
+        "categoryCode",
+        "industry",
+        "countryCode",
+        "city",
+        "trn",
+        "paymentTermsDays",
+        "creditLimit",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "industry": {
+          "type": ["null", "string"]
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "creditLimit": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "creditDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "UpdateDepartmentRequest": {
+      "required": ["name", "divisionId", "parentDepartmentId", "managerEmployeeId", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "parentDepartmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateDesignationRequest": {
+      "required": ["name", "description", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateDivisionRequest": {
+      "required": ["name", "description", "defaultCostCentreCode", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "defaultCostCentreCode": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateEmployeeRequest": {
+      "required": [
+        "fullName",
+        "designationId",
+        "departmentId",
+        "divisionId",
+        "workPhone",
+        "workEmail",
+        "managerEmployeeId",
+        "linkedUserId",
+        "isDriver",
+        "isWarehouseOperator",
+        "isFleetSupervisor",
+        "isProjectManager",
+        "isSalesperson",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string"
+        },
+        "designationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "departmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "workPhone": {
+          "type": ["null", "string"]
+        },
+        "workEmail": {
+          "type": ["null", "string"]
+        },
+        "managerEmployeeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "linkedUserId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "isDriver": {
+          "type": "boolean"
+        },
+        "isWarehouseOperator": {
+          "type": "boolean"
+        },
+        "isFleetSupervisor": {
+          "type": "boolean"
+        },
+        "isProjectManager": {
+          "type": "boolean"
+        },
+        "isSalesperson": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdatePartyCategoryRequest": {
+      "required": [
+        "name",
+        "defaultPriceListId",
+        "serviceClassification",
+        "defaultPaymentTermsId",
+        "postingProfileCode",
+        "documentPolicyCode",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "defaultPriceListId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceClassification": {
+          "type": ["null", "string"]
+        },
+        "defaultPaymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        },
+        "documentPolicyCode": {
+          "type": ["null", "string"]
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateServiceDocumentMappingRequest": {
+      "required": [
+        "isRequired",
+        "applicableStage",
+        "providedBy",
+        "verificationRole",
+        "allowReuse",
+        "multiplicity",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "isRequired": {
+          "type": "boolean"
+        },
+        "applicableStage": {
+          "type": "string"
+        },
+        "providedBy": {
+          "type": "string"
+        },
+        "verificationRole": {
+          "type": ["null", "string"]
+        },
+        "allowReuse": {
+          "type": "boolean"
+        },
+        "multiplicity": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateServicePackageRequest": {
+      "required": [
+        "name",
+        "categoryId",
+        "currencyCode",
+        "validFrom",
+        "validTo",
+        "pricingMode",
+        "fixedPrice",
+        "components",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "validFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "validTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "pricingMode": {
+          "type": "string"
+        },
+        "fixedPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ServicePackageComponentInput"
+          }
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "revisionReason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "UpdateServiceRequest": {
+      "required": ["name", "description", "serviceTypeCode", "transportMode", "uomCode", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "serviceTypeCode": {
+          "type": "string"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "transportModeCode": {
+          "type": ["null", "string"]
+        },
+        "serviceCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "chargeTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": ["null", "string"]
+        },
+        "standardCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "standardSellingPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "vatTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vatRateId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "taxInclusive": {
+          "type": "boolean",
+          "default": false
+        },
+        "minimumCharge": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "defaultBillingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultExecutionMethodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allowedExecutionMethods": {
+          "type": ["null", "string"]
+        },
+        "internalCostProfileCode": {
+          "type": ["null", "string"]
+        },
+        "permittedCostOverride": {
+          "type": "boolean",
+          "default": true
+        },
+        "permittedPriceOverride": {
+          "type": "boolean",
+          "default": true
+        },
+        "postingProfileCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "UpdateVendorRequest": {
+      "required": [
+        "name",
+        "categoryCode",
+        "countryCode",
+        "city",
+        "trn",
+        "rating",
+        "paymentTermsDays",
+        "concurrencyStamp"
+      ],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trn": {
+          "type": ["null", "string"]
+        },
+        "rating": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "creditDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        }
+      }
+    },
+    "UpdateWarehouseRequest": {
+      "required": ["name", "warehouseType", "vendorCode", "city", "palletCapacity", "concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "warehouseType": {
+          "type": "string"
+        },
+        "vendorCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "palletCapacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "location": {
+          "type": ["null", "string"]
+        },
+        "capacitySqFt": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "VatRateMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "percentage": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "vatTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "VatTypeMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "calculationBasis": {
+          "type": "string"
+        },
+        "legalTreatment": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "eligibilityConditions": {
+          "type": ["null", "string"]
+        },
+        "effectiveFrom": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "VehicleMaster": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicleCode": {
+          "type": "string"
+        },
+        "registrationNumber": {
+          "type": "string"
+        },
+        "vehicleTypeCode": {
+          "type": "string"
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "branchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "defaultDriverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fuelTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costCentreCode": {
+          "type": ["null", "string"]
+        },
+        "insuranceExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "registrationExpiry": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "capacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "equipmentTypeCode": {
+          "type": ["null", "string"]
+        },
+        "currentOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "odometerUom": {
+          "type": "string"
+        },
+        "permitRequired": {
+          "type": "boolean"
+        },
+        "maintenanceIntervalDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "maintenanceIntervalKm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "operationalSafetyStatus": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "VendorDto": {
+      "required": [
+        "id",
+        "companyId",
+        "code",
+        "name",
+        "categoryCode",
+        "countryCode",
+        "city",
+        "trnMasked",
+        "rating",
+        "paymentTermsDays",
+        "status",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc",
+        "contacts",
+        "addresses"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "categoryCode": {
+          "type": "string"
+        },
+        "countryCode": {
+          "type": "string"
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "trnMasked": {
+          "type": ["null", "string"]
+        },
+        "rating": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PartyContactDto"
+          }
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PartyAddressDto"
+          }
+        }
+      }
+    },
+    "WarehouseDto": {
+      "required": [
+        "id",
+        "companyId",
+        "branchId",
+        "branchCode",
+        "code",
+        "name",
+        "warehouseType",
+        "vendorId",
+        "vendorCode",
+        "city",
+        "palletCapacity",
+        "status",
+        "concurrencyStamp",
+        "createdAtUtc",
+        "updatedAtUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "companyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "branchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "branchCode": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "warehouseType": {
+          "type": "string"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorCode": {
+          "type": ["null", "string"]
+        },
+        "city": {
+          "type": ["null", "string"]
+        },
+        "palletCapacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "status": {
+          "type": "string"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "location": {
+          "type": ["null", "string"]
+        }
+      }
+    }
+  }
+}
