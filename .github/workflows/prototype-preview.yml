@@ -3,7 +3,10 @@ name: prototype-preview
 # Builds the clickable PROTOTYPE (sample data, single self-contained page) for review.
 # - Every run: downloadable workflow artifact "aenix-prototype" (open index.html in a browser).
 # - main: also deployed to GitHub Pages (one-time setup: Settings → Pages → Source: GitHub Actions).
-# This is never the production build; production stays deny-by-default (see ci.yml / e2e).
+# main also publishes the REAL (production, no sample data) build under /app/ on Pages, per owner
+# request. It talks to the API in public/config.json; sign-in from github.io only works once the API
+# allows this origin and its cookie policy permits it (API-ISS-003). Root 404.html is the app's
+# index so deep links under /app/ load (the prototype routes in memory and never deep-links).
 
 on:
   push:
@@ -37,6 +40,12 @@ jobs:
           name: aenix-prototype
           path: dist-artifact/site/index.html
           retention-days: 30
+      - name: Build real app for Pages (/app/)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          pnpm exec vite build --base=/AENIX_FRONTEND/app/ --outDir dist-pages-app
+          cp -r dist-pages-app dist-artifact/site/app
+          cp dist-pages-app/index.html dist-artifact/site/404.html
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
