@@ -28,6 +28,7 @@ import { expensesRoutes } from '@/features/expenses/routes';
 import { fixedAssetsRoutes } from '@/features/fixed-assets/routes';
 import { mastersRoutes } from '@/features/masters/routes';
 import { masterDataRoutes } from '@/features/master-data/routes';
+import { opsJobsRoutes } from '@/features/ops-jobs/routes';
 import { myWorkRoutes } from '@/features/my-work/routes';
 import { projectsRoutes } from '@/features/projects/routes';
 import { billingRoutes } from '@/features/billing/routes';
@@ -90,6 +91,7 @@ const routeTree = rootRoute.addChildren([
     ...expensesRoutes(p),
     ...fixedAssetsRoutes(p),
     ...masterDataRoutes(p),
+    ...opsJobsRoutes(p),
     ...mastersRoutes(p),
     ...myWorkRoutes(p),
     ...projectsRoutes(p),

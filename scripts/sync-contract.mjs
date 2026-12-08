@@ -11,7 +11,7 @@ if (!src) throw new Error('Pass the path to openapi-v1.json');
 const raw = readFileSync(src);
 const doc = JSON.parse(raw.toString('utf8'));
 const S = doc.components.schemas;
-const PREFIXES = ['/api/v1/master/'];
+const PREFIXES = ['/api/v1/master/', '/api/v1/operations/'];
 const EXTRA = ['DeactivateResponse'];
 
 const wanted = new Set(EXTRA);

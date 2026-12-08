@@ -19,7 +19,15 @@ import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import type { MasterRow } from './master-api';
-import { ConflictNote, ErrorNote, FieldInput, LookupCell, display, isConflict } from './master-ui';
+import {
+  ConflictNote,
+  ContractForm,
+  ErrorNote,
+  FieldInput,
+  LookupCell,
+  display,
+  isConflict,
+} from './master-ui';
 import { masterResource, type LookupSpec, type MasterResource } from './registry';
 
 /**
@@ -51,73 +59,6 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 
 function fieldsList(row: Row, names: string[]) {
   return names.filter((n) => n in row).map((n) => ({ label: humanize(n), value: display(row[n]) }));
-}
-
-/** Small contract-driven form used for child records. */
-function ContractForm({
-  schema,
-  exclude = [],
-  lookups,
-  choices,
-  initial,
-  submitLabel,
-  pending,
-  error,
-  onSubmit,
-  onCancel,
-}: {
-  schema: string;
-  exclude?: string[];
-  lookups?: Record<string, LookupSpec>;
-  choices?: Record<string, readonly string[]>;
-  initial?: Row;
-  submitLabel: string;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (body: Record<string, unknown>) => void;
-  onCancel: () => void;
-}) {
-  const fields = contractFields(schema).filter(
-    (f) => f.name !== 'concurrencyStamp' && !exclude.includes(f.name),
-  );
-  const [v, setV] = useState<FormValues>(() => initialValues(fields, initial));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  return (
-    <form
-      noValidate
-      className="space-y-3 rounded-md border border-border-subtle p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (pending) return;
-        const errs = validate(fields, v);
-        setErrors(errs);
-        if (Object.keys(errs).length) return;
-        onSubmit(toRequestBody(fields, v));
-      }}
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((f) => (
-          <FieldInput
-            key={f.name}
-            r={{ lookups, choices }}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={errors[f.name]}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-      </div>
-      {isConflict(error) ? <ConflictNote /> : error ? <ErrorNote error={error} /> : null}
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" busy={pending}>
-          {submitLabel}
-        </Button>
-      </div>
-    </form>
-  );
 }
 
 export function RecordDetail({ r, row, canEdit }: { r: MasterResource; row: MasterRow; canEdit: boolean }) {

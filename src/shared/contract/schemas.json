@@ -2,6 +2,465 @@
   "contractVersion": "1.0.0-p12-002",
   "sha256": "cabe13b76cb56984eff1067b290bee6d56ac8db10cb11edf0fa6bae8c74f1cc0",
   "schemas": {
+    "AddJobServiceEnvelope": {
+      "required": ["concurrencyStamp", "service"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "service": {
+          "$ref": "#/components/schemas/CreateJobServiceLineRequest"
+        }
+      }
+    },
+    "AddOrUpdatePurchaseOrderLineRequest": {
+      "required": [
+        "concurrencyStamp",
+        "serviceId",
+        "description",
+        "orderedQuantity",
+        "unitOfMeasure",
+        "rateSourceType",
+        "buyingRateCardId",
+        "buyingRateLineId",
+        "buyingRateVersion",
+        "agreedUnitBuyingCost",
+        "manualCostReason",
+        "vatCode"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "serviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "orderedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "rateSourceType": {
+          "type": "string"
+        },
+        "buyingRateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "agreedUnitBuyingCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "manualCostReason": {
+          "type": ["null", "string"]
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "AllocateExpenseRequest": {
+      "required": [
+        "concurrencyStamp",
+        "jobId",
+        "jobServiceLineId",
+        "tripId",
+        "costAllocationProfileId",
+        "allocationBasis",
+        "allocatedQuantity",
+        "allocatedAmount"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costAllocationProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allocationBasis": {
+          "type": "string"
+        },
+        "allocatedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "allocatedAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "allocationMode": {
+          "type": ["null", "string"]
+        },
+        "measuredBasisQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "totalBasisQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "approvalReference": {
+          "type": ["null", "string"]
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "AllocateFleetResourcesRequest": {
+      "required": ["concurrencyStamp", "vehicleId", "driverId", "equipmentId", "startUtc", "endUtc"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "vehicleId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "driverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "equipmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "startUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "endUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "dedicatedReservationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "AllocateGrnLineRequest": {
+      "required": [
+        "concurrencyStamp",
+        "grnLineId",
+        "productListId",
+        "productListLineId",
+        "allocatedSourceQuantity"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "grnLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "productListId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "productListLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allocatedSourceQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "allocationType": {
+          "type": "string",
+          "default": "MatchedToPl"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "AmendProductListRequest": {
+      "required": ["concurrencyStamp", "amendmentReason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "amendmentReason": {
+          "type": "string"
+        },
+        "expectedArrivalUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "shipmentReference": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateProductListLineRequest"
+          }
+        }
+      }
+    },
+    "ApplyImportMappingRequest": {
+      "required": ["concurrencyStamp", "mappingProfileId"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "mappingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "columnMappings": {
+          "type": ["null", "object"],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ApproveOutboundLineDto": {
+      "required": ["outboundRequestLineId", "approvedQuantity"],
+      "type": "object",
+      "properties": {
+        "outboundRequestLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "approvedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "ApproveOutboundRequestDto": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/ApproveOutboundLineDto"
+          }
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ApprovePostAdjustmentRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "postImmediately": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "AssignJobEmployeesRequest": {
+      "required": ["concurrencyStamp", "ownerUserId", "assignedEmployeeIds"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        },
+        "assignedEmployeeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assignmentRole": {
+          "type": ["null", "string"],
+          "default": "Coordinator"
+        }
+      }
+    },
+    "AssignVendorRequest": {
+      "required": [
+        "jobServiceLineId",
+        "vendorId",
+        "assignedQuantity",
+        "unitOfMeasure",
+        "rateSourceType",
+        "buyingRateCardId",
+        "buyingRateLineId",
+        "buyingRateVersion",
+        "currency",
+        "agreedUnitCost",
+        "plannedStartUtc",
+        "plannedEndUtc",
+        "responsibleUserId",
+        "manualCostReason",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "jobServiceLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "rateSourceType": {
+          "type": "string"
+        },
+        "buyingRateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "agreedUnitCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "plannedStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "responsibleUserId": {
+          "type": ["null", "string"]
+        },
+        "manualCostReason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "AssociateJobDocumentRequest": {
+      "required": [
+        "jobServiceLineId",
+        "requirementId",
+        "documentTypeId",
+        "documentNumber",
+        "issueDate",
+        "expiryDate",
+        "fileReference",
+        "provider"
+      ],
+      "type": "object",
+      "properties": {
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "requirementId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "documentTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentNumber": {
+          "type": ["null", "string"]
+        },
+        "issueDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "expiryDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "fileReference": {
+          "type": ["null", "string"]
+        },
+        "provider": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "BranchDto": {
       "required": [
         "id",
@@ -88,6 +547,222 @@
           "type": "string"
         },
         "concurrencyStamp": {
+          "type": "string"
+        }
+      }
+    },
+    "CalculateHandlingChargeRequest": {
+      "required": ["sourceEventType", "sourceDocumentId", "warehouseId"],
+      "type": "object",
+      "properties": {
+        "sourceEventType": {
+          "type": "string"
+        },
+        "sourceDocumentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "direction": {
+          "type": "string",
+          "default": "CustomerCharge"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "obligationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "handlingRateId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verifiedHours": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "confirmImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "manualHoursApproved": {
+          "type": "boolean",
+          "default": false
+        },
+        "manualHoursEvidenceReference": {
+          "type": ["null", "string"]
+        },
+        "previewOnly": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CalculateStorageBillingRequest": {
+      "required": ["warehouseId", "periodStart", "periodEnd"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "periodStart": {
+          "type": "string",
+          "format": "date"
+        },
+        "periodEnd": {
+          "type": "string",
+          "format": "date"
+        },
+        "direction": {
+          "type": "string",
+          "default": "CustomerCharge"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "obligationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "storageRateId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "measurementRuleVersionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "billingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "overrideFixedAreaQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "priorConsumedFreeDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "persistRun": {
+          "type": "boolean",
+          "default": true
+        },
+        "serviceId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractServiceLineageId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "overrideApproved": {
+          "type": "boolean",
+          "default": false
+        },
+        "overrideReason": {
+          "type": ["null", "string"]
+        },
+        "overrideEvidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CancelPreparationRequest": {
+      "required": ["concurrencyStamp", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "CloseMaintenanceRequest": {
+      "required": [
+        "concurrencyStamp",
+        "meterReading",
+        "verifiedActualCost",
+        "roadworthinessVerified",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "meterReading": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "verifiedActualCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "roadworthinessVerified": {
+          "type": "boolean"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "workDescription": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CloseProductListRequest": {
+      "required": ["concurrencyStamp", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
           "type": "string"
         }
       }
@@ -189,6 +864,612 @@
           "format": "date"
         },
         "logoUrl": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CompleteJobServiceRequest": {
+      "required": [
+        "concurrencyStamp",
+        "completedQuantity",
+        "completionDateUtc",
+        "operationalEvidenceJson",
+        "verifiedDocumentIds",
+        "vendorAssignmentId",
+        "verifiedActualCostAmount",
+        "costCurrency",
+        "reason",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "completedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "completionDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "operationalEvidenceJson": {
+          "type": ["null", "string"]
+        },
+        "verifiedDocumentIds": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "vendorAssignmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verifiedActualCostAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "costCurrency": {
+          "type": ["null", "string"]
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ConfirmInboundImportRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "autoCreateMissingSkus": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "productListId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorGrnReference": {
+          "type": ["null", "string"]
+        },
+        "receiptDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ConfirmOutboundImportRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "submitImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "approveImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "deliveryDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "recipientName": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ContractJobLineSelectionRequest": {
+      "required": [
+        "contractLineId",
+        "orderedQuantity",
+        "executionMethodCode",
+        "serviceOwnerUserId",
+        "scheduledStartUtc",
+        "scheduledEndUtc",
+        "transportMode",
+        "pickupLocation",
+        "deliveryLocation",
+        "warehouseId",
+        "remarks"
+      ],
+      "type": "object",
+      "properties": {
+        "contractLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "serviceOwnerUserId": {
+          "type": ["null", "string"]
+        },
+        "scheduledStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "scheduledEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "pickupLocation": {
+          "type": ["null", "string"]
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CorrectBillableChargeRequest": {
+      "required": [
+        "concurrencyStamp",
+        "correctionSourceType",
+        "correctionSourceId",
+        "correctionEventKey",
+        "correctedQuantity",
+        "correctedAmount",
+        "reason"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "correctionSourceType": {
+          "type": "string"
+        },
+        "correctionSourceId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "correctionEventKey": {
+          "type": "string"
+        },
+        "correctedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "correctedAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "manualOverrideApproved": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CorrectGrnStockRequest": {
+      "required": ["concurrencyStamp", "grnLineId", "originalVerificationEventId", "quantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "grnLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "originalVerificationEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "reconcileJobExecution": {
+          "type": "boolean",
+          "default": false
+        },
+        "parentJobCompletionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceQuantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "originalMovementId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "correctionKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CorrectJobCompletionRequest": {
+      "required": ["concurrencyStamp", "parentCompletionId", "correctedQuantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "parentCompletionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correctedQuantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "CorrectPoFulfillmentRequest": {
+      "required": ["concurrencyStamp", "quantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "quantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CorrectPodRequest": {
+      "required": ["concurrencyStamp", "podLineId", "quantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "podLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reconcileJobExecution": {
+          "type": "boolean",
+          "default": false
+        },
+        "parentJobCompletionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceQuantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "CorrectTripCompletionRequest": {
+      "required": ["concurrencyStamp", "parentCompletionId", "quantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "parentCompletionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateAdditionalServiceRequest": {
+      "required": [
+        "relatedJobServiceLineId",
+        "serviceId",
+        "chargeType",
+        "description",
+        "quantity",
+        "unitOfMeasure",
+        "currency",
+        "unitSellingPrice",
+        "rateSourceType",
+        "rateCardId",
+        "rateLineId",
+        "rateVersion",
+        "estimatedCost",
+        "vendorId",
+        "reason",
+        "source",
+        "customerAgreementEvidence",
+        "isBillable",
+        "urgency"
+      ],
+      "type": "object",
+      "properties": {
+        "relatedJobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "chargeType": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "unitSellingPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "rateSourceType": {
+          "type": ["null", "string"]
+        },
+        "rateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "rateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "rateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "estimatedCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "customerAgreementEvidence": {
+          "type": ["null", "string"]
+        },
+        "isBillable": {
+          "type": "boolean"
+        },
+        "urgency": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateBillingObligationRequest": {
+      "required": ["obligationKey", "direction", "priceCalculationMethod", "currencyCode", "effectiveFrom"],
+      "type": "object",
+      "properties": {
+        "obligationKey": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "priceCalculationMethod": {
+          "type": "string"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractServiceLineageId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "customerProjectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "salesOrderId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "packageComponentKey": {
+          "type": ["null", "string"]
+        },
+        "chargeTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "billingFrequencyId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "billingFrequencyCode": {
+          "type": ["null", "string"]
+        },
+        "groupingDimension": {
+          "type": "string",
+          "default": "Contract"
+        },
+        "billingTrigger": {
+          "type": "string",
+          "default": "ElapsedPeriod"
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "rateSourceType": {
+          "type": ["null", "string"]
+        },
+        "rateSourceId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "rateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "taxProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "anchorDay": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "customIntervalDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "prorationPolicy": {
           "type": ["null", "string"]
         }
       }
@@ -410,6 +1691,59 @@
         }
       }
     },
+    "CreateDedicatedReservationRequest": {
+      "required": [
+        "reservationNumber",
+        "vehicleId",
+        "driverId",
+        "customerId",
+        "contractId",
+        "customerProjectId",
+        "startUtc",
+        "endUtc",
+        "usageRestrictions"
+      ],
+      "type": "object",
+      "properties": {
+        "reservationNumber": {
+          "type": ["null", "string"]
+        },
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "driverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerProjectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "startUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "usageRestrictions": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "CreateDepartmentRequest": {
       "required": ["code", "name", "divisionId", "parentDepartmentId", "managerEmployeeId"],
       "type": "object",
@@ -446,6 +1780,191 @@
         },
         "description": {
           "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateDirectJobRequest": {
+      "required": [
+        "jobNumber",
+        "jobDate",
+        "customerId",
+        "customerContactId",
+        "customerAddressId",
+        "customerReference",
+        "projectId",
+        "divisionId",
+        "ownerUserId",
+        "assignedEmployeeIds",
+        "currency",
+        "plannedStartUtc",
+        "plannedCompletionUtc",
+        "priority",
+        "executionMethodCode",
+        "remarks",
+        "idempotencyKey",
+        "services"
+      ],
+      "type": "object",
+      "properties": {
+        "jobNumber": {
+          "type": "string"
+        },
+        "jobDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customerContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerAddressId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerReference": {
+          "type": ["null", "string"]
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        },
+        "assignedEmployeeIds": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "currency": {
+          "type": "string"
+        },
+        "plannedStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedCompletionUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "priority": {
+          "type": ["null", "string"]
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CreateJobServiceLineRequest"
+          }
+        }
+      }
+    },
+    "CreateDirectPurchaseOrderRequest": {
+      "required": [
+        "poNumber",
+        "poDate",
+        "vendorId",
+        "vendorContactId",
+        "vendorAddressId",
+        "currency",
+        "procurementPurpose",
+        "jobId",
+        "projectId",
+        "commercialTermsId",
+        "paymentTermsId",
+        "plannedServiceStartUtc",
+        "plannedServiceEndUtc",
+        "deliveryLocation",
+        "vatCode",
+        "remarks",
+        "idempotencyKey",
+        "lines"
+      ],
+      "type": "object",
+      "properties": {
+        "poNumber": {
+          "type": "string"
+        },
+        "poDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "vendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vendorContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorAddressId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "procurementPurpose": {
+          "type": "string"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "commercialTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "paymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "plannedServiceStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedServiceEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/DirectProcurementLineRequest"
+          }
         }
       }
     },
@@ -539,6 +2058,74 @@
           "pattern": "^-?(?:0|[1-9]\\d*)$",
           "type": ["null", "integer", "string"],
           "format": "int32"
+        }
+      }
+    },
+    "CreateDriverAllowanceRequest": {
+      "required": [
+        "driverId",
+        "tripId",
+        "jobId",
+        "jobServiceLineId",
+        "allowanceTypeId",
+        "effectiveDate",
+        "units",
+        "overrideUnitAmount",
+        "currency",
+        "payrollReference",
+        "expenseClaimReference",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "driverId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "allowanceTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "effectiveDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "units": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "overrideUnitAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": ["null", "string"]
+        },
+        "payrollReference": {
+          "type": ["null", "string"]
+        },
+        "expenseClaimReference": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -773,6 +2360,425 @@
         }
       }
     },
+    "CreateFleetTripLegRequest": {
+      "required": [
+        "sequenceNumber",
+        "pickupPoint",
+        "deliveryPoint",
+        "plannedDepartureUtc",
+        "plannedArrivalUtc",
+        "legQuantity",
+        "unitOfMeasure"
+      ],
+      "type": "object",
+      "properties": {
+        "sequenceNumber": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "pickupPoint": {
+          "type": "string"
+        },
+        "deliveryPoint": {
+          "type": "string"
+        },
+        "plannedDepartureUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plannedArrivalUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "legQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateFleetTripRequest": {
+      "required": [
+        "tripNumber",
+        "jobId",
+        "jobServiceLineId",
+        "executionComponentType",
+        "transportMode",
+        "routeId",
+        "pickupLocation",
+        "deliveryLocation",
+        "plannedDepartureUtc",
+        "plannedArrivalUtc",
+        "vehicleRequirement",
+        "driverRequirement",
+        "equipmentRequirement",
+        "cargoDescription",
+        "cargoQuantity",
+        "cargoUom",
+        "cargoWeightKg",
+        "cargoVolumeCbm",
+        "requiredCapacity",
+        "requiredCapacityUom"
+      ],
+      "type": "object",
+      "properties": {
+        "tripNumber": {
+          "type": ["null", "string"]
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "executionComponentType": {
+          "type": ["null", "string"]
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "routeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "pickupLocation": {
+          "type": ["null", "string"]
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "plannedDepartureUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plannedArrivalUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "vehicleRequirement": {
+          "type": ["null", "string"]
+        },
+        "driverRequirement": {
+          "type": ["null", "string"]
+        },
+        "equipmentRequirement": {
+          "type": ["null", "string"]
+        },
+        "cargoDescription": {
+          "type": ["null", "string"]
+        },
+        "cargoQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "cargoUom": {
+          "type": ["null", "string"]
+        },
+        "cargoWeightKg": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "cargoVolumeCbm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "requiredCapacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "requiredCapacityUom": {
+          "type": ["null", "string"]
+        },
+        "legs": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateFleetTripLegRequest"
+          }
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateFuelEntryRequest": {
+      "required": [
+        "vehicleId",
+        "tripId",
+        "fuelTypeId",
+        "quantity",
+        "unitOfMeasure",
+        "unitPrice",
+        "currency",
+        "fuelDateUtc",
+        "supplierName",
+        "receiptReference",
+        "externalTransactionRef",
+        "odometerAtFueling",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fuelTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "unitPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "fuelDateUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supplierName": {
+          "type": ["null", "string"]
+        },
+        "receiptReference": {
+          "type": ["null", "string"]
+        },
+        "externalTransactionRef": {
+          "type": ["null", "string"]
+        },
+        "odometerAtFueling": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateGrnLineRequest": {
+      "required": [
+        "productId",
+        "customerSku",
+        "description",
+        "reportedActualQuantity",
+        "reportedGoodQuantity"
+      ],
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerSku": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "reportedActualQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reportedGoodQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "reportedDamagedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "reportedOtherConditionQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "sourceUomCode": {
+          "type": "string",
+          "default": "PCS"
+        },
+        "actualBatchLot": {
+          "type": ["null", "string"]
+        },
+        "actualExpiryDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "actualSerialNumbersJson": {
+          "type": ["null", "string"]
+        },
+        "actualConditionCode": {
+          "type": "string",
+          "default": "GOOD"
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "productListLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "CreateGrnRequest": {
+      "required": ["grnNumber", "customerId", "warehouseId"],
+      "type": "object",
+      "properties": {
+        "grnNumber": {
+          "type": ["null", "string"]
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operatorType": {
+          "type": "string",
+          "default": "Internal"
+        },
+        "operatorVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorGrnReference": {
+          "type": ["null", "string"]
+        },
+        "sourceDocumentRef": {
+          "type": ["null", "string"]
+        },
+        "receiptDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "shipmentReference": {
+          "type": ["null", "string"]
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fleetTripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fleetPodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "isGoodsBeforePl": {
+          "type": "boolean",
+          "default": false
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateGrnLineRequest"
+          }
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateImportMappingProfileRequest": {
+      "required": [
+        "code",
+        "name",
+        "documentType",
+        "partyType",
+        "partyId",
+        "fileFormat",
+        "headerRowIndex",
+        "columnMappingsJson"
+      ],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "documentType": {
+          "type": "string"
+        },
+        "partyType": {
+          "type": ["null", "string"]
+        },
+        "partyId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fileFormat": {
+          "type": "string"
+        },
+        "headerRowIndex": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "columnMappingsJson": {
+          "type": "string"
+        }
+      }
+    },
     "CreateIndustryRequest": {
       "required": ["code", "name", "parentIndustryId", "description"],
       "type": "object",
@@ -788,6 +2794,685 @@
           "format": "uuid"
         },
         "description": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateInvoiceMatchingAllocationRequest": {
+      "required": [
+        "concurrencyStamp",
+        "purchaseOrderId",
+        "purchaseOrderLineId",
+        "fulfillmentId",
+        "matchedQuantity",
+        "invoiceUnitRate",
+        "matchedAmount"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "purchaseOrderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purchaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fulfillmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "matchedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "invoiceUnitRate": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "matchedAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "CreateInvoiceMatchingPreparationRequest": {
+      "required": [
+        "vendorId",
+        "supplierInvoiceNumber",
+        "supplierInvoiceDate",
+        "currency",
+        "invoiceSubtotal",
+        "vatCode",
+        "vatAmount",
+        "invoiceTotalAmount",
+        "documentReference",
+        "evidenceReference",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "supplierInvoiceNumber": {
+          "type": "string"
+        },
+        "supplierInvoiceDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "invoiceSubtotal": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        },
+        "vatAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "invoiceTotalAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "documentReference": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateInvoicePreparationRequest": {
+      "required": [
+        "direction",
+        "customerId",
+        "vendorId",
+        "currencyCode",
+        "requestedBillingDate",
+        "selections"
+      ],
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string"
+        },
+        "requestedBillingDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "selections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PreparationChargeSelectionInput"
+          }
+        },
+        "billingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "groupingDimension": {
+          "type": "string",
+          "default": "Contract"
+        },
+        "billingAddressSnapshot": {
+          "type": ["null", "string"]
+        },
+        "paymentTermsSnapshot": {
+          "type": ["null", "string"]
+        },
+        "expectedPreparationFingerprint": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "reserveImmediately": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "CreateJobFromContractRequest": {
+      "required": [
+        "contractId",
+        "jobNumber",
+        "jobDate",
+        "effectiveServiceDate",
+        "projectId",
+        "ownerUserId",
+        "assignedEmployeeIds",
+        "plannedStartUtc",
+        "plannedCompletionUtc",
+        "priority",
+        "customerReference",
+        "remarks",
+        "idempotencyKey",
+        "lines"
+      ],
+      "type": "object",
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobNumber": {
+          "type": "string"
+        },
+        "jobDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "effectiveServiceDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        },
+        "assignedEmployeeIds": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "plannedStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedCompletionUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "priority": {
+          "type": ["null", "string"]
+        },
+        "customerReference": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ContractJobLineSelectionRequest"
+          }
+        }
+      }
+    },
+    "CreateJobFromSalesOrderRequest": {
+      "required": [
+        "salesOrderId",
+        "jobNumber",
+        "jobDate",
+        "ownerUserId",
+        "assignedEmployeeIds",
+        "plannedStartUtc",
+        "plannedCompletionUtc",
+        "priority",
+        "remarks",
+        "idempotencyKey",
+        "lineAllocations"
+      ],
+      "type": "object",
+      "properties": {
+        "salesOrderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobNumber": {
+          "type": "string"
+        },
+        "jobDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        },
+        "assignedEmployeeIds": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "plannedStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedCompletionUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "priority": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "lineAllocations": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/SalesOrderJobLineAllocationRequest"
+          }
+        }
+      }
+    },
+    "CreateJobServiceLineRequest": {
+      "required": [
+        "serviceId",
+        "description",
+        "orderedQuantity",
+        "unitOfMeasure",
+        "currency",
+        "unitSellingPrice",
+        "rateSourceType",
+        "rateCardId",
+        "rateLineId",
+        "rateVersion",
+        "pricingOverrideAuditId",
+        "isUnpriced",
+        "manualPriceReason",
+        "executionMethodCode",
+        "billingProfileId",
+        "serviceOwnerUserId",
+        "scheduledStartUtc",
+        "scheduledEndUtc",
+        "transportMode",
+        "pickupLocation",
+        "deliveryLocation",
+        "vehicleRequirement",
+        "driverRequirement",
+        "warehouseId",
+        "warehouseOperatorType",
+        "warehouseInboundOutbound",
+        "remarks"
+      ],
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "orderedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "currency": {
+          "type": ["null", "string"]
+        },
+        "unitSellingPrice": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "rateSourceType": {
+          "type": ["null", "string"]
+        },
+        "rateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "rateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "rateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "pricingOverrideAuditId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "isUnpriced": {
+          "type": "boolean"
+        },
+        "manualPriceReason": {
+          "type": ["null", "string"]
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "billingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serviceOwnerUserId": {
+          "type": ["null", "string"]
+        },
+        "scheduledStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "scheduledEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "pickupLocation": {
+          "type": ["null", "string"]
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "vehicleRequirement": {
+          "type": ["null", "string"]
+        },
+        "driverRequirement": {
+          "type": ["null", "string"]
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseOperatorType": {
+          "type": ["null", "string"]
+        },
+        "warehouseInboundOutbound": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateMaintenanceRecordRequest": {
+      "required": [
+        "maintenanceNumber",
+        "vehicleId",
+        "equipmentId",
+        "maintenanceTypeId",
+        "scheduleId",
+        "classification",
+        "executionType",
+        "providerVendorId",
+        "purchaseOrderId",
+        "reportedIssue",
+        "workDescription",
+        "plannedStartUtc",
+        "plannedEndUtc",
+        "estimatedCost"
+      ],
+      "type": "object",
+      "properties": {
+        "maintenanceNumber": {
+          "type": ["null", "string"]
+        },
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "equipmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "maintenanceTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduleId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "classification": {
+          "type": "string"
+        },
+        "executionType": {
+          "type": "string"
+        },
+        "providerVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "reportedIssue": {
+          "type": ["null", "string"]
+        },
+        "workDescription": {
+          "type": ["null", "string"]
+        },
+        "plannedStartUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plannedEndUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "estimatedCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string",
+          "default": "AED"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateMaintenanceScheduleRequest": {
+      "required": [
+        "vehicleId",
+        "maintenanceTypeId",
+        "intervalDays",
+        "intervalKm",
+        "lastServiceDate",
+        "lastServiceOdometer",
+        "plannedDowntimeHours"
+      ],
+      "type": "object",
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "maintenanceTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "intervalDays": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "intervalKm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "lastServiceDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "lastServiceOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "plannedDowntimeHours": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateOutboundRequestDto": {
+      "required": ["requestNumber", "customerId", "warehouseId"],
+      "type": "object",
+      "properties": {
+        "requestNumber": {
+          "type": ["null", "string"]
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerExternalRef": {
+          "type": ["null", "string"]
+        },
+        "requestDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "requestedReleaseDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "requestedDeliveryDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "destinationAddress": {
+          "type": ["null", "string"]
+        },
+        "recipientName": {
+          "type": ["null", "string"]
+        },
+        "recipientPhone": {
+          "type": ["null", "string"]
+        },
+        "deliveryInstructions": {
+          "type": ["null", "string"]
+        },
+        "sourceDocumentRef": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateOutboundRequestLineDto"
+          }
+        },
+        "submitImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "approveImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateOutboundRequestLineDto": {
+      "required": ["productId", "customerSku", "description", "requestedQuantity", "sourceUomCode"],
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerSku": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "requestedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "sourceUomCode": {
+          "type": "string"
+        },
+        "batchPreference": {
+          "type": ["null", "string"]
+        },
+        "expiryRequirementDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "serialPreference": {
+          "type": ["null", "string"]
+        },
+        "packagingTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "remarks": {
           "type": ["null", "string"]
         }
       }
@@ -925,6 +3610,540 @@
         },
         "verificationRole": {
           "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateProductListLineRequest": {
+      "required": ["productId", "customerSku", "description", "expectedQuantity", "sourceUomCode"],
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerSku": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "expectedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "sourceUomCode": {
+          "type": "string"
+        },
+        "expectedBatchLot": {
+          "type": ["null", "string"]
+        },
+        "expectedExpiryDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "expectedConditionCode": {
+          "type": "string",
+          "default": "GOOD"
+        },
+        "packagingTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateProductListRequest": {
+      "required": ["plNumber", "customerId", "warehouseId"],
+      "type": "object",
+      "properties": {
+        "plNumber": {
+          "type": ["null", "string"]
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerExternalRef": {
+          "type": ["null", "string"]
+        },
+        "expectedArrivalUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "shipmentReference": {
+          "type": ["null", "string"]
+        },
+        "asnReference": {
+          "type": ["null", "string"]
+        },
+        "billOfEntryRef": {
+          "type": ["null", "string"]
+        },
+        "billOfLadingRef": {
+          "type": ["null", "string"]
+        },
+        "containerNumber": {
+          "type": ["null", "string"]
+        },
+        "sealNumber": {
+          "type": ["null", "string"]
+        },
+        "sourceDocumentRef": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateProductListLineRequest"
+          }
+        },
+        "confirmImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateProductRequest": {
+      "required": ["stockOwnerCustomerId", "customerSku", "description", "baseUomCode"],
+      "type": "object",
+      "properties": {
+        "stockOwnerCustomerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customerSku": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "baseUomCode": {
+          "type": "string"
+        },
+        "defaultReceiptUomCode": {
+          "type": ["null", "string"]
+        },
+        "defaultReleaseUomCode": {
+          "type": ["null", "string"]
+        },
+        "productCategoryId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "barcode": {
+          "type": ["null", "string"]
+        },
+        "lengthCm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "widthCm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "heightCm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "weightKg": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "packagingTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "handlingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "trackBatch": {
+          "type": "boolean",
+          "default": false
+        },
+        "trackExpiry": {
+          "type": "boolean",
+          "default": false
+        },
+        "trackSerial": {
+          "type": "boolean",
+          "default": false
+        },
+        "originCountryCode": {
+          "type": ["null", "string"]
+        },
+        "hsCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreatePurchaseOrderAmendmentRequest": {
+      "required": [
+        "concurrencyStamp",
+        "amendmentType",
+        "affectedLineLineageId",
+        "proposedChangesJson",
+        "effectiveDate",
+        "reason",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "amendmentType": {
+          "type": "string"
+        },
+        "affectedLineLineageId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "proposedChangesJson": {
+          "type": "string"
+        },
+        "effectiveDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "requiresRenewedAcceptance": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "CreatePurchaseOrderFromVendorAssignmentsRequest": {
+      "required": [
+        "poNumber",
+        "poDate",
+        "vendorAssignmentIds",
+        "vendorContactId",
+        "vendorAddressId",
+        "commercialTermsId",
+        "paymentTermsId",
+        "plannedServiceStartUtc",
+        "plannedServiceEndUtc",
+        "deliveryLocation",
+        "vatCode",
+        "remarks",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "poNumber": {
+          "type": "string"
+        },
+        "poDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "vendorAssignmentIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "vendorContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorAddressId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "commercialTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "paymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "plannedServiceStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedServiceEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateReleaseOrderLineRequest": {
+      "required": ["reservationId", "approvedReleaseQuantity"],
+      "type": "object",
+      "properties": {
+        "reservationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "approvedReleaseQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "requiredEvidence": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateReleaseOrderRequest": {
+      "required": ["outboundRequestId"],
+      "type": "object",
+      "properties": {
+        "outboundRequestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operatorType": {
+          "type": "string",
+          "default": "Internal"
+        },
+        "operatorVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "deliveryDestination": {
+          "type": ["null", "string"]
+        },
+        "recipientName": {
+          "type": ["null", "string"]
+        },
+        "deliveryInstructions": {
+          "type": ["null", "string"]
+        },
+        "plannedReleaseDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateReleaseOrderLineRequest"
+          }
+        },
+        "issueImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateResourceDocumentRequest": {
+      "required": [
+        "resourceType",
+        "vehicleId",
+        "driverId",
+        "equipmentId",
+        "documentTypeId",
+        "documentNumber",
+        "issuingAuthority",
+        "issueDate",
+        "effectiveDate",
+        "expiryDate"
+      ],
+      "type": "object",
+      "properties": {
+        "resourceType": {
+          "type": "string"
+        },
+        "vehicleId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "driverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "equipmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "documentTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentNumber": {
+          "type": "string"
+        },
+        "issuingAuthority": {
+          "type": ["null", "string"]
+        },
+        "issueDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "effectiveDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "expiryDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "requiredVerification": {
+          "type": "boolean",
+          "default": true
+        },
+        "isMandatoryForDispatch": {
+          "type": "boolean",
+          "default": true
+        },
+        "attachmentReference": {
+          "type": ["null", "string"]
+        },
+        "attachmentVerified": {
+          "type": "boolean",
+          "default": false
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "CreateReturnLineRequest": {
+      "required": ["dispatchLineId", "returnedSourceQuantity"],
+      "type": "object",
+      "properties": {
+        "dispatchLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "returnedSourceQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "sourceUomCode": {
+          "type": ["null", "string"]
+        },
+        "reportedConditionCode": {
+          "type": "string",
+          "default": "GOOD"
+        },
+        "batchLot": {
+          "type": ["null", "string"]
+        },
+        "expiryDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "serialNumber": {
+          "type": ["null", "string"]
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "CreateReturnRequest": {
+      "required": [
+        "dispatchId",
+        "podId",
+        "destinationWarehouseId",
+        "returningParty",
+        "reason",
+        "evidenceReference",
+        "lines"
+      ],
+      "type": "object",
+      "properties": {
+        "dispatchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "podId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "destinationWarehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "returningParty": {
+          "type": ["null", "string"]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CreateReturnLineRequest"
+          }
+        },
+        "verifyAndPostImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "businessEventKey": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "returnType": {
+          "type": "string",
+          "default": "CustomerReturn"
         }
       }
     },
@@ -1192,6 +4411,129 @@
         }
       }
     },
+    "CreateTollParkingRequest": {
+      "required": [
+        "tripId",
+        "vehicleId",
+        "driverId",
+        "expenseTypeId",
+        "transactionDateUtc",
+        "tollGateOrLocation",
+        "amount",
+        "currency",
+        "externalTransactionRef",
+        "receiptReference",
+        "sourceSystem"
+      ],
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "driverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "expenseTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "transactionDateUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tollGateOrLocation": {
+          "type": ["null", "string"]
+        },
+        "amount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "externalTransactionRef": {
+          "type": ["null", "string"]
+        },
+        "receiptReference": {
+          "type": ["null", "string"]
+        },
+        "sourceSystem": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateTransferLineRequest": {
+      "required": ["stockIdentityId", "transferBaseQuantity"],
+      "type": "object",
+      "properties": {
+        "stockIdentityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transferBaseQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "destinationLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "CreateTransferRequest": {
+      "required": ["stockOwnerCustomerId", "sourceWarehouseId", "destinationWarehouseId"],
+      "type": "object",
+      "properties": {
+        "stockOwnerCustomerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceWarehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destinationWarehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transferReason": {
+          "type": ["null", "string"]
+        },
+        "plannedDispatchUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedReceiptUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "fleetTripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/CreateTransferLineRequest"
+          }
+        },
+        "reserveImmediately": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "CreateTransportLocationRequest": {
       "required": ["code", "name", "countryCode", "stateCode", "cityId", "locationType", "unLocode"],
       "type": "object",
@@ -1216,6 +4558,97 @@
           "type": "string"
         },
         "unLocode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateTripExpenseRequest": {
+      "required": [
+        "tripId",
+        "jobId",
+        "jobServiceLineId",
+        "vehicleId",
+        "driverId",
+        "expenseTypeId",
+        "expenseDateUtc",
+        "quantity",
+        "unitOfMeasure",
+        "unitAmount",
+        "fixedTotalAmount",
+        "currency",
+        "payeeName",
+        "receiptReference",
+        "externalTransactionRef",
+        "accountingVoucherRef",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vehicleId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "driverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "expenseTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "expenseDateUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": ["null", "string"]
+        },
+        "unitAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "fixedTotalAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "payeeName": {
+          "type": ["null", "string"]
+        },
+        "receiptReference": {
+          "type": ["null", "string"]
+        },
+        "externalTransactionRef": {
+          "type": ["null", "string"]
+        },
+        "accountingVoucherRef": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
           "type": ["null", "string"]
         }
       }
@@ -1278,6 +4711,115 @@
           "type": ["null", "string"]
         },
         "symbol": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "CreateUsageMeasurementRuleRequest": {
+      "required": ["code", "name", "measurementDimension", "effectiveFrom"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "measurementDimension": {
+          "type": "string"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "measurementSource": {
+          "type": "string",
+          "default": "ActualPalletMeasurement"
+        },
+        "formulaType": {
+          "type": "string",
+          "default": "Exact"
+        },
+        "roundingMode": {
+          "type": "string",
+          "default": "None"
+        },
+        "roundingPrecision": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 4
+        },
+        "minimumUnits": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "includeHeldStock": {
+          "type": "boolean",
+          "default": true
+        },
+        "includeDamagedStock": {
+          "type": "boolean",
+          "default": true
+        },
+        "cutoffHourUtc": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 20
+        },
+        "businessTimezone": {
+          "type": "string",
+          "default": "Asia/Dubai"
+        },
+        "dayInclusionPolicy": {
+          "type": "string",
+          "default": "ReceiptDayIncluded_DispatchDayExcluded"
+        }
+      }
+    },
+    "CreateVarianceCaseRequest": {
+      "required": [
+        "purchaseOrderId",
+        "purchaseOrderLineId",
+        "fulfillmentId",
+        "matchingPreparationId",
+        "varianceType",
+        "proposedAmount",
+        "reason",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "purchaseOrderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purchaseOrderLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fulfillmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "matchingPreparationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "varianceType": {
+          "type": "string"
+        },
+        "proposedAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
           "type": ["null", "string"]
         }
       }
@@ -1517,6 +5059,45 @@
         }
       }
     },
+    "CreateWarehouseLocationRequest": {
+      "required": ["warehouseId", "zoneId", "parentLocationId", "code", "name"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "zoneId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "parentLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "locationType": {
+          "type": "string",
+          "default": "Bin"
+        },
+        "capacityValue": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "handlingRestrictionsJson": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "CreateWarehouseRequest": {
       "required": ["branchCode", "code", "name", "warehouseType", "vendorCode", "city", "palletCapacity"],
       "type": "object",
@@ -1551,6 +5132,34 @@
           "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
           "type": ["null", "number", "string"],
           "format": "double"
+        }
+      }
+    },
+    "CreateWarehouseZoneRequest": {
+      "required": ["warehouseId", "code", "name"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string",
+          "default": "GeneralStorage"
+        },
+        "capacityValue": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -1750,6 +5359,115 @@
         },
         "concurrencyStamp": {
           "type": "string"
+        }
+      }
+    },
+    "DirectProcurementLineRequest": {
+      "required": [
+        "serviceId",
+        "description",
+        "orderedQuantity",
+        "unitOfMeasure",
+        "rateSourceType",
+        "buyingRateCardId",
+        "buyingRateLineId",
+        "buyingRateVersion",
+        "agreedUnitBuyingCost",
+        "manualCostReason",
+        "vatCode"
+      ],
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "orderedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitOfMeasure": {
+          "type": "string"
+        },
+        "rateSourceType": {
+          "type": "string"
+        },
+        "buyingRateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "agreedUnitBuyingCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "manualCostReason": {
+          "type": ["null", "string"]
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "DispatchTransferRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "actualDispatchUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "DispatchTripRequest": {
+      "required": [
+        "concurrencyStamp",
+        "actualDispatchUtc",
+        "openingOdometer",
+        "odometerUom",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "actualDispatchUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "openingOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "odometerUom": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -2406,6 +6124,81 @@
         }
       }
     },
+    "FleetActionConcurrencyRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "GenerateRecurringChargesRequest": {
+      "required": ["asOfDate"],
+      "type": "object",
+      "properties": {
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "obligationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "direction": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ImportTollParkingRequest": {
+      "required": ["sourceSystem", "rows"],
+      "type": "object",
+      "properties": {
+        "sourceSystem": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/TollImportRowRequest"
+          }
+        },
+        "commit": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "JobActionConcurrencyRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "MasterHubCountsDto": {
       "required": ["totalBranches", "totalWarehouses", "totalCustomers", "totalVendors", "totalServices"],
       "type": "object",
@@ -2619,6 +6412,208 @@
         }
       }
     },
+    "PostDispatchLineRequest": {
+      "required": ["releaseOrderLineId", "dispatchedSourceQuantity"],
+      "type": "object",
+      "properties": {
+        "releaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dispatchedSourceQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "sourceUomCode": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "PostDispatchRequest": {
+      "required": ["releaseOrderId", "concurrencyStamp", "lines"],
+      "type": "object",
+      "properties": {
+        "releaseOrderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PostDispatchLineRequest"
+          }
+        },
+        "actualDispatchDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "fleetTripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "carrierVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "destinationAddress": {
+          "type": ["null", "string"]
+        },
+        "vehicleReference": {
+          "type": ["null", "string"]
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "completeLinkedJobService": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobServiceCompletionQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "vendorAssignmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "businessEventKey": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "PreparationChargeSelectionInput": {
+      "required": ["chargeId"],
+      "type": "object",
+      "properties": {
+        "chargeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selectedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "selectedAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "PrepareStockAdjustmentRequest": {
+      "required": ["stockIdentityId", "quantityDelta", "reason"],
+      "type": "object",
+      "properties": {
+        "stockIdentityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantityDelta": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "sourceCountId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "sourceCountLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "businessEventKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "PrepareVendorReplacementRequest": {
+      "required": [
+        "concurrencyStamp",
+        "newVendorId",
+        "newPoNumber",
+        "reason",
+        "evidenceReference",
+        "rateSourceType",
+        "buyingRateCardId",
+        "buyingRateLineId",
+        "buyingRateVersion",
+        "agreedUnitBuyingCost",
+        "manualCostReason"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "newVendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "newPoNumber": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "rateSourceType": {
+          "type": ["null", "string"]
+        },
+        "buyingRateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "agreedUnitBuyingCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "manualCostReason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "ProblemDetails": {
       "type": "object",
       "properties": {
@@ -2648,6 +6643,823 @@
       },
       "required": ["type", "title", "status", "detail", "correlationId", "traceId"]
     },
+    "PurchaseOrderConcurrencyRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "PutawayRequest": {
+      "required": ["concurrencyStamp", "verificationEventId", "fromLocationId", "toLocationId", "quantity"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "verificationEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fromLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "toLocationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "conditionCode": {
+          "type": "string",
+          "default": "GOOD"
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReceiveTransferLineRequest": {
+      "required": ["transferLineId", "receivedBaseQuantity"],
+      "type": "object",
+      "properties": {
+        "transferLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "receivedBaseQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "destinationConditionCode": {
+          "type": "string",
+          "default": "GOOD"
+        },
+        "destinationLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "ReceiveTransferRequest": {
+      "required": ["concurrencyStamp", "lines"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ReceiveTransferLineRequest"
+          }
+        },
+        "actualReceiptUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "businessEventKey": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReclassifyStockConditionRequest": {
+      "required": ["stockIdentityId", "targetConditionCode", "quantity", "reason"],
+      "type": "object",
+      "properties": {
+        "stockIdentityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "targetConditionCode": {
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReconstructOccupancyRequest": {
+      "required": ["warehouseId", "customerId", "fromDate", "toDate"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "customerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fromDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "toDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "measurementDimension": {
+          "type": "string",
+          "default": "ActualPalletPosition"
+        },
+        "measurementRuleVersionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "persistSnapshots": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "RecordCapacityMeasurementRequest": {
+      "required": ["warehouseId", "capacityDimension", "capacityQuantity", "uomCode", "effectiveFrom"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "capacityDimension": {
+          "type": "string"
+        },
+        "capacityQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "effectiveTo": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "ownershipType": {
+          "type": "string",
+          "default": "WarehouseOperator"
+        },
+        "ownerPartyType": {
+          "type": "string",
+          "default": "Company"
+        },
+        "ownerPartyId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "contractId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "measurementSource": {
+          "type": "string",
+          "default": "VerifiedManualMeasurement"
+        },
+        "measurementRuleVersionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "operationalRestrictions": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordCountLineDto": {
+      "required": ["countLineId", "countedQuantity"],
+      "type": "object",
+      "properties": {
+        "countLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "countedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "isRecount": {
+          "type": "boolean",
+          "default": false
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordDiscrepancyDispositionRequest": {
+      "required": ["concurrencyStamp", "status", "proposedResolution", "authorizedDisposition"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "proposedResolution": {
+          "type": ["null", "string"]
+        },
+        "authorizedDisposition": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordJobCostEvidenceRequest": {
+      "required": [
+        "jobServiceLineId",
+        "vendorAssignmentId",
+        "costCategory",
+        "executionMethodCode",
+        "costBasis",
+        "quantity",
+        "unitCost",
+        "currency",
+        "costStage",
+        "evidenceReference",
+        "sourceTransactionRef",
+        "effectiveDate",
+        "parentCostComponentId"
+      ],
+      "type": "object",
+      "properties": {
+        "jobServiceLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vendorAssignmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costCategory": {
+          "type": "string"
+        },
+        "executionMethodCode": {
+          "type": "string"
+        },
+        "costBasis": {
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "unitCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "costStage": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "sourceTransactionRef": {
+          "type": ["null", "string"]
+        },
+        "effectiveDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "parentCostComponentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verifyImmediately": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "RecordOdometerRequest": {
+      "required": [
+        "vehicleId",
+        "tripId",
+        "readingDateUtc",
+        "odometerStart",
+        "odometerEnd",
+        "odometerUom",
+        "readingSource",
+        "evidenceReference"
+      ],
+      "type": "object",
+      "properties": {
+        "vehicleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "readingDateUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "odometerStart": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "odometerEnd": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "odometerUom": {
+          "type": "string"
+        },
+        "readingSource": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "isRolloverOrCorrection": {
+          "type": "boolean",
+          "default": false
+        },
+        "correctionReason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordOutboundDiscrepancyRequest": {
+      "required": [
+        "outboundRequestId",
+        "dispatchId",
+        "dispatchLineId",
+        "podId",
+        "productId",
+        "category",
+        "expectedQuantity",
+        "actualQuantity",
+        "uomCode"
+      ],
+      "type": "object",
+      "properties": {
+        "outboundRequestId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "dispatchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "dispatchLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "podId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "category": {
+          "type": "string"
+        },
+        "expectedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "actualQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "uomCode": {
+          "type": "string"
+        },
+        "responsibleUserId": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordPackingRequest": {
+      "required": ["releaseOrderLineId", "pickingEventId", "packageReference", "packedQuantity"],
+      "type": "object",
+      "properties": {
+        "releaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pickingEventId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "packageReference": {
+          "type": "string"
+        },
+        "packedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "packagingTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "weightKg": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "volumeCbm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordPickingRequest": {
+      "required": ["releaseOrderLineId", "pickedQuantity"],
+      "type": "object",
+      "properties": {
+        "releaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pickedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "stagingLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "discrepancyNote": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordPoFulfillmentRequest": {
+      "required": [
+        "concurrencyStamp",
+        "purchaseOrderLineId",
+        "completedQuantity",
+        "completionDateUtc",
+        "evidenceType",
+        "evidenceReference",
+        "operationalEvidenceJson",
+        "submittedActualCostAmount",
+        "costCurrency"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "purchaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "completedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "completionDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "evidenceType": {
+          "type": "string"
+        },
+        "evidenceReference": {
+          "type": "string"
+        },
+        "operationalEvidenceJson": {
+          "type": ["null", "string"]
+        },
+        "submittedActualCostAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "costCurrency": {
+          "type": ["null", "string"]
+        },
+        "verifyImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordPodLineRequest": {
+      "required": ["dispatchLineId", "deliveredSourceQuantity"],
+      "type": "object",
+      "properties": {
+        "dispatchLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deliveredSourceQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "sourceUomCode": {
+          "type": ["null", "string"]
+        },
+        "rejectedBaseQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "damagedBaseQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "batchLot": {
+          "type": ["null", "string"]
+        },
+        "serialNumber": {
+          "type": ["null", "string"]
+        },
+        "deliveryException": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordPodRequest": {
+      "required": [
+        "dispatchId",
+        "externalPodReference",
+        "deliveryDateUtc",
+        "recipientName",
+        "recipientAck",
+        "attachmentId",
+        "evidenceReference",
+        "lines"
+      ],
+      "type": "object",
+      "properties": {
+        "dispatchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "externalPodReference": {
+          "type": ["null", "string"]
+        },
+        "deliveryDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "recipientName": {
+          "type": ["null", "string"]
+        },
+        "recipientAck": {
+          "type": ["null", "string"]
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RecordPodLineRequest"
+          }
+        },
+        "verifyImmediately": {
+          "type": "boolean",
+          "default": true
+        },
+        "completeLinkedJobService": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobServiceCompletionQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "fleetTripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fleetPodId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "businessEventKey": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordStockCountRequest": {
+      "required": ["concurrencyStamp", "lines"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RecordCountLineDto"
+          }
+        }
+      }
+    },
+    "RecordTripTrackingEventRequest": {
+      "required": [
+        "eventType",
+        "eventTimestampUtc",
+        "locationText",
+        "odometerReading",
+        "delayReason",
+        "revisedArrivalUtc",
+        "notes"
+      ],
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string"
+        },
+        "eventTimestampUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "locationText": {
+          "type": ["null", "string"]
+        },
+        "odometerReading": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "delayReason": {
+          "type": ["null", "string"]
+        },
+        "revisedArrivalUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "notes": {
+          "type": ["null", "string"]
+        },
+        "tripLegId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RecordVendorResponseRequest": {
+      "required": [
+        "concurrencyStamp",
+        "issuedVersionNumber",
+        "vendorId",
+        "vendorContactId",
+        "namedContactName",
+        "responseType",
+        "responseDateUtc",
+        "acceptedQuantityTotal",
+        "rejectedQuantityTotal",
+        "lineResponses",
+        "remarks",
+        "evidenceReference",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "issuedVersionNumber": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "vendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vendorContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "namedContactName": {
+          "type": "string"
+        },
+        "responseType": {
+          "type": "string"
+        },
+        "responseDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "acceptedQuantityTotal": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "rejectedQuantityTotal": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "lineResponses": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/VendorLineResponseItem"
+          }
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "ReferenceCodeDto": {
       "required": ["id", "category", "code", "name", "description", "displayOrder", "isActive"],
       "type": "object",
@@ -2675,6 +7487,263 @@
         },
         "isActive": {
           "type": "boolean"
+        }
+      }
+    },
+    "ReleaseReservationRequest": {
+      "required": ["concurrencyStamp", "quantityToRelease", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "quantityToRelease": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReplaceFleetResourceRequest": {
+      "required": ["concurrencyStamp", "newVehicleId", "newDriverId", "replacementReason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "newVehicleId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "newDriverId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "replacementReason": {
+          "type": "string"
+        },
+        "effectiveUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "convertRemainingToVendor": {
+          "type": "boolean",
+          "default": false
+        },
+        "replacementVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorAgreedUnitCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReplaceVendorRequest": {
+      "required": [
+        "concurrencyStamp",
+        "newVendorId",
+        "replacementReason",
+        "rateSourceType",
+        "buyingRateCardId",
+        "buyingRateLineId",
+        "buyingRateVersion",
+        "currency",
+        "agreedUnitCost",
+        "manualCostReason",
+        "idempotencyKey"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "newVendorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "replacementReason": {
+          "type": "string"
+        },
+        "rateSourceType": {
+          "type": "string"
+        },
+        "buyingRateCardId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "buyingRateVersion": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["null", "integer", "string"],
+          "format": "int32"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "agreedUnitCost": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "manualCostReason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReserveStockLineRequest": {
+      "required": ["outboundRequestLineId"],
+      "type": "object",
+      "properties": {
+        "outboundRequestLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stockIdentityId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "quantityToReserve": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "selectionStrategy": {
+          "type": "string",
+          "default": "Explicit"
+        },
+        "batchLot": {
+          "type": ["null", "string"]
+        },
+        "serialNumber": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReserveStockRequest": {
+      "required": ["concurrencyStamp", "lines"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ReserveStockLineRequest"
+          }
+        },
+        "allowPartialReservation": {
+          "type": "boolean",
+          "default": false
+        },
+        "expiresAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ResolveOutboundDiscrepancyRequest": {
+      "required": ["concurrencyStamp", "status", "authorizedDisposition"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "authorizedDisposition": {
+          "type": ["null", "string"]
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "ReuseJobDocumentRequest": {
+      "required": ["sourceDocumentId", "targetRequirementId"],
+      "type": "object",
+      "properties": {
+        "sourceDocumentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "targetRequirementId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "ReviewAndConfirmStoragePeriodRequest": {
+      "required": ["concurrencyStamp", "expectedCalculationFingerprint"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "expectedCalculationFingerprint": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "default": "Confirm"
+        },
+        "reviewNotes": {
+          "type": ["null", "string"]
+        },
+        "jobId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "jobServiceLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerProjectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "ReviewVarianceCaseRequest": {
+      "required": ["concurrencyStamp", "approve", "reviewNotes"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "approve": {
+          "type": "boolean"
+        },
+        "reviewNotes": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -2729,6 +7798,42 @@
         },
         "concurrencyStamp": {
           "type": "string"
+        }
+      }
+    },
+    "SalesOrderJobLineAllocationRequest": {
+      "required": [
+        "salesOrderLineId",
+        "quantityToAllocate",
+        "executionMethodCode",
+        "serviceOwnerUserId",
+        "scheduledStartUtc",
+        "scheduledEndUtc"
+      ],
+      "type": "object",
+      "properties": {
+        "salesOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantityToAllocate": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "serviceOwnerUserId": {
+          "type": ["null", "string"]
+        },
+        "scheduledStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "scheduledEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
         }
       }
     },
@@ -2941,6 +8046,284 @@
         },
         "remarks": {
           "type": ["null", "string"]
+        }
+      }
+    },
+    "StageInboundImportRequest": {
+      "required": [
+        "customerId",
+        "warehouseId",
+        "documentType",
+        "sourceFileName",
+        "sourceDocumentRef",
+        "fileFormat"
+      ],
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "type": "string"
+        },
+        "sourceFileName": {
+          "type": "string"
+        },
+        "sourceDocumentRef": {
+          "type": ["null", "string"]
+        },
+        "fileFormat": {
+          "type": "string"
+        },
+        "base64FileContent": {
+          "type": ["null", "string"]
+        },
+        "csvContent": {
+          "type": ["null", "string"]
+        },
+        "gridRows": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "sheetName": {
+          "type": ["null", "string"]
+        },
+        "headerRowIndex": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 1
+        },
+        "mappingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "StageOutboundImportRequest": {
+      "required": [
+        "customerId",
+        "warehouseId",
+        "documentType",
+        "sourceFileName",
+        "sourceDocumentRef",
+        "fileFormat"
+      ],
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentType": {
+          "type": "string"
+        },
+        "sourceFileName": {
+          "type": "string"
+        },
+        "sourceDocumentRef": {
+          "type": ["null", "string"]
+        },
+        "fileFormat": {
+          "type": "string"
+        },
+        "base64FileContent": {
+          "type": ["null", "string"]
+        },
+        "csvContent": {
+          "type": ["null", "string"]
+        },
+        "gridRows": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "sheetName": {
+          "type": ["null", "string"]
+        },
+        "headerRowIndex": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32",
+          "default": 1
+        },
+        "mappingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "sourceDispatchId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "sourceReleaseOrderId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "StartStockCountRequest": {
+      "required": ["warehouseId"],
+      "type": "object",
+      "properties": {
+        "warehouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ownerCustomerId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "productId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "snapshotTimestampUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        }
+      }
+    },
+    "SubmitDeliveryEvidenceRequest": {
+      "required": [
+        "concurrencyStamp",
+        "tripLegId",
+        "deliveredQuantity",
+        "deliveryDateUtc",
+        "recipientName",
+        "evidenceType",
+        "documentReference",
+        "acknowledgmentNotes"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "tripLegId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "deliveredQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "deliveryDateUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "recipientName": {
+          "type": "string"
+        },
+        "evidenceType": {
+          "type": "string"
+        },
+        "documentReference": {
+          "type": ["null", "string"]
+        },
+        "acknowledgmentNotes": {
+          "type": ["null", "string"]
+        },
+        "attachmentVerified": {
+          "type": "boolean",
+          "default": false
+        },
+        "hasShortageOrDamage": {
+          "type": "boolean",
+          "default": false
+        },
+        "exceptionNotes": {
+          "type": ["null", "string"]
+        },
+        "verifyAndCompleteImmediately": {
+          "type": "boolean",
+          "default": false
+        },
+        "closingOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        },
+        "attachmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
+    "TollImportRowRequest": {
+      "required": [
+        "vehicleCodeOrReg",
+        "transactionDateUtc",
+        "tollGateOrLocation",
+        "amount",
+        "currency",
+        "externalTransactionRef"
+      ],
+      "type": "object",
+      "properties": {
+        "vehicleCodeOrReg": {
+          "type": "string"
+        },
+        "transactionDateUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tollGateOrLocation": {
+          "type": ["null", "string"]
+        },
+        "amount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "externalTransactionRef": {
+          "type": "string"
+        },
+        "tripId": {
+          "type": ["null", "string"],
+          "format": "uuid"
         }
       }
     },
@@ -3195,6 +8578,120 @@
         }
       }
     },
+    "UpdateDraftJobRequest": {
+      "required": [
+        "concurrencyStamp",
+        "customerContactId",
+        "customerAddressId",
+        "customerReference",
+        "projectId",
+        "divisionId",
+        "ownerUserId",
+        "plannedStartUtc",
+        "plannedCompletionUtc",
+        "priority",
+        "executionMethodCode",
+        "remarks"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "customerContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerAddressId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "customerReference": {
+          "type": ["null", "string"]
+        },
+        "projectId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "divisionId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "ownerUserId": {
+          "type": ["null", "string"]
+        },
+        "plannedStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedCompletionUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "priority": {
+          "type": ["null", "string"]
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "UpdateDraftPurchaseOrderRequest": {
+      "required": [
+        "concurrencyStamp",
+        "vendorContactId",
+        "vendorAddressId",
+        "commercialTermsId",
+        "paymentTermsId",
+        "plannedServiceStartUtc",
+        "plannedServiceEndUtc",
+        "deliveryLocation",
+        "vatCode",
+        "remarks"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "vendorContactId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "vendorAddressId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "commercialTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "paymentTermsId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "plannedServiceStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "plannedServiceEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "vatCode": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
+        }
+      }
+    },
     "UpdateEmployeeRequest": {
       "required": [
         "fullName",
@@ -3260,6 +8757,146 @@
         },
         "concurrencyStamp": {
           "type": "string"
+        }
+      }
+    },
+    "UpdateFleetTripRequest": {
+      "required": [
+        "concurrencyStamp",
+        "transportMode",
+        "routeId",
+        "pickupLocation",
+        "deliveryLocation",
+        "plannedDepartureUtc",
+        "plannedArrivalUtc",
+        "vehicleRequirement",
+        "driverRequirement",
+        "equipmentRequirement",
+        "cargoDescription",
+        "cargoQuantity",
+        "requiredCapacity",
+        "requiredCapacityUom"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "routeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "pickupLocation": {
+          "type": ["null", "string"]
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "plannedDepartureUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plannedArrivalUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "vehicleRequirement": {
+          "type": ["null", "string"]
+        },
+        "driverRequirement": {
+          "type": ["null", "string"]
+        },
+        "equipmentRequirement": {
+          "type": ["null", "string"]
+        },
+        "cargoDescription": {
+          "type": ["null", "string"]
+        },
+        "cargoQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "requiredCapacity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "requiredCapacityUom": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "UpdateJobServiceLineRequest": {
+      "required": [
+        "concurrencyStamp",
+        "description",
+        "executionMethodCode",
+        "serviceOwnerUserId",
+        "scheduledStartUtc",
+        "scheduledEndUtc",
+        "transportMode",
+        "pickupLocation",
+        "deliveryLocation",
+        "vehicleRequirement",
+        "driverRequirement",
+        "warehouseId",
+        "warehouseOperatorType",
+        "warehouseInboundOutbound",
+        "remarks"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "description": {
+          "type": ["null", "string"]
+        },
+        "executionMethodCode": {
+          "type": ["null", "string"]
+        },
+        "serviceOwnerUserId": {
+          "type": ["null", "string"]
+        },
+        "scheduledStartUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "scheduledEndUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "transportMode": {
+          "type": ["null", "string"]
+        },
+        "pickupLocation": {
+          "type": ["null", "string"]
+        },
+        "deliveryLocation": {
+          "type": ["null", "string"]
+        },
+        "vehicleRequirement": {
+          "type": ["null", "string"]
+        },
+        "driverRequirement": {
+          "type": ["null", "string"]
+        },
+        "warehouseId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "warehouseOperatorType": {
+          "type": ["null", "string"]
+        },
+        "warehouseInboundOutbound": {
+          "type": ["null", "string"]
+        },
+        "remarks": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -3529,6 +9166,90 @@
         }
       }
     },
+    "UpdateWarehouseProfileRequest": {
+      "required": [
+        "concurrencyStamp",
+        "facilityOwnershipType",
+        "facilityOwnerPartyId",
+        "operatorType",
+        "operatorVendorId",
+        "operatorReference",
+        "addressLine",
+        "contactName",
+        "contactPhone",
+        "managerUserId",
+        "capacityValue",
+        "capacityUom",
+        "usableAreaSqm",
+        "requiresLocationTracking",
+        "costCentreId",
+        "costAllocationProfileId",
+        "billingProfileId"
+      ],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "facilityOwnershipType": {
+          "type": "string"
+        },
+        "facilityOwnerPartyId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "operatorType": {
+          "type": "string"
+        },
+        "operatorVendorId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "operatorReference": {
+          "type": ["null", "string"]
+        },
+        "addressLine": {
+          "type": ["null", "string"]
+        },
+        "contactName": {
+          "type": ["null", "string"]
+        },
+        "contactPhone": {
+          "type": ["null", "string"]
+        },
+        "managerUserId": {
+          "type": ["null", "string"]
+        },
+        "capacityValue": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "capacityUom": {
+          "type": ["null", "string"]
+        },
+        "usableAreaSqm": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "requiresLocationTracking": {
+          "type": "boolean"
+        },
+        "costCentreId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "costAllocationProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "billingProfileId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        }
+      }
+    },
     "UpdateWarehouseRequest": {
       "required": ["name", "warehouseType", "vendorCode", "city", "palletCapacity", "concurrencyStamp"],
       "type": "object",
@@ -3560,6 +9281,43 @@
           "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
           "type": ["null", "number", "string"],
           "format": "double"
+        }
+      }
+    },
+    "UploadAttachmentRequest": {
+      "required": [
+        "moduleCode",
+        "entityType",
+        "entityId",
+        "documentTypeId",
+        "fileName",
+        "contentType",
+        "base64Content"
+      ],
+      "type": "object",
+      "properties": {
+        "moduleCode": {
+          "type": "string"
+        },
+        "entityType": {
+          "type": "string"
+        },
+        "entityId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "documentTypeId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "base64Content": {
+          "type": "string"
         }
       }
     },
@@ -3826,6 +9584,269 @@
           "items": {
             "$ref": "#/components/schemas/PartyAddressDto"
           }
+        }
+      }
+    },
+    "VendorLineResponseItem": {
+      "required": ["purchaseOrderLineId", "acceptedQuantity", "rejectedQuantity"],
+      "type": "object",
+      "properties": {
+        "purchaseOrderLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "acceptedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "rejectedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "VerifyAndPostGrnLineRequest": {
+      "required": ["grnLineId", "receiptAllocationId", "verifiedPhysicalQuantity", "eligibleQuantity"],
+      "type": "object",
+      "properties": {
+        "grnLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "receiptAllocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verifiedPhysicalQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "eligibleQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double"
+        },
+        "damagedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "heldQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "quarantinedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["number", "string"],
+          "format": "double",
+          "default": 0
+        },
+        "batchLot": {
+          "type": ["null", "string"]
+        },
+        "expiryDate": {
+          "type": ["null", "string"],
+          "format": "date"
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verificationEvidence": {
+          "type": ["null", "string"]
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "verificationSegmentKey": {
+          "type": ["null", "string"]
+        },
+        "verificationEventId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "serialNumbers": {
+          "type": ["null", "array"],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "VerifyAndPostGrnRequest": {
+      "required": ["concurrencyStamp", "lines"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/VerifyAndPostGrnLineRequest"
+          }
+        },
+        "postStockImmediately": {
+          "type": "boolean",
+          "default": true
+        },
+        "completeLinkedJobService": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobServiceCompletionQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "vendorAssignmentId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "purchaseOrderLineId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "VerifyOrRejectJobDocumentRequest": {
+      "required": ["concurrencyStamp", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "VerifyPoFulfillmentRequest": {
+      "required": ["concurrencyStamp", "verifiedActualCostAmount", "reason"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "verifiedActualCostAmount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "reason": {
+          "type": ["null", "string"]
+        },
+        "approve": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "VerifyPodRequest": {
+      "required": ["concurrencyStamp", "approve"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "approve": {
+          "type": "boolean"
+        },
+        "rejectionReason": {
+          "type": ["null", "string"]
+        },
+        "closingOdometer": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "idempotencyKey": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "VerifyResourceDocumentRequest": {
+      "required": ["concurrencyStamp", "approve"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "approve": {
+          "type": "boolean"
+        },
+        "rejectionReason": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "VerifyReturnLineRequest": {
+      "required": ["returnLineId", "verifiedConditionCode"],
+      "type": "object",
+      "properties": {
+        "returnLineId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verifiedConditionCode": {
+          "type": "string"
+        },
+        "warehouseLocationId": {
+          "type": ["null", "string"],
+          "format": "uuid"
+        },
+        "verifiedQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        }
+      }
+    },
+    "VerifyReturnRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "lines": {
+          "type": ["null", "array"],
+          "items": {
+            "$ref": "#/components/schemas/VerifyReturnLineRequest"
+          }
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "VerifyWarehousePodRequest": {
+      "required": ["concurrencyStamp"],
+      "type": "object",
+      "properties": {
+        "concurrencyStamp": {
+          "type": "string"
+        },
+        "completeLinkedJobService": {
+          "type": "boolean",
+          "default": false
+        },
+        "jobServiceCompletionQuantity": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": ["null", "number", "string"],
+          "format": "double"
+        },
+        "evidenceReference": {
+          "type": ["null", "string"]
         }
       }
     },
