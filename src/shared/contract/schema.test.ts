@@ -63,3 +63,11 @@ describe('contract-driven fields', () => {
     expect(humanize('vatTypeId')).toBe('VAT type');
   });
 });
+
+describe('contract defaults', () => {
+  it('prefills string defaults on create but not on edit', () => {
+    const fields = contractFields('CreateServiceDocumentMappingRequest');
+    expect(initialValues(fields).multiplicity).toBe('Single');
+    expect(initialValues(fields, { multiplicity: null }).multiplicity).toBe('');
+  });
+});

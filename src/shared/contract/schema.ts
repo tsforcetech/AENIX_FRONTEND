@@ -108,6 +108,8 @@ export function initialValues(fields: ContractField[], row?: Record<string, unkn
     else if (f.kind === 'json') v[f.name] = cur == null ? '' : JSON.stringify(cur);
     else if (f.kind === 'date' && typeof cur === 'string') v[f.name] = cur.slice(0, 10);
     else if (f.kind === 'datetime' && typeof cur === 'string') v[f.name] = cur.slice(0, 16);
+    else if (cur == null && !row && (typeof f.default === 'string' || typeof f.default === 'number'))
+      v[f.name] = String(f.default);
     else v[f.name] = cur == null ? '' : String(cur);
   }
   return v;

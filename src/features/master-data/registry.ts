@@ -52,6 +52,15 @@ export interface MasterResource {
   choices?: Record<string, readonly string[]>;
   /** Fields never shown in the form (server-owned or edited elsewhere); sent unchanged on update. */
   hidden?: string[];
+  /**
+   * Fields the server masks without a permission. They are hidden from the form and, because the
+   * server PUT overwrites them unconditionally, editing is blocked for users without it.
+   */
+  costFields?: { permission: string; fields: string[] };
+  /** Update-form hints for fields the server keeps when sent blank (e.g. a masked TRN). */
+  keepWhenBlank?: Record<string, (row: Record<string, unknown>) => string>;
+  /** Detail view with child records (GET /{id}). */
+  detail?: 'party' | 'service' | 'package';
   source: string;
 }
 
@@ -64,6 +73,8 @@ const DEPARTMENT: LookupSpec = { resource: 'departments', value: 'id' };
 const VENDOR: LookupSpec = { resource: 'vendors', value: 'id' };
 const BRANCH: LookupSpec = { resource: 'branches', value: 'id' };
 const LOCATION: LookupSpec = { resource: 'transport-locations', value: 'id' };
+const TRN_KEPT = (row: Record<string, unknown>) =>
+  `Leave blank to keep the current TRN${row.trnMasked ? ` (${String(row.trnMasked)})` : ''}.`;
 
 export const MASTER_RESOURCES: readonly MasterResource[] = [
   // ---------------- Organisation ----------------
@@ -383,6 +394,105 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     hidden: ['defaultPriceListId'],
     source: 'ExtendedMasterEndpoints.cs E413, E420, lifecycle E996',
   },
+  // ---------------- Parties & services: customers, vendors, services, packages ----------------
+  {
+    key: 'customers',
+    title: 'Customers',
+    ids: ['M011', 'M018'],
+    group: 'Parties & services',
+    path: '/api/v1/master/customers',
+    view: 'master.customer.view',
+    manage: 'master.customer.manage',
+    create: 'CreateCustomerRequest',
+    update: 'UpdateCustomerRequest',
+    deactivate: true,
+    paged: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['categoryCode', 'city', 'trnMasked', 'paymentTermsDays', 'creditLimit'],
+    lookups: { categoryCode: { resource: 'customer-categories', value: 'code' }, countryCode: COUNTRY },
+    // Contacts and addresses are managed in the detail view (POST/DELETE child routes).
+    hidden: ['primaryContact', 'primaryAddress'],
+    keepWhenBlank: { trn: TRN_KEPT },
+    detail: 'party',
+    source: 'MasterEndpoints.cs M844–M1390',
+  },
+  {
+    key: 'vendors',
+    title: 'Vendors',
+    ids: ['M013', 'M018'],
+    group: 'Parties & services',
+    path: '/api/v1/master/vendors',
+    view: 'master.vendor.view',
+    manage: 'master.vendor.manage',
+    create: 'CreateVendorRequest',
+    update: 'UpdateVendorRequest',
+    deactivate: true,
+    paged: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['categoryCode', 'city', 'trnMasked', 'rating', 'paymentTermsDays'],
+    lookups: { categoryCode: { resource: 'vendor-categories', value: 'code' }, countryCode: COUNTRY },
+    hidden: ['primaryContact', 'primaryAddress'],
+    keepWhenBlank: { trn: TRN_KEPT },
+    detail: 'party',
+    source: 'MasterEndpoints.cs M1390–M1934',
+  },
+  {
+    key: 'services',
+    title: 'Services',
+    ids: ['M029', 'M073'],
+    group: 'Parties & services',
+    path: '/api/v1/master/services',
+    view: 'master.service.view',
+    manage: 'master.service.manage',
+    create: 'CreateServiceRequest',
+    update: 'UpdateServiceRequest',
+    deactivate: true,
+    paged: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['serviceTypeCode', 'uomCode', 'standardSellingPrice', 'readinessStatus'],
+    lookups: {
+      uomCode: UOM,
+      serviceCategoryId: { resource: 'service-categories', value: 'id' },
+      divisionId: DIVISION,
+      currencyCode: CURRENCY,
+      vatTypeId: { resource: 'vat-types', value: 'id' },
+      vatRateId: { resource: 'vat-rates', value: 'id' },
+      defaultExecutionMethodId: { resource: 'execution-methods', value: 'id' },
+    },
+    // GET masks these without master.service.cost_view (MaskServiceCost M2619); PUT overwrites them.
+    costFields: {
+      permission: 'master.service.cost_view',
+      fields: ['standardCost', 'internalCostProfileCode'],
+    },
+    detail: 'service',
+    source: 'MasterEndpoints.cs M1934–M2400; ExtendedMasterEndpoints.cs E737–E790 (documents)',
+  },
+  {
+    key: 'service-packages',
+    title: 'Service packages',
+    ids: ['M030'],
+    group: 'Parties & services',
+    path: '/api/v1/master/service-packages',
+    view: 'master.package.view',
+    manage: 'master.package.manage',
+    create: 'CreateServicePackageRequest',
+    deactivate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['version', 'pricingMode', 'currencyCode', 'fixedPrice', 'validFrom', 'validTo'],
+    lookups: { currencyCode: CURRENCY },
+    choices: { pricingMode: ['SumOfComponents', 'FixedPackagePrice'] },
+    // Edited from the detail view: the list carries no components (GET /{id} does).
+    detail: 'package',
+    source: 'ExtendedMasterEndpoints.cs E446–E590',
+  },
   {
     key: 'service-categories',
     title: 'Service categories',
@@ -614,10 +724,9 @@ export const LOOKUP_ONLY: Record<
   string,
   Pick<MasterResource, 'path' | 'view' | 'paged' | 'codeField' | 'nameField'>
 > = {
-  vendors: {
-    path: '/api/v1/master/vendors',
-    view: 'master.vendor.view',
-    paged: true,
+  'customer-categories': {
+    path: '/api/v1/master/customer-categories',
+    view: 'master.reference.view',
     codeField: 'code',
     nameField: 'name',
   },

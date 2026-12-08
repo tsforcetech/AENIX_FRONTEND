@@ -1,88 +1,29 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useId, useState } from 'react';
-import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
+import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
-import {
-  contractFields,
-  humanize,
-  initialValues,
-  toRequestBody,
-  validate,
-  type ContractField,
-  type FormValues,
-} from '@/shared/contract/schema';
+import { humanize } from '@/shared/contract/schema';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
-import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
-import { useToast } from '@/shared/ui/Toast';
 import {
   filterRows,
   isActiveRow,
   PAGE_SIZE,
-  useCreateMaster,
-  useLookup,
-  useMasterLifecycle,
   useMasterList,
-  useUpdateMaster,
   type MasterRow,
   type StatusFilter,
 } from './master-api';
+import { ErrorNote, LifecycleForm, LookupCell, MasterForm, display } from './master-ui';
+import { PackageForm, RecordDetail } from './record-detail';
 import { MASTER_RESOURCES as MASTER_LIST, masterResource, type MasterResource } from './registry';
-
-function ErrorNote({ error }: { error: unknown }) {
-  const id = isProblemDetailsError(error) ? error.correlationId : undefined;
-  return (
-    <StatusMessage
-      kind="error"
-      title={userMessageFor(error)}
-      description={id ? `Reference for support: ${id}` : undefined}
-    />
-  );
-}
-
-const isConflict = (e: unknown) => isProblemDetailsError(e) && e.status === 409;
-
-function ConflictNote() {
-  return (
-    <StatusMessage
-      kind="error"
-      title="This record was changed by someone else"
-      description="The list has been reloaded. Close this dialog, open the latest version and apply your change again."
-    />
-  );
-}
-
-function display(v: unknown): string {
-  if (v == null || v === '') return '—';
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
-}
-
-/** Shows a lookup id as its option label when the lookup is loaded. */
-function LookupCell({ r, field, value }: { r: MasterResource; field: string; value: unknown }) {
-  const spec = r.lookups?.[field];
-  const { principal } = useSession();
-  const lookupDef = spec ? masterResource(spec.resource) : undefined;
-  const q = useLookup(
-    spec?.resource,
-    spec?.value ?? 'id',
-    !!spec && (!lookupDef || hasPermission(principal, lookupDef.view)),
-  );
-  if (value == null || value === '') return <>—</>;
-  const hit = q.data?.options.find((o) => o.value === String(value));
-  return <>{hit ? hit.label : display(value)}</>;
-}
 
 /** Generic, contract-driven master screen (FE-INT-02-A). */
 export function GenericMasterPage() {
@@ -109,6 +50,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
   const list = useMasterList(r, { search, status, page });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterRow>();
+  const [opened, setOpened] = useState<MasterRow>();
   const [lifecycle, setLifecycle] = useState<{ row: MasterRow; action: 'activate' | 'deactivate' }>();
 
   const rows = list.data
@@ -116,7 +58,9 @@ function MasterScreen({ r }: { r: MasterResource }) {
       ? list.data.rows
       : filterRows(r, list.data.rows, { search, status })
     : undefined;
-  const canEdit = canManage && !!r.update;
+  // Edits that would overwrite fields the server masks for this user are blocked (API-ISS-009).
+  const costBlocked = !!r.costFields && !hasPermission(principal, r.costFields.permission);
+  const canEdit = canManage && !!r.update && !costBlocked;
   const lifecycleFor = (row: MasterRow): 'activate' | 'deactivate' | null => {
     if (!canManage || !row.id || !row.concurrencyStamp) return null;
     const active = isActiveRow(r, row);
@@ -157,7 +101,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
           },
         ]
       : []),
-    ...(canEdit || (canManage && (r.deactivate || r.activate))
+    ...(r.detail || canEdit || (canManage && (r.deactivate || r.activate))
       ? [
           {
             key: 'actions',
@@ -167,6 +111,16 @@ function MasterScreen({ r }: { r: MasterResource }) {
               const act = lifecycleFor(row);
               return (
                 <div className="flex justify-end gap-2">
+                  {r.detail && row.id ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={`Open ${label}`}
+                      onClick={() => setOpened(row)}
+                    >
+                      Open
+                    </Button>
+                  ) : null}
                   {canEdit && row.id ? (
                     <Button
                       size="sm"
@@ -209,6 +163,15 @@ function MasterScreen({ r }: { r: MasterResource }) {
           ) : null
         }
       />
+      {canView && canManage && costBlocked && r.update ? (
+        <div className="mb-4">
+          <StatusMessage
+            kind="empty"
+            title="Editing is limited for your account"
+            description="Cost fields are hidden from you, and saving an edit would clear them on the server. Ask a user with cost rights to edit these records."
+          />
+        </div>
+      ) : null}
       {!canView ? (
         <StatusMessage kind="denied" title={`You do not have permission to view ${r.title.toLowerCase()}`} />
       ) : (
@@ -272,7 +235,11 @@ function MasterScreen({ r }: { r: MasterResource }) {
       )}
       <Dialog open={creating} onClose={() => setCreating(false)} title={`New · ${r.title}`} size="lg">
         {creating && r.create ? (
-          <MasterForm r={r} schema={r.create} onDone={() => setCreating(false)} />
+          r.detail === 'package' ? (
+            <PackageForm onDone={() => setCreating(false)} />
+          ) : (
+            <MasterForm r={r} schema={r.create} onDone={() => setCreating(false)} />
+          )
         ) : null}
       </Dialog>
       <Dialog
@@ -285,6 +252,14 @@ function MasterScreen({ r }: { r: MasterResource }) {
         {editing && r.update ? (
           <MasterForm r={r} schema={r.update} row={editing} onDone={() => setEditing(undefined)} />
         ) : null}
+      </Dialog>
+      <Dialog
+        open={!!opened}
+        onClose={() => setOpened(undefined)}
+        title={opened ? `${display(opened[r.codeField])} · ${display(opened[r.nameField])}` : ''}
+        size="lg"
+      >
+        {opened ? <RecordDetail r={r} row={opened} canEdit={canEdit} /> : null}
       </Dialog>
       <Dialog
         open={!!lifecycle}
@@ -310,244 +285,6 @@ function MasterScreen({ r }: { r: MasterResource }) {
         ) : null}
       </Dialog>
     </div>
-  );
-}
-
-function FieldInput({
-  r,
-  f,
-  value,
-  error,
-  onChange,
-}: {
-  r: MasterResource;
-  f: ContractField;
-  value: string | boolean;
-  error?: string;
-  onChange: (v: string | boolean) => void;
-}) {
-  const { principal } = useSession();
-  const checkId = useId();
-  const label = humanize(f.name);
-  const spec = r.lookups?.[f.name];
-  const lookupDef = spec ? masterResource(spec.resource) : undefined;
-  const lookup = useLookup(
-    spec?.resource,
-    spec?.value ?? 'id',
-    !!spec && (!lookupDef || hasPermission(principal, lookupDef.view)),
-  );
-  const choices = r.choices?.[f.name];
-  if (f.kind === 'boolean') {
-    return (
-      <label htmlFor={checkId} className="flex items-center gap-2 self-end pb-2 text-body-s">
-        <input
-          id={checkId}
-          type="checkbox"
-          className="size-4"
-          checked={value === true}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        {label}
-      </label>
-    );
-  }
-  const str = typeof value === 'string' ? value : '';
-  if (choices) {
-    return (
-      <SelectField
-        label={label}
-        required={f.mustFill}
-        error={error}
-        placeholder={f.mustFill ? 'Choose…' : 'None'}
-        options={choices.map((c) => ({ value: c, label: c }))}
-        value={str}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-  if (spec && lookup.data) {
-    const opts = lookup.data.options
-      .filter((o) => !o.inactive || o.value === str)
-      .map((o) => ({ value: o.value, label: o.inactive ? `${o.label} (inactive)` : o.label }));
-    if (str && !opts.some((o) => o.value === str))
-      opts.push({ value: str, label: 'Current value (not in list)' });
-    return (
-      <SelectField
-        label={label}
-        required={f.mustFill}
-        error={error}
-        placeholder={f.mustFill ? 'Choose…' : 'None'}
-        options={opts}
-        hint={lookup.data.truncated ? 'Showing the first 100 records.' : undefined}
-        value={str}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-  if (f.kind === 'json' || f.name.endsWith('Json')) {
-    return (
-      <TextareaField
-        label={label}
-        required={f.mustFill}
-        error={error}
-        hint="JSON"
-        value={str}
-        onChange={(e) => onChange(e.target.value)}
-        className="sm:col-span-2"
-      />
-    );
-  }
-  const type =
-    f.kind === 'date'
-      ? 'date'
-      : f.kind === 'datetime'
-        ? 'datetime-local'
-        : f.name.toLowerCase().includes('email')
-          ? 'email'
-          : 'text';
-  return (
-    <TextField
-      label={label}
-      required={f.mustFill}
-      error={error}
-      type={type}
-      inputMode={f.kind === 'number' ? 'decimal' : f.kind === 'integer' ? 'numeric' : undefined}
-      hint={spec && lookup.isError ? 'List unavailable — enter the value.' : undefined}
-      value={str}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
-
-function MasterForm({
-  r,
-  schema,
-  row,
-  onDone,
-}: {
-  r: MasterResource;
-  schema: string;
-  row?: MasterRow;
-  onDone: () => void;
-}) {
-  const fields = contractFields(schema).filter((f) => f.name !== 'concurrencyStamp');
-  const visible = fields.filter((f) => !r.hidden?.includes(f.name));
-  const create = useCreateMaster(r);
-  const update = useUpdateMaster(r);
-  const m = row ? update : create;
-  const toast = useToast();
-  const [v, setV] = useState<FormValues>(() => initialValues(fields, row));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const server = isProblemDetailsError(m.error) ? m.error.problem.errors : undefined;
-  const fieldError = (name: string) =>
-    errors[name] ?? server?.[name]?.[0] ?? server?.[name.charAt(0).toUpperCase() + name.slice(1)]?.[0];
-  const conflict = !!row && isConflict(update.error);
-  return (
-    <form
-      noValidate
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (m.isPending) return;
-        const errs = validate(visible, v);
-        setErrors(errs);
-        if (Object.keys(errs).length) return;
-        const label = display(row?.[r.codeField] ?? v[r.codeField]);
-        if (row) {
-          const body = toRequestBody(fields, v, { concurrencyStamp: row.concurrencyStamp });
-          update.mutate(
-            { id: String(row.id), body },
-            {
-              onSuccess: () => {
-                toast({ title: `${label} saved` });
-                onDone();
-              },
-            },
-          );
-        } else {
-          create.mutate(toRequestBody(fields, v), {
-            onSuccess: () => {
-              toast({ title: `${label} created` });
-              onDone();
-            },
-          });
-        }
-      }}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {visible.map((f) => (
-          <FieldInput
-            key={f.name}
-            r={r}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={fieldError(f.name)}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-      </div>
-      {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={m.isPending} disabled={conflict}>
-          {row ? 'Save changes' : 'Create'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function LifecycleForm({
-  r,
-  row,
-  action,
-  onDone,
-}: {
-  r: MasterResource;
-  row: MasterRow;
-  action: 'activate' | 'deactivate';
-  onDone: () => void;
-}) {
-  const m = useMasterLifecycle(r, action);
-  const toast = useToast();
-  const [reason, setReason] = useState('');
-  const conflict = isConflict(m.error);
-  const verb = action === 'activate' ? 'Activate' : 'Deactivate';
-  return (
-    <form
-      noValidate
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (m.isPending) return;
-        m.mutate(
-          {
-            id: String(row.id),
-            concurrencyStamp: String(row.concurrencyStamp),
-            reason: reason.trim() || null,
-          },
-          {
-            onSuccess: () => {
-              toast({ title: `${display(row[r.codeField])} ${action}d` });
-              onDone();
-            },
-          },
-        );
-      }}
-    >
-      <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-      {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={m.isPending} disabled={conflict}>
-          {verb}
-        </Button>
-      </div>
-    </form>
   );
 }
 

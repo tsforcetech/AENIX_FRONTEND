@@ -260,6 +260,167 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         administratorReadiness: null,
         financialReadiness: null,
       });
+    // FE-INT-02-B: customers (detail, contacts/addresses), services (masked cost, docs), packages.
+    const party = path.match(
+      /^\/api\/v1\/master\/customers(?:\/([^/]+))?(?:\/(contacts|addresses|deactivate))?(?:\/([^/]+))?$/,
+    );
+    if (party) {
+      const [, id, sub, childId] = party;
+      const table = (state.masters.customers ??= []);
+      if (method === 'GET' && !id) {
+        state.listQueries.push(`customers${url.search}`);
+        const st = url.searchParams.get('status');
+        const items = table.filter((r) => !st || r.status === st);
+        return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 25 });
+      }
+      const cur = table.find((r) => r.id === id);
+      if (id && !cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (method === 'GET') return json(route, 200, cur);
+      if (method === 'DELETE' && cur && sub) {
+        state.posts.push({ url: `${path}${url.search}`, body: null, csrf });
+        if (url.searchParams.get('concurrencyStamp') !== cur.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        cur[sub] = (cur[sub] as Record<string, unknown>[]).filter((c) => c.id !== childId);
+        cur.concurrencyStamp = `${String(cur.concurrencyStamp)}+`;
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `cust-${table.length + 1}`,
+          status: 'Active',
+          concurrencyStamp: 'cn-1',
+          contacts: [],
+          addresses: [],
+        };
+        table.push(created);
+        return json(route, 201, created);
+      }
+      if (cur && (sub === 'contacts' || sub === 'addresses')) {
+        const child = { ...body, id: `${sub}-${Date.now()}`, status: 'Active' };
+        (cur[sub] as Record<string, unknown>[]).push(child);
+        cur.concurrencyStamp = `${String(cur.concurrencyStamp)}+`;
+        return json(route, 201, child);
+      }
+      if (cur && body.concurrencyStamp !== cur.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409 });
+      if (cur && sub === 'deactivate') {
+        cur.status = 'Inactive';
+        return json(route, 200, { id, status: 'Inactive' });
+      }
+      const rest = { ...body };
+      delete rest.concurrencyStamp;
+      Object.assign(cur!, rest, { concurrencyStamp: `${String(cur!.concurrencyStamp)}+` });
+      return json(route, 200, cur);
+    }
+    const svc = path.match(
+      /^\/api\/v1\/master\/services(?:\/([^/]+))?(?:\/(readiness|documents|deactivate))?$/,
+    );
+    if (svc) {
+      const [, id, sub] = svc;
+      const table = (state.masters.services ??= []);
+      const costView = user.permissions.includes('master.service.cost_view');
+      const mask = (r: Record<string, unknown>) =>
+        costView ? r : { ...r, standardCost: null, internalCostProfileCode: null };
+      if (method === 'GET' && !id) {
+        const items = table.map(mask);
+        return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 25 });
+      }
+      const cur = table.find((r) => r.id === id);
+      if (id && !cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (method === 'GET' && sub === 'readiness')
+        return json(route, 200, {
+          serviceId: id,
+          readinessStatus: 'Incomplete',
+          isReady: false,
+          missingOrInvalidFields: ['VatTypeId'],
+          checkedAtUtc: '2026-12-08T00:00:00Z',
+        });
+      const docs = (state.masters[`docs-${String(id)}`] ??= []);
+      if (method === 'GET' && sub === 'documents') return json(route, 200, docs);
+      if (method === 'GET') return json(route, 200, mask(cur!));
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (sub === 'documents') {
+        const m = {
+          ...body,
+          id: `map-${docs.length + 1}`,
+          serviceId: id,
+          documentCode: 'BOL',
+          documentName: 'Bill of lading',
+          isActive: true,
+          concurrencyStamp: 'm-1',
+        };
+        docs.push(m);
+        return json(route, 201, m);
+      }
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `svc-${table.length + 1}`,
+          status: 'Active',
+          concurrencyStamp: 'sv-1',
+        };
+        table.push(created);
+        return json(route, 201, created);
+      }
+      return json(route, 400, { title: 'BadRequest', status: 400 });
+    }
+    const pkg = path.match(
+      /^\/api\/v1\/master\/service-packages(?:\/([^/]+))?(?:\/(versions|expand|deactivate))?$/,
+    );
+    if (pkg) {
+      const [, id, sub] = pkg;
+      const table = (state.masters['service-packages'] ??= []);
+      if (method === 'GET' && !id)
+        return json(
+          route,
+          200,
+          table.map((p) => ({ ...p, components: undefined })),
+        );
+      const cur = table.find((r) => r.id === id);
+      if (id && !cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (method === 'GET' && sub === 'versions')
+        return json(route, 200, [
+          {
+            id: 'v1',
+            version: cur!.version,
+            pricingMode: cur!.pricingMode,
+            fixedPrice: cur!.fixedPrice,
+            createdAtUtc: '2026-12-01T00:00:00Z',
+          },
+        ]);
+      if (method === 'GET' && sub === 'expand') return json(route, 200, []);
+      if (method === 'GET') {
+        const { components, ...p } = cur!;
+        return json(route, 200, { package: p, components });
+      }
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `pkg-${table.length + 1}`,
+          version: 1,
+          status: 'Active',
+          concurrencyStamp: 'pk-1',
+        };
+        table.push(created);
+        return json(route, 201, created);
+      }
+      if (body.concurrencyStamp !== cur!.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409 });
+      const rest = { ...body };
+      delete rest.concurrencyStamp;
+      Object.assign(cur!, rest, {
+        version: Number(cur!.version) + 1,
+        concurrencyStamp: `${String(cur!.concurrencyStamp)}+`,
+      });
+      const { components, ...p } = cur!;
+      return json(route, 200, { package: p, components });
+    }
     const gm = path.match(
       /^\/api\/v1\/master\/(branches|designations|employees|divisions|departments)(?:\/([^/]+))?(?:\/(deactivate|activate))?$/,
     );
