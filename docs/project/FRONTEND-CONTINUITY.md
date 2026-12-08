@@ -172,3 +172,28 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: 58 API WIRED.
 - Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 155 passed, 2 skipped (4 new production job/menu tests).
 - Next: purchase orders, fleet, warehouse and billing operations segments, then pricing and identity administration.
+
+### 2026-12-08 — FE-INT-03-A published; FE-INT-03-B: Purchase orders (branch `feature/fe-int-03b-purchase-orders`)
+
+- FE-INT-03-A (PR #13) was merged as `de7c626` on the owner's standing "publish live" instruction after CI passed. The live bundle was checked.
+- Owner asked for the next phase. Built **purchase orders** (OP008.01–OP008.08) against `/api/v1/operations/purchase-orders`, backend `6b001de` (unchanged on AENIX `main`):
+  - **Register** (`/ops/purchase-orders`): commercial-status tabs, PO-number search, vendor/job, total (only when the server shows costs), vendor and fulfillment status. The prototype menu item "Purchase orders" now links here.
+  - **Create**, either:
+    - direct, with a line editor priced from the vendor's active buying rate card (card → rate line fills cost, version and UOM) or a manual cost with a reason;
+    - or from a job's active vendor assignments (one vendor and one job per PO, as the server requires).
+      Both send an idempotency key.
+  - **Detail:**
+    - edit draft, add/edit/remove draft lines; submit, approve, issue; cancel balance (reason required); replace vendor; vendor copy (vendor-safe preview);
+    - vendor responses: accepted, partly accepted per line, or rejected with remarks/evidence;
+    - amendments: typed proposed changes (rate, quantity, cancel balance, described changes), then submit, approve, activate;
+    - fulfillment: record (GRN blocked until the warehouse module is active), verify with cost, correct;
+    - cost status and variance cases; versions; paged history.
+  - **Purchase variances** (`/ops/purchase-variances`): review across POs, approve or reject with notes.
+  - **Vendor invoice matching** (`/ops/vendor-invoice-matching`): record a supplier invoice, allocate it to a verified fulfillment (amount = quantity × rate, editable), list allocations. This is preparation only: posting, payables and payments stay with FIN-001.
+- Each action sends the stamp the server checks: PO, line, amendment, fulfillment, variance or matching preparation.
+- Shared `src/features/ops-shared/ops-ui.tsx` (action dialog, write hook, sections); Jobs now uses it too, with no behaviour change (jobs e2e unchanged and passing).
+- Backend issues raised: API-ISS-010 — unknown VAT code silently untaxed; variance measured against the PO total; no amendment rejection route.
+- Not wired here (pickers not yet available): vendor contact/address, commercial/payment terms, project. They are sent empty, as the server allows.
+- Traceability: 66 API WIRED, 5 VERIFIED, 2 UI ONLY, 343 NOT STARTED.
+- Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 159 passed, 2 skipped (4 new production purchase-order tests).
+- Next gate: fleet (OP009), warehouse (OP010), billing workbench (OP011), then pricing and identity administration. Ask Antigravity for the AENIX ledger/continuity entry for FE-INT-03-A/B and a response to API-ISS-010.
