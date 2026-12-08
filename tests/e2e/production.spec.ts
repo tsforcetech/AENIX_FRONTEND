@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal } from './mock-api';
 
@@ -61,8 +63,19 @@ test('MFA enrolment shows the setup key, hides server diagnostics and shows reco
   page,
 }) => {
   await mockApi(page, { ...staff, mfa: 'enroll' });
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.hostname !== 'localhost' && !r.url().startsWith('https://aenix.flowb.io/')) outside.push(r.url());
+  });
   await signInReal(page);
   await expect(page.getByText('abcd ef')).toBeVisible();
+  // The QR code is drawn locally and decodes to exactly the server's otpauth URI.
+  const shot = PNG.sync.read(await page.getByTestId('mfa-qr').screenshot());
+  const decoded = jsQR(new Uint8ClampedArray(shot.data), shot.width, shot.height);
+  expect(decoded?.data).toBe('otpauth://totp/AENIX%20ERP:tester?secret=ABCDEF&issuer=AENIX%20ERP');
+  expect(outside).toEqual([]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByLabel('Authentication code').fill('000000');
   await page.getByRole('button', { name: 'Turn on and continue' }).click();
   await expect(page.getByRole('alert')).toContainText('That code is not valid');
@@ -103,11 +116,58 @@ test('customer categories: list, create with CSRF, deactivate conflict', async (
   state.deactivateConflict = true;
   await page
     .getByRole('row', { name: /RETAIL/ })
-    .getByRole('button', { name: 'Deactivate' })
+    .getByRole('button', { name: 'Deactivate RETAIL' })
     .click();
   await page.getByRole('dialog').getByRole('button', { name: 'Deactivate' }).click();
   await expect(page.getByText('This category was changed by someone else')).toBeVisible();
   expect(state.posts[1]).toMatchObject({ body: { concurrencyStamp: 'stamp-1', reason: null } });
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test('customer categories: server filter, edit with concurrency stamp, 409 conflict, re-activate', async ({
+  page,
+}) => {
+  const state = await mockApi(page, { ...staff, mfa: 'none' });
+  await signInReal(page);
+  await page.goto('/masters/customer-categories');
+  await expect(page.getByRole('cell', { name: 'RETAIL', exact: true }).first()).toBeVisible();
+  expect(state.listQueries).toContain('?isActive=true');
+  // Edit: code read-only, untouched fields are sent back unchanged.
+  await page.getByRole('button', { name: 'Edit RETAIL' }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Code', exact: true })).toBeDisabled();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true }).fill('Retail customers');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('cell', { name: 'Retail customers' }).first()).toBeVisible();
+  expect(state.posts.at(-1)).toMatchObject({
+    url: '/api/v1/master/customer-categories/11111111-1111-1111-1111-111111111111',
+    csrf: 'tok',
+    body: {
+      name: 'Retail customers',
+      concurrencyStamp: 'stamp-1',
+      serviceClassification: 'B2B',
+      postingProfileCode: 'AR-STD',
+      defaultPriceListId: null,
+    },
+  });
+  // Stale edit: the server answers 409; the UI asks for a reload instead of overwriting.
+  state.updateConflict = true;
+  await page.getByRole('button', { name: 'Edit RETAIL' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('This category was changed by someone else')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  // Inactive tab uses the server filter and offers Activate.
+  await page.getByRole('tab', { name: /Inactive/ }).click();
+  await expect(page.getByRole('cell', { name: 'OLD', exact: true })).toBeVisible();
+  expect(state.listQueries).toContain('?isActive=false');
+  await page.getByRole('button', { name: 'Activate OLD' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Activate' }).click();
+  await expect(page.getByText('No inactive categories')).toBeVisible();
+  expect(state.posts.at(-1)).toMatchObject({
+    url: '/api/v1/master/customer-categories/22222222-2222-2222-2222-222222222222/activate',
+    body: { concurrencyStamp: 'stamp-2', reason: null },
+    csrf: 'tok',
+  });
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -117,7 +177,8 @@ test('view-only users get no create/deactivate actions; unconnected screens say 
   await page.goto('/masters/customer-categories');
   await expect(page.getByRole('cell', { name: 'RETAIL', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'New category' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Deactivate' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Deactivate/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
   await page.goto('/enquiries');
   await expect(page.getByRole('heading', { level: 1, name: 'Not connected yet' })).toBeVisible();
 });

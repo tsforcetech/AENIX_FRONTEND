@@ -19,6 +19,9 @@ export interface MockState {
   categories: Record<string, unknown>[];
   posts: { url: string; body: unknown; csrf: string | null }[];
   deactivateConflict: boolean;
+  updateConflict: boolean;
+  /** Query strings seen on GET customer-categories (server-side filter). */
+  listQueries: string[];
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
@@ -65,6 +68,8 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     ],
     posts: [],
     deactivateConflict: false,
+    updateConflict: false,
+    listQueries: [],
     ...init,
   };
   // Block any other outside host so a test can never reach a real server by accident.
@@ -164,7 +169,37 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     if (path === '/api/v1/master/customer-categories' && method === 'GET') {
       if (!user.permissions.includes('master.reference.view'))
         return json(route, 403, { title: 'Forbidden', status: 403 });
-      return json(route, 200, state.categories);
+      state.listQueries.push(url.search);
+      const f = url.searchParams.get('isActive');
+      return json(
+        route,
+        200,
+        f === null ? state.categories : state.categories.filter((c) => String(c.isActive) === f),
+      );
+    }
+    const one = path.match(/^\/api\/v1\/master\/customer-categories\/([^/]+)$/);
+    if (one && method === 'PUT') {
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      const cur = state.categories.find((c) => c.id === one[1]);
+      if (!cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (state.updateConflict || body.concurrencyStamp !== cur.concurrencyStamp)
+        return json(route, 409, {
+          title: 'Conflict',
+          status: 409,
+          detail: 'CustomerCategory concurrency conflict.',
+        });
+      const rest = { ...body };
+      delete rest.concurrencyStamp;
+      delete rest.serviceClassification; // ignored by the server for customer categories
+      Object.assign(cur, rest, { concurrencyStamp: `${String(cur.concurrencyStamp)}+` });
+      return json(route, 200, cur);
+    }
+    const act = path.match(/^\/api\/v1\/master\/customer-categories\/([^/]+)\/activate$/);
+    if (act && method === 'POST') {
+      state.posts.push({ url: path, body: req.postDataJSON(), csrf });
+      state.categories = state.categories.map((c) => (c.id === act[1] ? { ...c, isActive: true } : c));
+      return json(route, 200, { id: act[1], status: 'Active' });
     }
     if (path === '/api/v1/master/customer-categories' && method === 'POST') {
       const body = req.postDataJSON() as Record<string, unknown>;
