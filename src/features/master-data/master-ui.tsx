@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
 import { useSession } from '@/shared/auth/session';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/shared/contract/schema';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Button } from '@/shared/ui/Button';
+import { ComboboxField } from '@/shared/ui/Combobox';
 import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
@@ -27,6 +28,58 @@ import { masterResource, type LookupSpec, type MasterResource } from './registry
 /** Shared pieces of the contract-driven master screens (FE-INT-02-A/B). */
 
 export type Option = { value: string; label: string };
+/**
+ * One choice field. Lookups (customers, vendors, services, …) and lists longer than eight entries
+ * are a type-ahead search box; short fixed lists stay a plain dropdown.
+ */
+export function PickField({
+  label,
+  required,
+  error,
+  hint,
+  options,
+  value,
+  onChange,
+  searchable,
+  placeholder,
+}: {
+  placeholder?: string;
+  label: string;
+  required?: boolean;
+  error?: string;
+  hint?: ReactNode;
+  options: Option[];
+  value: string;
+  onChange: (v: string) => void;
+  searchable?: boolean;
+}) {
+  if (searchable || options.length > 8)
+    return (
+      <ComboboxField
+        label={label}
+        required={required}
+        error={error}
+        hint={hint}
+        placeholder={placeholder ?? 'Type to search…'}
+        options={required ? options : [{ value: '', label: 'None' }, ...options]}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  return (
+    <SelectField
+      label={label}
+      required={required}
+      error={error}
+      hint={hint}
+      placeholder={placeholder ?? (required ? 'Choose…' : 'None')}
+      options={options}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
 /** Where a field's choices come from: master lookups, fixed server values, or record-local options. */
 export type FieldSource = Pick<MasterResource, 'lookups' | 'choices'> & {
   options?: Record<string, Option[]>;
@@ -129,27 +182,27 @@ export function FieldInput({
   const str = typeof value === 'string' ? value : '';
   if (local) {
     return (
-      <SelectField
+      <PickField
         label={label}
         required={f.mustFill}
         error={error}
-        placeholder={f.mustFill ? 'Choose…' : 'None'}
+        hint={hint}
         options={local}
         value={str}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     );
   }
   if (choices) {
     return (
-      <SelectField
+      <PickField
         label={label}
         required={f.mustFill}
         error={error}
-        placeholder={f.mustFill ? 'Choose…' : 'None'}
-        options={choices.map((c) => ({ value: c, label: c }))}
+        hint={hint}
+        options={choices.map((c) => ({ value: c, label: humanize(c) }))}
         value={str}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     );
   }
@@ -160,15 +213,15 @@ export function FieldInput({
     if (str && !opts.some((o) => o.value === str))
       opts.push({ value: str, label: 'Current value (not in list)' });
     return (
-      <SelectField
+      <PickField
+        searchable
         label={label}
         required={f.mustFill}
         error={error}
-        placeholder={f.mustFill ? 'Choose…' : 'None'}
         options={opts}
-        hint={lookup.data.truncated ? 'Showing the first 100 records.' : hint}
+        hint={lookup.data.truncated ? 'Showing the first 100 records — type to search them.' : hint}
         value={str}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     );
   }

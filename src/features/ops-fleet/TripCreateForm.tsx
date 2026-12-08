@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SelectField } from '@/shared/ui/Field';
-import { ContractForm } from '@/features/master-data/master-ui';
+import { ContractForm, PickField } from '@/features/master-data/master-ui';
 import { useJobGet, useJobs, type Job } from '@/features/ops-jobs/jobs-api';
 import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -50,7 +50,8 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
+        <PickField
+          searchable
           label="Job"
           required
           placeholder={jobs.isPending ? 'Loading jobs…' : 'Choose…'}
@@ -64,8 +65,8 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
             label: `${j.jobNumber} · ${j.customerName ?? j.customerCode ?? ''}`,
           }))}
           value={jobId}
-          onChange={(e) => {
-            setJobId(e.target.value);
+          onChange={(v) => {
+            setJobId(v);
             setLineId('');
           }}
         />

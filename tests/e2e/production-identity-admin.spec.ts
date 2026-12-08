@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal, type MockState } from './mock-api';
+import { mockApi, signInReal, type MockState, pick } from './mock-api';
 
 /** FE-INT-02-C: identity administration (M076 users, M077 roles) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -153,7 +153,7 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
 
   await page.getByRole('tab', { name: /Data scopes/ }).click();
   await page.getByRole('button', { name: 'Add scope' }).click();
-  await page.getByRole('combobox', { name: 'Scope type' }).selectOption('Job');
+  await pick(page.getByRole('combobox', { name: 'Scope type' }), 'Job');
   await page.getByRole('button', { name: 'Save scopes' }).click();
   await expect(page.getByText('Choose the record')).toBeVisible();
   await page.getByRole('textbox', { name: 'Record' }).fill('job-1');
@@ -165,7 +165,7 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
 
   await page.getByRole('tab', { name: 'Record access' }).click();
   await page.getByRole('button', { name: 'Assign record' }).click();
-  await page.getByRole('combobox', { name: 'Record type' }).selectOption('Job');
+  await pick(page.getByRole('combobox', { name: 'Record type' }), 'Job');
   await page.getByRole('textbox', { name: 'Record' }).fill('job-7');
   await page.getByRole('button', { name: 'Assign', exact: true }).click();
   await expect(page.getByRole('cell', { name: 'job-7' })).toBeVisible();

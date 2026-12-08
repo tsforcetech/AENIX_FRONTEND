@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Button } from '@/shared/ui/Button';
-import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { TextField, TextareaField } from '@/shared/ui/Field';
 import { useToast } from '@/shared/ui/Toast';
-import { ErrorNote } from '@/features/master-data/master-ui';
+import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { useLookup } from '@/features/master-data/master-api';
 import { masterResource } from '@/features/master-data/registry';
 import { RESOURCE_LOOKUP, useAdminWrite } from './admin-api';
@@ -47,16 +47,16 @@ export function ResourceValueField({
     );
   if (spec && lookup.data)
     return (
-      <SelectField
-        label={label}
+      <PickField
+        searchable
         required
-        placeholder="Choose…"
+        label={label}
         options={[
           ...(allowAll ? [{ value: '*', label: 'All (needs approval authority)' }] : []),
           ...lookup.data.options.filter((o) => !o.inactive).map((o) => ({ value: o.value, label: o.label })),
         ]}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     );
   return (

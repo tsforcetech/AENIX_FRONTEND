@@ -157,6 +157,7 @@ export function Combobox({
               key={o.value}
               id={`${listId}-${i}`}
               role="option"
+              data-value={o.value}
               aria-selected={o.value === value}
               onMouseDown={(e) => {
                 e.preventDefault();
