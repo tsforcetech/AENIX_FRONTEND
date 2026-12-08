@@ -85,3 +85,15 @@ Backend `6b001de`, `backend/src/Aenix.Modules/Billing/` (BillingEndpoints.cs `BE
 5. **Obligation create checks company permission only**, not the customer/warehouse row scope (`BE:37-46`). _Ask:_ confirm or add the scope check.
 6. **Correction override is self-asserted** (`manualOverrideApproved`, `BLS:276-286`): there is no second approver, only `operations.billing.override_apply`. _Ask:_ accountant to confirm under FIN-001. _Interim:_ the amount/override fields are shown only to holders of that permission and require an evidence reference.
 7. **OpenAPI has no response schemas** for this group; shapes are hand-typed from source (API-ISS-008). No endpoint here posts to the ledger; invoicing a preparation is in Accounts (FIN-001).
+
+## API-ISS-015 — Pricing: override requests cannot be reviewed, ambiguous matches unresolved, response codes missing from OpenAPI (opened 2026-12-08, FE-INT-02-B)
+
+Backend `6b001de`, `backend/src/Aenix.Modules/Pricing/` (PricingEndpoints.cs `PE`, ExtendedPricingEndpoints.cs `XE`, PricingService.cs, ExtendedPricingModels.cs).
+
+1. **Override requests are write-only.** Only `POST /overrides` exists (`PE:1160`); it records a request as `Requested`. There is no list, detail, approve or reject. _Ask:_ the review workflow and a list by status/source document. _Interim:_ the rate lookup screen records the request and says it changes no price until the workflow exists.
+2. **Several matching rates are returned unresolved** (`MultipleMatches`). Rate precedence is RATE-001, which is not approved. _Interim:_ candidates are shown side by side for a person to choose; the UI applies no precedence.
+3. **Extended masters answer 409 for "not found"** on update/deactivate/activate of charge types, billing frequencies and billing profiles (`XE:220`, `XE:232`, `XE:244`, `XE:323`, `XE:337`: "not found or concurrency conflict"). _Ask:_ return 404 when the row does not exist. _Interim:_ the server message is shown as is.
+4. **Status codes are not in OpenAPI.** Creates return 201 (`PE:107`, `PE:402`, `PE:680`, lines `PE:252/545/814`, `XE:67…190`), customer removal returns 204 (`PE:928`), but the document lists only 200. Response bodies are not described (API-ISS-008). _Interim:_ shapes are hand-typed from source.
+5. **Storage/handling rate basis, period and direction are free text**; the allowed values appear only as code comments (`ExtendedPricingModels.cs` L60, L85–L86). _Ask:_ validate and publish them. _Interim:_ the forms offer those documented values as choices.
+6. **Lines cannot be edited or removed** on rate cards and price lists — only added (`PE:197/490/763`). _Ask:_ confirm that a correction is "add a new line + deactivate the card", or add line update/retire.
+7. Nothing in pricing posts to the ledger (FIN-001).

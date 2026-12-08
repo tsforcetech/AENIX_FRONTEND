@@ -111,8 +111,18 @@ export interface QueryAction {
 }
 
 /** Actions the server binds from the query string only (confirm, submit, issue, review, cancel). */
-export function QueryActionDialog({ action, onClose }: { action?: QueryAction; onClose: () => void }) {
-  const write = useWhWrite();
+export function QueryActionDialog({
+  action,
+  onClose,
+  write: given,
+}: {
+  action?: QueryAction;
+  onClose: () => void;
+  /** Write of the calling area (reloads that area's data); defaults to the warehouse. */
+  write?: ReturnType<typeof useWhWrite>;
+}) {
+  const own = useWhWrite();
+  const write = given ?? own;
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string>();
