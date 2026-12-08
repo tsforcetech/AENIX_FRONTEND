@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal } from './mock-api';
+import { mockApi, signInReal, pick } from './mock-api';
 
 /** FE-INT-02-A: enterprise setup + generic contract-driven masters against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -92,7 +92,7 @@ test('generic master: lookups feed selects and booleans are sent as false', asyn
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Employee code' }).fill('E001');
   await dialog.getByRole('textbox', { name: 'Full name' }).fill('Sara Ali');
-  await dialog.getByLabel('Designation').selectOption({ label: 'OPS · Operations executive' });
+  await pick(dialog.getByLabel('Designation'), { label: 'OPS · Operations executive' });
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('cell', { name: 'E001', exact: true })).toBeVisible();
   expect(state.posts.at(-1)).toMatchObject({

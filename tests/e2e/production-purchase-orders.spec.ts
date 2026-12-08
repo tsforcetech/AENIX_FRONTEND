@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal, type MockState } from './mock-api';
+import { mockApi, signInReal, type MockState, pick } from './mock-api';
 
 /** FE-INT-03-B: purchase orders (OP008) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -127,12 +127,12 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   await expect(dialog.getByText('Choose a vendor')).toBeVisible();
   await expect(dialog.getByText('Enter the procurement purpose')).toBeVisible();
   await dialog.getByRole('textbox', { name: 'PO number' }).fill('PO-0001');
-  await dialog.getByRole('combobox', { name: 'Vendor' }).selectOption('vn-1');
+  await pick(dialog.getByRole('combobox', { name: 'Vendor' }), 'vn-1');
   await dialog.getByRole('textbox', { name: 'Procurement purpose' }).fill('Trucking for JOB-0001');
-  await dialog.getByRole('combobox', { name: 'Service', exact: true }).selectOption('sv-2');
-  await dialog.getByRole('combobox', { name: 'Buying cost source' }).selectOption('BuyingRateCard');
-  await dialog.getByRole('combobox', { name: 'Buying rate card' }).selectOption('brc-1');
-  await dialog.getByRole('combobox', { name: 'Rate line' }).selectOption('brl-1');
+  await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-2');
+  await pick(dialog.getByRole('combobox', { name: 'Buying cost source' }), 'BuyingRateCard');
+  await pick(dialog.getByRole('combobox', { name: 'Buying rate card' }), 'brc-1');
+  await pick(dialog.getByRole('combobox', { name: 'Rate line' }), 'brl-1');
   await expect(dialog.getByRole('textbox', { name: 'Unit of measure' })).toHaveValue('TRIP');
   await dialog.getByRole('textbox', { name: 'Ordered quantity' }).fill('2');
   await dialog.getByRole('button', { name: 'Create draft PO' }).click();
@@ -205,16 +205,16 @@ test('purchase orders: vendor acceptance, fulfillment, verification and a rate a
   await page.getByRole('tab', { name: /Vendor responses/ }).click();
   await page.getByRole('button', { name: 'Record response' }).click();
   let dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Response' }).selectOption('Rejected');
+  await pick(dialog.getByRole('combobox', { name: 'Response' }), 'Rejected');
   await dialog.getByRole('button', { name: 'Record response' }).click();
   await expect(dialog.getByText('Enter the vendor contact who responded')).toBeVisible();
   await expect(dialog.getByText('A rejection needs remarks or an evidence reference')).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'Response' }).selectOption('PartiallyAccepted');
+  await pick(dialog.getByRole('combobox', { name: 'Response' }), 'PartiallyAccepted');
   await dialog.getByRole('textbox', { name: /Trucking \(of 2 TRIP\)/ }).fill('5');
   await dialog.getByRole('textbox', { name: 'Named contact' }).fill('Omar (dispatch)');
   await dialog.getByRole('button', { name: 'Record response' }).click();
   await expect(dialog.getByText('Enter 0 to 2')).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'Response' }).selectOption('Accepted');
+  await pick(dialog.getByRole('combobox', { name: 'Response' }), 'Accepted');
   await dialog.getByRole('button', { name: 'Record response' }).click();
   await expect(page.getByText('Vendor response recorded: Accepted')).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/vendor-responses'))?.body).toMatchObject({
@@ -229,7 +229,7 @@ test('purchase orders: vendor acceptance, fulfillment, verification and a rate a
   await page.getByRole('tab', { name: /Fulfillment/ }).click();
   await page.getByRole('button', { name: 'Record fulfillment' }).click();
   dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Purchase order line' }).selectOption('pol-1');
+  await pick(dialog.getByRole('combobox', { name: 'Purchase order line' }), 'pol-1');
   await dialog.getByRole('textbox', { name: 'Completed quantity' }).fill('1');
   await dialog.getByRole('textbox', { name: 'Evidence type' }).fill('GRN');
   await dialog.getByRole('textbox', { name: 'Evidence reference' }).fill('POD-889');
@@ -356,7 +356,7 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
     .click();
   await page.getByRole('button', { name: 'Record supplier invoice' }).click();
   dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Vendor' }).selectOption('vn-1');
+  await pick(dialog.getByRole('combobox', { name: 'Vendor' }), 'vn-1');
   await dialog.getByRole('textbox', { name: 'Supplier invoice number' }).fill('GH-INV-77');
   await dialog.getByLabel('Supplier invoice date').fill('2026-12-06');
   await dialog.getByRole('textbox', { name: 'Invoice subtotal' }).fill('500');
@@ -366,9 +366,9 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
 
   await page.getByRole('button', { name: 'Allocate', exact: true }).click();
   dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Purchase order' }).selectOption('po-7');
-  await dialog.getByRole('combobox', { name: 'Line' }).selectOption('pol-1');
-  await dialog.getByRole('combobox', { name: 'Verified fulfillment' }).selectOption('pf-1');
+  await pick(dialog.getByRole('combobox', { name: 'Purchase order' }), 'po-7');
+  await pick(dialog.getByRole('combobox', { name: 'Line' }), 'pol-1');
+  await pick(dialog.getByRole('combobox', { name: 'Verified fulfillment' }), 'pf-1');
   await dialog.getByRole('textbox', { name: 'Matched quantity' }).fill('2');
   await expect(dialog.getByRole('textbox', { name: 'Matched amount' })).toHaveValue('500');
   await dialog.getByRole('button', { name: 'Save allocation' }).click();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal } from './mock-api';
+import { mockApi, signInReal, pick } from './mock-api';
 
 /** FE-INT-02-B: customers (contacts/addresses), services (cost masking, documents), packages. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -40,7 +40,7 @@ test('customers: category lookup, create, contacts added and removed with the pa
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Code', exact: true }).fill('BETA');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Beta Freight');
-  await dialog.getByRole('combobox', { name: 'Category code' }).selectOption('RETAIL');
+  await pick(dialog.getByRole('combobox', { name: 'Category code' }), 'RETAIL');
   await expect(dialog.getByRole('textbox', { name: 'Primary contact' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('cell', { name: 'BETA', exact: true })).toBeVisible();
@@ -158,8 +158,8 @@ test('service packages: create with components, revise as a new version', async 
   await dialog.getByRole('textbox', { name: 'Code', exact: true }).fill('IMP-PKG');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Import package');
   await dialog.getByRole('textbox', { name: 'Currency code' }).fill('AED');
-  await dialog.getByRole('combobox', { name: 'Pricing mode' }).selectOption('SumOfComponents');
-  await dialog.getByRole('combobox', { name: 'Service' }).selectOption('sv-1');
+  await pick(dialog.getByRole('combobox', { name: 'Pricing mode' }), 'SumOfComponents');
+  await pick(dialog.getByRole('combobox', { name: 'Service' }), 'sv-1');
   await dialog.getByRole('textbox', { name: 'Default quantity' }).fill('2');
   await dialog.getByRole('textbox', { name: 'UOM code' }).fill('CNTR');
   await dialog.getByRole('button', { name: 'Create' }).click();

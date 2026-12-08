@@ -11,7 +11,7 @@ import { Button } from '@/shared/ui/Button';
 import { SelectField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
-import { ConflictNote, ErrorNote, FieldInput, isConflict } from '@/features/master-data/master-ui';
+import { ConflictNote, ErrorNote, FieldInput, isConflict, PickField } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { useJobGet, useJobs } from '@/features/ops-jobs/jobs-api';
 import { newIdempotencyKey, type Row } from '@/features/ops-shared/ops-ui';
@@ -73,7 +73,8 @@ function JobSelect({
 }) {
   const jobs = useJobs({ search: '', status: 'All', page: 1, pageSize: 100 });
   return (
-    <SelectField
+    <PickField
+      searchable
       label="Job"
       required={required}
       error={error}
@@ -84,7 +85,7 @@ function JobSelect({
         label: `${j.jobNumber} · ${j.customerName ?? j.customerCode ?? ''}`,
       }))}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(v) => onChange(v)}
     />
   );
 }

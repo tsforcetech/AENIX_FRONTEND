@@ -13,7 +13,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { formatDate } from '@/shared/utils/format';
-import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
+import { ConflictNote, ErrorNote, isConflict, PickField } from '@/features/master-data/master-ui';
 import {
   ActionDialog,
   d,
@@ -292,15 +292,16 @@ function AllocateForm({ prep, onDone }: { prep: Row; onDone: () => void }) {
         of the same vendor and currency are listed.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
+        <PickField
+          searchable
           label="Purchase order"
           required
           error={errors.po}
           placeholder={pos.isPending ? 'Loading…' : 'Choose…'}
           options={(pos.data?.items ?? []).map((p) => ({ value: p.id, label: p.poNumber }))}
           value={poId}
-          onChange={(e) => {
-            setPoId(e.target.value);
+          onChange={(v) => {
+            setPoId(v);
             setLineId('');
             setFulfillmentId('');
           }}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal, type MockState } from './mock-api';
+import { mockApi, signInReal, type MockState, pick } from './mock-api';
 
 /** FE-INT-03-C: fleet (OP009) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -111,8 +111,8 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   const dialog = page.getByRole('dialog');
   const jobSelect = dialog.getByRole('combobox', { name: 'Job', exact: true });
   await expect(jobSelect.locator('option', { hasText: 'JOB-0002' })).toHaveCount(0);
-  await jobSelect.selectOption('job-1');
-  await dialog.getByRole('combobox', { name: 'Job service line' }).selectOption('line-1');
+  await pick(jobSelect, 'job-1');
+  await pick(dialog.getByRole('combobox', { name: 'Job service line' }), 'line-1');
   await dialog.getByRole('textbox', { name: 'Trip number' }).fill('TRP-0001');
   await dialog.getByLabel('Planned departure UTC').fill('2026-12-10T08:00');
   await dialog.getByLabel('Planned arrival UTC').fill('2026-12-10T14:00');
@@ -143,8 +143,8 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   await expect(
     page.getByText('Choose at least one vehicle, driver or equipment', { exact: true }),
   ).toBeVisible();
-  await alloc.getByRole('combobox', { name: 'Vehicle' }).selectOption('veh-1');
-  await alloc.getByRole('combobox', { name: 'Driver' }).selectOption('drv-1');
+  await pick(alloc.getByRole('combobox', { name: 'Vehicle' }), 'veh-1');
+  await pick(alloc.getByRole('combobox', { name: 'Driver' }), 'drv-1');
   await alloc.getByRole('button', { name: 'Allocate' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Allocate resources to TRP-0001' })).toBeHidden();
   expect(state.posts.find((p) => p.url.endsWith('/allocate'))?.body).toMatchObject({
@@ -166,7 +166,7 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
 
   await page.getByRole('button', { name: 'Record event' }).click();
   const ev = page.getByRole('dialog');
-  await ev.getByRole('combobox', { name: 'Event type' }).selectOption('LocationUpdate');
+  await pick(ev.getByRole('combobox', { name: 'Event type' }), 'LocationUpdate');
   await ev.getByRole('textbox', { name: 'Location text' }).fill('Ghantoot');
   await ev.getByRole('button', { name: 'Record event' }).click();
   await expect(page.getByText('In Transit', { exact: true }).first()).toBeVisible();
@@ -274,11 +274,11 @@ test('fleet registers: expenses approve, document add and verify, maintenance cl
   await page.getByRole('button', { name: 'Add document' }).click();
   const doc = page.getByRole('dialog');
   await doc.getByRole('textbox', { name: 'Document number' }).fill('MULKIYA-2027');
-  await doc.getByRole('combobox', { name: 'Document type' }).selectOption('dt-1');
+  await pick(doc.getByRole('combobox', { name: 'Document type' }), 'dt-1');
   await doc.getByLabel('Expiry date').fill('2027-12-31');
   await doc.getByRole('button', { name: 'Add document' }).click();
   await expect(page.getByText('Choose the vehicle this document belongs to')).toBeVisible();
-  await doc.getByRole('combobox', { name: 'Vehicle' }).selectOption('veh-1');
+  await pick(doc.getByRole('combobox', { name: 'Vehicle' }), 'veh-1');
   await doc.getByRole('button', { name: 'Add document' }).click();
   await expect(page.getByRole('cell', { name: /MULKIYA-2027/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Vehicle: TRK-01 (DXB 12345)' })).toBeVisible();

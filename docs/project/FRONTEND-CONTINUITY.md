@@ -258,3 +258,17 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: 82 API WIRED, 5 VERIFIED, 2 UI ONLY, 327 NOT STARTED.
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 165 passed, 2 skipped (3 new identity-admin tests).
 - Next gate: warehouse (OP010), billing workbench (OP011), pricing, commercial, accounts, documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entry for FE-INT-03-C and FE-INT-02-C and responses to API-ISS-010/011/012.
+
+### 2026-12-08 — FE-UX-01: searchable lookups (branch `feature/fe-ux-searchable-lookups`)
+
+- FE-INT-02-C (PR #16) was merged as `41950ad`; the live bundle was checked.
+- Owner instruction: build every pending module whose API exists without waiting, publish each, and keep going. Every lookup must be searchable, and forms must be easy to fill.
+- Added `PickField` (master-ui):
+  - a lookup (customers, vendors, services, warehouses, …) is a type-ahead search box (the existing `Combobox`);
+  - a fixed list of more than eight values is also searchable;
+  - short fixed lists stay plain dropdowns;
+  - enum values are shown in plain words.
+- Applied to every contract form, the identity record picker, and the hand-built job, service, purchase order and rate-card pickers.
+- E2e helper `pick()` drives either control.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 165 passed, 2 skipped.
+- Next gate: warehouse (OP010). Specs for warehouse, billing and pricing were taken from backend `6b001de`.

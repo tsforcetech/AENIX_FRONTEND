@@ -1,4 +1,4 @@
-import type { Page, Request, Route } from '@playwright/test';
+import type { Locator, Page, Request, Route } from '@playwright/test';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -1447,4 +1447,24 @@ export async function signInReal(page: Page, password = 'correct-password') {
     page.waitForResponse((r) => r.url().endsWith('/api/v1/identity/auth/login')),
     page.getByRole('button', { name: 'Sign in' }).click(),
   ]);
+}
+
+/**
+ * Choose a value in a choice field, whether it renders as a native <select> (short fixed lists)
+ * or as the type-ahead combobox (lookups and long lists). `value` is the option value (an id);
+ * `{ label }` picks by visible text.
+ */
+export async function pick(field: Locator, value: string | { label: string }) {
+  const tag = await field.evaluate((el: { nodeName: string }) => el.nodeName);
+  if (tag === 'SELECT') {
+    await field.selectOption(value);
+    return;
+  }
+  await field.click();
+  const list = field.page().getByRole('listbox');
+  const option =
+    typeof value === 'string'
+      ? list.locator(`[role="option"][data-value="${value}"]`)
+      : list.getByRole('option', { name: value.label });
+  await option.first().click();
 }

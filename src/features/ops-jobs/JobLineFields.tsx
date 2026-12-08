@@ -8,7 +8,7 @@ import {
   type FormValues,
 } from '@/shared/contract/schema';
 import { SelectField } from '@/shared/ui/Field';
-import { FieldInput } from '@/features/master-data/master-ui';
+import { FieldInput, PickField } from '@/features/master-data/master-ui';
 import type { PagedResult } from '@/features/master-data/master-api';
 import type { LookupSpec } from '@/features/master-data/registry';
 
@@ -121,7 +121,8 @@ export function JobLineFields({
   );
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <SelectField
+      <PickField
+        searchable
         label="Service"
         required
         error={errors.serviceId}
@@ -129,7 +130,7 @@ export function JobLineFields({
         hint={services.isError ? 'Service list unavailable for your account.' : undefined}
         options={rows.map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))}
         value={typeof value.serviceId === 'string' ? value.serviceId : ''}
-        onChange={(e) => pickService(e.target.value)}
+        onChange={(v) => pickService(v)}
       />
       <SelectField
         label="Price source"

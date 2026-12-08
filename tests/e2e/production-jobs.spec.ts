@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal } from './mock-api';
+import { mockApi, signInReal, pick } from './mock-api';
 
 /** FE-INT-03-A: prototype-shaped live menu + jobs (work orders) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -63,8 +63,8 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   await expect(dialog.getByText('Enter job number')).toBeVisible();
   await expect(dialog.getByText('Choose a service')).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Job number' }).fill('JOB-0001');
-  await dialog.getByRole('combobox', { name: 'Customer' }).selectOption('cu-1');
-  await dialog.getByRole('combobox', { name: 'Service', exact: true }).selectOption('sv-1');
+  await pick(dialog.getByRole('combobox', { name: 'Customer' }), 'cu-1');
+  await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-1');
   await expect(dialog.getByRole('textbox', { name: 'Unit selling price' })).toHaveValue('200.00');
   await expect(dialog.getByRole('textbox', { name: 'Unit of measure' })).toHaveValue('CNTR');
   await dialog.getByRole('textbox', { name: 'Ordered quantity' }).fill('2');
