@@ -1,4 +1,4 @@
-import { Database, Home, Package, Tags } from 'lucide-react';
+import { Database, FileCheck2, Home, Package, Scale, Tags } from 'lucide-react';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
@@ -34,6 +34,25 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.job.view',
     ids: ['OP007.01', 'OP007.02', 'OP007.03', 'OP007.04', 'OP007.05', 'OP007.10', 'OP007.12'],
   },
+  // Operations (FE-INT-03-B): purchase orders, procurement variances, vendor invoice matching.
+  {
+    path: '/ops/purchase-orders',
+    actors: ['staff'],
+    permission: 'operations.procurement.po_view',
+    ids: ['OP008.01', 'OP008.02', 'OP008.03', 'OP008.04', 'OP008.05', 'OP008.06', 'OP008.08'],
+  },
+  {
+    path: '/ops/purchase-variances',
+    actors: ['staff'],
+    permission: 'operations.procurement.po_view',
+    ids: ['OP008.06'],
+  },
+  {
+    path: '/ops/vendor-invoice-matching',
+    actors: ['staff'],
+    permission: 'operations.procurement.invoice_match_prepare',
+    ids: ['OP008.07'],
+  },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -59,6 +78,7 @@ export function liveRouteFor(pathname: string): LiveRoute | undefined {
 const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/home': { to: '/home' },
   '/work-orders': { to: '/ops/jobs', permission: 'operations.job.view' },
+  '/purchase-orders': { to: '/ops/purchase-orders', permission: 'operations.procurement.po_view' },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
@@ -67,6 +87,22 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
 
 /** Extra live-only entries appended to a prototype group. */
 const LIVE_EXTRA: Record<string, NavItem[]> = {
+  Operations: [
+    {
+      label: 'Purchase variances',
+      to: '/ops/purchase-variances',
+      icon: Scale,
+      phase: 4,
+      permission: 'operations.procurement.po_view',
+    },
+    {
+      label: 'Vendor invoice matching',
+      to: '/ops/vendor-invoice-matching',
+      icon: FileCheck2,
+      phase: 4,
+      permission: 'operations.procurement.invoice_match_prepare',
+    },
+  ],
   Masters: [
     {
       label: 'Service packages',

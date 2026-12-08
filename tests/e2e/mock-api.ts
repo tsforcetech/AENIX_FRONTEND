@@ -260,6 +260,292 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         administratorReadiness: null,
         financialReadiness: null,
       });
+    // FE-INT-03-B: purchase orders, buying rate cards, vendors (lookup), variances, invoice matching.
+    if (path === '/api/v1/master/vendors' && method === 'GET') {
+      const items = state.masters.vendors ?? [];
+      return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
+    }
+    const rc = path.match(/^\/api\/v1\/pricing\/buying-rate-cards(?:\/([^/]+))?$/);
+    if (rc && method === 'GET') {
+      state.listQueries.push(`buying-rate-cards${url.search}`);
+      const cards = state.masters['buying-rate-cards'] ?? [];
+      if (!rc[1]) {
+        const v = url.searchParams.get('vendorId');
+        const items = cards.filter((c) => !v || c.vendorId === v);
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 100 });
+      }
+      const card = cards.find((c) => c.id === rc[1]);
+      return card ? json(route, 200, card) : json(route, 404, { title: 'NotFound', status: 404 });
+    }
+    const pm = path.match(/^\/api\/v1\/operations\/purchase-orders(?:\/([^/]+))?(\/.*)?$/);
+    if (pm) {
+      const [, id, sub = ''] = pm;
+      const pos = (state.masters['purchase-orders'] ??= []);
+      const variances = (state.masters['po-variances'] ??= []);
+      const preps = (state.masters['po-matching'] ??= []);
+      const allocs = (state.masters['po-allocations'] ??= []);
+      if (!user.permissions.includes('operations.procurement.po_view'))
+        return json(route, 403, { title: 'Forbidden', status: 403 });
+      const conflict = () =>
+        json(route, 409, { title: 'Conflict', status: 409, detail: 'Modified concurrently.' });
+      const bump = (r: Record<string, unknown>) => (r.concurrencyStamp = `${String(r.concurrencyStamp)}+`);
+      if (method === 'GET' && !id) {
+        state.listQueries.push(`purchase-orders${url.search}`);
+        const st = url.searchParams.get('commercialStatus');
+        const v = url.searchParams.get('vendorId');
+        const items = pos.filter((p) => (!st || p.commercialStatus === st) && (!v || p.vendorId === v));
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      if (method === 'DELETE') {
+        state.posts.push({ url: `${path}${url.search}`, body: null, csrf });
+        const po = pos.find((p) => p.id === id)!;
+        if (url.searchParams.get('concurrencyStamp') !== po.concurrencyStamp) return conflict();
+        const lineId = sub.split('/')[2];
+        po.lines = (po.lines as Record<string, unknown>[]).filter((l) => l.id !== lineId);
+        bump(po);
+        return json(route, 200, po);
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown>);
+      if (body) state.posts.push({ url: path, body, csrf });
+      // Group-level resources: variances and invoice matching.
+      if (id === 'variances') {
+        if (method === 'GET') return json(route, 200, variances);
+        if (!sub) {
+          const po = pos.find((p) => p.id === body!.purchaseOrderId)!;
+          const created = {
+            ...body,
+            id: `var-${variances.length + 1}`,
+            agreedAmount: po.agreedTotalAmount,
+            varianceAmount: String(Number(body!.proposedAmount) - Number(po.agreedTotalAmount)),
+            status: 'PendingReview',
+            createdAtUtc: '2026-12-08T10:00:00Z',
+            concurrencyStamp: 'vs-1',
+          };
+          variances.push(created);
+          return json(route, 201, created);
+        }
+        const vc = variances.find((x) => x.id === sub.split('/')[1])!;
+        if (body!.concurrencyStamp !== vc.concurrencyStamp) return conflict();
+        vc.status = body!.approve ? 'Approved' : 'Rejected';
+        bump(vc);
+        return json(route, 200, vc);
+      }
+      if (id === 'invoice-matching') {
+        if (method === 'GET' && !sub) return json(route, 200, preps);
+        const prepId = sub.split('/')[1];
+        if (method === 'GET')
+          return json(
+            route,
+            200,
+            allocs.filter((a) => a.matchingPreparationId === prepId),
+          );
+        if (!sub) {
+          const created = {
+            ...body,
+            id: `prep-${preps.length + 1}`,
+            matchingStatus: 'Unmatched',
+            isDuplicateFlagged: false,
+            concurrencyStamp: 'mp-1',
+          };
+          preps.push(created);
+          return json(route, 201, created);
+        }
+        const prep = preps.find((x) => x.id === prepId)!;
+        if (body!.concurrencyStamp !== prep.concurrencyStamp) return conflict();
+        const created = {
+          ...body,
+          id: `al-${allocs.length + 1}`,
+          matchingPreparationId: prepId,
+          varianceAmount: '0',
+          allocationStatus: 'Matched',
+        };
+        allocs.push(created);
+        prep.matchingStatus = 'PartiallyMatched';
+        bump(prep);
+        return json(route, 200, created);
+      }
+      if (method === 'POST' && id === 'direct') {
+        const lines = (body!.lines as Record<string, unknown>[]).map((l, i) => ({
+          ...l,
+          id: `pol-${i + 1}`,
+          lineLineageId: `lin-${i + 1}`,
+          serviceCode: 'TRK',
+          description: l.description ?? 'Trucking',
+          acceptedQuantity: 0,
+          fulfilledQuantity: 0,
+          cancelledQuantity: 0,
+          remainingQuantity: l.orderedQuantity,
+          agreedCommercialAmount: String(Number(l.orderedQuantity) * Number(l.agreedUnitBuyingCost)),
+          lineStatus: 'Draft',
+          costVisible: true,
+          concurrencyStamp: `pls-${i + 1}`,
+        }));
+        const total = lines.reduce((s, l) => s + Number(l.agreedCommercialAmount), 0);
+        const created = {
+          ...body,
+          id: `po-${pos.length + 1}`,
+          vendorName: 'Gulf Haulage',
+          sourceType: 'DirectProcurement',
+          commercialStatus: 'Draft',
+          vendorResponseStatus: 'NotSent',
+          fulfillmentStatus: 'Unfulfilled',
+          matchingStatus: 'Unmatched',
+          currentVersionNumber: 1,
+          agreedSubtotal: String(total),
+          vatAmount: '0',
+          agreedTotalAmount: String(total),
+          costVisible: true,
+          concurrencyStamp: 'ps-1',
+          lines,
+          vendorResponses: [],
+          amendments: [],
+          fulfillments: [],
+        };
+        pos.push(created);
+        return json(route, 201, created);
+      }
+      const po = pos.find((p) => p.id === id);
+      if (!po) return json(route, 404, { title: 'NotFound', status: 404 });
+      const lines = po.lines as Record<string, unknown>[];
+      const list = (k: string) => po[k] as Record<string, unknown>[];
+      if (method === 'GET') {
+        if (sub === '') return json(route, 200, po);
+        if (sub === '/vendor-responses') return json(route, 200, list('vendorResponses'));
+        if (sub === '/amendments') return json(route, 200, list('amendments'));
+        if (sub === '/fulfillments') return json(route, 200, list('fulfillments'));
+        if (sub === '/versions')
+          return json(route, 200, [
+            {
+              id: 'ver-1',
+              versionNumber: 1,
+              contentFingerprint: 'abcdef0123456789ff',
+              createdAtUtc: '2026-12-08T09:00:00Z',
+            },
+          ]);
+        if (sub.startsWith('/history'))
+          return json(route, 200, {
+            items: [
+              { id: 'ph1', eventType: 'Created', action: 'PO created', createdAtUtc: '2026-12-08T08:00:00Z' },
+            ],
+            totalCount: 1,
+          });
+        if (sub === '/cost-status')
+          return json(route, 200, {
+            currency: 'AED',
+            originalPoAmount: po.agreedTotalAmount,
+            currentAgreedPoAmount: po.agreedTotalAmount,
+            acceptedCommitmentAmount: '0',
+            openUnfulfilledCommitmentAmount: po.agreedTotalAmount,
+            verifiedCompletedCostAmount: '0',
+            completedUninvoicedAmount: '0',
+            matchingPreparationAmount: '0',
+            varianceUnderReviewAmount: '0',
+            cancelledAmount: '0',
+            postedPayableAvailable: false,
+            availabilityMessage:
+              'Posted Vendor Purchase Invoices, Payables, Advances, and Payments remain deferred to P7-001 / FIN-001.',
+          });
+        if (sub === '/vendor-preview')
+          return json(route, 200, {
+            poNumber: po.poNumber,
+            issuedVersionNumber: 1,
+            companyName: 'AENIX Demo',
+            vendorCode: 'GH',
+            vendorName: 'Gulf Haulage',
+            agreedTotalAmount: po.agreedTotalAmount,
+            lines,
+          });
+        return json(route, 404, { title: 'NotFound', status: 404 });
+      }
+      const next: Record<string, string> = {
+        '/submit': 'Submitted',
+        '/approve': 'Approved',
+        '/issue': 'Issued',
+        '/cancel-balance': 'Cancelled',
+      };
+      if (next[sub]) {
+        if (body!.concurrencyStamp !== po.concurrencyStamp) return conflict();
+        po.commercialStatus = next[sub];
+        if (sub === '/issue') po.vendorResponseStatus = 'AwaitingResponse';
+        bump(po);
+        return json(route, 200, po);
+      }
+      if (sub === '/lines') {
+        if (body!.concurrencyStamp !== po.concurrencyStamp) return conflict();
+        const { concurrencyStamp: _c, ...l } = body!;
+        void _c;
+        lines.push({
+          ...l,
+          id: `pol-${lines.length + 1}`,
+          lineLineageId: `lin-${lines.length + 1}`,
+          acceptedQuantity: 0,
+          fulfilledQuantity: 0,
+          cancelledQuantity: 0,
+          lineStatus: 'Draft',
+          costVisible: true,
+          concurrencyStamp: 'new',
+        });
+        bump(po);
+        return json(route, 200, po);
+      }
+      if (sub === '/vendor-responses') {
+        if (body!.concurrencyStamp !== po.concurrencyStamp) return conflict();
+        po.vendorResponseStatus = body!.responseType;
+        for (const l of lines) l.acceptedQuantity = body!.responseType === 'Accepted' ? l.orderedQuantity : 0;
+        list('vendorResponses').push({ ...body, id: `vr-${list('vendorResponses').length + 1}` });
+        bump(po);
+        return json(route, 200, body);
+      }
+      if (sub === '/amendments') {
+        if (body!.concurrencyStamp !== po.concurrencyStamp) return conflict();
+        const a = {
+          ...body,
+          id: `am-${list('amendments').length + 1}`,
+          amendmentNumber: list('amendments').length + 1,
+          baseVersionNumber: 1,
+          status: 'Draft',
+          concurrencyStamp: 'as-1',
+        };
+        list('amendments').push(a);
+        return json(route, 201, a);
+      }
+      const am = sub.match(/^\/amendments\/([^/]+)\/(submit|approve|activate)$/);
+      if (am) {
+        const a = list('amendments').find((x) => x.id === am[1])!;
+        if (body!.concurrencyStamp !== a.concurrencyStamp) return conflict();
+        a.status = { submit: 'Submitted', approve: 'Approved', activate: 'Activated' }[am[2]];
+        bump(a);
+        return json(route, 200, a);
+      }
+      if (sub === '/fulfillments') {
+        if (body!.concurrencyStamp !== po.concurrencyStamp) return conflict();
+        const f = {
+          ...body,
+          id: `pf-${list('fulfillments').length + 1}`,
+          unitOfMeasure: 'TRIP',
+          reversedQuantity: 0,
+          verificationStatus: 'Pending',
+          expectedCostAmount: '500',
+          concurrencyStamp: 'fs-1',
+        };
+        list('fulfillments').push(f);
+        po.fulfillmentStatus = 'PartiallyFulfilled';
+        bump(po);
+        return json(route, 201, f);
+      }
+      const fm = sub.match(/^\/fulfillments\/([^/]+)\/(verify|correct)$/);
+      if (fm) {
+        const f = list('fulfillments').find((x) => x.id === fm[1])!;
+        if (body!.concurrencyStamp !== f.concurrencyStamp) return conflict();
+        if (fm[2] === 'verify') {
+          f.verificationStatus = body!.approve ? 'Verified' : 'Rejected';
+          f.verifiedActualCostAmount = body!.verifiedActualCostAmount;
+        }
+        bump(f);
+        return json(route, 200, f);
+      }
+      return json(route, 400, { title: 'BadRequest', status: 400 });
+    }
     // FE-INT-03-A: jobs (work orders).
     const jm = path.match(/^\/api\/v1\/operations\/jobs(?:\/([^/]+))?(\/.*)?$/);
     if (jm) {

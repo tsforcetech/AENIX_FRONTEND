@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 import type { Tone } from '@/shared/ui/Badge';
+import { newIdempotencyKey, useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
 
 /**
  * Jobs (Work Order = Job) — FE-INT-03-A. Source (backend 6b001de):
@@ -12,7 +13,7 @@ import type { Tone } from '@/shared/ui/Badge';
 export const JOBS = '/api/v1/operations/jobs';
 export const jobPath = (id: string, sub = '') => `${JOBS}/${encodeURIComponent(id)}${sub}`;
 
-export type Row = Record<string, unknown>;
+export type { Row };
 
 /** JobListItemDto (JobDtos.cs L20). */
 export interface JobListItem {
@@ -170,17 +171,6 @@ export function useJobGet<T>(id: string, sub: string, enabled = true) {
 }
 
 /** Any job write. Every write reloads the job, because stamps change on each action. */
-export function useJobWrite() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { method: 'post' | 'put'; path: string; body: unknown }) =>
-      v.method === 'post' ? api.post<Row>(v.path, v.body) : api.put<Row>(v.path, v.body),
-    onSettled: () => qc.invalidateQueries({ queryKey: jobsKey }),
-  });
-}
+export const useJobWrite = () => useOpsWrite(jobsKey);
 
-/** One idempotency key per open form, so a retried submit never creates a duplicate. */
-export const newIdempotencyKey = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+export { newIdempotencyKey };

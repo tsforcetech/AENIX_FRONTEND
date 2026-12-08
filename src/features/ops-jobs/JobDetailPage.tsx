@@ -1,6 +1,6 @@
 import { useParams } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { humanize, type FormValues } from '@/shared/contract/schema';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -15,14 +15,9 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
-import { formatDate, formatDateTime } from '@/shared/utils/format';
-import {
-  ConflictNote,
-  ContractForm,
-  ErrorNote,
-  isConflict,
-  type Option,
-} from '@/features/master-data/master-ui';
+import { formatDate } from '@/shared/utils/format';
+import { ConflictNote, ErrorNote, isConflict, type Option } from '@/features/master-data/master-ui';
+import { ActionDialog, d, dt, Loadable, Section, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { JOB_LOOKUPS } from './JobCreateForm';
 import { emptyLine, JobLineFields, lineBody, validateLine } from './JobLineFields';
@@ -47,24 +42,6 @@ import {
  *   record stamp   — vendor replace, document verify/reject, additional-service decisions
  */
 
-interface ActionSpec {
-  title: string;
-  description?: string;
-  schema: string;
-  include?: string[];
-  exclude?: string[];
-  extra?: Record<string, unknown>;
-  required?: string[];
-  initial?: Row;
-  options?: Record<string, Option[]>;
-  lookups?: Record<string, LookupSpec>;
-  choices?: Record<string, readonly string[]>;
-  method?: 'post' | 'put';
-  path: string;
-  submitLabel: string;
-  done: string;
-}
-
 const VENDOR: LookupSpec = { resource: 'vendors', value: 'id' };
 const UOM: LookupSpec = { resource: 'uoms', value: 'code' };
 const CURRENCY: LookupSpec = { resource: 'currencies', value: 'isoCode' };
@@ -77,33 +54,6 @@ const COST_STAGES = [
 ] as const;
 const OPEN = (s: string) => !['Completed', 'Cancelled'].includes(s);
 
-const d = (v: unknown) => (v == null || v === '' ? '—' : String(v));
-const dt = (v: unknown) => (typeof v === 'string' && v ? formatDateTime(v) : '—');
-
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-title-s font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Loadable<T>({
-  q,
-  children,
-}: {
-  q: { data?: T; error: unknown; isPending: boolean };
-  children: (data: T) => ReactNode;
-}) {
-  if (q.error) return <ErrorNote error={q.error} />;
-  if (q.data === undefined) return <StatusMessage kind="loading" title="Loading…" />;
-  return <>{children(q.data)}</>;
-}
-
 export function JobDetailPage() {
   const { jobId } = useParams({ strict: false });
   const id = String(jobId ?? '');
@@ -115,7 +65,6 @@ export function JobDetailPage() {
   const [action, setAction] = useState<ActionSpec>();
   const [addingLine, setAddingLine] = useState(false);
   const write = useJobWrite();
-  const toast = useToast();
 
   if (job.error)
     return (
@@ -363,46 +312,7 @@ export function JobDetailPage() {
         </div>
       </Card>
 
-      <Dialog
-        open={!!action}
-        onClose={() => setAction(undefined)}
-        title={action?.title ?? ''}
-        description={action?.description}
-        size="lg"
-      >
-        {action ? (
-          <ContractForm
-            key={action.title + action.path}
-            schema={action.schema}
-            include={action.include}
-            exclude={action.exclude}
-            extra={action.extra}
-            required={action.required}
-            initial={action.initial}
-            options={action.options}
-            lookups={action.lookups}
-            choices={action.choices}
-            submitLabel={action.submitLabel}
-            pending={write.isPending}
-            error={write.error}
-            onCancel={() => {
-              write.reset();
-              setAction(undefined);
-            }}
-            onSubmit={(body) =>
-              write.mutate(
-                { method: action.method ?? 'post', path: action.path, body },
-                {
-                  onSuccess: () => {
-                    toast({ title: action.done });
-                    setAction(undefined);
-                  },
-                },
-              )
-            }
-          />
-        ) : null}
-      </Dialog>
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
       <Dialog open={addingLine} onClose={() => setAddingLine(false)} title="Add service line" size="lg">
         {addingLine ? <AddLineForm job={j} onDone={() => setAddingLine(false)} /> : null}
       </Dialog>
