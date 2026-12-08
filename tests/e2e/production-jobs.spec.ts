@@ -18,17 +18,19 @@ const ops = {
   ],
 };
 
-test('live menu keeps the prototype groups: connected items link, others show Soon', async ({ page }) => {
+test('live menu shows only connected screens: no "Soon" items, empty groups hidden', async ({ page }) => {
   await mockApi(page, ops);
   await signInReal(page);
   await page.goto('/home');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const g of ['Overview', 'Sales', 'Operations', 'Accounts', 'Masters', 'Insights'])
+  for (const g of ['Overview', 'Operations', 'Masters'])
     await expect(nav.getByText(g, { exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Jobs (work orders)' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Customers' })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Enquiries' })).toHaveCount(0);
-  await expect(nav.getByText('Enquiries')).toBeVisible();
+  // Unbuilt screens are not listed at all, and groups with nothing connected are hidden.
+  await expect(nav.getByText('Soon', { exact: true })).toHaveCount(0);
+  await expect(nav.getByText('Enquiries')).toHaveCount(0);
+  await expect(nav.getByText('Sales', { exact: true })).toHaveCount(0);
   // Items the user lacks permission for are hidden (vendors: no master.vendor.view).
   await expect(nav.getByText('Vendors', { exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);

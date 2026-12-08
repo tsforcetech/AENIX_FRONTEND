@@ -1442,5 +1442,9 @@ export async function signInReal(page: Page, password = 'correct-password') {
   await page.goto('/login');
   await page.getByLabel('Email or user ID').fill('tester');
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  // Wait for the login answer, so a following page.goto cannot cut the sign-in short.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/identity/auth/login')),
+    page.getByRole('button', { name: 'Sign in' }).click(),
+  ]);
 }

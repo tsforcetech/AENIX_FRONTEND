@@ -220,7 +220,14 @@ const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
     ...(LIVE_EXTRA[g.label] ?? []),
   ],
 }));
-export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, ADMIN_GROUP];
+/**
+ * The live menu shows only screens that work against the server (owner decision 2026-12-08:
+ * "only completed points"). Unbuilt items are dropped instead of shown as "Soon", and a group
+ * with nothing left disappears. The prototype build still shows the full planned menu.
+ */
+export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, ADMIN_GROUP]
+  .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
+  .filter((g) => g.items.length > 0);
 
 export const liveCustomerNavigation: NavGroup[] = [
   { label: 'Customer portal', items: [{ label: 'Dashboard', to: '/portal', icon: Home, phase: 9 }] },

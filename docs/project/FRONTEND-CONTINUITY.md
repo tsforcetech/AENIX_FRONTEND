@@ -253,6 +253,8 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - audit rows have no contract;
   - no user filter on bindings and requests;
   - role sets have no concurrency stamp.
+- Owner decision: the live menu shows only connected screens. "Soon" items are removed and empty groups are hidden. The prototype build keeps the full planned menu.
+- The e2e sign-in helper now waits for the login response, which fixes timing flakes in tests that navigate right after signing in.
 - Traceability: 82 API WIRED, 5 VERIFIED, 2 UI ONLY, 327 NOT STARTED.
-- Checks: see the PR for this branch.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 165 passed, 2 skipped (3 new identity-admin tests).
 - Next gate: warehouse (OP010), billing workbench (OP011), pricing, commercial, accounts, documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entry for FE-INT-03-C and FE-INT-02-C and responses to API-ISS-010/011/012.
