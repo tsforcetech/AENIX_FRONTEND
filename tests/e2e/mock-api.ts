@@ -20,6 +20,9 @@ export interface MockState {
   posts: { url: string; body: unknown; csrf: string | null }[];
   deactivateConflict: boolean;
   updateConflict: boolean;
+  /** Generic master tables keyed by resource (FE-INT-02-A). */
+  masters: Record<string, Record<string, unknown>[]>;
+  company: Record<string, unknown>;
   /** Query strings seen on GET customer-categories (server-side filter). */
   listQueries: string[];
 }
@@ -70,6 +73,59 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     deactivateConflict: false,
     updateConflict: false,
     listQueries: [],
+    masters: {
+      branches: [
+        {
+          id: 'b-1',
+          companyId: 'c',
+          code: 'DXB',
+          name: 'Dubai',
+          city: 'Dubai',
+          addressLine1: null,
+          phone: null,
+          email: null,
+          status: 'Active',
+          concurrencyStamp: 'bs-1',
+        },
+      ],
+      designations: [
+        {
+          id: 'd-1',
+          companyId: 'c',
+          code: 'OPS',
+          name: 'Operations executive',
+          description: null,
+          status: 'Active',
+          concurrencyStamp: 'ds-1',
+        },
+      ],
+      employees: [],
+      divisions: [],
+      departments: [],
+    },
+    company: {
+      id: 'c',
+      code: 'DEFAULT',
+      legalName: 'Default Company',
+      tradeName: null,
+      tagline: null,
+      website: null,
+      trn: '1234****',
+      addressLine1: null,
+      addressLine2: null,
+      city: null,
+      state: null,
+      countryCode: 'AE',
+      postalCode: null,
+      phone: null,
+      email: null,
+      tradeLicenseNumber: null,
+      currencyCode: 'AED',
+      status: 'Active',
+      concurrencyStamp: 'cs-1',
+      createdAtUtc: '2026-12-01T00:00:00Z',
+      updatedAtUtc: '2026-12-01T00:00:00Z',
+    },
     ...init,
   };
   // Block any other outside host so a test can never reach a real server by accident.
@@ -164,6 +220,88 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    if (path === '/api/v1/master/company') {
+      if (method === 'GET') return json(route, 200, state.company);
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (body.concurrencyStamp !== state.company.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Company concurrency conflict.' });
+      const { trn, ...rest } = body;
+      Object.assign(state.company, rest, trn ? { trn } : {}, { concurrencyStamp: 'cs-2' });
+      return json(route, 200, state.company);
+    }
+    if (path === '/api/v1/master/setup-readiness')
+      return json(route, 200, {
+        checkedAtUtc: '2026-12-08T10:00:00Z',
+        company: {},
+        counts: {},
+        steps: [
+          {
+            key: 'company_profile',
+            category: 'organization',
+            label: 'Company profile',
+            status: 'Pending',
+            isMandatory: true,
+            count: 1,
+            notes: 'Placeholder legal name',
+          },
+          {
+            key: 'branches',
+            category: 'organization',
+            label: 'Branches',
+            status: 'Completed',
+            isMandatory: false,
+            count: 1,
+            notes: null,
+          },
+        ],
+        authorizedCategories: ['organization'],
+        restrictedCategories: ['finance'],
+        administratorReadiness: null,
+        financialReadiness: null,
+      });
+    const gm = path.match(
+      /^\/api\/v1\/master\/(branches|designations|employees|divisions|departments)(?:\/([^/]+))?(?:\/(deactivate|activate))?$/,
+    );
+    if (gm) {
+      const [, res, id, action] = gm;
+      const table = (state.masters[res] ??= []);
+      if (method === 'GET' && !id) {
+        state.listQueries.push(`${res}${url.search}`);
+        if (res === 'branches') {
+          const st = url.searchParams.get('status');
+          const items = table.filter((r) => !st || r.status === st);
+          return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 25 });
+        }
+        return json(route, 200, table);
+      }
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `${res}-${table.length + 1}`,
+          companyId: 'c',
+          status: 'Active',
+          concurrencyStamp: 'new-1',
+        };
+        table.push(created);
+        return json(route, 201, created);
+      }
+      const cur = table.find((r) => r.id === id);
+      if (!cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (body.concurrencyStamp !== cur.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      if (action) {
+        cur.status = action === 'activate' ? 'Active' : 'Inactive';
+        cur.concurrencyStamp = `${String(cur.concurrencyStamp)}+`;
+        return json(route, 200, { id, status: cur.status });
+      }
+      const { concurrencyStamp: _s, ...rest } = body;
+      void _s;
+      Object.assign(cur, rest, { concurrencyStamp: `${String(cur.concurrencyStamp)}+` });
+      return json(route, 200, cur);
+    }
     if (path === '/api/v1/commercial/payment-terms')
       return json(route, 200, [{ id: 'pt-1', code: 'N30', name: '30 days', creditDays: 30, isActive: true }]);
     if (path === '/api/v1/master/customer-categories' && method === 'GET') {

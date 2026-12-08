@@ -31,7 +31,7 @@ export default defineConfig({
   projects: [
     {
       name: 'production',
-      testMatch: /production\.spec\.ts/,
+      testMatch: /production.*\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4173' },
     },
     {

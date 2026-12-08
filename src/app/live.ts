@@ -1,4 +1,5 @@
-import { Database, Home, Tags } from 'lucide-react';
+import { Building2, Database, Home, Settings2, Tags } from 'lucide-react';
+import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
 import type { NavGroup } from './navigation';
 
@@ -26,6 +27,14 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'master.reference.view',
     ids: ['M012'],
   },
+  // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
+  { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
+  ...MASTER_RESOURCES.map((r) => ({
+    path: `/data/${r.key}`,
+    actors: ['staff'] as const,
+    permission: r.view,
+    ids: r.ids,
+  })),
 ];
 
 /** Exact path or a child of it (e.g. /masters/customer-categories/abc). */
@@ -39,8 +48,15 @@ export function liveRouteFor(pathname: string): LiveRoute | undefined {
 export const liveStaffNavigation: NavGroup[] = [
   { label: 'Overview', items: [{ label: 'Dashboard', to: '/home', icon: Home, phase: 10 }] },
   {
-    label: 'Masters',
+    label: 'Setup',
     items: [
+      {
+        label: 'Enterprise setup',
+        to: '/setup',
+        icon: Settings2,
+        phase: 2,
+        permission: 'master.company.view',
+      },
       {
         label: 'Customer categories',
         to: '/masters/customer-categories',
@@ -50,6 +66,17 @@ export const liveStaffNavigation: NavGroup[] = [
       },
     ],
   },
+  ...[...new Set(MASTER_RESOURCES.map((r) => r.group))].map((group) => ({
+    label: group,
+    collapsible: true,
+    items: MASTER_RESOURCES.filter((r) => r.group === group).map((r) => ({
+      label: r.title,
+      to: `/data/${r.key}`,
+      icon: Building2,
+      phase: 2,
+      permission: r.view,
+    })),
+  })),
 ];
 
 export const liveCustomerNavigation: NavGroup[] = [

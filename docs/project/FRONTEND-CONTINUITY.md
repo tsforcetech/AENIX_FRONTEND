@@ -122,3 +122,15 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - The router now honours the Vite base path (`basepath` from `BASE_URL`; `/` unchanged). The Pages workflow also builds the production bundle with base `/AENIX_FRONTEND/app/`, and the root `404.html` serves it for deep links. The prototype stays at the site root.
 - Known limitation: sign-in from `tsforcetech.github.io` fails until the API allows that origin (CORS) and its cookie policy permits cross-site use (SameSite=Lax today). That is a backend security decision and is not changed here. Same-origin hosting on `aenix.flowb.io` remains the recommended path.
 - Checks: format, lint, typecheck clean; unit 191/191; build OK; e2e 143 passed, 2 skipped. Local Pages simulation: `/app/login` renders the sign-in page, `/app/` shows "server could not be reached", prototype root unchanged.
+
+### 2026-12-08 — FE-INT-02-A: enterprise setup and generic contract-driven masters (branch `feature/fe-int-02a-masters`)
+
+- Inputs: BE-FE handoff API-ISS-003 v1.4 (backend `6b001de`, deployed and reporting that commit). Live probe: CORS for `https://tsforcetech.github.io` with credentials, `aenix_csrf` `SameSite=None; Secure`. The owner signed in on the live Pages app as System Administrator (screenshot, 2026-12-08), which is the first real-browser evidence for FE-INT-01-B B01–B06.
+- Built:
+  - `scripts/sync-contract.mjs` copies the master schemas from the canonical contract (`1.0.0-p12-002`, SHA-256 recorded in `src/shared/contract/schemas.json`).
+  - `src/shared/contract/schema.ts` derives form fields, validation and request bodies from the contract: empty optional values are sent as null, decimals stay strings, unknown schemas throw.
+  - `GenericMasterPage` + `registry.ts`: 32 `/api/v1/master` resources with paged or array lists, search, status tabs, create, edit with concurrency stamp, deactivate/activate where registered, lookups from other masters (with a text fallback on 403), and fixed choices from server validation (VAT basis and treatment).
+  - `/setup`: company profile (M001) edit with stamp, a masked TRN never sent back, advisory readiness steps and restricted categories.
+- Masters wired: M001–M006, M008–M010, M014, M015, M017, M028, M040, M041, M043, M045, M046, M049, M054, M055, M059, M060, M063, M064, M071, M072, M074, M075, M090–M092, M095 (traceability: 39 API WIRED).
+- Checks: format, lint, typecheck clean; unit 197/197; build OK; e2e 147 passed, 2 skipped (4 new production master tests).
+- Next: customers/vendors/services (contacts, addresses, cost masking, document mappings), service packages, reference codes; then pricing (FE-INT-02-B) and identity administration (FE-INT-02-C).
