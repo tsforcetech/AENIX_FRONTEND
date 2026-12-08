@@ -272,3 +272,21 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - E2e helper `pick()` drives either control.
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 165 passed, 2 skipped.
 - Next gate: warehouse (OP010). Specs for warehouse, billing and pricing were taken from backend `6b001de`.
+
+### 2026-12-08 — FE-INT-03-D: warehouse (OP010) wired to the live API (branch `feature/fe-int-03d-warehouse`)
+
+- FE-UX-01 (searchable lookups, PR #17) merged as `0d6df4f`.
+- New `/ops/warehouse` (live menu: Operations → Warehouse, gated by `operations.warehouse.view`):
+  - **Inbound:** product lists (create with line grid, confirm, amend, close, PL vs GRN reconciliation); GRNs (from a product list or blank; good/damaged/other must add up; verify & post; match to PL; put away; correct quantity; customer GRN output).
+  - **Outbound:** requests (create, submit, approve per line, reserve FIFO/FEFO, release reservations, cancel, request-to-POD reconciliation); release orders (issue, pick, pack, dispatch, cancel); dispatches (POD, return, transit loss); PODs (verify, correct, delivery output).
+  - **Stock:** on-hand with restricted stock, condition reclassification, integrity check; movements; receipt discrepancies with disposition.
+  - **Stock control:** transfers (dispatch, receive, cancel), blind stock counts with review and per-variance adjustment, adjustments (preparer cannot approve their own), expire reservations.
+  - **Imports:** PL, GRN and outbound request from .xlsx/.csv (stage → row check with errors, warnings and new SKUs → confirm); POD import from the dispatch page.
+  - **Setup:** warehouse profile, zones, locations, products, stock conditions, import mappings. **Capacity & billing:** capacity, utilisation, occupancy history, storage billing calculate and review, handling charges, measurement rules (no GL posting).
+- UX: every lookup is a type-ahead search; document lines use an editable grid (`LineGrid`) with per-line errors; SKU picks fill the unit; filters show "All …" instead of "None".
+- Stock is never negative: the UI never computes balances itself; the server refuses and the reason is shown (e2e).
+- Backend issues raised: API-ISS-013 (missing lists, ignored register filters, hidden verification events, free-text category, job context links, no response schemas).
+- An older service-package e2e now picks the UOM from the searchable unit list (the mock serves `/master/uoms`).
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 169 passed, 2 skipped (4 new warehouse tests).
+- Traceability: OP010.01–.33, M050, M058, M085 → API WIRED (118 API WIRED, 5 VERIFIED, 2 UI ONLY, 291 NOT STARTED).
+- Next gate: billing workbench (OP011), pricing, commercial, accounts (FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entry for FE-UX-01 and FE-INT-03-D and responses to API-ISS-010…013.

@@ -147,9 +147,16 @@ test('service packages: create with components, revise as a new version', async 
   const state = await mockApi(page, {
     userCategory: 'Internal',
     mfa: 'none',
-    permissions: [...base, 'master.package.view', 'master.package.manage', 'master.service.view'],
+    permissions: [
+      ...base,
+      'master.package.view',
+      'master.package.manage',
+      'master.service.view',
+      'master.reference.view',
+    ],
   });
   state.masters.services = [{ ...service }];
+  state.masters.uoms = [{ id: 'u-1', code: 'CNTR', name: 'Container', isActive: true }];
   await signInReal(page);
   await page.goto('/data/service-packages');
   await expect(page.getByRole('heading', { level: 1, name: 'Service packages' })).toBeVisible();
@@ -161,7 +168,7 @@ test('service packages: create with components, revise as a new version', async 
   await pick(dialog.getByRole('combobox', { name: 'Pricing mode' }), 'SumOfComponents');
   await pick(dialog.getByRole('combobox', { name: 'Service' }), 'sv-1');
   await dialog.getByRole('textbox', { name: 'Default quantity' }).fill('2');
-  await dialog.getByRole('textbox', { name: 'UOM code' }).fill('CNTR');
+  await pick(dialog.getByRole('combobox', { name: 'UOM code' }), 'CNTR');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('cell', { name: 'IMP-PKG', exact: true })).toBeVisible();
   expect(state.posts.find((p) => p.url === '/api/v1/master/service-packages')?.body).toMatchObject({

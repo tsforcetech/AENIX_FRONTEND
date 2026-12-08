@@ -797,6 +797,385 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       }
       return json(route, 400, { title: 'BadRequest', status: 400 });
     }
+    // FE-INT-03-D: warehouse (OP010). Shapes follow WarehouseDtos.cs / WarehouseModels.cs (6b001de).
+    if (path === '/api/v1/master/warehouses' && method === 'GET') {
+      const items = state.masters.warehouses ?? [];
+      return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
+    }
+    const wget = path.match(/^\/api\/v1\/master\/warehouses\/([^/]+)$/);
+    if (wget && method === 'GET') {
+      const w = (state.masters.warehouses ?? []).find((x) => x.id === wget[1]);
+      return w ? json(route, 200, w) : json(route, 404, { title: 'NotFound', status: 404 });
+    }
+    if (path === '/api/v1/master/uoms' && method === 'GET') return json(route, 200, state.masters.uoms ?? []);
+    const wm = path.match(/^\/api\/v1\/operations\/warehouse(\/.*)$/);
+    if (wm) {
+      const sub = wm[1];
+      const W = (p: string) => user.permissions.includes(`operations.warehouse.${p}`);
+      if (!W('view')) return json(route, 403, { title: 'Forbidden', status: 403 });
+      const products = (state.masters['wh-products'] ??= []);
+      const pls = (state.masters['wh-pls'] ??= []);
+      const grns = (state.masters['wh-grns'] ??= []);
+      const outs = (state.masters['wh-outs'] ??= []);
+      const stock = (state.masters['wh-stock'] ??= []);
+      const moves = (state.masters['wh-moves'] ??= []);
+      const conflict = () =>
+        json(route, 409, { title: 'Conflict', status: 409, detail: 'Modified concurrently.' });
+      const bad = (detail: string) => json(route, 400, { title: 'Validation', status: 400, detail });
+      const bump = (r: Record<string, unknown>) => (r.concurrencyStamp = `${String(r.concurrencyStamp)}+`);
+      type Doc = {
+        header: Record<string, unknown>;
+        lines: Record<string, unknown>[];
+        reservations?: unknown[];
+      };
+      const find = (t: Record<string, unknown>[], id: string) =>
+        t.find((x) => (x as unknown as Doc).header.id === id) as unknown as Doc | undefined;
+      const wid = url.searchParams.get('warehouseId');
+      const cid = url.searchParams.get('customerId');
+      const scoped = (r: Record<string, unknown>) =>
+        (!wid || r.warehouseId === wid) && (!cid || r.customerId === cid || r.stockOwnerCustomerId === cid);
+      if (method === 'GET') {
+        state.listQueries.push(`warehouse${sub}${url.search}`);
+        if (sub === '/masters/products')
+          return json(
+            route,
+            200,
+            products.filter((p) => !cid || p.stockOwnerCustomerId === cid),
+          );
+        if (sub.startsWith('/masters/locations/'))
+          return json(
+            route,
+            200,
+            (state.masters['wh-locations'] ?? []).filter((l) => sub.endsWith(String(l.warehouseId))),
+          );
+        if (sub.startsWith('/masters/zones/') || sub === '/masters/stock-conditions')
+          return json(route, 200, []);
+        if (sub === '/inbound-register') {
+          const items = pls
+            .map((p) => (p as unknown as Doc).header)
+            .filter(scoped)
+            .map((h) => ({
+              productListId: h.id,
+              plNumber: h.plNumber,
+              customerId: h.customerId,
+              warehouseId: h.warehouseId,
+              operatorType: null,
+              jobId: null,
+              shipmentReference: h.shipmentReference,
+              expectedArrivalUtc: null,
+              totalExpectedBaseQty: h.expectedQty,
+              totalReportedBaseQty: h.receivedQty ?? 0,
+              totalVerifiedBaseQty: h.receivedQty ?? 0,
+              pendingBaseQty: Number(h.expectedQty) - Number(h.receivedQty ?? 0),
+              receiptStatus: h.operationalStatus,
+              openDiscrepancyCount: 0,
+              lastActivityAtUtc: '2026-12-05T08:00:00Z',
+            }));
+          return json(route, 200, { items, totalCount: items.length });
+        }
+        if (sub === '/outbound-register') {
+          const items = outs
+            .map((o) => (o as unknown as Doc).header)
+            .filter(scoped)
+            .map((h) => ({
+              outboundRequestId: h.id,
+              requestNumber: h.requestNumber,
+              customerId: h.customerId,
+              warehouseId: h.warehouseId,
+              jobId: null,
+              destinationAddress: h.destinationAddress,
+              totalRequestedBaseQty: h.requestedQty,
+              totalApprovedBaseQty: h.approvedQty ?? 0,
+              totalReservedBaseQty: h.reservedQty ?? 0,
+              totalDispatchedBaseQty: 0,
+              totalDeliveredBaseQty: 0,
+              outstandingBaseQty: h.requestedQty,
+              approvalStatus: h.approvalStatus,
+              reservationStatus: h.reservationStatus,
+              dispatchStatus: 'NotDispatched',
+              deliveryStatus: 'NotDelivered',
+              openDiscrepancyCount: 0,
+              lastActivityAtUtc: '2026-12-05T08:00:00Z',
+            }));
+          return json(route, 200, { items, totalCount: items.length });
+        }
+        if (sub === '/discrepancies' || sub === '/stock/diagnostic') return json(route, 200, []);
+        if (sub === '/stock/available') return json(route, 200, stock.filter(scoped));
+        if (sub === '/stock/movements') return json(route, 200, moves.filter(scoped));
+        if (sub === '/reconciliation' || sub.endsWith('/reconciliation'))
+          return json(route, 200, {
+            totalPendingBase: 0,
+            grossShortageBase: 0,
+            grossExcessBase: 0,
+            lines: [],
+          });
+        const dm = sub.match(/^\/(product-lists|grns|outbound-requests)\/([^/]+)$/);
+        if (dm) {
+          const t = { 'product-lists': pls, grns, 'outbound-requests': outs }[dm[1]]!;
+          const doc = find(t, dm[2]);
+          return doc ? json(route, 200, doc) : json(route, 404, { title: 'NotFound', status: 404 });
+        }
+        return json(route, 404, { title: 'NotFound', status: 404 });
+      }
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const stampOk = (h: Record<string, unknown>) =>
+        (url.searchParams.get('concurrencyStamp') ?? body.concurrencyStamp) === h.concurrencyStamp;
+      const lines = (body.lines ?? []) as Record<string, unknown>[];
+      if (sub === '/imports/stage') {
+        if (!W('pl_import')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const csv = String(body.csvContent ?? '')
+          .trim()
+          .split(/\r?\n/);
+        const head = csv[0].split(',');
+        const rows = csv.slice(1).map((line, i) => {
+          const v = Object.fromEntries(line.split(',').map((x, j) => [head[j], x]));
+          const known = products.some((p) => p.customerSku === v.SKU);
+          return {
+            id: `ir-${i + 1}`,
+            rowNumber: i + 2,
+            normalizedSku: v.SKU,
+            quantity: Number(v.Quantity),
+            sourceUomCode: v.UOM,
+            isNewSku: !known,
+            isValid: true,
+            warningsJson: known ? null : JSON.stringify(['SKU is not in the product master.']),
+          };
+        });
+        const batch = {
+          id: 'ib-1',
+          documentType: body.documentType,
+          validationStatus: 'Validated',
+          confirmationStatus: 'Pending',
+          totalRows: rows.length,
+          validRows: rows.length,
+          errorRows: 0,
+          warningRows: rows.filter((r) => r.isNewSku).length,
+          newSkuCount: rows.filter((r) => r.isNewSku).length,
+          concurrencyStamp: 'ib-s1',
+        };
+        state.masters['wh-import'] = [{ batch, rows, body }];
+        return json(route, 201, { batch, rows });
+      }
+      const ic = sub.match(/^\/imports\/([^/]+)\/confirm$/);
+      if (ic) {
+        const imp = state.masters['wh-import']?.[0] as
+          | { batch: Record<string, unknown>; rows: Record<string, unknown>[]; body: Record<string, unknown> }
+          | undefined;
+        if (!imp) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (body.concurrencyStamp !== imp.batch.concurrencyStamp) return conflict();
+        if (Number(imp.batch.newSkuCount) > 0 && !body.autoCreateMissingSkus)
+          return bad('Import has new SKUs; enable auto-create or add them first.');
+        const id = `pl-${pls.length + 1}`;
+        pls.push({
+          header: {
+            id,
+            plNumber: `PL-IMP-${pls.length + 1}`,
+            customerId: imp.body.customerId,
+            warehouseId: imp.body.warehouseId,
+            operationalStatus: 'Imported',
+            currentVersion: 1,
+            expectedQty: imp.rows.reduce((t, r) => t + Number(r.quantity), 0),
+            concurrencyStamp: 'pl-i1',
+          },
+          lines: imp.rows.map((r, i) => ({
+            id: `${id}-l${i + 1}`,
+            lineNumber: i + 1,
+            customerSku: r.normalizedSku,
+            expectedQuantity: r.quantity,
+            sourceUomCode: r.sourceUomCode,
+          })),
+        } as unknown as Record<string, unknown>);
+        imp.batch.confirmationStatus = 'Confirmed';
+        imp.batch.createdEntityId = id;
+        return json(route, 200, { batch: imp.batch, rows: imp.rows });
+      }
+      if (sub === '/product-lists') {
+        if (!W('pl_manage')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const id = `pl-${pls.length + 1}`;
+        const doc = {
+          header: {
+            id,
+            plNumber: body.plNumber ?? `PL-000${pls.length + 1}`,
+            customerId: body.customerId,
+            warehouseId: body.warehouseId,
+            shipmentReference: body.shipmentReference,
+            operationalStatus: body.confirmImmediately ? 'Confirmed' : 'Draft',
+            currentVersion: 1,
+            expectedQty: lines.reduce((s, l) => s + Number(l.expectedQuantity), 0),
+            concurrencyStamp: 'pl-s1',
+          },
+          lines: lines.map((l, i) => ({
+            ...l,
+            id: `${id}-l${i + 1}`,
+            lineNumber: i + 1,
+            baseUomCode: l.sourceUomCode,
+          })),
+        };
+        pls.push(doc as unknown as Record<string, unknown>);
+        return json(route, 201, doc);
+      }
+      const pc = sub.match(/^\/product-lists\/([^/]+)\/confirm$/);
+      if (pc) {
+        const doc = find(pls, pc[1]);
+        if (!doc) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (!stampOk(doc.header)) return conflict();
+        doc.header.operationalStatus = 'Confirmed';
+        bump(doc.header);
+        return json(route, 200, doc);
+      }
+      if (sub === '/grns') {
+        if (!W('grn_manage')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const id = `grn-${grns.length + 1}`;
+        const doc = {
+          header: {
+            id,
+            grnNumber: body.grnNumber ?? `GRN-000${grns.length + 1}`,
+            customerId: body.customerId,
+            warehouseId: body.warehouseId,
+            receiptStatus: 'Reported',
+            verificationStatus: 'Pending',
+            postingStatus: 'Unposted',
+            concurrencyStamp: 'grn-s1',
+          },
+          lines: lines.map((l, i) => ({
+            ...l,
+            id: `${id}-l${i + 1}`,
+            lineNumber: i + 1,
+            baseActualQuantity: l.reportedActualQuantity,
+            verifiedQuantity: 0,
+            baseUomCode: l.sourceUomCode,
+          })),
+        };
+        grns.push(doc as unknown as Record<string, unknown>);
+        return json(route, 201, doc);
+      }
+      const gv = sub.match(/^\/grns\/([^/]+)\/verify-and-post$/);
+      if (gv) {
+        if (!W('verify')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const doc = find(grns, gv[1]);
+        if (!doc) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (!stampOk(doc.header)) return conflict();
+        for (const v of lines) {
+          const line = doc.lines.find((l) => l.id === v.grnLineId)!;
+          line.verifiedQuantity = Number(line.verifiedQuantity) + Number(v.verifiedPhysicalQuantity);
+          if (!body.postStockImmediately) continue;
+          const p = products.find((x) => x.customerSku === line.customerSku)!;
+          const sid = `si-${stock.length + 1}`;
+          stock.push({
+            stockIdentityId: sid,
+            stockOwnerCustomerId: doc.header.customerId,
+            customerId: doc.header.customerId,
+            warehouseId: doc.header.warehouseId,
+            productId: p.id,
+            customerSku: line.customerSku,
+            baseUomCode: line.baseUomCode,
+            conditionCode: 'GOOD',
+            batchLot: v.batchLot,
+            expiryDate: v.expiryDate,
+            serialNumber: null,
+            warehouseLocationId: v.warehouseLocationId,
+            physicalOnHand: v.verifiedPhysicalQuantity,
+            eligibleQuantity: v.eligibleQuantity,
+            reservedQuantity: 0,
+            availableQuantity: v.eligibleQuantity,
+            isExpired: false,
+          });
+          moves.push({
+            id: `mv-${moves.length + 1}`,
+            movementType: 'VerifiedReceipt',
+            sourceDocumentId: doc.header.id,
+            sourceDocumentType: 'GRN',
+            verificationEventId: `ve-${moves.length + 1}`,
+            stockIdentityId: sid,
+            customerId: doc.header.customerId,
+            warehouseId: doc.header.warehouseId,
+            customerSku: line.customerSku,
+            quantityDelta: v.eligibleQuantity,
+            occurredAtUtc: '2026-12-05T09:00:00Z',
+          });
+        }
+        doc.header.verificationStatus = 'Verified';
+        doc.header.postingStatus = body.postStockImmediately ? 'Posted' : 'Unposted';
+        bump(doc.header);
+        return json(route, 200, doc);
+      }
+      if (sub === '/outbound-requests') {
+        if (!W('outbound_manage')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const id = `out-${outs.length + 1}`;
+        const doc = {
+          header: {
+            id,
+            requestNumber: body.requestNumber ?? `OUT-000${outs.length + 1}`,
+            customerId: body.customerId,
+            warehouseId: body.warehouseId,
+            destinationAddress: body.destinationAddress,
+            recipientName: body.recipientName,
+            approvalStatus: body.approveImmediately
+              ? 'Approved'
+              : body.submitImmediately
+                ? 'Submitted'
+                : 'Draft',
+            reservationStatus: 'Unreserved',
+            dispatchStatus: 'NotDispatched',
+            deliveryStatus: 'NotDelivered',
+            requestedQty: lines.reduce((s, l) => s + Number(l.requestedQuantity), 0),
+            concurrencyStamp: 'out-s1',
+          },
+          lines: lines.map((l, i) => ({
+            ...l,
+            id: `${id}-l${i + 1}`,
+            lineNumber: i + 1,
+            approvedQuantity: 0,
+            reservedQuantity: 0,
+          })),
+          reservations: [] as Record<string, unknown>[],
+        };
+        outs.push(doc as unknown as Record<string, unknown>);
+        return json(route, 201, doc);
+      }
+      const oa = sub.match(/^\/outbound-requests\/([^/]+)\/(approve|reserve)$/);
+      if (oa) {
+        const doc = find(outs, oa[1]);
+        if (!doc) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (!stampOk(doc.header)) return conflict();
+        if (oa[2] === 'approve') {
+          if (!W('outbound_approve')) return json(route, 403, { title: 'Forbidden', status: 403 });
+          for (const a of lines)
+            doc.lines.find((l) => l.id === a.outboundRequestLineId)!.approvedQuantity = a.approvedQuantity;
+          doc.header.approvalStatus = 'Approved';
+          doc.header.approvedQty = lines.reduce((s, l) => s + Number(l.approvedQuantity), 0);
+        } else {
+          for (const r of lines) {
+            const line = doc.lines.find((l) => l.id === r.outboundRequestLineId)!;
+            const want = Number(r.quantityToReserve);
+            const s = stock.find(
+              (x) => x.customerSku === line.customerSku && x.warehouseId === doc.header.warehouseId,
+            );
+            // Stock never goes negative: refuse a reservation larger than the free quantity.
+            if (!s || Number(s.availableQuantity) < want)
+              return bad(`Not enough free stock for ${String(line.customerSku)}.`);
+            s.availableQuantity = Number(s.availableQuantity) - want;
+            s.reservedQuantity = Number(s.reservedQuantity) + want;
+            line.reservedQuantity = want;
+            doc.reservations!.push({
+              id: `res-${doc.reservations!.length + 1}`,
+              outboundRequestLineId: line.id,
+              stockIdentityId: s.stockIdentityId,
+              customerSku: line.customerSku,
+              reservedQuantity: want,
+              consumedQuantity: 0,
+              status: 'Active',
+            });
+          }
+          doc.header.reservationStatus = 'Reserved';
+          doc.header.reservedQty = lines.reduce((s, l) => s + Number(l.quantityToReserve), 0);
+        }
+        bump(doc.header);
+        return json(route, 200, doc);
+      }
+      return json(route, 404, { title: 'NotFound', status: 404 });
+    }
     // FE-INT-03-C: fleet (vehicles/drivers lookups + /operations/fleet).
     const fv = path.match(/^\/api\/v1\/master\/(vehicles|drivers|document-types)$/);
     if (fv && method === 'GET') {

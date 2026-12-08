@@ -61,7 +61,11 @@ export function PickField({
         error={error}
         hint={hint}
         placeholder={placeholder ?? 'Type to search…'}
-        options={required ? options : [{ value: '', label: 'None' }, ...options]}
+        options={
+          required || options.some((o) => o.value === '')
+            ? options
+            : [{ value: '', label: 'None' }, ...options]
+        }
         value={value}
         onChange={onChange}
       />
