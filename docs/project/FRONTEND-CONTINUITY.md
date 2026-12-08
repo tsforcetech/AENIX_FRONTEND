@@ -149,3 +149,26 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: 45 API WIRED, 5 VERIFIED, 2 UI ONLY, 364 NOT STARTED.
 - Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 151 passed (4 new production party/service/package tests).
 - Next: reference codes and remaining master-segment screens, then pricing (FE-INT-02-B continued) and identity administration (FE-INT-02-C). Backend ask: API-ISS-009.
+
+### 2026-12-08 — FE-INT-02-B published; FE-INT-03-A: prototype-shaped live menu and Jobs (branch `feature/fe-int-03a-nav-jobs`)
+
+- FE-INT-02-B (PR #12) was merged as `92020f3` on the owner's standing "publish live" instruction after CI passed. The live bundle was checked.
+- Owner feedback: the live side menu looked plain and misaligned. It listed 36 masters in seven groups, all with the same icon, and long labels wrapped.
+- Built:
+  - **Live menu** (`src/app/live.ts`): now derived from the prototype `staffNavigation`, with the same groups, order and icons.
+    - Wired items link to their live path (`/work-orders` → `/ops/jobs`; Masters → `/setup`, customers, vendors, services, plus service packages and customer categories).
+    - Everything else shows "Soon"; items the user lacks permission for are hidden.
+  - **Sidebar:** labels truncate on one line, and collapsible group chevrons sit on the right so headings align.
+  - **Jobs** (`src/features/ops-jobs`), OP007.01–OP007.13 against `/api/v1/operations/jobs`:
+    - list with server status filter and search;
+    - direct job creation with a service-line editor (StandardServicePrice prefilled, Manual with reason, UnpricedDraft) and an idempotency key;
+    - detail actions: edit draft, confirm, assign owner, cancel with reason;
+    - service lines: add, edit, start, complete, correct, execution history;
+    - vendors: assign and replace; costs: record and view profitability;
+    - documents: record, verify and reject; additional services: request, approve, reject and activate;
+    - fleet, warehouse and billing context; paged history.
+  - Each action sends the stamp the server checks (job, line or record).
+- Contract sync now also covers `/api/v1/operations/` (216 schemas). `ContractForm` moved to `master-ui` and supports `include`, `extra`, `required` and record-local options.
+- Traceability: 58 API WIRED.
+- Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 155 passed, 2 skipped (4 new production job/menu tests).
+- Next: purchase orders, fleet, warehouse and billing operations segments, then pricing and identity administration.

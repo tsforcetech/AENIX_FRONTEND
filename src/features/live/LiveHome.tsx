@@ -32,7 +32,7 @@ export function LiveHome({ principal }: { principal: SessionPrincipal }) {
         : liveStaffNavigation;
   const connected = nav
     .flatMap((g) => g.items)
-    .filter((i) => !['/home', '/portal', '/vendor-portal'].includes(i.to))
+    .filter((i) => !i.pending && !['/home', '/portal', '/vendor-portal'].includes(i.to))
     .filter((i) => !i.permission || hasPermission(principal, i.permission));
   const config = getRuntimeConfig();
   return (

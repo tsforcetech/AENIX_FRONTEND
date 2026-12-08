@@ -1,7 +1,7 @@
-import { Building2, Database, Home, Settings2, Tags } from 'lucide-react';
+import { Database, Home, Package, Tags } from 'lucide-react';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
-import type { NavGroup } from './navigation';
+import { staffNavigation, type NavGroup, type NavItem } from './navigation';
 
 /**
  * Real-mode (API) route registry — FE-INT-01. A screen appears in a production build only when
@@ -27,6 +27,13 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'master.reference.view',
     ids: ['M012'],
   },
+  // Operations (FE-INT-03-A): jobs = work orders; detail routes are children of the list path.
+  {
+    path: '/ops/jobs',
+    actors: ['staff'],
+    permission: 'operations.job.view',
+    ids: ['OP007.01', 'OP007.02', 'OP007.03', 'OP007.04', 'OP007.05', 'OP007.10', 'OP007.12'],
+  },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -45,39 +52,51 @@ export function liveRouteFor(pathname: string): LiveRoute | undefined {
     .find((r) => clean === r.path || clean.startsWith(`${r.path}/`));
 }
 
-export const liveStaffNavigation: NavGroup[] = [
-  { label: 'Overview', items: [{ label: 'Dashboard', to: '/home', icon: Home, phase: 10 }] },
-  {
-    label: 'Setup',
-    items: [
-      {
-        label: 'Enterprise setup',
-        to: '/setup',
-        icon: Settings2,
-        phase: 2,
-        permission: 'master.company.view',
-      },
-      {
-        label: 'Customer categories',
-        to: '/masters/customer-categories',
-        icon: Tags,
-        phase: 2,
-        permission: 'master.reference.view',
-      },
-    ],
-  },
-  ...[...new Set(MASTER_RESOURCES.map((r) => r.group))].map((group) => ({
-    label: group,
-    collapsible: true,
-    items: MASTER_RESOURCES.filter((r) => r.group === group).map((r) => ({
-      label: r.title,
-      to: `/data/${r.key}`,
-      icon: Building2,
+/**
+ * Prototype path → live (API-wired) path. The live menu keeps the prototype's structure, order
+ * and icons; an item without a live path is shown as "Soon" (not clickable) until its slice lands.
+ */
+const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
+  '/home': { to: '/home' },
+  '/work-orders': { to: '/ops/jobs', permission: 'operations.job.view' },
+  '/masters': { to: '/setup' },
+  '/customers': { to: '/data/customers', permission: 'master.customer.view' },
+  '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
+  '/services': { to: '/data/services', permission: 'master.service.view' },
+};
+
+/** Extra live-only entries appended to a prototype group. */
+const LIVE_EXTRA: Record<string, NavItem[]> = {
+  Masters: [
+    {
+      label: 'Service packages',
+      to: '/data/service-packages',
+      icon: Package,
       phase: 2,
-      permission: r.view,
-    })),
-  })),
-];
+      permission: 'master.package.view',
+    },
+    {
+      label: 'Customer categories',
+      to: '/masters/customer-categories',
+      icon: Tags,
+      phase: 2,
+      permission: 'master.reference.view',
+    },
+  ],
+};
+
+export const liveStaffNavigation: NavGroup[] = staffNavigation.map((g) => ({
+  ...g,
+  items: [
+    ...g.items.map((it): NavItem => {
+      const live = LIVE_PATH[it.to];
+      return live
+        ? { ...it, to: live.to, permission: live.permission, pending: false }
+        : { ...it, pending: true };
+    }),
+    ...(LIVE_EXTRA[g.label] ?? []),
+  ],
+}));
 
 export const liveCustomerNavigation: NavGroup[] = [
   { label: 'Customer portal', items: [{ label: 'Dashboard', to: '/portal', icon: Home, phase: 9 }] },

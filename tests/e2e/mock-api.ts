@@ -260,6 +260,122 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         administratorReadiness: null,
         financialReadiness: null,
       });
+    // FE-INT-03-A: jobs (work orders).
+    const jm = path.match(/^\/api\/v1\/operations\/jobs(?:\/([^/]+))?(\/.*)?$/);
+    if (jm) {
+      const [, id, sub = ''] = jm;
+      const jobs = (state.masters.jobs ??= []);
+      if (!user.permissions.includes('operations.job.view'))
+        return json(route, 403, { title: 'Forbidden', status: 403 });
+      if (method === 'GET' && !id) {
+        state.listQueries.push(`jobs${url.search}`);
+        const st = url.searchParams.get('operationalStatus');
+        const items = jobs.filter((j) => !st || j.operationalStatus === st);
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown>);
+      if (body) state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const lines = (body!.services as Record<string, unknown>[]).map((l, i) => ({
+          ...l,
+          id: `line-${i + 1}`,
+          serviceCode: 'FCL',
+          description: l.description ?? 'FCL import',
+          serviceCategory: 'Transport',
+          completedQuantity: 0,
+          remainingQuantity: l.orderedQuantity,
+          commercialAmount: '400.00',
+          operationalStatus: 'Draft',
+          concurrencyStamp: `ls-${i + 1}`,
+        }));
+        const created = {
+          ...body,
+          id: `job-${jobs.length + 1}`,
+          customerName: 'Acme Trading',
+          sourceType: 'Direct',
+          operationalStatus: 'Draft',
+          billingStatus: 'Unavailable',
+          completionProgressPercent: 0,
+          assignedEmployeeIds: [],
+          concurrencyStamp: 'js-1',
+          services: lines,
+        };
+        jobs.push(created);
+        return json(route, 201, created);
+      }
+      const job = jobs.find((j) => j.id === id);
+      if (!job) return json(route, 404, { title: 'NotFound', status: 404 });
+      const lines = job.services as Record<string, unknown>[];
+      if (method === 'GET' && sub === '') return json(route, 200, job);
+      if (method === 'GET' && sub === '/overview')
+        return json(route, 200, {
+          totalOrderedQuantity: 2,
+          totalCompletedQuantity: 0,
+          totalRemainingQuantity: 2,
+          completionProgressPercent: 0,
+          missingRequiredDocumentCount: 1,
+          activeVendorAssignmentCount: 0,
+          totalEstimatedCost: null,
+          totalVerifiedActualCost: null,
+          costVisible: false,
+          nextRequiredActions: job.operationalStatus === 'Draft' ? ['Confirm the job'] : [],
+          openExceptions: [],
+        });
+      if (method === 'GET' && sub.startsWith('/history'))
+        return json(route, 200, {
+          items: [
+            { id: 'h1', eventType: 'Created', action: 'Job created', createdAtUtc: '2026-12-08T08:00:00Z' },
+          ],
+          totalCount: 1,
+          page: 1,
+          pageSize: 20,
+        });
+      if (method === 'GET' && sub === '/documents')
+        return json(route, 200, {
+          requirements: [],
+          documents: [],
+          binaryStorageAvailable: false,
+          storageMessage: 'Binary storage is not configured.',
+        });
+      if (method === 'GET' && sub === '/profitability')
+        return json(route, 200, {
+          profitabilityVisible: false,
+          byCurrency: [],
+          availabilityMessage: 'Cost authority required.',
+        });
+      if (method === 'GET')
+        return json(
+          route,
+          200,
+          sub.endsWith('-context') ? { availabilityMessage: 'Not integrated yet.' } : [],
+        );
+      if (sub === '/confirm' || sub === '/cancel') {
+        if (body!.concurrencyStamp !== job.concurrencyStamp)
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: 'Job was modified concurrently.',
+          });
+        job.operationalStatus = sub === '/confirm' ? 'Confirmed' : 'Cancelled';
+        job.concurrencyStamp = `${String(job.concurrencyStamp)}+`;
+        for (const l of lines) l.operationalStatus = job.operationalStatus;
+        return json(route, 200, job);
+      }
+      const lm = sub.match(/^\/services\/([^/]+)\/(start|complete)$/);
+      if (lm) {
+        const line = lines.find((l) => l.id === lm[1])!;
+        if (body!.concurrencyStamp !== line.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        line.operationalStatus = lm[2] === 'start' ? 'InProgress' : 'Completed';
+        if (lm[2] === 'complete') {
+          line.completedQuantity = body!.completedQuantity;
+          line.remainingQuantity = 0;
+        }
+        line.concurrencyStamp = `${String(line.concurrencyStamp)}+`;
+        return json(route, 200, line);
+      }
+      return json(route, 400, { title: 'BadRequest', status: 400 });
+    }
     // FE-INT-02-B: customers (detail, contacts/addresses), services (masked cost, docs), packages.
     const party = path.match(
       /^\/api\/v1\/master\/customers(?:\/([^/]+))?(?:\/(contacts|addresses|deactivate))?(?:\/([^/]+))?$/,

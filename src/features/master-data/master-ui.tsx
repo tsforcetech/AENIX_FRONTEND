@@ -22,9 +22,15 @@ import {
   useUpdateMaster,
   type MasterRow,
 } from './master-api';
-import { masterResource, type MasterResource } from './registry';
+import { masterResource, type LookupSpec, type MasterResource } from './registry';
 
 /** Shared pieces of the contract-driven master screens (FE-INT-02-A/B). */
+
+export type Option = { value: string; label: string };
+/** Where a field's choices come from: master lookups, fixed server values, or record-local options. */
+export type FieldSource = Pick<MasterResource, 'lookups' | 'choices'> & {
+  options?: Record<string, Option[]>;
+};
 export function ErrorNote({ error }: { error: unknown }) {
   const id = isProblemDetailsError(error) ? error.correlationId : undefined;
   return (
@@ -87,7 +93,7 @@ export function FieldInput({
   hint,
   onChange,
 }: {
-  r: Pick<MasterResource, 'lookups' | 'choices'>;
+  r: FieldSource;
   f: ContractField;
   value: string | boolean;
   error?: string;
@@ -105,6 +111,7 @@ export function FieldInput({
     !!spec && (!lookupDef || hasPermission(principal, lookupDef.view)),
   );
   const choices = r.choices?.[f.name];
+  const local = r.options?.[f.name];
   if (f.kind === 'boolean') {
     return (
       <label htmlFor={checkId} className="flex items-center gap-2 self-end pb-2 text-body-s">
@@ -120,6 +127,19 @@ export function FieldInput({
     );
   }
   const str = typeof value === 'string' ? value : '';
+  if (local) {
+    return (
+      <SelectField
+        label={label}
+        required={f.mustFill}
+        error={error}
+        placeholder={f.mustFill ? 'Choose…' : 'None'}
+        options={local}
+        value={str}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
   if (choices) {
     return (
       <SelectField
@@ -318,6 +338,88 @@ export function LifecycleForm({
         </Button>
         <Button type="submit" busy={m.isPending} disabled={conflict}>
           {verb}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Small contract-driven form used for child records. */
+export function ContractForm({
+  schema,
+  include,
+  exclude = [],
+  extra,
+  required = [],
+  options,
+  lookups,
+  choices,
+  initial,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: {
+  schema: string;
+  /** Only these fields are shown (others are sent as null/false unless in `extra`). */
+  include?: string[];
+  exclude?: string[];
+  /** Fixed values merged into the request body (e.g. concurrency stamp). */
+  extra?: Record<string, unknown>;
+  /** Fields the server requires although the contract marks them nullable. */
+  required?: string[];
+  options?: Record<string, Option[]>;
+  lookups?: Record<string, LookupSpec>;
+  choices?: Record<string, readonly string[]>;
+  initial?: Record<string, unknown>;
+  submitLabel: string;
+  pending: boolean;
+  error: unknown;
+  onSubmit: (body: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const all = contractFields(schema).filter((f) => f.name !== 'concurrencyStamp');
+  const fields = all
+    .filter(
+      (f) =>
+        !exclude.includes(f.name) && (!include || include.includes(f.name)) && !(extra && f.name in extra),
+    )
+    .map((f) => (required.includes(f.name) ? { ...f, mustFill: true } : f));
+  const [v, setV] = useState<FormValues>(() => initialValues(all, initial));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  return (
+    <form
+      noValidate
+      className="space-y-3 rounded-md border border-border-subtle p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        const errs = validate(fields, v);
+        setErrors(errs);
+        if (Object.keys(errs).length) return;
+        onSubmit(toRequestBody(all, v, extra));
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {fields.map((f) => (
+          <FieldInput
+            key={f.name}
+            r={{ lookups, choices, options }}
+            f={f}
+            value={v[f.name] ?? ''}
+            error={errors[f.name]}
+            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
+          />
+        ))}
+      </div>
+      {isConflict(error) ? <ConflictNote /> : error ? <ErrorNote error={error} /> : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" busy={pending}>
+          {submitLabel}
         </Button>
       </div>
     </form>
