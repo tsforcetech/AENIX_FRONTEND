@@ -1,0 +1,51 @@
+import { createRoute } from '@tanstack/react-router';
+import type { AppParentRoute } from '@/app/routes-base';
+import { GrnPage, ProductListPage } from './InboundPages';
+import { DispatchPage, OutboundRequestPage, PodPage, ReleaseOrderPage } from './OutboundPages';
+import { AdjustmentPage, ReturnPage, StockCountPage, TransferPage } from './StockControlPages';
+import { WarehousePage } from './WarehousePage';
+
+/** Live (API) warehouse (OP010). Kept apart from the prototype /warehouse screen. */
+export function opsWarehouseRoutes(parent: AppParentRoute) {
+  return [
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse', component: WarehousePage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/product-lists/$id',
+      component: ProductListPage,
+    }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/grns/$id', component: GrnPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/outbound/$id',
+      component: OutboundRequestPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/release-orders/$id',
+      component: ReleaseOrderPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/dispatches/$id',
+      component: DispatchPage,
+    }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/pods/$id', component: PodPage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/returns/$id', component: ReturnPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/transfers/$id',
+      component: TransferPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/stock-counts/$id',
+      component: StockCountPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/stock-adjustments/$id',
+      component: AdjustmentPage,
+    }),
+  ] as const;
+}
