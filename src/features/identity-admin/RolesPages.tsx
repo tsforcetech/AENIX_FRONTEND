@@ -1,0 +1,292 @@
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Card, CardBody } from '@/shared/ui/Card';
+import { DataTable } from '@/shared/ui/DataTable';
+import { Dialog } from '@/shared/ui/Dialog';
+import { TextField } from '@/shared/ui/Field';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { useToast } from '@/shared/ui/Toast';
+import { ErrorNote } from '@/features/master-data/master-ui';
+import { ActionDialog, Loadable, type ActionSpec } from '@/features/ops-shared/ops-ui';
+import { ID, rolePath, useAdminWrite, useIdGet, type Permission, type Role } from './admin-api';
+
+/** M077 roles (live): GET/POST /identity/roles (RoleDto, CreateRoleRequest). */
+export function RolesPage() {
+  const { principal } = useSession();
+  const navigate = useNavigate();
+  const q = useIdGet<Role[]>(`${ID}/roles`, hasPermission(principal, 'identity.roles.view'));
+  const write = useAdminWrite();
+  const [action, setAction] = useState<ActionSpec>();
+  if (!hasPermission(principal, 'identity.roles.view'))
+    return (
+      <div>
+        <PageHeader title="Roles & permissions" />
+        <StatusMessage kind="denied" title="You do not have permission to view roles" />
+      </div>
+    );
+  return (
+    <div>
+      <PageHeader
+        title="Roles & permissions"
+        description="Roles bundle permissions; users get roles. System roles cannot be renamed or deleted."
+        actions={
+          hasPermission(principal, 'identity.roles.manage') ? (
+            <Button
+              icon={<Plus aria-hidden="true" />}
+              onClick={() =>
+                setAction({
+                  title: 'New role',
+                  schema: 'CreateRoleRequest',
+                  required: ['name'],
+                  path: `${ID}/roles`,
+                  submitLabel: 'Create role',
+                  done: 'Role created',
+                  onDone: (r) => {
+                    if (typeof r?.id === 'string')
+                      void navigate({ to: '/admin/roles/$roleId', params: { roleId: r.id } });
+                  },
+                })
+              }
+            >
+              New role
+            </Button>
+          ) : null
+        }
+      />
+      <Card>
+        <Loadable q={q}>
+          {(rows) => (
+            <DataTable
+              caption="Roles"
+              rows={rows}
+              rowKey={(r) => r.id}
+              onRowClick={(r) => void navigate({ to: '/admin/roles/$roleId', params: { roleId: r.id } })}
+              emptyTitle="No roles"
+              columns={[
+                { key: 'n', header: 'Role', cell: (r) => <span className="font-medium">{r.name}</span> },
+                { key: 'd', header: 'Description', hideOnMobile: true, cell: (r) => r.description ?? '—' },
+                {
+                  key: 's',
+                  header: 'Kind',
+                  cell: (r) => (
+                    <Badge tone={r.isSystem ? 'info' : 'neutral'}>{r.isSystem ? 'System' : 'Custom'}</Badge>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </Loadable>
+      </Card>
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </div>
+  );
+}
+
+/** Role detail: rename/describe (not system), delete (not system, not assigned), permission set. */
+export function RoleDetailPage() {
+  const { roleId } = useParams({ strict: false });
+  const id = String(roleId ?? '');
+  const { principal } = useSession();
+  const navigate = useNavigate();
+  const canManage = hasPermission(principal, 'identity.roles.manage');
+  const role = useIdGet<Role>(rolePath(id));
+  const write = useAdminWrite();
+  const [action, setAction] = useState<ActionSpec>();
+  const [deleting, setDeleting] = useState(false);
+  if (role.error)
+    return (
+      <div>
+        <PageHeader
+          title="Role"
+          crumbs={[{ label: 'Roles & permissions', to: '/admin/roles' }, { label: 'Role' }]}
+        />
+        <ErrorNote error={role.error} />
+      </div>
+    );
+  if (!role.data) return <StatusMessage kind="loading" title="Loading role…" />;
+  const r = role.data;
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={r.name}
+        description={r.description ?? undefined}
+        crumbs={[{ label: 'Roles & permissions', to: '/admin/roles' }, { label: r.name }]}
+        meta={
+          <Badge tone={r.isSystem ? 'info' : 'neutral'}>{r.isSystem ? 'System role' : 'Custom role'}</Badge>
+        }
+        actions={
+          canManage && !r.isSystem ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setAction({
+                    title: `Edit ${r.name}`,
+                    schema: 'UpdateRoleRequest',
+                    required: ['name'],
+                    initial: { ...r },
+                    method: 'put',
+                    path: rolePath(id),
+                    submitLabel: 'Save',
+                    done: 'Role saved',
+                  })
+                }
+              >
+                Edit
+              </Button>
+              <Button
+                variant="danger"
+                disabled={write.isPending}
+                onClick={() => {
+                  write.reset();
+                  setDeleting(true);
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+      <Dialog open={deleting} onClose={() => setDeleting(false)} title={`Delete role ${r.name}?`}>
+        <div className="space-y-4">
+          <p className="text-body-s">
+            This cannot be undone. The server refuses to delete a role that active users still hold.
+          </p>
+          {write.error ? <ErrorNote error={write.error} /> : null}
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              disabled={write.isPending}
+              onClick={() =>
+                write.mutate(
+                  { method: 'delete', path: rolePath(id) },
+                  { onSuccess: () => void navigate({ to: '/admin/roles' }) },
+                )
+              }
+            >
+              Delete role
+            </Button>
+            <Button variant="secondary" onClick={() => setDeleting(false)}>
+              Keep role
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+      <PermissionMatrix roleId={id} canManage={canManage} />
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </div>
+  );
+}
+
+/** GET/PUT /roles/{id}/permissions (codes) against the catalogue GET /identity/permissions. */
+function PermissionMatrix({ roleId, canManage }: { roleId: string; canManage: boolean }) {
+  const catalogue = useIdGet<Permission[]>(`${ID}/permissions`);
+  const held = useIdGet<string[]>(rolePath(roleId, '/permissions'));
+  const write = useAdminWrite();
+  const toast = useToast();
+  const [picked, setPicked] = useState<string[]>();
+  const [filter, setFilter] = useState('');
+  const current = picked ?? held.data ?? [];
+  const groups = useMemo(() => {
+    const m = new Map<string, Permission[]>();
+    for (const p of catalogue.data ?? []) {
+      if (filter && !`${p.code} ${p.description}`.toLowerCase().includes(filter.toLowerCase())) continue;
+      m.set(p.module, [...(m.get(p.module) ?? []), p]);
+    }
+    return [...m.entries()];
+  }, [catalogue.data, filter]);
+  const changed =
+    picked !== undefined && picked.slice().sort().join('|') !== (held.data ?? []).slice().sort().join('|');
+  const toggle = (code: string) =>
+    setPicked(current.includes(code) ? current.filter((c) => c !== code) : [...current, code]);
+  return (
+    <Card>
+      <CardBody>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-title-s font-semibold">Permissions</h2>
+            <p className="text-body-s text-fg-muted">
+              {current.length} selected. High-risk permissions need privilege-approval authority and cannot be
+              added to a role you hold yourself.
+            </p>
+          </div>
+          <div className="w-64">
+            <TextField label="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          </div>
+        </div>
+        {catalogue.error || held.error ? <ErrorNote error={catalogue.error ?? held.error} /> : null}
+        {!catalogue.data || !held.data ? (
+          <StatusMessage kind="loading" title="Loading permissions…" />
+        ) : (
+          <div className="space-y-5">
+            {groups.map(([module, perms]) => (
+              <fieldset key={module}>
+                <legend className="mb-2 text-body font-semibold capitalize">{module}</legend>
+                <ul className="grid gap-2 md:grid-cols-2">
+                  {perms.map((p) => (
+                    <li key={p.code}>
+                      <label className="flex items-start gap-2 text-body-s">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 size-4"
+                          disabled={!canManage}
+                          checked={current.includes(p.code)}
+                          onChange={() => toggle(p.code)}
+                        />
+                        <span>
+                          <code className="text-caption">{p.code}</code>
+                          {p.isHighRisk ? (
+                            <Badge tone="warning" className="ml-2">
+                              High risk
+                            </Badge>
+                          ) : null}
+                          <span className="block text-caption text-fg-muted">{p.description}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            ))}
+            {groups.length === 0 ? <p className="text-body-s text-fg-muted">No permissions match.</p> : null}
+          </div>
+        )}
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        {canManage ? (
+          <div className="mt-4 flex gap-2">
+            <Button
+              disabled={!changed || write.isPending}
+              onClick={() =>
+                write.mutate(
+                  {
+                    method: 'put',
+                    path: rolePath(roleId, '/permissions'),
+                    body: { permissionCodes: current },
+                  },
+                  {
+                    onSuccess: () => {
+                      toast({ title: 'Permissions saved' });
+                      setPicked(undefined);
+                    },
+                  },
+                )
+              }
+            >
+              Save permissions
+            </Button>
+            <Button variant="secondary" disabled={!changed} onClick={() => setPicked(undefined)}>
+              Undo changes
+            </Button>
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
+}

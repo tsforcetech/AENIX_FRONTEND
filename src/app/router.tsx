@@ -29,6 +29,7 @@ import { fixedAssetsRoutes } from '@/features/fixed-assets/routes';
 import { mastersRoutes } from '@/features/masters/routes';
 import { masterDataRoutes } from '@/features/master-data/routes';
 import { opsJobsRoutes } from '@/features/ops-jobs/routes';
+import { identityAdminRoutes } from '@/features/identity-admin/routes';
 import { opsFleetRoutes } from '@/features/ops-fleet/routes';
 import { opsPurchaseOrderRoutes } from '@/features/ops-purchase-orders/routes';
 import { myWorkRoutes } from '@/features/my-work/routes';
@@ -96,6 +97,7 @@ const routeTree = rootRoute.addChildren([
     ...opsJobsRoutes(p),
     ...opsPurchaseOrderRoutes(p),
     ...opsFleetRoutes(p),
+    ...identityAdminRoutes(p),
     ...mastersRoutes(p),
     ...myWorkRoutes(p),
     ...projectsRoutes(p),

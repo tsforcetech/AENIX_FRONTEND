@@ -1,4 +1,16 @@
-import { Database, FileCheck2, Home, Package, Scale, Tags } from 'lucide-react';
+import {
+  Database,
+  FileCheck2,
+  Home,
+  KeyRound,
+  Link2,
+  Package,
+  Scale,
+  ShieldCheck,
+  ShieldQuestion,
+  Tags,
+  Users,
+} from 'lucide-react';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
@@ -75,6 +87,22 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
       'OP009.14',
     ],
   },
+  // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
+  { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
+  { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
+  {
+    path: '/admin/privilege-requests',
+    actors: ['staff'],
+    permission: 'identity.approvals.manage',
+    ids: ['M077', 'FE-INT-02-C'],
+  },
+  { path: '/admin/portal-access', actors: ['staff'], ids: ['M076', 'FE-INT-02-C'] },
+  {
+    path: '/admin/security-audit',
+    actors: ['staff'],
+    permission: 'identity.audit.view',
+    ids: ['FE-INT-02-C'],
+  },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -144,7 +172,43 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
   ],
 };
 
-export const liveStaffNavigation: NavGroup[] = staffNavigation.map((g) => ({
+/** Live-only administration group, shown after the prototype groups (each item gated by permission). */
+const ADMIN_GROUP: NavGroup = {
+  label: 'Administration',
+  items: [
+    { label: 'Users', to: '/admin/users', icon: Users, phase: 1, permission: 'identity.users.view' },
+    {
+      label: 'Roles & permissions',
+      to: '/admin/roles',
+      icon: KeyRound,
+      phase: 1,
+      permission: 'identity.roles.view',
+    },
+    {
+      label: 'Privilege approvals',
+      to: '/admin/privilege-requests',
+      icon: ShieldQuestion,
+      phase: 1,
+      permission: 'identity.approvals.manage',
+    },
+    {
+      label: 'Portal access',
+      to: '/admin/portal-access',
+      icon: Link2,
+      phase: 1,
+      permission: 'identity.users.view',
+    },
+    {
+      label: 'Security audit',
+      to: '/admin/security-audit',
+      icon: ShieldCheck,
+      phase: 1,
+      permission: 'identity.audit.view',
+    },
+  ],
+};
+
+const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
   ...g,
   items: [
     ...g.items.map((it): NavItem => {
@@ -156,6 +220,14 @@ export const liveStaffNavigation: NavGroup[] = staffNavigation.map((g) => ({
     ...(LIVE_EXTRA[g.label] ?? []),
   ],
 }));
+/**
+ * The live menu shows only screens that work against the server (owner decision 2026-12-08:
+ * "only completed points"). Unbuilt items are dropped instead of shown as "Soon", and a group
+ * with nothing left disappears. The prototype build still shows the full planned menu.
+ */
+export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, ADMIN_GROUP]
+  .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
+  .filter((g) => g.items.length > 0);
 
 export const liveCustomerNavigation: NavGroup[] = [
   { label: 'Customer portal', items: [{ label: 'Dashboard', to: '/portal', icon: Home, phase: 9 }] },

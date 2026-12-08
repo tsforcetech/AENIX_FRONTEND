@@ -228,3 +228,33 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: 80 API WIRED, 5 VERIFIED, 2 UI ONLY, 329 NOT STARTED.
 - Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 162 passed, 2 skipped (3 new production fleet tests).
 - Next gate: warehouse (OP010; stock never negative), billing workbench (OP011), then pricing and identity administration. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-B/C and responses to API-ISS-010 and API-ISS-011.
+
+### 2026-12-08 — FE-INT-03-C published; FE-INT-02-C: Identity administration (branch `feature/fe-int-02c-identity-admin`)
+
+- FE-INT-03-C (PR #15) was merged as `963d9de` on the owner's standing "publish live" instruction after CI passed. The live bundle was checked.
+- Owner asked to "build all pending front end points". Order: identity administration, warehouse, billing workbench, pricing, commercial, accounts, then documents/reports/portals.
+- Built **identity administration** (M076, M077) against `/api/v1/identity`, backend `6b001de`:
+  - **Users** (`/admin/users`): type tabs, search, invite (email set-up) or create with a password; the new user's page opens next.
+  - **User page** (`/admin/users/$userId`):
+    - edit, activate or deactivate (never yourself), sign out everywhere;
+    - roles: save the whole set; a high-risk role refused by the server is sent for independent approval;
+    - data scopes: you cannot change your own; wildcard needs approval authority;
+    - record access for staff, scoped permissions (allow or deny) with revoke and reason;
+    - portal link to one customer or vendor.
+  - **Roles & permissions** (`/admin/roles`): create, edit, delete (system roles protected; assigned roles refused by the server), and a permission matrix by module with high-risk markers.
+  - **Privilege approvals**: approve or reject, with notes. **Portal access**: all links. **Security audit**: paged, filtered by actor and action.
+  - New "Administration" menu group; each item is gated by its permission.
+- Shared changes:
+  - `{ error, code }` and `{ errors: [...] }` bodies now show the server's reason on 403 and 409 (unit tested).
+  - `ActionSpec.onDone` added.
+  - Contract sync now covers every `/api/v1/` area (662 schemas) for the next modules.
+- Backend issues raised: API-ISS-012:
+  - user edit clears the phone number;
+  - audit rows have no contract;
+  - no user filter on bindings and requests;
+  - role sets have no concurrency stamp.
+- Owner decision: the live menu shows only connected screens. "Soon" items are removed and empty groups are hidden. The prototype build keeps the full planned menu.
+- The e2e sign-in helper now waits for the login response, which fixes timing flakes in tests that navigate right after signing in.
+- Traceability: 82 API WIRED, 5 VERIFIED, 2 UI ONLY, 327 NOT STARTED.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 165 passed, 2 skipped (3 new identity-admin tests).
+- Next gate: warehouse (OP010), billing workbench (OP011), pricing, commercial, accounts, documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entry for FE-INT-03-C and FE-INT-02-C and responses to API-ISS-010/011/012.

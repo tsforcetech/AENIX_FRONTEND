@@ -25,3 +25,31 @@ describe('userMessageFor', () => {
     expect(msg).toBe('Something went wrong. Please try again.');
   });
 });
+
+describe('explained legacy refusals (identity endpoints)', () => {
+  it('keeps the code and shows the server reason for an explained 403 or 409', () => {
+    const p403 = toProblemDetails(403, {
+      error: "Role 'Finance Admin' contains high-risk privileges and cannot be assigned directly.",
+      code: 'HighRiskRoleRequiresApproval',
+    });
+    expect(p403.code).toBe('HighRiskRoleRequiresApproval');
+    expect(userMessageFor(new ProblemDetailsError(p403))).toContain('high-risk privileges');
+    const p409 = toProblemDetails(409, { error: 'Cannot delete role because it is currently assigned.' });
+    expect(userMessageFor(new ProblemDetailsError(p409))).toContain('currently assigned');
+  });
+
+  it('joins a plain list of errors into the message', () => {
+    const p = toProblemDetails(400, { errors: ['Passwords must have a digit.', 'Too short.'] });
+    expect(p.detail).toBe('Passwords must have a digit. Too short.');
+    expect(p.errors).toBeUndefined();
+  });
+
+  it('keeps the generic 403/409 text for problem-details bodies', () => {
+    const p = toProblemDetails(409, {
+      title: 'Conflict',
+      status: 409,
+      detail: 'Concurrency stamp mismatch.',
+    });
+    expect(userMessageFor(new ProblemDetailsError(p))).toMatch(/changed by someone else/);
+  });
+});
