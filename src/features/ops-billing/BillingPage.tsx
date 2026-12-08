@@ -361,7 +361,7 @@ function ObligationsTab() {
     vendorId: VENDOR,
     warehouseId: WAREHOUSE,
     serviceId: { resource: 'services', value: 'id' },
-    currencyCode: { resource: 'currencies', value: 'code' },
+    currencyCode: { resource: 'currencies', value: 'isoCode' },
     chargeTypeId: { resource: 'charge-types', value: 'id' },
     billingFrequencyCode: { resource: 'billing-frequencies', value: 'code' },
     rateSourceId: { resource: 'storage-rates', value: 'id' },

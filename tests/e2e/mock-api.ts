@@ -516,6 +516,107 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const items = state.masters.vendors ?? [];
       return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
     }
+    // FE-INT-02-B pricing: selling rate cards, price lists, history, rate lookup, override requests.
+    const sc = path.match(
+      /^\/api\/v1\/pricing\/(selling-rate-cards|price-lists)(?:\/([^/]+))?(?:\/(lines|deactivate|customers))?(?:\/([^/]+))?$/,
+    );
+    if (sc) {
+      const [, res, id, sub, childId] = sc;
+      const table = (state.masters[res] ??= []);
+      if (method === 'GET' && !id) {
+        state.listQueries.push(`${res}${url.search}`);
+        const cid = url.searchParams.get('customerId');
+        const st = url.searchParams.get('status');
+        const items = table.filter((c) => (!cid || c.customerId === cid) && (!st || c.status === st));
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const cur = table.find((c) => c.id === id);
+      if (id && !cur) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (method === 'GET') return json(route, 200, cur);
+      const bump = (c: Record<string, unknown>) => {
+        c.concurrencyStamp = `${String(c.concurrencyStamp)}+`;
+        c.version = Number(c.version) + 1;
+      };
+      if (method === 'DELETE' && cur && sub === 'customers') {
+        state.posts.push({ url: path, body: null, csrf });
+        cur.assignedCustomerIds = ((cur.assignedCustomerIds as string[]) ?? []).filter((x) => x !== childId);
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      const body = req.postDataJSON() as Record<string, unknown> | null;
+      state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `${res}-${table.length + 1}`,
+          customerName: body?.customerId === 'cust-1' ? 'Acme Trading' : undefined,
+          lines: [],
+          assignedCustomerIds: res === 'price-lists' ? [] : undefined,
+          status: 'Active',
+          version: 1,
+          concurrencyStamp: 'rc-1',
+        };
+        table.push(created);
+        return json(route, 201, created);
+      }
+      const qStamp = url.searchParams.get('concurrencyStamp');
+      if (sub === 'customers' && method === 'POST') {
+        cur!.assignedCustomerIds = [
+          ...((cur!.assignedCustomerIds as string[]) ?? []),
+          String(body?.customerId),
+        ];
+        return json(route, 200, { message: 'Customer assigned to price list successfully.' });
+      }
+      const stamp = sub ? qStamp : body?.concurrencyStamp;
+      if (stamp !== cur!.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      if (sub === 'lines') {
+        const line = {
+          ...body,
+          id: `line-${String((cur!.lines as unknown[]).length + 1)}`,
+          serviceCode: 'STOR',
+          serviceName: 'Storage',
+          rateCardVersion: Number(cur!.version) + 1,
+          status: 'Active',
+        };
+        (cur!.lines as unknown[]).push(line);
+        bump(cur!);
+        return json(route, 201, line);
+      }
+      if (sub === 'deactivate') {
+        cur!.status = 'Inactive';
+        bump(cur!);
+        return json(route, 200, { message: 'Rate card deactivated successfully.' });
+      }
+      const rest = { ...body };
+      delete rest.concurrencyStamp;
+      Object.assign(cur!, rest);
+      bump(cur!);
+      return json(route, 200, cur);
+    }
+    const hist = path.match(/^\/api\/v1\/pricing\/rate-cards\/([^/]+)\/history$/);
+    if (hist && method === 'GET') return json(route, 200, state.masters['rate-history'] ?? []);
+    if (path === '/api/v1/pricing/rate-lookup' && method === 'POST') {
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      const candidates = (state.masters['rate-candidates'] ?? []).filter(
+        (c) => c.serviceId === body.serviceId,
+      );
+      return json(route, 200, {
+        matchStatus:
+          candidates.length === 0 ? 'NoMatch' : candidates.length === 1 ? 'ExactMatch' : 'MultipleMatches',
+        candidates,
+        notes: candidates.length > 1 ? 'Multiple applicable rates found.' : null,
+      });
+    }
+    if (path === '/api/v1/pricing/overrides' && method === 'POST') {
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      return json(route, 201, {
+        overrideId: 'ovr-1',
+        status: 'Requested',
+        message: 'Override request recorded. Approval workflow is not yet available.',
+      });
+    }
     const rc = path.match(/^\/api\/v1\/pricing\/buying-rate-cards(?:\/([^/]+))?$/);
     if (rc && method === 'GET') {
       state.listQueries.push(`buying-rate-cards${url.search}`);

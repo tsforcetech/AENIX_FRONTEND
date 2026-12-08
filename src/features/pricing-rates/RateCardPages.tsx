@@ -1,0 +1,463 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { api } from '@/shared/api/http';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Card as Box, CardBody } from '@/shared/ui/Card';
+import { DataTable, Pagination } from '@/shared/ui/DataTable';
+import { DescriptionList } from '@/shared/ui/DescriptionList';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { useToast } from '@/shared/ui/Toast';
+import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
+import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
+import { QueryActionDialog, type QueryAction } from '@/features/ops-warehouse/WhCommon';
+import {
+  CARD_STATUSES,
+  DIMENSIONS,
+  KINDS,
+  isKind,
+  pricingKey,
+  pricingTone,
+  rate,
+  usePricingGet,
+  usePricingWrite,
+  withQuery,
+  words,
+  type Card,
+  type CardPage,
+  type KindDef,
+} from './pricing-api';
+
+const PAGE = 25;
+const CUSTOMER = { resource: 'customers', value: 'id' };
+const VENDOR = { resource: 'vendors', value: 'id' };
+const SERVICE = { resource: 'services', value: 'id' };
+const CURRENCY = { resource: 'currencies', value: 'isoCode' };
+const UOM = { resource: 'uoms', value: 'code' };
+
+const Status = ({ s }: { s: unknown }) => (s ? <Badge tone={pricingTone(s)}>{words(s)}</Badge> : null);
+
+export const PricingNote = () => (
+  <p role="note" className="text-body-s text-fg-muted">
+    Rates feed quotations, jobs and billing. Changing a rate affects future charges only; nothing is posted to
+    the ledger here.
+  </p>
+);
+
+function useKind(): KindDef | undefined {
+  const { kind } = useParams({ strict: false });
+  return isKind(kind) ? KINDS[kind] : undefined;
+}
+
+/** GET {cards}?customerId|vendorId&status&page — M031 / M032 lists. */
+export function RateCardsPage() {
+  const def = useKind();
+  const { principal } = useSession();
+  const navigate = useNavigate();
+  const write = usePricingWrite();
+  const [party, setParty] = useState('');
+  const [status, setStatus] = useState('Active');
+  const [page, setPage] = useState(1);
+  const [action, setAction] = useState<ActionSpec>();
+  const q = usePricingGet<CardPage>(
+    withQuery(def?.path ?? '', {
+      ...(def?.party === 'customer'
+        ? { customerId: party }
+        : def?.party === 'vendor'
+          ? { vendorId: party }
+          : {}),
+      status,
+      page: String(page),
+      pageSize: String(PAGE),
+    }),
+    !!def && hasPermission(principal, def.view),
+  );
+  if (!def) return <StatusMessage kind="empty" title="Not found" />;
+  if (!hasPermission(principal, def.view))
+    return (
+      <div>
+        <PageHeader title={def.title} />
+        <StatusMessage
+          kind="denied"
+          title={`You do not have permission to view ${def.title.toLowerCase()}`}
+        />
+      </div>
+    );
+  const canManage = hasPermission(principal, def.manage);
+  const partyCol = def.party === 'customer' ? 'Customer' : def.party === 'vendor' ? 'Vendor' : null;
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={def.title}
+        description={
+          def.party === 'customer'
+            ? 'Negotiated selling rates per customer.'
+            : def.party === 'vendor'
+              ? 'Agreed buying rates per vendor (used on purchase orders).'
+              : 'Standard selling rates, optionally assigned to customers.'
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/pricing/lookup"
+              className="inline-flex items-center rounded-lg px-3 py-2 text-body-s text-link"
+            >
+              Rate lookup
+            </Link>
+            {canManage ? (
+              <Button
+                icon={<Plus aria-hidden="true" />}
+                onClick={() =>
+                  setAction({
+                    title: `New ${def.one.toLowerCase()}`,
+                    description: 'Rates are added on the next screen. A new card starts Active at version 1.',
+                    schema: def.create,
+                    exclude: ['lines'],
+                    required:
+                      def.party === 'customer' ? ['customerId'] : def.party === 'vendor' ? ['vendorId'] : [],
+                    lookups: { customerId: CUSTOMER, vendorId: VENDOR, currency: CURRENCY },
+                    extra: { lines: null },
+                    path: def.path,
+                    submitLabel: 'Create',
+                    done: `${def.one} created`,
+                    onDone: (r) => {
+                      if (r?.id)
+                        void navigate({
+                          to: '/pricing/$kind/$id',
+                          params: { kind: def.kind, id: String(r.id) },
+                        });
+                    },
+                  })
+                }
+              >
+                New
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+      <PricingNote />
+      <Box>
+        <CardBody>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {def.party ? (
+              <LookupPick
+                label={partyCol!}
+                spec={def.party === 'customer' ? CUSTOMER : VENDOR}
+                value={party}
+                onChange={(v) => {
+                  setPage(1);
+                  setParty(v);
+                }}
+                allLabel={`All ${def.party}s`}
+              />
+            ) : null}
+            <PickField
+              label="Status"
+              options={[{ value: '', label: 'All' }, ...CARD_STATUSES.map((s) => ({ value: s, label: s }))]}
+              value={status}
+              onChange={(v) => {
+                setPage(1);
+                setStatus(v);
+              }}
+            />
+          </div>
+        </CardBody>
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption={def.title}
+          rows={q.data?.items ?? []}
+          loading={q.isPending}
+          rowKey={(c) => c.id}
+          emptyTitle={`No ${def.title.toLowerCase()}`}
+          columns={[
+            {
+              key: 'c',
+              header: 'Code',
+              cell: (c) => (
+                <div>
+                  <Link
+                    to="/pricing/$kind/$id"
+                    params={{ kind: def.kind, id: c.id }}
+                    className="font-medium text-link"
+                    aria-label={`Open ${c.code}`}
+                  >
+                    {c.code}
+                  </Link>
+                  <span className="block text-caption text-fg-muted">{c.name}</span>
+                </div>
+              ),
+            },
+            ...(partyCol
+              ? [
+                  {
+                    key: 'p',
+                    header: partyCol,
+                    cell: (c: Card) => d(c.customerName ?? c.vendorName),
+                  },
+                ]
+              : []),
+            { key: 'cur', header: 'Currency', cell: (c) => c.currency },
+            {
+              key: 'e',
+              header: 'Effective',
+              hideOnMobile: true,
+              cell: (c) => `${c.effectiveFrom} → ${d(c.effectiveTo)}`,
+            },
+            { key: 'l', header: 'Rates', cell: (c) => String(c.lines?.length ?? 0) },
+            { key: 'v', header: 'Version', hideOnMobile: true, cell: (c) => `v${c.version}` },
+            { key: 's', header: 'Status', cell: (c) => <Status s={c.status} /> },
+          ]}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </Box>
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </div>
+  );
+}
+
+/** GET {card}/{id}; PUT; POST lines (?concurrencyStamp); POST deactivate; history; price-list customers. */
+export function RateCardPage() {
+  const def = useKind();
+  const { id } = useParams({ strict: false });
+  const cardId = String(id ?? '');
+  const { principal } = useSession();
+  const write = usePricingWrite();
+  const toast = useToast();
+  const customers = useNames(CUSTOMER);
+  const [action, setAction] = useState<ActionSpec>();
+  const [qa, setQa] = useState<QueryAction>();
+  const q = useQuery<Card>({
+    queryKey: [...pricingKey, `${def?.path}/${cardId}`],
+    enabled: !!def && !!cardId,
+    retry: false,
+    queryFn: ({ signal }) => api.get<Card>(`${def!.path}/${encodeURIComponent(cardId)}`, { signal }),
+  });
+  const history = usePricingGet<Row[]>(
+    `/api/v1/pricing/rate-cards/${encodeURIComponent(cardId)}/history`,
+    !!cardId && hasPermission(principal, 'pricing.history.view'),
+  );
+  if (!def) return <StatusMessage kind="empty" title="Not found" />;
+  const crumbs = [{ label: def.title, to: `/pricing/${def.kind}` }];
+  if (q.error)
+    return (
+      <div>
+        <PageHeader title={def.one} crumbs={[...crumbs, { label: def.one }]} />
+        <ErrorNote error={q.error} />
+      </div>
+    );
+  const c = q.data;
+  if (!c) return <StatusMessage kind="loading" title={`Loading ${def.one.toLowerCase()}…`} />;
+  const canManage = hasPermission(principal, def.manage);
+  const closed = c.status === 'Inactive' || c.status === 'Superseded';
+  const self = `${def.path}/${encodeURIComponent(c.id)}`;
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={`${c.code} · ${c.name}`}
+        description={c.customerName ?? c.vendorName ?? def.one}
+        crumbs={[...crumbs, { label: c.code }]}
+        meta={
+          <div className="flex flex-wrap gap-2">
+            <Status s={c.status} />
+            <Badge tone="neutral">v{c.version}</Badge>
+          </div>
+        }
+        actions={
+          canManage ? (
+            <div className="flex flex-wrap gap-2">
+              {!closed ? (
+                <Button
+                  onClick={() =>
+                    setAction({
+                      title: 'Add a rate',
+                      description:
+                        'Leave route and equipment fields blank for a general rate. A rate added to an Active card creates a new version.',
+                      schema: def.line,
+                      lookups: { serviceId: SERVICE, unitOfMeasure: UOM },
+                      path: withQuery(`${self}/lines`, { concurrencyStamp: c.concurrencyStamp }),
+                      submitLabel: 'Add rate',
+                      done: 'Rate added',
+                    })
+                  }
+                >
+                  Add rate
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setAction({
+                    title: `Edit ${def.one.toLowerCase()}`,
+                    description: 'Saving creates a new version; the previous one stays in the history.',
+                    schema: def.update,
+                    method: 'put',
+                    initial: { ...c },
+                    choices: { status: CARD_STATUSES },
+                    lookups: { currency: CURRENCY },
+                    extra: { concurrencyStamp: c.concurrencyStamp },
+                    path: self,
+                    submitLabel: 'Save',
+                    done: 'Saved',
+                  })
+                }
+              >
+                Edit
+              </Button>
+              {def.kind === 'price-lists' ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setAction({
+                      title: 'Assign to a customer',
+                      description: 'The customer gets these standard rates in the dates given.',
+                      schema: 'AssignCustomerToPriceListRequest',
+                      lookups: { customerId: CUSTOMER },
+                      path: `${self}/customers`,
+                      submitLabel: 'Assign',
+                      done: 'Customer assigned',
+                    })
+                  }
+                >
+                  Assign customer
+                </Button>
+              ) : null}
+              {c.status !== 'Inactive' ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setQa({
+                      title: `Deactivate ${def.one.toLowerCase()}`,
+                      description:
+                        'Its rates stop being offered by rate lookup. You can set it Active again with Edit.',
+                      path: `${self}/deactivate`,
+                      query: { concurrencyStamp: c.concurrencyStamp },
+                      danger: true,
+                      confirmLabel: 'Deactivate',
+                      done: def.deactivated,
+                    })
+                  }
+                >
+                  Deactivate
+                </Button>
+              ) : null}
+            </div>
+          ) : null
+        }
+      />
+      <PricingNote />
+      <Box>
+        <CardBody>
+          <DescriptionList
+            columns={3}
+            items={[
+              { label: 'Currency', value: c.currency },
+              { label: 'Effective', value: `${c.effectiveFrom} → ${d(c.effectiveTo)}` },
+              { label: 'Description', value: d(c.description) },
+              { label: 'Last changed', value: dt(c.updatedAtUtc) },
+            ]}
+          />
+        </CardBody>
+      </Box>
+      <DataTable
+        caption="Rates"
+        rows={c.lines ?? []}
+        rowKey={(l) => String(l.id)}
+        emptyTitle="No rates yet"
+        columns={[
+          {
+            key: 's',
+            header: 'Service',
+            cell: (l) => (
+              <div>
+                <span className="font-medium">{d(l.serviceCode)}</span>
+                <span className="block text-caption text-fg-muted">{d(l.serviceName)}</span>
+              </div>
+            ),
+          },
+          {
+            key: 'r',
+            header: 'Rate',
+            cell: (l) => `${rate(l.unitRate, c.currency)} / ${d(l.unitOfMeasure)}`,
+          },
+          {
+            key: 'dim',
+            header: 'Applies to',
+            hideOnMobile: true,
+            cell: (l) =>
+              DIMENSIONS.filter((k) => l[k])
+                .map((k) => `${words(k).toLowerCase()}: ${String(l[k])}`)
+                .join(' · ') || 'Any',
+          },
+          {
+            key: 'v',
+            header: 'Version',
+            hideOnMobile: true,
+            cell: (l) => `v${d(l.rateCardVersion ?? l.priceListVersion)}`,
+          },
+          { key: 'st', header: 'Status', cell: (l) => <Status s={l.status} /> },
+        ]}
+      />
+      {def.kind === 'price-lists' ? (
+        <DataTable
+          caption="Assigned customers"
+          rows={(c.assignedCustomerIds ?? []).map((cid) => ({ id: cid }))}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="Not assigned — offered as the standard list"
+          columns={[
+            { key: 'c', header: 'Customer', cell: (r) => customers[String(r.id)] ?? String(r.id) },
+            {
+              key: 'x',
+              header: 'Remove',
+              cell: (r) =>
+                canManage ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove ${customers[String(r.id)] ?? String(r.id)}`}
+                    disabled={write.isPending}
+                    onClick={() =>
+                      write.mutate(
+                        { method: 'delete', path: `${self}/customers/${encodeURIComponent(String(r.id))}` },
+                        { onSuccess: () => toast({ title: 'Customer removed' }) },
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
+      ) : null}
+      {write.error && !action ? <ErrorNote error={write.error} /> : null}
+      {hasPermission(principal, 'pricing.history.view') ? (
+        <DataTable
+          caption="Version history"
+          rows={history.data ?? []}
+          loading={history.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No history"
+          columns={[
+            { key: 'v', header: 'Version', cell: (r) => `v${d(r.version)}` },
+            { key: 's', header: 'Status', cell: (r) => <Status s={r.status} /> },
+            { key: 'e', header: 'Effective', cell: (r) => `${d(r.effectiveFrom)} → ${d(r.effectiveTo)}` },
+            { key: 'a', header: 'Saved', cell: (r) => dt(r.createdAtUtc) },
+          ]}
+        />
+      ) : null}
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      <QueryActionDialog action={qa} onClose={() => setQa(undefined)} write={write} />
+    </div>
+  );
+}

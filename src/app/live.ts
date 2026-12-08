@@ -10,6 +10,10 @@ import {
   ShieldQuestion,
   Tags,
   Users,
+  BadgeDollarSign,
+  HandCoins,
+  ListOrdered,
+  SearchCheck,
 } from 'lucide-react';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
@@ -118,6 +122,11 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.billing.view',
     ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
   },
+  // Pricing (FE-INT-02-B): rate cards, price lists, rate lookup and override requests (D8, D9).
+  { path: '/pricing/selling', actors: ['staff'], permission: 'pricing.selling_rate.view', ids: ['M031'] },
+  { path: '/pricing/price-lists', actors: ['staff'], permission: 'pricing.price_list.view', ids: ['M031'] },
+  { path: '/pricing/buying', actors: ['staff'], permission: 'pricing.buying_rate.view', ids: ['M032'] },
+  { path: '/pricing/lookup', actors: ['staff'], ids: ['FE-INT-02-B'] },
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -188,6 +197,34 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
     },
   ],
   Masters: [
+    {
+      label: 'Selling rate cards',
+      to: '/pricing/selling',
+      icon: BadgeDollarSign,
+      phase: 2,
+      permission: 'pricing.selling_rate.view',
+    },
+    {
+      label: 'Buying rate cards',
+      to: '/pricing/buying',
+      icon: HandCoins,
+      phase: 2,
+      permission: 'pricing.buying_rate.view',
+    },
+    {
+      label: 'Price lists',
+      to: '/pricing/price-lists',
+      icon: ListOrdered,
+      phase: 2,
+      permission: 'pricing.price_list.view',
+    },
+    {
+      label: 'Rate lookup',
+      to: '/pricing/lookup',
+      icon: SearchCheck,
+      phase: 2,
+      permission: 'pricing.price_list.view',
+    },
     {
       label: 'Service packages',
       to: '/data/service-packages',

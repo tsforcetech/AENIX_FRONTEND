@@ -25,7 +25,8 @@ export interface MasterResource {
     | 'Tax'
     | 'Parties & services'
     | 'Documents'
-    | 'Transport & fleet';
+    | 'Transport & fleet'
+    | 'Pricing';
   path: string;
   view: string;
   manage: string;
@@ -717,6 +718,126 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     lookups: { uomCode: UOM, currency: CURRENCY },
     source: 'ExtendedMasterEndpoints.cs E951, E958',
   },
+  // ---------------- Pricing configuration (ExtendedPricingEndpoints XE; FE-INT-02-B pricing) ----------------
+  {
+    key: 'charge-types',
+    title: 'Charge types',
+    ids: ['M035'],
+    group: 'Pricing',
+    path: '/api/v1/pricing/charge-types',
+    view: 'pricing.config.view',
+    manage: 'pricing.config.manage',
+    create: 'CreateChargeTypeRequest',
+    update: 'UpdateChargeTypeRequest',
+    deactivate: true,
+    activate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['calculationMethod', 'requiredInput'],
+    choices: {
+      calculationMethod: ['Fixed', 'Unit', 'Weight', 'Volume', 'Distance', 'Duration', 'Percentage'],
+    },
+    source: 'ExtendedPricingEndpoints.cs XE:52-68, XE:212-220, lifecycle XE:304-336',
+  },
+  {
+    key: 'billing-frequencies',
+    title: 'Billing frequencies',
+    ids: ['M036'],
+    group: 'Pricing',
+    path: '/api/v1/pricing/billing-frequencies',
+    view: 'pricing.config.view',
+    manage: 'pricing.config.manage',
+    create: 'CreateBillingFrequencyRequest',
+    update: 'UpdateBillingFrequencyRequest',
+    deactivate: true,
+    activate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['frequency', 'intervalCount', 'timezone'],
+    source: 'ExtendedPricingEndpoints.cs XE:70-86, XE:222-232',
+  },
+  {
+    key: 'billing-profiles',
+    title: 'Billing profiles',
+    ids: ['M089'],
+    group: 'Pricing',
+    path: '/api/v1/pricing/billing-profiles',
+    view: 'pricing.config.view',
+    manage: 'pricing.config.manage',
+    create: 'CreateBillingProfileRequest',
+    update: 'UpdateBillingProfileRequest',
+    deactivate: true,
+    activate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['groupingDimension', 'billingTrigger', 'version'],
+    lookups: { billingFrequencyId: { resource: 'billing-frequencies', value: 'id' } },
+    choices: {
+      groupingDimension: ['Service', 'Job', 'SO', 'Project', 'Contract', 'Consolidated'],
+      billingTrigger: ['Completion', 'Milestone', 'ElapsedPeriod', 'ApprovedUsage'],
+    },
+    hidden: ['version'],
+    source: 'ExtendedPricingEndpoints.cs XE:88-106, XE:234-258',
+  },
+  {
+    key: 'storage-rates',
+    title: 'Storage rates',
+    ids: ['M033'],
+    group: 'Pricing',
+    path: '/api/v1/pricing/storage-rates',
+    view: 'pricing.selling_rate.view',
+    manage: 'pricing.selling_rate.manage',
+    create: 'CreateStorageRateRequest',
+    update: 'UpdateStorageRateRequest',
+    deactivate: true,
+    activate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['basis', 'rate', 'currencyCode', 'freeDays'],
+    // Values documented on StorageRateMaster (ExtendedPricingModels.cs L60); the server stores free text.
+    choices: { basis: ['SqFt', 'PalletDay', 'CbmDay', 'FixedMonthly'] },
+    lookups: {
+      customerId: { resource: 'customers', value: 'id' },
+      warehouseId: { resource: 'warehouses', value: 'id' },
+      uomCode: UOM,
+      currencyCode: CURRENCY,
+      billingProfileId: { resource: 'billing-profiles', value: 'id' },
+    },
+    hidden: ['version'],
+    source: 'ExtendedPricingEndpoints.cs XE:108-154',
+  },
+  {
+    key: 'handling-rates',
+    title: 'Handling rates',
+    ids: ['M034'],
+    group: 'Pricing',
+    path: '/api/v1/pricing/handling-rates',
+    view: 'pricing.selling_rate.view',
+    manage: 'pricing.selling_rate.manage',
+    create: 'CreateHandlingRateRequest',
+    update: 'UpdateHandlingRateRequest',
+    deactivate: true,
+    activate: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'status',
+    columns: ['handlingDirection', 'basis', 'rate', 'currencyCode'],
+    // Values documented on HandlingRateMaster (ExtendedPricingModels.cs L85–L86).
+    choices: { handlingDirection: ['Inbound', 'Outbound', 'Other'], basis: ['Unit', 'Hour'] },
+    lookups: {
+      customerId: { resource: 'customers', value: 'id' },
+      vendorId: VENDOR,
+      warehouseId: { resource: 'warehouses', value: 'id' },
+      handlingServiceId: { resource: 'services', value: 'id' },
+      currencyCode: CURRENCY,
+    },
+    hidden: ['version'],
+    source: 'ExtendedPricingEndpoints.cs XE:156-210',
+  },
 ];
 
 /** Paged lookup masters that are not in the generic list (served by their own screens later). */
@@ -727,25 +848,6 @@ export const LOOKUP_ONLY: Record<
   'customer-categories': {
     path: '/api/v1/master/customer-categories',
     view: 'master.reference.view',
-    codeField: 'code',
-    nameField: 'name',
-  },
-  // Pricing lookups used by billing (PricingExtendedEndpoints XE:52-114; unpaged arrays).
-  'charge-types': {
-    path: '/api/v1/pricing/charge-types',
-    view: 'pricing.config.view',
-    codeField: 'code',
-    nameField: 'name',
-  },
-  'billing-frequencies': {
-    path: '/api/v1/pricing/billing-frequencies',
-    view: 'pricing.config.view',
-    codeField: 'code',
-    nameField: 'name',
-  },
-  'storage-rates': {
-    path: '/api/v1/pricing/storage-rates',
-    view: 'pricing.selling_rate.view',
     codeField: 'code',
     nameField: 'name',
   },

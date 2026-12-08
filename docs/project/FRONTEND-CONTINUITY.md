@@ -306,3 +306,17 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: OP011.01–.07, OP012.01 → API WIRED (126 API WIRED, 5 VERIFIED, 2 UI ONLY, 283 NOT STARTED).
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 172 passed, 2 skipped (3 new billing tests).
 - Next gate: pricing, then commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and responses to API-ISS-010…014; accountant review of the billing correction override (API-ISS-014 item 6).
+
+### 2026-12-08 — FE-INT-02-B: pricing (M031–M036, M089) wired to the live API (branch `feature/fe-int-02b-pricing`)
+
+- FE-INT-03-E (billing, PR #19) merged as `aa3bdaf`; the live bundle was checked for `/ops/billing`.
+- New live menu items under Masters: **Selling rate cards**, **Buying rate cards**, **Price lists**, **Rate lookup** (each gated by its `pricing.*.view` permission).
+  - **Rate cards / price lists** (`/pricing/$kind`): searchable customer/vendor filter, status filter, paging; **New** (rates are added on the next screen).
+  - **Card page**: **Add rate** (searchable service and unit, optional route/equipment conditions; stamp sent in the query as the API requires), **Edit** (new version), **Deactivate**, price-list **Assign customer** / **Remove**, rates table and **Version history** (`pricing.history.view`).
+  - **Rate lookup** (D8): service, customer or vendor, date and conditions → match status and candidates. Several matches are shown side by side; nothing is auto-picked (RATE-001 not approved). **Request override** (D9, `pricing.override`) records a request only.
+- Pricing configuration through the generic master engine (`/data/...`, group "Pricing"): charge types (M035), billing frequencies (M036), billing profiles (M089), storage rates (M033) and handling rates (M034), each with create/edit/deactivate/activate; documented basis/direction values offered as choices.
+- Billing currency lookup fixed to the currency `isoCode`.
+- Backend issues raised: API-ISS-015.
+- Traceability: M031–M036, M089 → API WIRED (133 API WIRED, 276 NOT STARTED).
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
+- Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
