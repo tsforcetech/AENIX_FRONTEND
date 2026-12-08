@@ -197,3 +197,34 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: 66 API WIRED, 5 VERIFIED, 2 UI ONLY, 343 NOT STARTED.
 - Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 159 passed, 2 skipped (4 new production purchase-order tests).
 - Next gate: fleet (OP009), warehouse (OP010), billing workbench (OP011), then pricing and identity administration. Ask Antigravity for the AENIX ledger/continuity entry for FE-INT-03-A/B and a response to API-ISS-010.
+
+### 2026-12-08 — FE-INT-03-B published; FE-INT-03-C: Fleet (branch `feature/fe-int-03c-fleet`)
+
+- FE-INT-03-B (PR #14) was merged as `70b6ad5` on the owner's standing "publish live" instruction after CI passed. The live bundle was checked.
+- Owner said "implement next". Built **fleet** (OP009.01–OP009.14) against `/api/v1/operations/fleet`, backend `6b001de` (unchanged on AENIX `main`):
+  - **Fleet workspace** (`/ops/fleet`; the prototype "Fleet" menu item now links here):
+    - overview KPIs and the server's availability message (GPS not connected);
+    - trips register with status tabs and search;
+    - vehicle and driver availability with blocking reasons;
+    - dedicated vehicle reservation.
+  - **Registers:**
+    - expenses: submit, approve, reject, and allocate to job cost (manual or formula, with the server's rules);
+    - toll/Salik CSV import, preview then commit;
+    - odometer readings;
+    - maintenance schedules (due check) and records (start, complete, close with roadworthiness);
+    - vehicle/driver documents: add, renew, verify or reject, with expiring and expired filters.
+  - **Trip** (`/ops/fleet/trips/$tripId`):
+    - creation from a confirmed job's open service line (Work Order = Job);
+    - edit, schedule, allocate, replace resources, release booking;
+    - dispatch (needs vehicle and driver), tracking events, proof of delivery, POD verify/reject, completion correction, cancel;
+    - trip expenses, fuel, tolls and driver allowances.
+- Each action sends the stamp the server checks: trip, booking, POD, expense, maintenance record or document. Tracking events have no stamp on the server.
+- Attachments are never claimed as verified by the UI (`attachmentVerified: false`, `attachmentId: null`); the server derives verification.
+- Expense approval does not post to the ledger (FIN-001).
+- Backend issues raised: API-ISS-011:
+  - no maintenance-type list, so maintenance creation is blocked in the UI;
+  - no expense/fuel type lists (sent as null);
+  - tracking events have no concurrency stamp.
+- Traceability: 80 API WIRED, 5 VERIFIED, 2 UI ONLY, 329 NOT STARTED.
+- Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 162 passed, 2 skipped (3 new production fleet tests).
+- Next gate: warehouse (OP010; stock never negative), billing workbench (OP011), then pricing and identity administration. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-B/C and responses to API-ISS-010 and API-ISS-011.

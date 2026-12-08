@@ -546,6 +546,260 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       }
       return json(route, 400, { title: 'BadRequest', status: 400 });
     }
+    // FE-INT-03-C: fleet (vehicles/drivers lookups + /operations/fleet).
+    const fv = path.match(/^\/api\/v1\/master\/(vehicles|drivers|document-types)$/);
+    if (fv && method === 'GET') {
+      const items = state.masters[fv[1]] ?? [];
+      return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
+    }
+    const fm = path.match(/^\/api\/v1\/operations\/fleet(\/.*)$/);
+    if (fm) {
+      const sub = fm[1];
+      const F = (p: string) => user.permissions.includes(`operations.fleet.${p}`);
+      if (!F('trip_view') && !F('overview')) return json(route, 403, { title: 'Forbidden', status: 403 });
+      const trips = (state.masters['fleet-trips'] ??= []);
+      const expenses = (state.masters['fleet-expenses'] ??= []);
+      const docs = (state.masters['fleet-documents'] ??= []);
+      const maint = (state.masters['fleet-maintenance'] ??= []);
+      const vehicles = state.masters.vehicles ?? [];
+      const drivers = state.masters.drivers ?? [];
+      const conflict = () =>
+        json(route, 409, { title: 'Conflict', status: 409, detail: 'Modified concurrently.' });
+      const bad = (detail: string) => json(route, 400, { title: 'Validation', status: 400, detail });
+      const bump = (r: Record<string, unknown>) => (r.concurrencyStamp = `${String(r.concurrencyStamp)}+`);
+      const detail = (t: Record<string, unknown>) => ({
+        trip: t,
+        legs: [],
+        bookings: t.bookings ?? [],
+        events: t.events ?? [],
+        deliveryEvidence: t.pods ?? [],
+        expenses: expenses.filter((e) => e.tripId === t.id),
+        costVisible: true,
+      });
+      if (method === 'GET') {
+        state.listQueries.push(`fleet${sub}${url.search}`);
+        if (sub === '/overview')
+          return json(route, 200, {
+            totalVehicles: vehicles.length,
+            availableVehicles: vehicles.length,
+            allocatedVehicles: 0,
+            vehiclesInMaintenance: 0,
+            activeTrips: trips.filter(
+              (t) => !['Completed', 'Cancelled', 'Draft'].includes(String(t.operationalStatus)),
+            ).length,
+            maintenanceDueCount: 1,
+            availableDrivers: drivers.length,
+            expiringDocumentsCount: 1,
+            expiredDocumentsCount: 0,
+            openExceptionsCount: 0,
+            gpsTelemetryAvailable: false,
+            availabilityMessage: 'Availability is calculated from bookings, maintenance and documents.',
+          });
+        if (sub === '/availability')
+          return json(route, 200, {
+            vehicles: vehicles.map((v) => ({
+              vehicleId: v.id,
+              vehicleCode: v.vehicleCode,
+              registrationNumber: v.registrationNumber,
+              ownershipType: 'Owned',
+              operationalSafetyStatus: 'Roadworthy',
+              status: 'Active',
+              isAvailableInWindow: v.id !== 'veh-2',
+              blockingReasons: v.id === 'veh-2' ? ['Registration expired'] : [],
+              bookings: [],
+              dedicatedReservations: [],
+            })),
+            drivers: drivers.map((d) => ({
+              driverId: d.id,
+              driverCode: d.driverCode,
+              fullName: d.fullName,
+              ownershipType: 'Employee',
+              licenseExpiry: '2027-06-30',
+              status: 'Active',
+              isAvailableInWindow: true,
+              blockingReasons: [],
+              bookings: [],
+            })),
+          });
+        if (sub === '/trips') {
+          const st = url.searchParams.get('status');
+          const items = trips
+            .filter((t) => !st || t.operationalStatus === st)
+            .map((t) => ({
+              ...t,
+              jobNumber: 'JOB-0001',
+              customerName: 'Acme Trading',
+              vehicleCode: vehicles.find((v) => v.id === t.assignedVehicleId)?.vehicleCode ?? null,
+              driverName: drivers.find((d) => d.id === t.assignedDriverId)?.fullName ?? null,
+            }));
+          return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+        }
+        const tg = sub.match(/^\/trips\/([^/]+)$/);
+        if (tg) {
+          const t = trips.find((x) => x.id === tg[1]);
+          return t ? json(route, 200, detail(t)) : json(route, 404, { title: 'NotFound', status: 404 });
+        }
+        if (sub === '/expenses') return json(route, 200, expenses);
+        if (sub === '/odometer') return json(route, 200, state.masters['fleet-odometer'] ?? []);
+        if (sub === '/maintenance/schedules') return json(route, 200, state.masters['fleet-schedules'] ?? []);
+        if (sub === '/maintenance/records') return json(route, 200, maint);
+        if (sub === '/documents') return json(route, 200, url.searchParams.get('expiredOnly') ? [] : docs);
+        return json(route, 404, { title: 'NotFound', status: 404 });
+      }
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (sub === '/trips') {
+        const t = {
+          ...body,
+          id: `trip-${trips.length + 1}`,
+          customerId: 'cu-1',
+          executionMethodCode: 'Internal',
+          operationalStatus: 'Draft',
+          deliveryProgressPercent: 0,
+          evidenceStatus: 'None',
+          assignedVehicleId: null,
+          assignedDriverId: null,
+          assignedEquipmentId: null,
+          concurrencyStamp: 't1',
+        };
+        trips.push(t);
+        return json(route, 201, detail(t));
+      }
+      const ta = sub.match(
+        /^\/trips\/([^/]+)\/(schedule|allocate|dispatch|events|pod|cancel)(?:\/([^/]+)\/verify)?$/,
+      );
+      if (ta) {
+        const t = trips.find((x) => x.id === ta[1])!;
+        const act = ta[2];
+        if (act === 'pod' && ta[3]) {
+          const pod = (t.pods as Record<string, unknown>[]).find((p) => p.id === ta[3])!;
+          if (body.concurrencyStamp !== pod.concurrencyStamp) return conflict();
+          pod.verificationStatus = body.approve ? 'Verified' : 'Rejected';
+          if (body.approve) {
+            pod.completionRecordId = 'cmp-1';
+            Object.assign(t, {
+              operationalStatus: 'Completed',
+              deliveryProgressPercent: 100,
+              evidenceStatus: 'Verified',
+            });
+          }
+          bump(pod);
+          bump(t);
+          return json(route, 200, detail(t));
+        }
+        if (act !== 'events' && body.concurrencyStamp !== t.concurrencyStamp) return conflict();
+        if (act === 'schedule') t.operationalStatus = 'Scheduled';
+        if (act === 'cancel')
+          Object.assign(t, { operationalStatus: 'Cancelled', cancellationReason: body.reason });
+        if (act === 'allocate') {
+          Object.assign(t, {
+            operationalStatus: 'Allocated',
+            assignedVehicleId: body.vehicleId,
+            assignedDriverId: body.driverId,
+            bookings: [
+              {
+                id: 'bk-1',
+                resourceType: 'Vehicle',
+                allocationPurpose: 'Trip',
+                startUtc: body.startUtc,
+                endUtc: body.endUtc,
+                bookingStatus: 'Reserved',
+                concurrencyStamp: 'b1',
+              },
+            ],
+          });
+        }
+        if (act === 'dispatch')
+          Object.assign(t, { operationalStatus: 'Dispatched', openingOdometer: body.openingOdometer });
+        if (act === 'events') {
+          t.events = [
+            ...((t.events as unknown[]) ?? []),
+            { ...body, id: `ev-${Date.now()}`, sourceType: 'Manual' },
+          ];
+          if (body.eventType === 'LocationUpdate') t.operationalStatus = 'InTransit';
+          if (body.eventType === 'Arrived') t.operationalStatus = 'Arrived';
+          return json(route, 200, detail(t));
+        }
+        if (act === 'pod') {
+          if (!body.recipientName) return bad('Recipient name is required.');
+          t.pods = [
+            {
+              ...body,
+              id: 'pod-1',
+              unitOfMeasure: t.cargoUom,
+              verificationStatus: 'Pending',
+              attachmentVerified: false,
+              concurrencyStamp: 'pd1',
+            },
+          ];
+          t.evidenceStatus = 'Pending';
+        }
+        bump(t);
+        return json(route, 200, detail(t));
+      }
+      const ea = sub.match(/^\/expenses\/([^/]+)\/(submit|approve|reject|allocate)$/);
+      if (ea) {
+        const e = expenses.find((x) => x.id === ea[1])!;
+        if (body.concurrencyStamp !== e.concurrencyStamp) return conflict();
+        e.approvalStatus = {
+          submit: 'Submitted',
+          approve: 'Approved',
+          reject: 'Rejected',
+          allocate: 'Approved',
+        }[ea[2]]!;
+        if (ea[2] === 'reject') e.rejectionReason = body.reason;
+        if (ea[2] === 'allocate') e.allocatedAmount = body.allocatedAmount;
+        bump(e);
+        return json(route, 200, e);
+      }
+      if (sub === '/tolls/import') {
+        const rows = body.rows as Record<string, unknown>[];
+        const known = rows.filter((r) => vehicles.some((v) => v.vehicleCode === r.vehicleCodeOrReg));
+        return json(route, 200, {
+          totalRows: rows.length,
+          validRows: known.length,
+          duplicateRows: 0,
+          unmatchedRows: rows.length - known.length,
+          invalidRows: 0,
+          committed: body.commit === true,
+          messages:
+            rows.length - known.length ? ['1 row did not match a vehicle and is kept as unmatched.'] : [],
+          createdRecords: [],
+        });
+      }
+      if (sub === '/documents') {
+        const doc = {
+          ...body,
+          id: `doc-${docs.length + 1}`,
+          verificationStatus: 'Pending',
+          isCurrent: true,
+          concurrencyStamp: 'd1',
+        };
+        docs.push(doc);
+        return json(route, 201, doc);
+      }
+      const dv = sub.match(/^\/documents\/([^/]+)\/verify$/);
+      if (dv) {
+        const doc = docs.find((x) => x.id === dv[1])!;
+        if (body.concurrencyStamp !== doc.concurrencyStamp) return conflict();
+        doc.verificationStatus = body.approve ? 'Verified' : 'Rejected';
+        bump(doc);
+        return json(route, 200, doc);
+      }
+      const mc = sub.match(/^\/maintenance\/records\/([^/]+)\/(start|complete|close)$/);
+      if (mc) {
+        const m = maint.find((x) => x.id === mc[1])!;
+        if (body.concurrencyStamp !== m.concurrencyStamp) return conflict();
+        if (mc[2] === 'close' && body.roadworthinessVerified !== true)
+          return bad('Roadworthiness must be verified.');
+        m.operationalStatus = { start: 'InProgress', complete: 'Completed', close: 'Closed' }[mc[2]]!;
+        bump(m);
+        return json(route, 200, m);
+      }
+      if (sub === '/maintenance/schedules/evaluate-due')
+        return json(route, 200, state.masters['fleet-schedules'] ?? []);
+      return json(route, 404, { title: 'NotFound', status: 404 });
+    }
     // FE-INT-03-A: jobs (work orders).
     const jm = path.match(/^\/api\/v1\/operations\/jobs(?:\/([^/]+))?(\/.*)?$/);
     if (jm) {

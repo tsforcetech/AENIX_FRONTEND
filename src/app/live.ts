@@ -53,6 +53,28 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.procurement.invoice_match_prepare',
     ids: ['OP008.07'],
   },
+  // Operations (FE-INT-03-C): fleet — trips, allocation, dispatch, POD, expenses, maintenance, documents.
+  {
+    path: '/ops/fleet',
+    actors: ['staff'],
+    permission: 'operations.fleet.trip_view',
+    ids: [
+      'OP009.01',
+      'OP009.02',
+      'OP009.03',
+      'OP009.04',
+      'OP009.05',
+      'OP009.06',
+      'OP009.07',
+      'OP009.08',
+      'OP009.09',
+      'OP009.10',
+      'OP009.11',
+      'OP009.12',
+      'OP009.13',
+      'OP009.14',
+    ],
+  },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -79,6 +101,7 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/home': { to: '/home' },
   '/work-orders': { to: '/ops/jobs', permission: 'operations.job.view' },
   '/purchase-orders': { to: '/ops/purchase-orders', permission: 'operations.procurement.po_view' },
+  '/fleet': { to: '/ops/fleet', permission: 'operations.fleet.trip_view' },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },

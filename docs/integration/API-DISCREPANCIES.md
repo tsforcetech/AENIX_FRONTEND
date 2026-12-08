@@ -44,3 +44,11 @@ Backend `6b001de`, `backend/src/Aenix.Modules/Procurement/`.
 3. **Amendments cannot be rejected through the API.** `POST …/amendments/{id}/approve` always calls `ApproveAmendmentAsync(…, approve: true, …)` (ProcurementEndpoints.cs L363), although the service supports `approve = false`. _Ask:_ add a reject route, or an `approve` flag on the request. _Interim:_ the UI offers Submit / Approve / Activate only.
 
 Not issues, recorded for reviewers: the PO detail embeds vendor responses, amendments and fulfillments, which are also listed by their own GET routes (the UI reads the dedicated routes); vendor replacement with blank pricing keeps the old line's rate source and card IDs (LifecycleAndMatching.cs L567–L592), so the UI offers only a manual cost or "keep current".
+
+## API-ISS-011 — Fleet: no maintenance-type or expense/fuel-type lists, untraceable tracking events (opened 2026-12-08, FE-INT-03-C)
+
+Backend `6b001de`, `backend/src/Aenix.Modules/Fleet/`.
+
+1. **Maintenance cannot be created from the UI.** `CreateMaintenanceScheduleRequest` and `CreateMaintenanceRecordRequest` require `MaintenanceTypeId`, a row of `master.MaintenanceTypes`. No API endpoint lists or manages that table. _Ask:_ publish `GET /api/v1/master/maintenance-types` (and manage routes), or accept a type code. _Interim:_ the Maintenance tab lists schedules and records, runs the due check and works existing records (start, complete, close). It states that new ones cannot be created yet.
+2. **Expense, fuel and toll type lists are missing.** `ExpenseTypeId` (trip expenses, tolls) and `FuelTypeId` (fuel) are nullable but have no lookup endpoint. _Ask:_ publish the type lists, or confirm these fields stay optional. _Interim:_ the UI sends `null`.
+3. **Tracking events carry no concurrency stamp.** `RecordTripTrackingEventRequest` has no stamp, so two dispatchers can record conflicting events (for example Arrived and a later location update) on the same trip state. Only the idempotency key prevents duplicates. _Ask:_ confirm this is intended, or add the trip stamp. _Interim:_ the UI sends an idempotency key per dialog and reloads the trip after each event.
