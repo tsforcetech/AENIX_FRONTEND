@@ -113,6 +113,7 @@ test('generic master: navigation shows only masters the user may view; others ar
 }) => {
   await mockApi(page, { ...admin, permissions: ['master.branch.view'] });
   await signInReal(page);
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible(); // signed in before navigating
   // The master index on /setup lists only what the user may view (sidebar keeps the prototype layout).
   await page.goto('/setup');
   await expect(page.getByRole('link', { name: 'Branches' }).first()).toBeVisible();

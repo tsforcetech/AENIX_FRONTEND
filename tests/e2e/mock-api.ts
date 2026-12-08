@@ -220,6 +220,257 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    // FE-INT-02-C: identity administration (users, roles, permissions, approvals, bindings, audit).
+    const im = path.match(
+      /^\/api\/v1\/identity\/(users|roles|permissions|privilege-requests|party-bindings|resource-assignments|bound-grants|audit)(?:\/([^/]+))?(\/.*)?$/,
+    );
+    if (im) {
+      const [, area, id, sub = ''] = im;
+      const P = (p: string) => user.permissions.includes(p);
+      const forbid = () => json(route, 403, { title: 'Forbidden', status: 403 });
+      const users = (state.masters['id-users'] ??= []);
+      const roles = (state.masters['id-roles'] ??= []);
+      const perms = state.masters['id-permissions'] ?? [];
+      const reqs = (state.masters['id-requests'] ??= []);
+      const binds = (state.masters['id-bindings'] ??= []);
+      const assigns = (state.masters['id-assignments'] ??= []);
+      const grants = (state.masters['id-grants'] ??= []);
+      const body =
+        method === 'GET' || method === 'DELETE'
+          ? null
+          : ((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      if (method !== 'GET') state.posts.push({ url: path, body, csrf });
+      const highRiskRole = (name: string) => roles.find((r) => r.name === name)?.highRisk === true;
+      if (area === 'permissions') return json(route, 200, perms);
+      if (area === 'audit') {
+        if (!P('identity.audit.view')) return forbid();
+        state.listQueries.push(`audit${url.search}`);
+        const items = state.masters['id-audit'] ?? [];
+        return json(route, 200, { totalCount: items.length, page: 1, pageSize: 25, items });
+      }
+      if (area === 'users') {
+        if (!id && method === 'GET') {
+          if (!P('identity.users.view')) return forbid();
+          state.listQueries.push(`users${url.search}`);
+          const cat = url.searchParams.get('category');
+          const items = users.filter((u) => !cat || u.userCategory === cat);
+          return json(route, 200, { totalCount: items.length, page: 1, pageSize: 25, items });
+        }
+        if (id === 'invite') {
+          const u = {
+            ...body,
+            id: `usr-${users.length + 1}`,
+            isActive: true,
+            twoFactorEnabled: false,
+            roles: [],
+            scopes: [],
+            createdAtUtc: '2026-12-08T10:00:00Z',
+          };
+          users.push(u);
+          return json(route, 200, {
+            userId: u.id,
+            email: (u as Record<string, unknown>).email,
+            deliveryStatus: 'Disabled',
+            message: 'Invitation created.',
+          });
+        }
+        const u = users.find((x) => x.id === id);
+        if (!u) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (method === 'GET' && !sub) return json(route, 200, u);
+        if (sub === '/roles') {
+          const names = body!.roleNames as string[];
+          const bad = names.find((n) => highRiskRole(n) && !(u.roles as string[]).includes(n));
+          if (bad)
+            return json(route, 403, {
+              error: `Role '${bad}' contains high-risk privileges and cannot be assigned directly, even with delegation authority. Independent approval is required (P3-R02, SEC-Q12).`,
+              code: 'HighRiskRoleRequiresApproval',
+            });
+          u.roles = names;
+          return json(route, 200, { message: 'Roles assigned.' });
+        }
+        if (sub === '/scopes') {
+          if (id === '9a1b2c3d-0000-0000-0000-000000000001')
+            return json(route, 403, {
+              error: 'Users cannot modify their own data scopes.',
+              code: 'SelfEscalationForbidden',
+            });
+          u.scopes = (body!.scopes as Record<string, unknown>[]).map((s) => ({
+            ...s,
+            assignedAtUtc: '2026-12-08T10:00:00Z',
+            assignedBy: 'tester',
+          }));
+          return json(route, 200, { message: 'Scopes assigned.' });
+        }
+        if (sub === '/deactivate' || sub === '/activate') {
+          u.isActive = sub === '/activate';
+          return json(route, 200, { message: 'ok' });
+        }
+        if (sub === '/revoke-sessions') return json(route, 200, { message: 'ok' });
+        if (sub === '/resource-assignments') {
+          if (method === 'GET')
+            return json(
+              route,
+              200,
+              assigns.filter((a) => a.userId === id),
+            );
+          const a = {
+            ...body,
+            id: `ra-${assigns.length + 1}`,
+            userId: id,
+            isActive: true,
+            assignedAtUtc: '2026-12-08T10:00:00Z',
+            assignedBy: 'tester',
+          };
+          assigns.push(a);
+          return json(route, 201, a);
+        }
+        if (sub === '/bound-grants') {
+          if (method === 'GET')
+            return json(
+              route,
+              200,
+              grants.filter((g) => g.userId === id),
+            );
+          const g = {
+            ...body,
+            id: `bg-${grants.length + 1}`,
+            userId: id,
+            isActive: true,
+            grantedAtUtc: '2026-12-08T10:00:00Z',
+            grantedBy: 'tester',
+          };
+          grants.push(g);
+          return json(route, 201, g);
+        }
+        if (method === 'PUT') {
+          Object.assign(u, body);
+          return json(route, 200, { message: 'Updated.' });
+        }
+      }
+      if (area === 'roles') {
+        if (!P('identity.roles.view')) return forbid();
+        if (!id && method === 'GET')
+          return json(
+            route,
+            200,
+            roles.map((r) => ({ id: r.id, name: r.name, description: r.description, isSystem: r.isSystem })),
+          );
+        if (!id && method === 'POST') {
+          if (roles.some((r) => r.name === body!.name))
+            return json(route, 409, { error: `Role '${String(body!.name)}' already exists.` });
+          const r = {
+            id: `role-${roles.length + 1}`,
+            name: body!.name,
+            description: body!.description ?? null,
+            isSystem: false,
+            codes: [],
+          };
+          roles.push(r);
+          return json(route, 201, { id: r.id, name: r.name, description: r.description, isSystem: false });
+        }
+        const r = roles.find((x) => x.id === id);
+        if (!r) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (sub === '/permissions') {
+          if (method === 'GET') return json(route, 200, r.codes);
+          r.codes = body!.permissionCodes;
+          return json(route, 200, { message: 'Permissions updated.' });
+        }
+        if (method === 'GET')
+          return json(route, 200, {
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            isSystem: r.isSystem,
+          });
+        if (method === 'DELETE') {
+          if (users.some((u) => (u.roles as string[]).includes(String(r.name))))
+            return json(route, 409, {
+              error: 'Cannot delete role because it is currently assigned to one or more active users.',
+            });
+          roles.splice(roles.indexOf(r), 1);
+          return route.fulfill({
+            status: 204,
+            headers: {
+              'Access-Control-Allow-Origin': 'http://localhost:4173',
+              'Access-Control-Allow-Credentials': 'true',
+            },
+          });
+        }
+        Object.assign(r, body);
+        return json(route, 200, { id: r.id, name: r.name, description: r.description, isSystem: r.isSystem });
+      }
+      if (area === 'privilege-requests') {
+        if (!id && method === 'GET')
+          return P('identity.approvals.manage') ? json(route, 200, reqs) : forbid();
+        if (!id) {
+          const target = users.find((u) => u.id === body!.targetUserId)!;
+          const role = roles.find((r) => r.id === body!.roleId);
+          const r = {
+            id: `pr-${reqs.length + 1}`,
+            requesterUserName: 'tester',
+            targetUserId: target.id,
+            targetUserName: target.userName,
+            roleId: body!.roleId,
+            roleName: role?.name ?? null,
+            permissionCode: body!.permissionCode,
+            scopeType: body!.scopeType,
+            scopeValue: body!.scopeValue,
+            requestType: body!.requestType,
+            status: 'Pending',
+            requestedAtUtc: '2026-12-08T10:00:00Z',
+            reviewedAtUtc: null,
+            reviewNotes: null,
+          };
+          reqs.push(r);
+          return json(route, 201, { id: r.id, status: 'Pending', fingerprint: 'f' });
+        }
+        const r = reqs.find((x) => x.id === id)!;
+        r.status = body!.approve ? 'Approved' : 'Rejected';
+        r.reviewNotes = body!.notes;
+        if (body!.approve && r.roleName) {
+          const t = users.find((u) => u.id === r.targetUserId)!;
+          t.roles = [...(t.roles as string[]), r.roleName];
+        }
+        return json(route, 200, { message: 'Decision recorded.' });
+      }
+      if (area === 'party-bindings') {
+        if (!id && method === 'GET')
+          return json(route, 200, { totalCount: binds.length, page: 1, pageSize: 100, items: binds });
+        if (!id) {
+          const u = users.find((x) => x.id === body!.userId)!;
+          const b = {
+            ...body,
+            id: `pb-${binds.length + 1}`,
+            userName: u.userName,
+            isActive: true,
+            boundAtUtc: '2026-12-08T10:00:00Z',
+            boundBy: 'tester',
+            revokedAtUtc: null,
+            revokeReason: null,
+          };
+          binds.push(b);
+          return json(route, 201, b);
+        }
+        const b = binds.find((x) => x.id === id)!;
+        Object.assign(b, {
+          isActive: false,
+          revokedAtUtc: '2026-12-08T11:00:00Z',
+          revokeReason: body!.reason,
+        });
+        return json(route, 200, { message: 'Revoked.' });
+      }
+      if (area === 'resource-assignments' || area === 'bound-grants') {
+        const list = area === 'resource-assignments' ? assigns : grants;
+        const x = list.find((y) => y.id === id)!;
+        Object.assign(x, {
+          isActive: false,
+          revokedAtUtc: '2026-12-08T11:00:00Z',
+          revokeReason: body!.reason,
+        });
+        return json(route, 200, { message: 'Revoked.' });
+      }
+      return json(route, 404, { title: 'NotFound', status: 404 });
+    }
     if (path === '/api/v1/master/company') {
       if (method === 'GET') return json(route, 200, state.company);
       const body = req.postDataJSON() as Record<string, unknown>;

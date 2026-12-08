@@ -14,6 +14,10 @@ export interface ProblemDetails {
   correlationId?: string;
   /** Field validation errors keyed by field path (ASP.NET ValidationProblemDetails style). */
   errors?: Record<string, string[]>;
+  /** Machine code sent with legacy `{ error, code }` bodies (e.g. identity: HighRiskRoleRequiresApproval). */
+  code?: string;
+  /** True when the server sent its own explanation (`{ error }`, `{ message }` or `{ errors: [..] }`). */
+  explained?: boolean;
 }
 
 export class ProblemDetailsError extends Error {
@@ -38,8 +42,11 @@ export function isProblemDetailsError(error: unknown): error is ProblemDetailsEr
 export function toProblemDetails(status: number, body: unknown): ProblemDetails {
   if (body && typeof body === 'object') {
     const b = body as Record<string, unknown>;
-    const legacy =
-      typeof b.error === 'string' ? b.error : typeof b.message === 'string' ? b.message : undefined;
+    const list =
+      Array.isArray(b.errors) && b.errors.every((e) => typeof e === 'string')
+        ? (b.errors as string[]).join(' ')
+        : undefined;
+    const legacy = typeof b.error === 'string' ? b.error : typeof b.message === 'string' ? b.message : list;
     return {
       status: typeof b.status === 'number' ? b.status : status,
       title: typeof b.title === 'string' ? b.title : undefined,
@@ -48,6 +55,8 @@ export function toProblemDetails(status: number, body: unknown): ProblemDetails 
       traceId: typeof b.traceId === 'string' ? b.traceId : undefined,
       correlationId: typeof b.correlationId === 'string' ? b.correlationId : undefined,
       errors: isErrorMap(b.errors) ? b.errors : undefined,
+      code: typeof b.code === 'string' ? b.code : undefined,
+      explained: typeof b.detail !== 'string' && !!legacy,
     };
   }
   return { status };
@@ -74,11 +83,16 @@ export function userMessageFor(error: unknown): string {
     case 429:
       return 'Too many attempts. Please wait a moment and try again.';
     case 403:
-      return 'You do not have permission to perform this action.';
+      // A rule refusal the server explains (e.g. high-risk role needs approval) beats the generic text.
+      return error.problem.explained && error.problem.detail
+        ? error.problem.detail
+        : 'You do not have permission to perform this action.';
     case 404:
       return 'The requested record was not found or is not available to you.';
     case 409:
-      return 'This record was changed by someone else. Reload to see the latest version.';
+      return error.problem.explained && error.problem.detail
+        ? error.problem.detail
+        : 'This record was changed by someone else. Reload to see the latest version.';
     case 422:
     case 400:
       return error.problem.detail ?? error.problem.title ?? 'Please correct the highlighted fields.';

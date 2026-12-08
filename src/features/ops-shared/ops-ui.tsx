@@ -34,6 +34,8 @@ export interface ActionSpec {
   done: string;
   /** Optional check before sending; return an error message to block the request. */
   check?: (body: Record<string, unknown>) => string | undefined;
+  /** Called with the server's response after a successful write (e.g. to open the new record). */
+  onDone?: (result: Row | undefined) => void;
 }
 
 export type WriteVars = { method: 'post' | 'put' | 'delete'; path: string; body?: unknown };
@@ -140,9 +142,10 @@ export function ActionDialog({
             write.mutate(
               { method: action.method ?? 'post', path: action.path, body },
               {
-                onSuccess: () => {
+                onSuccess: (result) => {
                   toast({ title: action.done });
                   onClose();
+                  action.onDone?.(result);
                 },
               },
             );

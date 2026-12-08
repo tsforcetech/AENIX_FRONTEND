@@ -11,7 +11,8 @@ if (!src) throw new Error('Pass the path to openapi-v1.json');
 const raw = readFileSync(src);
 const doc = JSON.parse(raw.toString('utf8'));
 const S = doc.components.schemas;
-const PREFIXES = ['/api/v1/master/', '/api/v1/operations/'];
+// Every published API area: the live screens now cover all modules (FE-INT-02-C onwards).
+const PREFIXES = ['/api/v1/'];
 const EXTRA = ['DeactivateResponse'];
 
 const wanted = new Set(EXTRA);
@@ -47,4 +48,5 @@ writeFileSync(
   new URL('../src/shared/contract/schemas.json', import.meta.url),
   JSON.stringify(out, null, 1) + '\n',
 );
+// Run `npx prettier --write src/shared/contract/schemas.json` afterwards (format:check covers it).
 console.log(`${Object.keys(schemas).length} schemas, contract ${out.contractVersion}, sha256 ${out.sha256}`);
