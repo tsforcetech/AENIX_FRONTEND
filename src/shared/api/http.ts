@@ -159,4 +159,6 @@ export const api = {
     send<T>(path, { ...o, method: 'POST', body }).then((r) => r.data),
   put: <T>(path: string, body?: unknown, o?: Omit<ApiRequestOptions, 'method' | 'body'>) =>
     send<T>(path, { ...o, method: 'PUT', body }).then((r) => r.data),
+  delete: <T>(path: string, o?: Omit<ApiRequestOptions, 'method' | 'body'>) =>
+    send<T>(path, { ...o, method: 'DELETE' }).then((r) => r.data),
 };

@@ -134,3 +134,18 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Masters wired: M001–M006, M008–M010, M014, M015, M017, M028, M040, M041, M043, M045, M046, M049, M054, M055, M059, M060, M063, M064, M071, M072, M074, M075, M090–M092, M095 (traceability: 39 API WIRED).
 - Checks: format, lint, typecheck clean; unit 197/197; build OK; e2e 147 passed, 2 skipped (4 new production master tests).
 - Next: customers/vendors/services (contacts, addresses, cost masking, document mappings), service packages, reference codes; then pricing (FE-INT-02-B) and identity administration (FE-INT-02-C).
+
+### 2026-12-08 — FE-INT-02-A published; FE-INT-02-B: customers, vendors, services, packages (branch `feature/fe-int-02b-parties`)
+
+- FE-INT-02-A (PR #11) merged as `1fc040f` on the owner's standing "publish live" instruction after CI was green. The Pages deploy succeeded; `/app/` serves the new bundle (Enterprise setup, 32 masters), and deep links resolve through `404.html`.
+- Built:
+  - Registry entries for customers (M011), vendors (M013), services (M029) and service packages (M030). Customers and vendors use paged lists and a category lookup by code; a masked TRN is never echoed back (a blank value keeps the stored TRN, MasterEndpoints.cs M1062/M1606).
+  - `record-detail.tsx`:
+    - Party detail with contacts and addresses (M018). Add uses POST; remove uses DELETE with the party concurrency stamp in the query.
+    - Service detail with readiness and required-document mappings (M073: add, edit, activate/deactivate).
+    - Package detail with components, versions and expanded lines, plus a components editor for create and revise (PUT creates a new version).
+  - Service cost masking: cost fields are hidden without `master.service.cost_view`, and edit is blocked because the server PUT would clear them (API-ISS-009).
+  - Contract string defaults (e.g. `multiplicity: "Single"`) are now prefilled on create. `api.delete` was added.
+- Traceability: 45 API WIRED, 5 VERIFIED, 2 UI ONLY, 364 NOT STARTED.
+- Checks: format, lint, typecheck clean; unit 198/198; build OK; e2e 151 passed (4 new production party/service/package tests).
+- Next: reference codes and remaining master-segment screens, then pricing (FE-INT-02-B continued) and identity administration (FE-INT-02-C). Backend ask: API-ISS-009.
