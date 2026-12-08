@@ -797,6 +797,249 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       }
       return json(route, 400, { title: 'BadRequest', status: 400 });
     }
+    // FE-INT-03-E: billing workbench. Shapes follow BillingDtos.cs / BillingModels.cs (6b001de).
+    const bm = path.match(/^\/api\/v1\/operations\/billing(\/.*)$/);
+    if (bm) {
+      const sub = bm[1];
+      const B = (p: string) => user.permissions.includes(`operations.billing.${p}`);
+      if (!B('view')) return json(route, 403, { title: 'Forbidden', status: 403 });
+      const charges = (state.masters['bill-charges'] ??= []);
+      const preps = (state.masters['bill-preps'] ??= []);
+      const obligations = (state.masters['bill-obligations'] ??= []);
+      const avail = (c: Record<string, unknown>) =>
+        Number(c.eligibleQuantity) - Number(c.reservedQuantity ?? 0) - Number(c.allocatedQuantity ?? 0);
+      const conflict = (detail = 'Modified concurrently.') =>
+        json(route, 409, { title: 'Concurrency Conflict', status: 409, detail });
+      const bad = (detail: string) => json(route, 400, { title: 'Validation Error', status: 400, detail });
+      const detailOf = (c: Record<string, unknown>) => ({
+        charge: c,
+        sourceLinks: [
+          {
+            id: `sl-${String(c.id)}`,
+            sourceType: 'Job',
+            sourceReference: 'JOB-0001',
+            contributedQuantity: c.eligibleQuantity,
+            contributedAmount: c.eligibleAmount,
+          },
+        ],
+        adjustments: (state.masters['bill-adjust'] ?? []).filter((a) => a.originalChargeId === c.id),
+        reservations: preps.flatMap((p) =>
+          (p.reservations as Record<string, unknown>[]).filter((r) => r.chargeId === c.id),
+        ),
+        allocations: [],
+      });
+      if (method === 'GET') {
+        state.listQueries.push(`billing${sub}${url.search}`);
+        if (sub === '/charges') {
+          const st = url.searchParams.get('eligibilityState');
+          const dir = url.searchParams.get('direction') || 'CustomerCharge';
+          const cid = url.searchParams.get('customerId');
+          const items = charges.filter(
+            (c) =>
+              c.direction === dir &&
+              (!cid || c.customerId === cid) &&
+              (st
+                ? c.eligibilityState === st
+                : ['Eligible', 'PartiallyReserved', 'PartiallyAllocated'].includes(
+                    String(c.eligibilityState),
+                  )),
+          );
+          return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+        }
+        const cg = sub.match(/^\/charges\/([^/]+)$/);
+        if (cg) {
+          const c = charges.find((x) => x.id === cg[1]);
+          return c ? json(route, 200, detailOf(c)) : route.fulfill({ status: 404, headers: cors, body: '' });
+        }
+        const pg = sub.match(/^\/preparations\/([^/]+)$/);
+        if (pg) {
+          const p = preps.find((x) => (x.session as Record<string, unknown>).id === pg[1]);
+          return p
+            ? json(route, 200, {
+                session: p.session,
+                lines: [],
+                reservations: p.reservations,
+                warnings: [],
+                canReserve: false,
+              })
+            : route.fulfill({ status: 404, headers: cors, body: '' });
+        }
+        if (sub === '/obligations') return json(route, 200, obligations);
+        if (sub === '/history') return json(route, 200, charges.map(detailOf));
+        if (sub === '/exceptions') return json(route, 200, state.masters['bill-exceptions'] ?? []);
+        if (sub === '/contribution')
+          return json(route, 200, {
+            currencyCode: url.searchParams.get('currencyCode') ?? 'AED',
+            eligibleEarnedServiceAmount: 1000,
+            estimatedCostAmount: 600,
+            operationalContribution: 400,
+            accountingBoundaryNote:
+              'Operational contribution only; statutory recognized profit and GL settlement remain gated on FIN-001.',
+          });
+        return json(route, 404, { title: 'NotFound', status: 404 });
+      }
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      if (sub === '/preparations') {
+        const reserve = !!body.reserveImmediately;
+        if (!B(reserve ? 'reserve' : 'prepare')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const sel = body.selections as { chargeId: string; selectedQuantity: number }[];
+        const lines = [];
+        for (const s of sel) {
+          const c = charges.find((x) => x.id === s.chargeId);
+          if (!c) return bad('Unknown charge.');
+          if (s.selectedQuantity > avail(c))
+            return json(route, 409, {
+              title: 'Conflict',
+              status: 409,
+              detail: `InsufficientUnbilledBalance: ${String(c.chargeNumber)}`,
+            });
+          lines.push({
+            chargeId: c.id,
+            chargeNumber: c.chargeNumber,
+            pricingDimension: c.pricingDimension,
+            availableQuantity: avail(c),
+            selectedQuantity: s.selectedQuantity,
+            uomCode: c.uomCode,
+            selectedAmount: s.selectedQuantity * Number(c.unitRate),
+            currencyCode: c.currencyCode,
+          });
+        }
+        const fp = `fp-${sel.map((s) => `${s.chargeId}:${s.selectedQuantity}`).join('|')}`;
+        const subtotal = lines.reduce((t, l) => t + l.selectedAmount, 0);
+        const session = {
+          id: `prep-${preps.length + 1}`,
+          preparationNumber: `PREP-20261208-00000${preps.length + 1}`,
+          direction: body.direction,
+          customerId: body.customerId,
+          vendorId: body.vendorId,
+          currencyCode: body.currencyCode,
+          requestedBillingDate: body.requestedBillingDate,
+          groupingDimension: body.groupingDimension,
+          operationalSubtotal: subtotal,
+          taxReadinessStatus: 'PendingFin001',
+          preparationFingerprint: fp,
+          status: reserve ? 'Reserved' : 'Preview',
+          concurrencyStamp: 'ps-1',
+        };
+        const warnings = [
+          'PendingFin001: Statutory VAT calculation and financial invoice posting remain gated on FIN-001.',
+        ];
+        if (!reserve)
+          return json(route, 200, { session, lines, reservations: [], warnings, canReserve: true });
+        if (body.expectedPreparationFingerprint !== fp)
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: 'ConflictingReplay: Preparation fingerprint mismatch; re-preview before reserving.',
+          });
+        const reservations = lines.map((l, i) => {
+          const c = charges.find((x) => x.id === l.chargeId)!;
+          c.reservedQuantity = Number(c.reservedQuantity ?? 0) + l.selectedQuantity;
+          c.reservedAmount = Number(c.reservedAmount ?? 0) + l.selectedAmount;
+          c.eligibilityState = avail(c) > 0 ? 'PartiallyReserved' : 'Reserved';
+          return {
+            id: `res-${session.id}-${i}`,
+            preparationSessionId: session.id,
+            chargeId: c.id,
+            reservedQuantity: l.selectedQuantity,
+            reservedAmount: l.selectedAmount,
+            consumedQuantity: 0,
+            consumedAmount: 0,
+            releasedQuantity: 0,
+            releasedAmount: 0,
+            remainingQuantity: l.selectedQuantity,
+            remainingAmount: l.selectedAmount,
+            currencyCode: c.currencyCode,
+            status: 'Active',
+          };
+        });
+        preps.push({ session, reservations });
+        return json(route, 200, { session, lines, reservations, warnings, canReserve: false });
+      }
+      const pc = sub.match(/^\/preparations\/([^/]+)\/cancel$/);
+      if (pc) {
+        if (!B('release')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const p = preps.find((x) => (x.session as Record<string, unknown>).id === pc[1]);
+        if (!p) return route.fulfill({ status: 404, headers: cors, body: '' });
+        const s = p.session as Record<string, unknown>;
+        if (!String(body.reason ?? '').trim()) return bad('Reason is required.');
+        if (body.concurrencyStamp !== s.concurrencyStamp) return conflict();
+        for (const r of p.reservations as Record<string, unknown>[]) {
+          const c = charges.find((x) => x.id === r.chargeId)!;
+          c.reservedQuantity = Number(c.reservedQuantity) - Number(r.remainingQuantity);
+          c.reservedAmount = Number(c.reservedAmount) - Number(r.remainingAmount);
+          c.eligibilityState = Number(c.reservedQuantity) > 0 ? 'PartiallyReserved' : 'Eligible';
+          r.releasedQuantity = r.remainingQuantity;
+          r.remainingQuantity = 0;
+          r.status = 'Released';
+        }
+        Object.assign(s, {
+          status: 'Cancelled',
+          cancelReason: body.reason,
+          cancelledAtUtc: '2026-12-08T10:00:00Z',
+          concurrencyStamp: 'ps-2',
+        });
+        return json(route, 200, {
+          session: s,
+          lines: [],
+          reservations: p.reservations,
+          warnings: [],
+          canReserve: false,
+        });
+      }
+      const cc = sub.match(/^\/charges\/([^/]+)\/correct$/);
+      if (cc) {
+        if (!B('correct')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const c = charges.find((x) => x.id === cc[1]);
+        if (!c) return route.fulfill({ status: 404, headers: cors, body: '' });
+        if (body.concurrencyStamp !== c.concurrencyStamp) return conflict();
+        if (Number(c.reservedQuantity ?? 0) > 0)
+          return conflict('Charge is reserved; release reservation first.');
+        const q = Number(body.correctedQuantity);
+        const nc = {
+          ...c,
+          id: `${String(c.id)}-r`,
+          chargeNumber: `${String(c.chargeNumber)}-R`,
+          eligibleQuantity: q,
+          eligibleAmount: q * Number(c.unitRate),
+          parentChargeId: c.id,
+          concurrencyStamp: 'cs-r',
+        };
+        charges.push(nc);
+        c.eligibilityState = 'Superseded';
+        const adj = {
+          id: `adj-${String(c.id)}`,
+          originalChargeId: c.id,
+          adjustedChargeId: nc.id,
+          originalQuantity: c.eligibleQuantity,
+          correctedQuantity: q,
+          originalAmount: c.eligibleAmount,
+          correctedAmount: nc.eligibleAmount,
+          reason: body.reason,
+          status: 'Applied',
+        };
+        (state.masters['bill-adjust'] ??= []).push(adj);
+        return json(route, 200, adj);
+      }
+      if (sub === '/obligations') {
+        if (!B('confirm')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const o = {
+          ...body,
+          id: `obl-${obligations.length + 1}`,
+          obligationKey: String(body.obligationKey).toUpperCase(),
+          status: 'Active',
+          concurrencyStamp: 'o',
+        };
+        obligations.push(o);
+        return json(route, 200, o);
+      }
+      if (sub === '/recurring/generate') {
+        if (!B('confirm')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        return json(route, 200, []);
+      }
+      return json(route, 404, { title: 'NotFound', status: 404 });
+    }
     // FE-INT-03-D: warehouse (OP010). Shapes follow WarehouseDtos.cs / WarehouseModels.cs (6b001de).
     if (path === '/api/v1/master/warehouses' && method === 'GET') {
       const items = state.masters.warehouses ?? [];

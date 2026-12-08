@@ -290,3 +290,19 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 169 passed, 2 skipped (4 new warehouse tests).
 - Traceability: OP010.01–.33, M050, M058, M085 → API WIRED (118 API WIRED, 5 VERIFIED, 2 UI ONLY, 291 NOT STARTED).
 - Next gate: billing workbench (OP011), pricing, commercial, accounts (FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entry for FE-UX-01 and FE-INT-03-D and responses to API-ISS-010…013.
+
+### 2026-12-08 — FE-INT-03-E: billing workbench (OP011) wired to the live API (branch `feature/fe-int-03e-billing`)
+
+- FE-INT-03-D (warehouse, PR #18) merged as `2b90c2b`; the live bundle was checked for `/ops/warehouse`.
+- New `/ops/billing` (live menu: Operations → Billing workbench, gated by `operations.billing.view`):
+  - **Unbilled charges:** filters (direction for vendor-cost holders, customer/vendor, warehouse, job, state, source, currency), paged; tick charges of one party and currency → **Prepare invoice**: quantities per charge in a line grid → server preview (amounts, subtotal, VAT pending FIN-001, warnings) → **Reserve for invoicing** with the preview fingerprint and an idempotency key.
+  - **Charge page:** source links, corrections, reservations, invoice allocations; **Correct** (quantity, reason, source; amount override only with `override_apply` and evidence).
+  - **Obligations & recurring:** list and create obligations (searchable customer, vendor, warehouse, service, currency, charge type, billing frequency, storage rate); generate recurring charges.
+  - **Preparations:** recent on this device + open by id; preparation page with reserved charges and **Cancel preparation** (releases reservations).
+  - **History**, **Contribution** (with the server's "not statutory profit" note) and **Exceptions** (read-only).
+- FIN-001: nothing here posts to the ledger or creates an invoice; a banner says so on every billing page.
+- New lookups: pricing charge types, billing frequencies and storage rates.
+- Backend issues raised: API-ISS-014.
+- Traceability: OP011.01–.07, OP012.01 → API WIRED (126 API WIRED, 5 VERIFIED, 2 UI ONLY, 283 NOT STARTED).
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 172 passed, 2 skipped (3 new billing tests).
+- Next gate: pricing, then commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and responses to API-ISS-010…014; accountant review of the billing correction override (API-ISS-014 item 6).

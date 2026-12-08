@@ -73,3 +73,15 @@ Backend `6b001de`, `backend/src/Aenix.Modules/Warehouse/` (WarehouseEndpoints.cs
 5. **Outbound discrepancy category is free text**; only `ConfirmedTransitLoss` has a meaning in code (`S-DP:1052`). _Ask:_ publish the category list. _Interim:_ the field is free text with that value described.
 6. **Job warehouse context does not link documents**: `futureProductListId`, `futureGrnId`, `futureReleaseRequestId` and `futurePodId` are always null (`JobService.DocsAndExtras.cs:69-87`). _Interim:_ use the inbound register `jobId` filter.
 7. **OpenAPI has no response schemas** for this group (only `"200": OK`, even where the code returns 201). Response shapes are hand-typed from source (API-ISS-008).
+
+## API-ISS-014 — Billing workbench: no preparation list, unmapped exception resolve, capped history (opened 2026-12-08, FE-INT-03-E)
+
+Backend `6b001de`, `backend/src/Aenix.Modules/Billing/` (BillingEndpoints.cs `BE`, BillingWorkbenchService.cs `BWS`, BillableChargeLedgerService.cs `BLS`).
+
+1. **No list of preparations.** Only `GET /preparations/{id}` exists, and it returns `lines: []` (`BWS:700-703`). _Ask:_ a paged list by party, status and date, and lines on the detail. _Interim:_ each browser keeps the ids and numbers of preparations its user reserved or opened; reserved charges are shown from the reservations.
+2. **Exceptions cannot be resolved.** `ResolveExceptionAsync` exists (`BWS:890`) but is not mapped. _Ask:_ map `POST /exceptions/{id}/resolve`. _Interim:_ the register is read-only and says so.
+3. **History is capped and filtered.** `GET /history` reuses the workbench query: page 1, 100 rows, only `Eligible/PartiallyReserved/PartiallyAllocated` charges (`BWS:803-820`), so reserved, invoiced and superseded charges never appear. _Ask:_ confirm intent; add paging and a state filter. _Interim:_ the screen states what it shows.
+4. **`availableQuantity`/`availableAmount` are not maintained** by any write in Billing; the service recomputes eligible − allocated − reserved (`BWS:528-529`). _Interim:_ the UI computes the same.
+5. **Obligation create checks company permission only**, not the customer/warehouse row scope (`BE:37-46`). _Ask:_ confirm or add the scope check.
+6. **Correction override is self-asserted** (`manualOverrideApproved`, `BLS:276-286`): there is no second approver, only `operations.billing.override_apply`. _Ask:_ accountant to confirm under FIN-001. _Interim:_ the amount/override fields are shown only to holders of that permission and require an evidence reference.
+7. **OpenAPI has no response schemas** for this group; shapes are hand-typed from source (API-ISS-008). No endpoint here posts to the ledger; invoicing a preparation is in Accounts (FIN-001).

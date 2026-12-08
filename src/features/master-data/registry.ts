@@ -730,6 +730,25 @@ export const LOOKUP_ONLY: Record<
     codeField: 'code',
     nameField: 'name',
   },
+  // Pricing lookups used by billing (PricingExtendedEndpoints XE:52-114; unpaged arrays).
+  'charge-types': {
+    path: '/api/v1/pricing/charge-types',
+    view: 'pricing.config.view',
+    codeField: 'code',
+    nameField: 'name',
+  },
+  'billing-frequencies': {
+    path: '/api/v1/pricing/billing-frequencies',
+    view: 'pricing.config.view',
+    codeField: 'code',
+    nameField: 'name',
+  },
+  'storage-rates': {
+    path: '/api/v1/pricing/storage-rates',
+    view: 'pricing.selling_rate.view',
+    codeField: 'code',
+    nameField: 'name',
+  },
 };
 
 export function masterResource(key: string): MasterResource | undefined {
