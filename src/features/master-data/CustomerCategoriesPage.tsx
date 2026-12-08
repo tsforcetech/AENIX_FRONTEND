@@ -14,11 +14,17 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import {
+  formFromRow,
   toCreateRequest,
+  toUpdateRequest,
+  useActivateCustomerCategory,
   useCreateCustomerCategory,
   useCustomerCategories,
   useDeactivateCustomerCategory,
   usePaymentTermsLookup,
+  useUpdateCustomerCategory,
+  type ActiveFilter,
+  type CategoryForm,
   type PartyCategoryMaster,
 } from './customer-categories-api';
 
@@ -41,27 +47,22 @@ export function CustomerCategoriesPage() {
   const { principal } = useSession();
   const canManage = hasPermission(principal, MANAGE);
   const canSeeTerms = hasPermission(principal, 'commercial.config.view');
-  const list = useCustomerCategories();
+  const [tab, setTab] = useState<ActiveFilter>('active');
+  const list = useCustomerCategories(tab);
   const terms = usePaymentTermsLookup(canSeeTerms);
-  const [tab, setTab] = useState<'active' | 'inactive' | 'all'>('active');
   const [creating, setCreating] = useState(false);
-  const [deactivating, setDeactivating] = useState<PartyCategoryMaster>();
-
-  const rows = (list.data ?? []).filter((r) =>
-    tab === 'all' ? true : tab === 'active' ? r.isActive : !r.isActive,
-  );
+  const [editing, setEditing] = useState<PartyCategoryMaster>();
+  const [lifecycle, setLifecycle] = useState<{
+    row: PartyCategoryMaster;
+    action: 'activate' | 'deactivate';
+  }>();
+  const activeTerms = canSeeTerms ? (terms.data ?? []).filter((t) => t.isActive) : undefined;
   const termName = (id: string | null) =>
     id ? (terms.data?.find((t) => t.id === id)?.name ?? 'Payment terms record') : '—';
 
   const columns: Column<PartyCategoryMaster>[] = [
     { key: 'code', header: 'Code', cell: (r) => <span className="font-mono text-[13px]">{r.code}</span> },
     { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
-    {
-      key: 'svc',
-      header: 'Service classification',
-      hideOnMobile: true,
-      cell: (r) => r.serviceClassification ?? '—',
-    },
     ...(canSeeTerms
       ? [
           {
@@ -88,12 +89,26 @@ export function CustomerCategoriesPage() {
           {
             key: 'actions',
             header: <span className="sr-only">Actions</span>,
-            cell: (r: PartyCategoryMaster) =>
-              r.isActive ? (
-                <Button size="sm" variant="secondary" onClick={() => setDeactivating(r)}>
-                  Deactivate
+            cell: (r: PartyCategoryMaster) => (
+              <div className="flex justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={`Edit ${r.code}`}
+                  onClick={() => setEditing(r)}
+                >
+                  Edit
                 </Button>
-              ) : null,
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={`${r.isActive ? 'Deactivate' : 'Activate'} ${r.code}`}
+                  onClick={() => setLifecycle({ row: r, action: r.isActive ? 'deactivate' : 'activate' })}
+                >
+                  {r.isActive ? 'Deactivate' : 'Activate'}
+                </Button>
+              </div>
+            ),
           },
         ]
       : []),
@@ -122,9 +137,13 @@ export function CustomerCategoriesPage() {
               value={tab}
               onChange={(v) => setTab(v as typeof tab)}
               items={[
-                { value: 'active', label: 'Active', count: list.data?.filter((r) => r.isActive).length },
-                { value: 'inactive', label: 'Inactive', count: list.data?.filter((r) => !r.isActive).length },
-                { value: 'all', label: 'All', count: list.data?.length },
+                { value: 'active', label: 'Active', count: tab === 'active' ? list.data?.length : undefined },
+                {
+                  value: 'inactive',
+                  label: 'Inactive',
+                  count: tab === 'inactive' ? list.data?.length : undefined,
+                },
+                { value: 'all', label: 'All', count: tab === 'all' ? list.data?.length : undefined },
               ]}
             />
           </div>
@@ -136,7 +155,7 @@ export function CustomerCategoriesPage() {
             <DataTable
               caption="Customer categories"
               columns={columns}
-              rows={list.data ? rows : undefined}
+              rows={list.data}
               rowKey={(r) => r.id}
               loading={list.isPending}
               emptyTitle={tab === 'inactive' ? 'No inactive categories' : 'No customer categories yet'}
@@ -153,78 +172,134 @@ export function CustomerCategoriesPage() {
         title="New customer category"
         description="The code is stored in upper case and must be unique."
       >
-        {creating ? (
-          <CreateForm
-            terms={canSeeTerms ? (terms.data ?? []).filter((t) => t.isActive) : undefined}
-            onDone={() => setCreating(false)}
-          />
+        {creating ? <CategoryEditor terms={activeTerms} onDone={() => setCreating(false)} /> : null}
+      </Dialog>
+      <Dialog
+        open={!!editing}
+        onClose={() => setEditing(undefined)}
+        title={editing ? `Edit ${editing.code}` : 'Edit'}
+        description="The code cannot be changed. Saving checks that nobody else changed this category meanwhile."
+      >
+        {editing ? (
+          <CategoryEditor row={editing} terms={activeTerms} onDone={() => setEditing(undefined)} />
         ) : null}
       </Dialog>
       <Dialog
-        open={!!deactivating}
-        onClose={() => setDeactivating(undefined)}
-        title={deactivating ? `Deactivate ${deactivating.code}` : 'Deactivate'}
-        description="Inactive categories stay on existing customers but cannot be chosen for new ones. There is no re-activate action on the server yet."
+        open={!!lifecycle}
+        onClose={() => setLifecycle(undefined)}
+        title={
+          lifecycle
+            ? `${lifecycle.action === 'activate' ? 'Activate' : 'Deactivate'} ${lifecycle.row.code}`
+            : ''
+        }
+        description={
+          lifecycle?.action === 'activate'
+            ? 'The category can be chosen for customers again.'
+            : 'Inactive categories stay on existing customers but cannot be chosen for new ones. You can activate it again later.'
+        }
       >
-        {deactivating ? (
-          <DeactivateForm row={deactivating} onDone={() => setDeactivating(undefined)} />
+        {lifecycle ? (
+          <LifecycleForm
+            row={lifecycle.row}
+            action={lifecycle.action}
+            onDone={() => setLifecycle(undefined)}
+          />
         ) : null}
       </Dialog>
     </div>
   );
 }
 
-function CreateForm({
+function ConflictNote() {
+  return (
+    <StatusMessage
+      kind="error"
+      title="This category was changed by someone else"
+      description="The list has been reloaded. Close this dialog, open the latest version and apply your change again."
+    />
+  );
+}
+
+const isConflict = (e: unknown) => isProblemDetailsError(e) && e.status === 409;
+
+/** Create (no row) or edit (row) — one form, the server owns validation and uniqueness. */
+function CategoryEditor({
+  row,
   terms,
   onDone,
 }: {
+  row?: PartyCategoryMaster;
   terms: { id: string; code: string; name: string }[] | undefined;
   onDone: () => void;
 }) {
   const create = useCreateCustomerCategory();
+  const update = useUpdateCustomerCategory();
+  const m = row ? update : create;
   const toast = useToast();
-  const [f, setF] = useState({
-    code: '',
-    name: '',
-    serviceClassification: '',
-    defaultPaymentTermsId: '',
-    postingProfileCode: '',
-    documentPolicyCode: '',
-  });
+  const [f, setF] = useState<CategoryForm>(
+    row
+      ? formFromRow(row)
+      : { code: '', name: '', defaultPaymentTermsId: '', postingProfileCode: '', documentPolicyCode: '' },
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const serverErrors = isProblemDetailsError(create.error) ? create.error.problem.errors : undefined;
+  const serverErrors = isProblemDetailsError(m.error) ? m.error.problem.errors : undefined;
   const fieldError = (k: string, label: string) =>
     errors[k] ?? serverErrors?.[label]?.[0] ?? serverErrors?.[k]?.[0];
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+  const set = (k: keyof CategoryForm) => (e: { target: { value: string } }) =>
     setF((p) => ({ ...p, [k]: e.target.value }));
+  // A row's current terms may be inactive; keep it selectable so editing never silently clears it.
+  const termOptions = (terms ?? []).map((t) => ({ value: t.id, label: `${t.code} · ${t.name}` }));
+  if (row?.defaultPaymentTermsId && !termOptions.some((o) => o.value === row.defaultPaymentTermsId)) {
+    termOptions.push({
+      value: row.defaultPaymentTermsId,
+      label: 'Current payment terms (inactive or hidden)',
+    });
+  }
+  const conflict = row ? isConflict(update.error) : false;
   return (
     <form
       noValidate
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (create.isPending) return; // no duplicate submits
+        if (m.isPending) return; // no duplicate submits
         const errs: Record<string, string> = {};
-        if (!f.code.trim()) errs.code = 'Enter a code';
+        if (!row && !f.code.trim()) errs.code = 'Enter a code';
         if (!f.name.trim()) errs.name = 'Enter a name';
         setErrors(errs);
         if (Object.keys(errs).length) return;
-        create.mutate(toCreateRequest(f), {
-          onSuccess: (r) => {
-            toast({ title: `${r?.code ?? f.code.toUpperCase()} created` });
-            onDone();
-          },
-        });
+        if (row) {
+          update.mutate(
+            { id: row.id, body: toUpdateRequest(row, f) },
+            {
+              onSuccess: () => {
+                toast({ title: `${row.code} saved` });
+                onDone();
+              },
+            },
+          );
+        } else {
+          create.mutate(toCreateRequest(f), {
+            onSuccess: (r) => {
+              toast({ title: `${r?.code ?? f.code.toUpperCase()} created` });
+              onDone();
+            },
+          });
+        }
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Code"
-          required
-          value={f.code}
-          error={fieldError('code', 'Code')}
-          onChange={set('code')}
-        />
+        {row ? (
+          <TextField label="Code" value={row.code} readOnly disabled />
+        ) : (
+          <TextField
+            label="Code"
+            required
+            value={f.code}
+            error={fieldError('code', 'Code')}
+            onChange={set('code')}
+          />
+        )}
         <TextField
           label="Name"
           required
@@ -232,16 +307,11 @@ function CreateForm({
           error={fieldError('name', 'Name')}
           onChange={set('name')}
         />
-        <TextField
-          label="Service classification"
-          value={f.serviceClassification}
-          onChange={set('serviceClassification')}
-        />
         {terms ? (
           <SelectField
             label="Default payment terms"
             placeholder="None"
-            options={terms.map((t) => ({ value: t.id, label: `${t.code} · ${t.name}` }))}
+            options={termOptions}
             value={f.defaultPaymentTermsId}
             onChange={set('defaultPaymentTermsId')}
           />
@@ -257,36 +327,47 @@ function CreateForm({
           onChange={set('documentPolicyCode')}
         />
       </div>
-      {create.error ? <ErrorNote error={create.error} /> : null}
+      {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
       <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" busy={create.isPending}>
-          Create category
+        <Button type="submit" busy={m.isPending} disabled={conflict}>
+          {row ? 'Save changes' : 'Create category'}
         </Button>
       </div>
     </form>
   );
 }
 
-function DeactivateForm({ row, onDone }: { row: PartyCategoryMaster; onDone: () => void }) {
+function LifecycleForm({
+  row,
+  action,
+  onDone,
+}: {
+  row: PartyCategoryMaster;
+  action: 'activate' | 'deactivate';
+  onDone: () => void;
+}) {
   const deactivate = useDeactivateCustomerCategory();
+  const activate = useActivateCustomerCategory();
+  const m = action === 'activate' ? activate : deactivate;
+  const verb = action === 'activate' ? 'Activate' : 'Deactivate';
   const toast = useToast();
   const [reason, setReason] = useState('');
-  const conflict = isProblemDetailsError(deactivate.error) && deactivate.error.status === 409;
+  const conflict = isConflict(m.error);
   return (
     <form
       noValidate
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (deactivate.isPending) return;
-        deactivate.mutate(
+        if (m.isPending) return;
+        m.mutate(
           { id: row.id, concurrencyStamp: row.concurrencyStamp, reason: reason.trim() || null },
           {
             onSuccess: () => {
-              toast({ title: `${row.code} deactivated` });
+              toast({ title: `${row.code} ${action === 'activate' ? 'activated' : 'deactivated'}` });
               onDone();
             },
           },
@@ -294,21 +375,13 @@ function DeactivateForm({ row, onDone }: { row: PartyCategoryMaster; onDone: () 
       }}
     >
       <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
-      {conflict ? (
-        <StatusMessage
-          kind="error"
-          title="This category was changed by someone else"
-          description="The list has been reloaded. Close this dialog, check the latest version and try again."
-        />
-      ) : deactivate.error ? (
-        <ErrorNote error={deactivate.error} />
-      ) : null}
+      {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
       <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" busy={deactivate.isPending} disabled={conflict}>
-          Deactivate
+        <Button type="submit" busy={m.isPending} disabled={conflict}>
+          {verb}
         </Button>
       </div>
     </form>

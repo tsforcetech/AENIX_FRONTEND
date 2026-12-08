@@ -75,6 +75,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -99,6 +100,8 @@ export function LoginPage() {
         // The pre-MFA session cookie is a new identity: refresh the antiforgery token for the MFA calls.
         await afterIdentityChange();
         if (res.requiresMfa) {
+          // The password is no longer needed; drop it from form state before the MFA step.
+          setValue('password', '');
           setStep(res.mfaState === 'EnrollmentRequired' ? 'enroll' : 'challenge');
           return;
         }
@@ -123,6 +126,13 @@ export function LoginPage() {
     return <Navigate to={redirect ?? home} replace />;
   }
   const backToPassword = () => {
+    // Leaving MFA: end the pending (pre-MFA) server session, best effort (logout allows any session).
+    if (!PROTOTYPE_MODE && step !== 'password') {
+      void identityApi
+        .logout()
+        .catch(() => undefined)
+        .finally(() => void afterIdentityChange().catch(() => undefined));
+    }
     setStep('password');
     setLoginError(undefined);
   };

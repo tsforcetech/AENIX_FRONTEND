@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Copy, KeyRound, ShieldCheck } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { userMessageFor, isProblemDetailsError } from '@/shared/api/problem-details';
 import { identityApi, type MfaSetupResponse } from '@/shared/auth/identity-api';
@@ -10,7 +11,23 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 /**
  * MFA steps of sign-in (IdentityEndpoints: POST /mfa/challenge, /mfa/setup, /mfa/verify).
  * Secrets and recovery codes are held in component memory only and never stored or logged.
+ * Mutations use gcTime 0 so the setup key, recovery codes and OTP leave the React Query
+ * mutation cache as soon as the step unmounts (verified in MfaSteps.test.tsx).
+ * The QR code is rendered locally (qrcode.react, SVG) from the exact qrCodeUri the server
+ * returned — no network request, no reconstruction of the URI.
  */
+const SENSITIVE = { gcTime: 0, retry: false } as const;
+
+/** Accept only a TOTP otpauth URI; anything else is not rendered as a QR or a link. */
+export function isTotpUri(uri: unknown): uri is string {
+  if (typeof uri !== 'string' || uri.length > 2048) return false;
+  try {
+    const u = new URL(uri);
+    return u.protocol === 'otpauth:' && (u.host === 'totp' || u.pathname.startsWith('//totp/'));
+  } catch {
+    return false;
+  }
+}
 const CODE = /^\d{6}$/;
 
 function mfaError(e: unknown): string {
@@ -31,6 +48,7 @@ export function MfaChallengeStep({
   const [value, setValue] = useState('');
   const [fieldError, setFieldError] = useState<string>();
   const challenge = useMutation({
+    ...SENSITIVE,
     mutationFn: () =>
       identityApi.challenge(useRecovery ? { recoveryCode: value.trim() } : { code: value.trim() }),
     onSuccess: onDone,
@@ -97,8 +115,9 @@ export function MfaEnrollStep({ onDone, onCancel }: { onDone: () => Promise<void
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const savedId = useId();
-  const setup = useMutation({ mutationFn: identityApi.setup });
+  const setup = useMutation({ ...SENSITIVE, mutationFn: identityApi.setup });
   const verify = useMutation({
+    ...SENSITIVE,
     mutationFn: () => identityApi.verify(code.trim()),
     onSuccess: (r) => setRecoveryCodes(r.recoveryCodes ?? []),
   });
@@ -177,7 +196,14 @@ export function MfaEnrollStep({ onDone, onCancel }: { onDone: () => Promise<void
         Authenticator, Google Authenticator or similar), then enter the 6-digit code it shows.
       </p>
       {setup.isPending ? <StatusMessage kind="loading" title="Preparing your authenticator key…" /> : null}
-      {setup.error ? <StatusMessage kind="error" title={userMessageFor(setup.error)} /> : null}
+      {setup.error ? (
+        <div className="space-y-2">
+          <StatusMessage kind="error" title={userMessageFor(setup.error)} />
+          <Button type="button" variant="secondary" onClick={() => setup.mutate()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
       {setup.data ? <SetupKey setup={setup.data} /> : null}
       <TextField
         label="Authentication code"
@@ -199,13 +225,42 @@ export function MfaEnrollStep({ onDone, onCancel }: { onDone: () => Promise<void
 }
 
 function SetupKey({ setup }: { setup: MfaSetupResponse }) {
+  const valid = isTotpUri(setup.qrCodeUri);
   return (
-    <div className="space-y-2 rounded-xl bg-canvas p-4 text-body-s">
-      <p className="text-fg-muted">Setup key (enter it in your app, or open the link on this device):</p>
+    <div className="space-y-3 rounded-xl bg-canvas p-4 text-body-s">
+      {valid ? (
+        <>
+          <p className="text-fg-muted">Scan this QR code with your authenticator app:</p>
+          <div className="inline-block rounded-lg bg-white p-2">
+            <QRCodeSVG
+              value={setup.qrCodeUri}
+              size={192}
+              level="M"
+              marginSize={4}
+              bgColor="#FFFFFF"
+              fgColor="#000000"
+              role="img"
+              aria-label="QR code for adding AENIX ERP to an authenticator app"
+              data-testid="mfa-qr"
+            />
+          </div>
+        </>
+      ) : (
+        <StatusMessage
+          kind="error"
+          title="The QR code could not be shown"
+          description="Enter the setup key below in your authenticator app instead."
+        />
+      )}
+      <p className="text-fg-muted">
+        {valid ? 'Can’t scan? Enter this setup key in your app' : 'Setup key'} (time-based, 6 digits):
+      </p>
       <p className="break-all font-mono text-[15px] tracking-wider">{setup.formattedKey}</p>
-      <a href={setup.qrCodeUri} className="inline-block font-medium text-brand hover:underline">
-        Open in authenticator app
-      </a>
+      {valid ? (
+        <a href={setup.qrCodeUri} className="inline-block font-medium text-brand hover:underline">
+          Open in authenticator app on this device
+        </a>
+      ) : null}
     </div>
   );
 }

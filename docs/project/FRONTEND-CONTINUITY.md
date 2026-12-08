@@ -106,3 +106,12 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 184/184; build OK; e2e 142 passed, 2 skipped (10 production-bundle tests against a simulated API).
 - Not done: live login/mutation verification (no test identity / test environment confirmed). Traceability: `docs/integration/traceability.csv` (416 rows).
 - Next: FE-INT-02 (Wave 2 masters and pricing) after live verification of FE-INT-01 — see `docs/integration/FE-INT-01-HANDOVER.md` §6.
+
+### 2026-12-08 — FE-INT-01-A: MFA QR enrolment and M012 full lifecycle (branch `feature/fe-int-01a-qr-m012-lifecycle`)
+
+- Inputs: handoff v1.3 at AENIX `b6f2299` (backend application `959044831d62`, contract `1.0.0-p12-002`); frontend baseline `d4fed81`.
+- Preflight (read-only, 2026-12-08): live 200, ready **200** (39 migrations, worker active), version reports commit `9590448…` / Development / Aenix_Dev, CSRF cookie Secure + HSTS. API-ISS-001/002/004/006/007 resolved; API-ISS-003 (same-origin hosting for browser acceptance) open. See `docs/integration/API-DISCREPANCIES.md` § Status re-check.
+- Built: local QR (`qrcode.react` 4.2.0, SVG, no network) from the exact `qrCodeUri`, otpauth TOTP validation with manual-key fallback, setup retry; MFA/setup/verify mutations use `gcTime: 0` (no secret left in the query cache); password cleared from form state before MFA; leaving MFA ends the pending server session (logout). M012: edit (`PUT`, concurrency stamp, untouched fields sent back), activate, server-side `isActive` filter, 409 handling on every write; `serviceClassification` removed from the M012 form (ignored by the server).
+- Dev-only dependencies for tests: `jsqr` 1.4.0, `pngjs` 7.0.0 (the e2e test decodes the on-screen QR).
+- Not done: FE-INT-01-B live browser acceptance — needs the production build hosted same-origin on `aenix.flowb.io` (or an allowed origin) and an operator to sign in; no credentials are used by the agent.
+- Next eligible slice: FE-INT-02-A enterprise initialization (`GET /api/v1/master/setup-readiness`, company profile `GET/PUT /api/v1/master/company`, organization structure).
