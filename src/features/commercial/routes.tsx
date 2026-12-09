@@ -3,6 +3,7 @@ import type { AppParentRoute } from '@/app/routes-base';
 import { ContractPage } from './ContractPage';
 import { ContractsPage } from './ContractsPage';
 import { EnquiriesPage } from './EnquiriesPage';
+import { NewEnquiryPage } from './EnquiryForm';
 import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
 import { ProjectPage } from './ProjectPage';
@@ -18,6 +19,7 @@ import { SalesOrdersPage } from './SalesOrdersPage';
 export function commercialRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries', component: EnquiriesPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/new', component: NewEnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/$id', component: EnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations/new', component: QuotationEditorPage }),
