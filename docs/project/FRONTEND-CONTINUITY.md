@@ -320,3 +320,16 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: M031–M036, M089 → API WIRED (133 API WIRED, 276 NOT STARTED).
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
+
+### 2026-12-09 — FE-INT-04-A: commercial part 1 — enquiries, quotations, commercial setup (branch `feature/fe-int-04a-commercial`)
+
+- FE-INT-02-B (pricing, PR #20) merged as `fe62100`; the live bundle was checked for `/pricing/selling`.
+- New live menu: Sales → **Enquiries** (`/crm/enquiries`) and **Quotations** (`/crm/quotations`); Masters → **Enquiry pipelines** (`/crm/pipelines`).
+  - **Enquiries:** search, customer, pipeline, status and follow-up-due filters; list or **stage board** per pipeline. **New enquiry** for a customer or a prospect with requested services in a grid. Detail: edit, add service, **Move stage** (Lost asks for the reason, Won needs a customer), change status, **Log activity**, **Schedule follow-up** / **Complete**, stage history, **Convert to quotation** (idempotent).
+  - **Quotations:** list by customer/status; **New quotation**; detail with **Add line** that looks up the agreed rate (customer rate card or price list), offers a choice when several apply, or takes a manual price with a reason (`manual_price` only) or "price later"; **Add package**; **Submit**, **Approve / reject** (content fingerprint sent), **Record acceptance**, **New revision**, **Cancel**; tabs for preview (print), revisions, approvals, status history.
+  - **Pipelines:** stages edited in a grid (code, name, type Open/Won/Lost, order, win %, follow-up days), starter stages offered.
+- Commercial setup through the generic engine (`/data/...`, group "Commercial"): enquiry sources, enquiry types, activity types, commercial terms, payment terms, contract types, contract amendment types, project types; lost reasons and incoterms as lookups.
+- Backend issues raised: API-ISS-016.
+- Traceability: OP002.01–.05, OP003.01–.05, M019–M024, M026, M027, M086–M088 → API WIRED (154 API WIRED, 255 NOT STARTED).
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 179 passed, 2 skipped (3 new commercial tests).
+- Next gate: commercial part 2 (sales orders), part 3 (contracts, projects); then accounts (FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-02-B and FE-INT-04-A and responses to API-ISS-010…016.
