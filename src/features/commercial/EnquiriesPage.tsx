@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
@@ -26,7 +26,6 @@ import {
   type Paged,
   type Pipeline,
 } from './commercial-api';
-import { EnquiryForm } from './EnquiryForm';
 
 const PAGE = 25;
 
@@ -41,6 +40,7 @@ export const EnquiryStatus = ({ s }: { s: unknown }) =>
 /** OP002.01/.02 — GET /enquiries/enhanced (search, filters, paged) as a list or a stage board. */
 export function EnquiriesPage() {
   const can = useComCan();
+  const navigate = useNavigate();
   const [view, setView] = useState<'list' | 'board'>('list');
   const [search, setSearch] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -48,7 +48,6 @@ export function EnquiriesPage() {
   const [status, setStatus] = useState('');
   const [dueBefore, setDueBefore] = useState('');
   const [page, setPage] = useState(1);
-  const [creating, setCreating] = useState(false);
   const allowed = can('enquiry.view');
   const pipelines = useComGet<Pipeline[]>(`${COM}/enquiry-pipelines`, allowed && can('config.view'));
   const board = view === 'board';
@@ -87,7 +86,10 @@ export function EnquiriesPage() {
         description="Customer and prospect requests, from first contact to quotation."
         actions={
           can('enquiry.manage') ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
+            <Button
+              icon={<Plus aria-hidden="true" />}
+              onClick={() => void navigate({ to: '/crm/enquiries/new' })}
+            >
               New enquiry
             </Button>
           ) : null
@@ -236,7 +238,6 @@ export function EnquiriesPage() {
           rest.
         </p>
       ) : null}
-      {creating ? <EnquiryForm onClose={() => setCreating(false)} /> : null}
     </div>
   );
 }
