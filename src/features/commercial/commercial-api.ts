@@ -118,6 +118,14 @@ const TONES: Record<string, Tone> = {
   Completed: 'success',
   Won: 'success',
   Lost: 'danger',
+  Active: 'success',
+  On_Hold: 'warning',
+  Suspended: 'warning',
+  Expired: 'neutral',
+  Terminated: 'danger',
+  Verified: 'success',
+  Required: 'warning',
+  Planned: 'info',
 };
 export const comTone = (s: unknown): Tone => TONES[String(s)] ?? 'neutral';
 

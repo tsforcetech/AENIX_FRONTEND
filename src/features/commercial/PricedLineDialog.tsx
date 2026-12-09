@@ -29,6 +29,7 @@ export function PricedLineDialog({
   effectiveDate,
   manual,
   rateLookup,
+  later = true,
   onClose,
   write,
   submit,
@@ -38,6 +39,8 @@ export function PricedLineDialog({
   effectiveDate?: string | null;
   manual: boolean;
   rateLookup: boolean;
+  /** Offer "Price later" (unpriced draft line). Contracts need an agreed price, so they turn it off. */
+  later?: boolean;
   onClose: () => void;
   write: ReturnType<typeof useComWrite>;
   submit: (l: PricedLine) => WriteVars;
@@ -51,7 +54,7 @@ export function PricedLineDialog({
   const [found, setFound] = useState<RatePick>();
   const [pick, setPick] = useState<Row>();
   const [mode, setMode] = useState<'rate' | 'manual' | 'later'>(
-    rateLookup ? 'rate' : manual ? 'manual' : 'later',
+    rateLookup || !later ? 'rate' : manual ? 'manual' : 'later',
   );
   const [manualPrice, setManualPrice] = useState('');
   const [reason, setReason] = useState('');
@@ -201,10 +204,17 @@ export function PricedLineDialog({
                 Manual price
               </label>
             ) : null}
-            <label className="flex items-center gap-2">
-              <input type="radio" name="mode" checked={mode === 'later'} onChange={() => setMode('later')} />{' '}
-              Price later
-            </label>
+            {later ? (
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="mode"
+                  checked={mode === 'later'}
+                  onChange={() => setMode('later')}
+                />{' '}
+                Price later
+              </label>
+            ) : null}
           </div>
         </fieldset>
         {mode === 'rate' ? (

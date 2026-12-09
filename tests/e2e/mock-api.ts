@@ -887,6 +887,287 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       bump();
       return json(route, 200, x);
     }
+    // FE-INT-04-C contracts (lines, status, setup, amendments, renewals, documents) and customer projects.
+    const conm = path.match(/^\/api\/v1\/commercial\/contracts(?:\/([^/]+))?(\/.*)?$/);
+    if (conm) {
+      const cons = (state.masters.contracts ??= []);
+      const [, id, sub = ''] = conm;
+      if (method === 'GET' && !id) {
+        const st = url.searchParams.get('status');
+        const items = cons.filter((x) => !st || x.status === st);
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      if (method === 'GET' && id === 'renewals-due')
+        return json(
+          route,
+          200,
+          cons.filter((x) => x.status === 'Active'),
+        );
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const mkLine = (l: Record<string, unknown>, cid: string, n: number) => ({
+        id: `cl-${n}`,
+        contractId: cid,
+        versionNumber: 1,
+        serviceCode: 'STOR',
+        serviceName: 'Storage',
+        ...l,
+      });
+      const header = (b: Record<string, unknown>) => ({
+        customerCode: 'ACME',
+        customerName: 'Acme Trading',
+        contractDescription: null,
+        sourceQuotationId: null,
+        sourceQuotationNumber: null,
+        paymentTermsDays: null,
+        commercialTerms: null,
+        remarks: null,
+        fuelSurchargePct: null,
+        minimumMonthlyStorage: null,
+        storageFreeDays: null,
+        ...b,
+        id: `con-${cons.length + 1}`,
+        status: 'Draft',
+        currentVersionNumber: 1,
+        concurrencyStamp: 'cs-1',
+        lines: [] as Record<string, unknown>[],
+      });
+      if (method === 'POST' && !id) {
+        const created = header(body!);
+        cons.push(created);
+        return json(route, 201, created);
+      }
+      if (method === 'POST' && id === 'from-quotation') {
+        const q = (state.masters.quotations ?? []).find((x) => x.id === body!.quotationId);
+        if (!q) return json(route, 404, { message: 'Quotation not found.' });
+        const created = header({
+          ...body,
+          customerId: q.customerId,
+          currency: q.currency,
+          sourceQuotationId: q.id,
+          sourceQuotationNumber: q.quotationNumber,
+        });
+        created.lines = (q.lines as Record<string, unknown>[]).map((l, i) =>
+          mkLine(
+            {
+              serviceId: l.serviceId,
+              description: l.description,
+              unitOfMeasure: l.unitOfMeasure,
+              currency: l.currency,
+              agreedUnitSellingPrice: l.unitSellingPrice,
+              estimatedQuantity: l.quantity,
+              sourceRateType: l.rateSourceType,
+            },
+            created.id,
+            i + 1,
+          ),
+        );
+        cons.push(created);
+        return json(route, 201, created);
+      }
+      const x = cons.find((r) => r.id === id);
+      if (!x) return json(route, 404, { message: 'Contract not found.' });
+      const lines = x.lines as Record<string, unknown>[];
+      const bag = (k: string) => (state.masters[`con-${k}-${String(id)}`] ??= []);
+      if (method === 'GET' && !sub) return json(route, 200, x);
+      if (method === 'GET' && ['/amendments', '/renewals', '/documents'].includes(sub))
+        return json(route, 200, bag(sub.slice(1)));
+      if (method === 'GET' && (sub === '/versions' || sub === '/status-history'))
+        return json(route, 200, bag(sub.slice(1)));
+      if (method === 'GET' && sub === '/overview')
+        return json(route, 200, {
+          contractId: id,
+          status: x.status,
+          isExpired: false,
+          serviceLineCount: lines.length,
+          activeRateCount: x.status === 'Active' ? lines.length : 0,
+          amendmentCount: bag('amendments').length,
+          pendingAmendmentCount: 0,
+          renewalCount: bag('renewals').length,
+          documentCount: bag('documents').length,
+          verifiedDocumentCount: bag('documents').filter((r) => r.verificationStatus === 'Verified').length,
+          linkedProjects: (state.masters.projects ?? []).filter((p) => p.contractId === id),
+          operationalJobsAvailable: true,
+          billingLedgerAvailable: false,
+          availabilityNote: 'Billing history appears once FIN-001 is approved.',
+          linkedJobCount: 0,
+          completedJobCount: 0,
+        });
+      const child = sub.match(
+        /^\/(amendments|renewals|documents)(?:\/([^/]+))?(?:\/(submit|approve|activate|verify))?$/,
+      );
+      if (child) {
+        const [, kind, cidd, step] = child;
+        const list = bag(kind!);
+        if (!cidd) {
+          const n = list.length + 1;
+          const created: Record<string, unknown> = {
+            ...body,
+            id: `${kind!.slice(0, 3)}-${n}`,
+            contractId: id,
+            concurrencyStamp: `${kind!.slice(0, 1)}s-1`,
+          };
+          if (kind === 'documents')
+            Object.assign(created, {
+              version: 1,
+              contractVersionNumber: x.currentVersionNumber,
+              verificationStatus: body!.fileReference ? 'Submitted' : 'Required',
+            });
+          else Object.assign(created, { status: 'Draft', baseVersionNumber: x.currentVersionNumber });
+          list.push(created);
+          return json(route, 201, created);
+        }
+        const r = list.find((a) => a.id === cidd)!;
+        if (body!.concurrencyStamp !== r.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        r.concurrencyStamp = `${String(r.concurrencyStamp)}+`;
+        if (step === 'submit') Object.assign(r, { status: 'Submitted', contentFingerprint: 'c'.repeat(64) });
+        else if (step === 'approve') {
+          if (body!.contentFingerprint !== r.contentFingerprint) return json(route, 422, { status: 422 });
+          r.status = body!.decision === 'Approved' ? 'Approved' : 'Rejected';
+        } else if (step === 'verify')
+          r.verificationStatus = body!.decision === 'Verified' ? 'Verified' : 'Rejected';
+        else if (step === 'activate') {
+          r.status = 'Active';
+          x.currentVersionNumber = Number(x.currentVersionNumber) + 1;
+          if (kind === 'amendments') {
+            const v = JSON.parse(String(r.proposedValueJson)) as Record<string, unknown>;
+            const l = lines.find((q) => q.serviceId === v.serviceId);
+            if (l) l.agreedUnitSellingPrice = v.agreedUnitSellingPrice;
+            if (v.commercialTerms) x.commercialTerms = v.commercialTerms;
+          } else x.effectiveTo = r.proposedEffectiveTo;
+        } else if (method === 'PUT') {
+          const { concurrencyStamp: _c, ...rest } = body!;
+          void _c;
+          Object.assign(r, rest, { status: 'Draft', contentFingerprint: null });
+        }
+        return json(route, 200, r);
+      }
+      const stamp = url.searchParams.get('concurrencyStamp') ?? body?.concurrencyStamp;
+      if (stamp !== x.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      x.concurrencyStamp = `${String(x.concurrencyStamp)}+`;
+      if (sub === '/lines') {
+        const { concurrencyStamp: _c, manualPriceReason: _m, ...rest } = body!;
+        void _c;
+        void _m;
+        const l = mkLine(rest, x.id as string, lines.length + 1);
+        lines.push(l);
+        return json(route, 201, l);
+      }
+      if (sub === '/status') {
+        if (body!.targetStatus === 'Active' && !lines.length)
+          return json(route, 400, {
+            title: 'BadRequest',
+            status: 400,
+            detail: 'Cannot activate a contract without commercial service lines.',
+          });
+        bag('status-history').push({
+          id: `csh-${bag('status-history').length + 1}`,
+          fromStatus: x.status,
+          toStatus: body!.targetStatus,
+          reason: body!.reason,
+          effectiveDate: body!.effectiveDate,
+          createdAtUtc: '2026-12-09T10:00:00Z',
+        });
+        x.status = body!.targetStatus;
+      } else if (method === 'PUT' && !sub) {
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(x, rest);
+      }
+      return json(route, 200, x);
+    }
+    const prjm = path.match(/^\/api\/v1\/commercial\/projects(?:\/([^/]+))?(\/.*)?$/);
+    if (prjm) {
+      const projects = (state.masters.projects ??= []);
+      const [, id, sub = ''] = prjm;
+      const costView = user.permissions.includes('commercial.project.cost_view');
+      const view = (p: Record<string, unknown>) =>
+        costView ? p : { ...p, estimatedCost: null, estimatedMargin: null };
+      if (method === 'GET' && !id) {
+        const st = url.searchParams.get('status');
+        const items = projects.filter((x) => !st || x.status === st).map(view);
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: path, body, csrf });
+      const margin = (p: Record<string, unknown>) =>
+        (p.estimatedMargin =
+          p.estimatedRevenue != null && p.estimatedCost != null
+            ? Number(p.estimatedRevenue) - Number(p.estimatedCost)
+            : null);
+      if (method === 'POST' && !id) {
+        if (body!.estimatedCost != null && !user.permissions.includes('commercial.project.cost_manage'))
+          return json(route, 403, { title: 'Forbidden', status: 403 });
+        const con = (state.masters.contracts ?? []).find((c) => c.id === body!.contractId);
+        const created: Record<string, unknown> = {
+          ...body,
+          id: `prj-${projects.length + 1}`,
+          customerCode: 'ACME',
+          customerName: 'Acme Trading',
+          contractNumber: con?.contractNumber ?? null,
+          status: 'Draft',
+          concurrencyStamp: 'ps-1',
+          milestones: [],
+          history: [],
+        };
+        margin(created);
+        projects.push(created);
+        return json(route, 201, view(created));
+      }
+      const x = projects.find((r) => r.id === id);
+      if (!x) return json(route, 404, { title: 'Not found', status: 404 });
+      const ms = x.milestones as Record<string, unknown>[];
+      const hist = x.history as Record<string, unknown>[];
+      if (method === 'GET' && !sub) return json(route, 200, view(x));
+      if (method === 'GET' && sub === '/status-history') return json(route, 200, hist);
+      if (method === 'GET' && sub === '/overview')
+        return json(route, 200, {
+          project: view(x),
+          milestones: ms,
+          statusHistory: hist,
+          operationalJobsAvailable: true,
+          actualCostAvailable: false,
+          earnedRevenueAvailable: false,
+          billingLedgerAvailable: false,
+          availabilityNote: 'Actual cost, earned revenue and billing appear once FIN-001 is approved.',
+          linkedJobCount: 0,
+          completedJobCount: 0,
+        });
+      if (sub === '/milestones' && method === 'POST') {
+        const m = { ...body, id: `ms-${ms.length + 1}`, status: 'Planned', concurrencyStamp: 'ms-1' };
+        ms.push(m);
+        return json(route, 201, m);
+      }
+      const mm = sub.match(/^\/milestones\/([^/]+)$/);
+      if (mm) {
+        const m = ms.find((r) => r.id === mm[1])!;
+        if (body!.concurrencyStamp !== m.concurrencyStamp) return json(route, 409, { status: 409 });
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(m, rest, { concurrencyStamp: `${String(m.concurrencyStamp)}+` });
+        return json(route, 200, m);
+      }
+      if (body!.concurrencyStamp !== x.concurrencyStamp) return json(route, 409, { status: 409 });
+      x.concurrencyStamp = `${String(x.concurrencyStamp)}+`;
+      if (sub === '/status') {
+        hist.push({
+          id: `psh-${hist.length + 1}`,
+          fromStatus: x.status,
+          toStatus: body!.targetStatus,
+          reason: body!.reason,
+          createdAtUtc: '2026-12-09T10:00:00Z',
+        });
+        x.status = body!.targetStatus;
+      } else {
+        const { concurrencyStamp: _c, estimatedCost, ...rest } = body!;
+        void _c;
+        Object.assign(x, rest, estimatedCost == null ? {} : { estimatedCost });
+        margin(x);
+      }
+      return json(route, 200, view(x));
+    }
     // FE-INT-04-B sales orders: direct and from quotation, lines, confirm, amendments, execution, billing.
     const som = path.match(/^\/api\/v1\/commercial\/sales-orders(?:\/([^/]+))?(\/.*)?$/);
     if (som) {
