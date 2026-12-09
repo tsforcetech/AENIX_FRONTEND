@@ -321,6 +321,28 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-05-C: accounts part 3 — financial documents up to approval (branch `feature/fe-int-05c-accounts-documents`)
+
+- FE-INT-05-B (PR #25) merged as `4d39ea6`; the live bundle was checked for `/finance/reports`.
+- New live screens (`/finance/docs/$kind` and `/finance/docs/$kind/$id`), linked from the Finance workbench (**Documents**) and the menu (Accounts → **Sales invoice**, **Purchase invoice**, **Receipt voucher**, **Payment voucher**, **Journal voucher**); each gated by its `.view` permission:
+  - **Registers** for sales invoices, purchase invoices, customer receipts, vendor payments and journal vouchers: party picker, number search, status, dates (no dates for purchase invoices — the API has none), paging, party names.
+  - **Forms** (large dialog, searchable pickers, line grids, live estimates):
+    - sales invoice: direct or advance, with evidence reference and reason; one VAT pick per line.
+    - purchase invoice: intake with the vendor's original file, non-PO reason, reverse charge, cost centre per line.
+    - receipt and vendor payment: funding lines and allocations to the party's open invoices, over-allocation check, excess handling.
+    - journal voucher: debit/credit lines with a live balance check; control accounts not offered.
+    - Edit re-uses the same forms and keeps billing, PO and job links on the lines.
+  - **Detail**: header, lines/funding/allocations (open-item numbers), approval history.
+    - Actions offered only from the statuses and with the permissions the server allows: Edit, Submit, Approve, Cancel (reason required for invoices).
+    - Segregation of duties: the preparer of a vendor payment or journal voucher is told another person must approve.
+    - **Posting preview** shows readiness, blockers, warnings and the proposed ledger lines.
+- Not offered: `/post`, `/reverse`, PO matching and variance resolution, from-billing invoices (prepared in the billing workbench) — FIN-001 / later slices. e2e asserts `/post` and `/reverse` are never called.
+- Shared fix: LineGrid error list wrapped so the alert role no longer hides the list semantics (axe `listitem`).
+- Backend issues raised: API-ISS-017 item 13.
+- Traceability: FE-INT-05-C row added → API WIRED.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 200 passed, 2 skipped (6 new document tests).
+- Next gate: accounts part 4 — banking (cheques, bank reconciliation), opening balances, contra vouchers, credit/debit notes, refunds, advances (where the API exists and FIN-001 allows); then documents, notifications, dashboards, portals. Ask Antigravity for the ledger entries for FE-INT-05-A/B/C, responses to API-ISS-010…017 and default finance role grants.
+
 ### 2026-12-09 — FE-INT-05-B: accounts part 2 — financial reports, receivables, payables, VAT (branch `feature/fe-int-05b-accounts-reports`)
 
 - FE-INT-05-A (PR #24) merged as `49e0824`; the live bundle was checked for `/finance` and `/finance/periods`.

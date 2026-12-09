@@ -3048,6 +3048,222 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       cur.concurrencyStamp = stamp;
       return json(route, 200, cur);
     }
+    // FE-INT-05-C financial documents: list, detail, create, edit, submit, approve, cancel, posting preview.
+    if (
+      /^\/api\/v1\/master\/(vat-rates|vat-types|currencies)$/.test(path) &&
+      method === 'GET' &&
+      state.masters[path.slice('/api/v1/master/'.length)]
+    )
+      return json(route, 200, state.masters[path.slice('/api/v1/master/'.length)] ?? []);
+    const fd = path.match(
+      /^\/api\/v1\/accounts\/(sales-invoices|purchase-invoices|receipts|vendor-payments|journal-vouchers)(?:\/([^/]+))?(?:\/(submit|approve|cancel|posting-preview|post|reverse))?$/,
+    );
+    if (fd) {
+      const [, kind, id0, act] = fd;
+      const docs = (state.masters[`fin-${kind}`] ??= []) as {
+        document: Record<string, unknown>;
+        lines: Record<string, unknown>[];
+        fundingLines: Record<string, unknown>[];
+        approvals: Record<string, unknown>[];
+      }[];
+      const head = kind === 'purchase-invoices' ? 'header' : 'document';
+      const out = (x: (typeof docs)[number]) => ({
+        [head]: x.document,
+        lines: x.lines,
+        fundingLines: x.fundingLines,
+        approvals: x.approvals,
+      });
+      if (method === 'GET' && !id0) {
+        state.listQueries.push(`${kind}${url.search}`);
+        const st = url.searchParams.get('documentStatus');
+        const items = docs.map((x) => x.document).filter((x) => !st || x.documentStatus === st);
+        return json(route, 200, { items, totalCount: items.length });
+      }
+      const createSub = id0 === 'direct-or-milestone' || id0 === 'intake';
+      const id = createSub ? undefined : id0;
+      if (method === 'GET') {
+        const x = docs.find((r) => r.document.id === id);
+        return x ? json(route, 200, out(x)) : json(route, 404, { title: 'NotFound', status: 404 });
+      }
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      const linesOf = (b: Record<string, unknown>) =>
+        ((b.lines as Record<string, unknown>[] | undefined) ?? []).map((l, i) => {
+          const net =
+            kind === 'journal-vouchers'
+              ? Number(l.originalAmount)
+              : Number(l.quantity) * Number(l.unitRate) - Number(l.discountAmount ?? 0);
+          const tax = l.vatRateId ? net * 0.05 : 0;
+          return {
+            ...l,
+            id: `l-${i + 1}`,
+            lineNumber: i + 1,
+            netAmount: net,
+            taxAmount: tax,
+            grossAmount: net + tax,
+            taxRatePercentage: l.vatRateId ? 5 : 0,
+            ...(kind === 'journal-vouchers'
+              ? {
+                  debitAmount: l.direction === 'Debit' ? net : 0,
+                  creditAmount: l.direction === 'Credit' ? net : 0,
+                }
+              : {}),
+          };
+        });
+      const totals = (lines: Record<string, unknown>[], funding: Record<string, unknown>[]) => {
+        if (kind === 'receipts' || kind === 'vendor-payments') {
+          const t = funding.reduce((a, f) => a + Number(f.originalAmount), 0);
+          return { netAmount: t, taxAmount: 0, grossAmount: t, grossAmountAed: t };
+        }
+        const net = lines.reduce(
+          (a, l) => a + Number(kind === 'journal-vouchers' ? l.debitAmount : l.netAmount),
+          0,
+        );
+        const tax = lines.reduce((a, l) => a + Number(l.taxAmount), 0);
+        return { netAmount: net, taxAmount: tax, grossAmount: net + tax, grossAmountAed: net + tax };
+      };
+      const settle = (b: Record<string, unknown>) => {
+        const funding = ((b.fundingLines as Record<string, unknown>[] | undefined) ?? []).map((f, i) => ({
+          ...f,
+          id: `f-${i + 1}`,
+          lineNumber: i + 1,
+        }));
+        const allocs = ((b.allocations as Record<string, unknown>[] | undefined) ?? []).map((a, i) =>
+          kind === 'receipts'
+            ? {
+                id: `a-${i + 1}`,
+                lineNumber: i + 1,
+                classification: 'ReceiptAllocation',
+                priorTaxEventId: a.targetOpenItemId,
+                netAmount: a.allocationAmount,
+                description: 'Allocation',
+              }
+            : {
+                id: `a-${i + 1}`,
+                lineNumber: i + 1,
+                description: 'AP_ALLOC',
+                originalDocumentLineId: a.targetApOpenItemId,
+                netAmount: a.allocatedAmount,
+              },
+        );
+        return { funding, allocs };
+      };
+      if (method === 'POST' && !id) {
+        const n = docs.length + 1;
+        const s2 = settle(body);
+        const lines = kind === 'receipts' || kind === 'vendor-payments' ? s2.allocs : linesOf(body);
+        const doc = {
+          id: `${kind}-${n}`,
+          documentType: kind,
+          draftReference: `DRAFT-${String(n).padStart(4, '0')}`,
+          internalDocumentNumber: null,
+          customerId: body.customerId ?? null,
+          vendorId: body.vendorId ?? null,
+          supplierExternalInvoiceRef: body.supplierExternalInvoiceRef ?? null,
+          accountingDate: body.accountingDate,
+          taxDate: body.taxDate ?? null,
+          dueDate: body.dueDate ?? null,
+          transactionCurrencyCode: body.transactionCurrencyCode ?? body.currencyCode ?? 'AED',
+          documentStatus: 'Draft',
+          approvalStatus: 'Pending',
+          postingStatus: 'NotPosted',
+          isNonPoDirectExpense: body.isNonPoDirectExpense ?? false,
+          directExpenseReason: body.narration ?? body.directExpenseReason ?? body.reason ?? null,
+          originalEvidenceFileName: body.originalFileName ?? body.evidenceReference ?? null,
+          ...totals(lines, s2.funding),
+          concurrencyStamp: 's-1',
+          createdByUserId: '9a1b2c3d-0000-0000-0000-000000000001',
+          createdAtUtc: '2027-01-10T08:00:00Z',
+        };
+        const rec = { document: doc, lines, fundingLines: s2.funding, approvals: [] };
+        docs.push(rec);
+        return json(route, kind === 'vendor-payments' || kind === 'journal-vouchers' ? 201 : 200, out(rec));
+      }
+      const x = docs.find((r) => r.document.id === id);
+      if (!x) return json(route, 404, { title: 'NotFound', status: 404 });
+      if (act === 'post' || act === 'reverse')
+        return json(route, 500, { title: 'Must never be called (FIN-001)', status: 500 });
+      if (act === 'posting-preview')
+        return json(route, 200, {
+          isReadyToPost: false,
+          isBalanced: true,
+          blockers: ['Posting is restricted until the posting rules are signed off (FIN-001).'],
+          warnings: [],
+          proposedJournalLines: [
+            {
+              lineNumber: 1,
+              glAccountId: 'gl-1',
+              accountCode: '1200',
+              accountName: 'Trade receivables',
+              accountRole: 'ArControl',
+              debitAed: x.document.grossAmountAed,
+              creditAed: 0,
+            },
+            {
+              lineNumber: 2,
+              glAccountId: 'gl-2',
+              accountCode: '4100',
+              accountName: 'Freight revenue',
+              accountRole: 'Revenue',
+              debitAed: 0,
+              creditAed: x.document.grossAmountAed,
+            },
+          ],
+        });
+      if (body.concurrencyStamp !== x.document.concurrencyStamp)
+        return json(route, 409, {
+          title: 'Concurrency Conflict',
+          status: 409,
+          detail: 'The document was changed by someone else.',
+        });
+      const bump = () => (x.document.concurrencyStamp = `${String(x.document.concurrencyStamp)}+`);
+      if (method === 'PUT') {
+        const s2 = settle(body);
+        x.lines = kind === 'receipts' || kind === 'vendor-payments' ? s2.allocs : linesOf(body);
+        if (kind === 'receipts' || kind === 'vendor-payments') x.fundingLines = s2.funding;
+        Object.assign(x.document, {
+          accountingDate: body.accountingDate,
+          documentStatus: 'Draft',
+          ...totals(x.lines, x.fundingLines),
+        });
+        if (kind === 'journal-vouchers') x.document.directExpenseReason = body.narration;
+        bump();
+        return json(route, 200, out(x));
+      }
+      if (
+        act === 'cancel' &&
+        (kind === 'sales-invoices' || kind === 'purchase-invoices') &&
+        !String(body.reason ?? '').trim()
+      )
+        return json(route, 400, {
+          title: 'Validation Error',
+          status: 400,
+          detail: 'A cancellation reason is required.',
+        });
+      if (
+        act === 'approve' &&
+        (kind === 'vendor-payments' || kind === 'journal-vouchers') &&
+        x.document.createdByUserId === '9a1b2c3d-0000-0000-0000-000000000001'
+      )
+        return json(route, 409, {
+          title: 'SegregationOfDuties',
+          status: 409,
+          detail: 'The preparer cannot approve.',
+        });
+      const to = act === 'submit' ? 'Submitted' : act === 'approve' ? 'Approved' : 'Cancelled';
+      x.document.documentStatus = to;
+      x.document.approvalStatus =
+        act === 'approve' ? 'Approved' : act === 'submit' ? 'Pending' : x.document.approvalStatus;
+      x.approvals.push({
+        id: `ap-${x.approvals.length + 1}`,
+        approvalStage: 'Finance',
+        action: act,
+        reason: body.reason ?? null,
+        createdAtUtc: '2027-01-10T09:00:00Z',
+      });
+      bump();
+      return json(route, 200, out(x));
+    }
     // FE-INT-05-B accounts read views: reports, receivables, payables, VAT (fixed sample answers).
     if (path.startsWith('/api/v1/accounts/') && method === 'GET') {
       const rp = path.slice('/api/v1/accounts/'.length);

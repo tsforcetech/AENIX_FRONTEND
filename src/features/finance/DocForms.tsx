@@ -1,0 +1,1155 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Button } from '@/shared/ui/Button';
+import type { ComboOption } from '@/shared/ui/Combobox';
+import { Dialog } from '@/shared/ui/Dialog';
+import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { useLookup } from '@/features/master-data/master-api';
+import { ErrorNote } from '@/features/master-data/master-ui';
+import type { LookupSpec } from '@/features/master-data/registry';
+import {
+  LineGrid,
+  LookupPick,
+  checkLines,
+  toLines,
+  type GridCol,
+  type GridValue,
+} from '@/features/ops-shared/LineGrid';
+import { today } from '@/features/commercial/commercial-api';
+import { FIN, aed, useFinCan, useFinGet, useFinWrite } from './finance-api';
+import { KINDS, type DocDetail, type DocKind, type FinLine } from './docs-api';
+
+const CUSTOMER: LookupSpec = { resource: 'customers', value: 'id' };
+const VENDOR: LookupSpec = { resource: 'vendors', value: 'id' };
+const CURRENCY: LookupSpec = { resource: 'currencies', value: 'isoCode' };
+
+/** Picker options from a master lookup. */
+function useOpts(resource: string, value = 'id', enabled = true): ComboOption[] {
+  const q = useLookup(resource, value, enabled);
+  return useMemo(
+    () => (q.data?.options ?? []).filter((o) => !o.inactive).map((o) => ({ value: o.value, label: o.label })),
+    [q.data],
+  );
+}
+
+interface VatRate {
+  id: string;
+  code: string;
+  name: string;
+  percentage: number;
+  vatTypeId: string;
+  isActive: boolean;
+}
+
+/** One VAT pick per line: "type|rate", labelled "Type — Rate (5%)" (vat-types + vat-rates, tax.config.view). */
+function useVatOpts(): ComboOption[] {
+  const types = useLookup('vat-types', 'id', true);
+  const rates = useFinGet<VatRate[]>('/api/v1/master/vat-rates');
+  return useMemo(() => {
+    const tn = new Map((types.data?.options ?? []).map((o) => [o.value, o.label]));
+    return (rates.data ?? [])
+      .filter((r) => r.isActive)
+      .map((r) => ({
+        value: `${r.vatTypeId}|${r.id}`,
+        label: `${tn.get(r.vatTypeId) ?? 'VAT'} — ${r.name} (${r.percentage}%)`,
+        keywords: r.code,
+      }));
+  }, [types.data, rates.data]);
+}
+
+const vatPair = (v: string | undefined) => {
+  const [t, r] = (v ?? '').split('|');
+  return { vatTypeId: t || null, vatRateId: r || null };
+};
+const num = (v: unknown) => (v == null ? '' : String(v));
+const nul = (v: string) => (v.trim() ? v.trim() : null);
+
+function Shell({
+  open,
+  title,
+  description,
+  onClose,
+  error,
+  busy,
+  submit,
+  onSubmit,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  description?: string;
+  onClose: () => void;
+  error: unknown;
+  busy: boolean;
+  submit: string;
+  onSubmit: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onClose={onClose} title={title} description={description} size="xl">
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) onSubmit();
+        }}
+      >
+        {children}
+        {error ? <ErrorNote error={error} /> : null}
+        <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy}>
+            {submit}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+const grid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
+
+function Problem({ text }: { text?: string }) {
+  return text ? (
+    <p role="alert" className="text-body-s text-danger">
+      {text}
+    </p>
+  ) : null;
+}
+
+/** Net/VAT estimate shown while typing; the server computes the real figures. */
+function Estimate({ rows, vat }: { rows: GridValue[]; vat: ComboOption[] }) {
+  const pct = (v: string | undefined) => {
+    const m = /\(([\d.]+)%\)$/.exec(vat.find((o) => o.value === v)?.label ?? '');
+    return m ? Number(m[1]) : 0;
+  };
+  let net = 0;
+  let tax = 0;
+  for (const r of rows) {
+    const n = Number(r.quantity || 0) * Number(r.unitRate || 0) - Number(r.discountAmount || 0);
+    if (Number.isFinite(n)) {
+      net += n;
+      tax += (n * pct(r.vat)) / 100;
+    }
+  }
+  return (
+    <p className="text-right text-body-s text-fg-muted">
+      Estimate: net {aed(net)} · VAT {aed(tax)} · total {aed(net + tax)} (the server calculates the final
+      amounts)
+    </p>
+  );
+}
+
+export interface FormProps {
+  open: boolean;
+  onClose: () => void;
+  /** Edit an existing draft; omitted for a new document. */
+  edit?: DocDetail;
+  onDone: (id: string) => void;
+}
+
+function useSave(kind: DocKind, edit: DocDetail | undefined, onDone: (id: string) => void) {
+  const w = useFinWrite();
+  const save = (body: Record<string, unknown>, createPath = KINDS[kind].path) =>
+    w.mutate(
+      edit
+        ? { method: 'put', path: `${KINDS[kind].path}/${encodeURIComponent(edit.document.id)}`, body }
+        : { method: 'post', path: createPath, body },
+      {
+        onSuccess: (r) => {
+          const doc = (r as { document?: { id: string }; header?: { id: string } } | undefined) ?? {};
+          onDone(doc.document?.id ?? doc.header?.id ?? edit?.document.id ?? '');
+        },
+      },
+    );
+  return { save, w };
+}
+
+/* ---------------- Sales invoice (direct) ---------------- */
+
+const SI_MODES = ['Direct', 'AdvanceDeferred'] as const;
+
+export function SalesInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
+  const d = edit?.document;
+  const { save, w } = useSave('sales-invoices', edit, onDone);
+  const vat = useVatOpts();
+  const services = useOpts('services');
+  const uoms = useOpts('uoms', 'code');
+  const [h, setH] = useState({
+    customerId: d?.customerId ?? '',
+    invoiceMode: 'Direct',
+    invoiceDate: d?.accountingDate ?? today(),
+    accountingDate: d?.accountingDate ?? today(),
+    taxDate: d?.taxDate ?? today(),
+    dueDate: d?.dueDate ?? '',
+    transactionCurrencyCode: d?.transactionCurrencyCode ?? 'AED',
+    isTaxInclusive: d?.isTaxInclusive ? 'yes' : 'no',
+    reason: d?.directExpenseReason ?? '',
+    evidenceReference: d?.originalEvidenceFileName ?? '',
+  });
+  const cols: GridCol[] = [
+    { key: 'serviceId', label: 'Service', kind: 'pick', options: services, width: '16%' },
+    { key: 'description', label: 'Description', required: true, width: '20%' },
+    { key: 'quantity', label: 'Qty', kind: 'number', required: true, width: '7%' },
+    { key: 'uomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '9%' },
+    { key: 'unitRate', label: 'Rate', kind: 'number', required: true, width: '9%' },
+    { key: 'discountAmount', label: 'Discount', kind: 'number', width: '8%' },
+    { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '22%' },
+  ];
+  const blank: GridValue = {
+    serviceId: '',
+    description: '',
+    quantity: '1',
+    uomCode: '',
+    unitRate: '',
+    discountAmount: '0',
+    vat: '',
+  };
+  const [rows, setRows] = useState<GridValue[]>(
+    edit?.lines.length
+      ? edit.lines.map((l: FinLine) => ({
+          serviceId: l.serviceId ?? '',
+          description: l.description,
+          quantity: num(l.quantity),
+          uomCode: l.uomCode,
+          unitRate: num(l.unitRate),
+          discountAmount: num(l.discountAmount),
+          vat: l.vatTypeId && l.vatRateId ? `${l.vatTypeId}|${l.vatRateId}` : '',
+          billingChargeId: String(l.billingChargeId ?? ''),
+          billingReservationId: String(l.billingReservationId ?? ''),
+        }))
+      : [{ ...blank }],
+  );
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [problem, setProblem] = useState<string>();
+  const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const submit = () => {
+    const errs = checkLines(rows, cols, ['quantity']);
+    setErrors(errs);
+    const p =
+      !edit && !h.customerId
+        ? 'Choose the customer.'
+        : !edit && !h.reason.trim()
+          ? 'Give the reason for this invoice.'
+          : !edit && !h.evidenceReference.trim()
+            ? 'Give the evidence reference (contract, order, job or signed document).'
+            : !h.transactionCurrencyCode
+              ? 'Choose the currency.'
+              : rows.some((r) => Number(r.unitRate) < 0)
+                ? 'Rates cannot be negative.'
+                : undefined;
+    setProblem(p);
+    if (p || Object.keys(errs).length) return;
+    const lines = toLines(
+      rows,
+      cols.filter((c) => c.key !== 'vat'),
+    ).map((l, i) => ({
+      ...l,
+      discountAmount: l.discountAmount ?? 0,
+      ...vatPair(rows[i]?.vat),
+      ...(rows[i]?.billingChargeId
+        ? {
+            billingChargeId: rows[i]?.billingChargeId,
+            billingReservationId: rows[i]?.billingReservationId || null,
+          }
+        : {}),
+    }));
+    const isTaxInclusive = h.isTaxInclusive === 'yes';
+    save(
+      edit
+        ? {
+            concurrencyStamp: edit.document.concurrencyStamp,
+            accountingDate: h.accountingDate,
+            taxDate: h.taxDate,
+            dueDate: nul(h.dueDate),
+            isTaxInclusive,
+            lines,
+          }
+        : {
+            customerId: h.customerId,
+            billToCustomerId: null,
+            invoiceMode: h.invoiceMode,
+            originalInvoiceId: null,
+            milestoneId: null,
+            contractId: null,
+            salesOrderId: null,
+            jobId: null,
+            customerProjectId: null,
+            invoiceDate: h.invoiceDate,
+            accountingDate: h.accountingDate,
+            taxDate: h.taxDate,
+            dateOfSupply: null,
+            dueDate: nul(h.dueDate),
+            paymentTermsId: null,
+            transactionCurrencyCode: h.transactionCurrencyCode,
+            isTaxInclusive,
+            reason: h.reason.trim(),
+            evidenceReference: h.evidenceReference.trim(),
+            lines,
+          },
+      `${FIN}/sales-invoices/direct-or-milestone`,
+    );
+  };
+  return (
+    <Shell
+      open={open}
+      onClose={onClose}
+      title={edit ? `Edit ${edit.document.draftReference}` : 'New sales invoice'}
+      description={
+        edit
+          ? 'Saving returns the invoice to Draft for approval again. Customer and currency cannot change.'
+          : 'A direct invoice billed from a contract, order, job or signed document. Invoices from the billing workbench are prepared there.'
+      }
+      error={w.error}
+      busy={w.isPending}
+      submit={edit ? 'Save changes' : 'Create draft'}
+      onSubmit={submit}
+    >
+      <div className={grid}>
+        {edit ? null : (
+          <>
+            <LookupPick
+              label="Customer"
+              required
+              spec={CUSTOMER}
+              value={h.customerId}
+              onChange={set('customerId')}
+            />
+            <SelectField
+              label="Invoice type"
+              value={h.invoiceMode}
+              onChange={(e) => set('invoiceMode')(e.target.value)}
+              options={SI_MODES.map((m) => ({
+                value: m,
+                label: m === 'Direct' ? 'Direct (service delivered)' : 'Advance (revenue deferred)',
+              }))}
+            />
+            <LookupPick
+              label="Currency"
+              required
+              spec={CURRENCY}
+              value={h.transactionCurrencyCode}
+              onChange={set('transactionCurrencyCode')}
+            />
+            <TextField
+              label="Invoice date"
+              type="date"
+              required
+              value={h.invoiceDate}
+              onChange={(e) => set('invoiceDate')(e.target.value)}
+            />
+          </>
+        )}
+        <TextField
+          label="Accounting date"
+          type="date"
+          required
+          value={h.accountingDate}
+          onChange={(e) => set('accountingDate')(e.target.value)}
+        />
+        <TextField
+          label="Tax date"
+          type="date"
+          required
+          value={h.taxDate}
+          onChange={(e) => set('taxDate')(e.target.value)}
+        />
+        <TextField
+          label="Due date"
+          type="date"
+          value={h.dueDate}
+          onChange={(e) => set('dueDate')(e.target.value)}
+          hint="Blank = invoice date"
+        />
+        <SelectField
+          label="Prices include VAT"
+          value={h.isTaxInclusive}
+          onChange={(e) => set('isTaxInclusive')(e.target.value)}
+          options={[
+            { value: 'no', label: 'No — VAT is added' },
+            { value: 'yes', label: 'Yes — VAT is included' },
+          ]}
+        />
+        {edit ? null : (
+          <>
+            <TextField
+              label="Evidence reference"
+              required
+              value={h.evidenceReference}
+              onChange={(e) => set('evidenceReference')(e.target.value)}
+              hint="Contract, PO, job or document number"
+            />
+            <TextField
+              label="Reason"
+              required
+              value={h.reason}
+              onChange={(e) => set('reason')(e.target.value)}
+            />
+          </>
+        )}
+      </div>
+      <LineGrid
+        caption="Invoice lines"
+        cols={cols}
+        rows={rows}
+        blank={blank}
+        errors={errors}
+        onChange={setRows}
+      />
+      <Estimate rows={rows} vat={vat} />
+      <Problem text={problem} />
+    </Shell>
+  );
+}
+
+/* ---------------- Purchase invoice (intake) ---------------- */
+
+const readFile = (f: File) =>
+  new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] ?? '');
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(f);
+  });
+
+export function PurchaseInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
+  const d = edit?.document;
+  const can = useFinCan();
+  const { save, w } = useSave('purchase-invoices', edit, onDone);
+  const vat = useVatOpts();
+  const services = useOpts('services');
+  const uoms = useOpts('uoms', 'code');
+  const centres = useOpts('cost-centres', 'id', can('finance.invoice.view'));
+  const [file, setFile] = useState<File>();
+  const [h, setH] = useState({
+    vendorId: d?.vendorId ?? '',
+    supplierExternalInvoiceRef: d?.supplierExternalInvoiceRef ?? '',
+    supplierInvoiceDate: d?.supplierInvoiceDate ?? today(),
+    receivedDate: d?.receivedDate ?? today(),
+    accountingDate: d?.accountingDate ?? today(),
+    taxDate: d?.taxDate ?? today(),
+    dueDate: d?.dueDate ?? '',
+    transactionCurrencyCode: d?.transactionCurrencyCode ?? 'AED',
+    isTaxInclusive: d?.isTaxInclusive ? 'yes' : 'no',
+    isReverseCharge: d?.isReverseCharge ? 'yes' : 'no',
+    nonPo: d ? (d.isNonPoDirectExpense ? 'yes' : 'no') : 'yes',
+    directExpenseReason: d?.directExpenseReason ?? '',
+  });
+  const cols: GridCol[] = [
+    {
+      key: 'classification',
+      label: 'Type',
+      kind: 'pick',
+      required: true,
+      options: ['Service', 'Expense', 'Asset'].map((v) => ({ value: v, label: v })),
+      width: '9%',
+    },
+    { key: 'serviceId', label: 'Service', kind: 'pick', options: services, width: '13%' },
+    { key: 'description', label: 'Description', required: true, width: '16%' },
+    { key: 'quantity', label: 'Qty', kind: 'number', required: true, width: '6%' },
+    { key: 'uomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '8%' },
+    { key: 'unitRate', label: 'Rate', kind: 'number', required: true, width: '8%' },
+    { key: 'discountAmount', label: 'Discount', kind: 'number', width: '7%' },
+    { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '19%' },
+    { key: 'costCentreId', label: 'Cost centre', kind: 'pick', options: centres, width: '12%' },
+  ];
+  const blank: GridValue = {
+    classification: 'Service',
+    serviceId: '',
+    description: '',
+    quantity: '1',
+    uomCode: '',
+    unitRate: '',
+    discountAmount: '0',
+    vat: '',
+    costCentreId: '',
+  };
+  const keep = ['externalSupplierLineRef', 'purchaseOrderId', 'purchaseOrderLineId', 'jobId'];
+  const [rows, setRows] = useState<GridValue[]>(
+    edit?.lines.length
+      ? edit.lines.map((l) => ({
+          classification: l.classification ?? 'Service',
+          serviceId: l.serviceId ?? '',
+          description: l.description,
+          quantity: num(l.quantity),
+          uomCode: l.uomCode,
+          unitRate: num(l.unitRate),
+          discountAmount: num(l.discountAmount),
+          vat: l.vatTypeId && l.vatRateId ? `${l.vatTypeId}|${l.vatRateId}` : '',
+          costCentreId: l.costCentreId ?? '',
+          ...Object.fromEntries(keep.map((k) => [k, String(l[k] ?? '')])),
+        }))
+      : [{ ...blank }],
+  );
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [problem, setProblem] = useState<string>();
+  const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const nonPo = h.nonPo === 'yes';
+  const submit = async () => {
+    const errs = checkLines(rows, cols, ['quantity']);
+    setErrors(errs);
+    const p =
+      !edit && !h.vendorId
+        ? 'Choose the vendor.'
+        : !edit && !h.supplierExternalInvoiceRef.trim()
+          ? "Enter the vendor's invoice number."
+          : !edit && !file
+            ? "Attach the vendor's invoice (PDF or image)."
+            : nonPo && !h.directExpenseReason.trim()
+              ? 'Give the reason for an invoice without a purchase order.'
+              : !edit && nonPo && !can('finance.invoice.non_po')
+                ? 'You do not have permission to enter invoices without a purchase order.'
+                : rows.some((r) => Number(r.unitRate) < 0)
+                  ? 'Rates cannot be negative.'
+                  : undefined;
+    setProblem(p);
+    if (p || Object.keys(errs).length) return;
+    const lines = toLines(
+      rows,
+      cols.filter((c) => c.key !== 'vat'),
+    ).map((l, i) => ({
+      externalSupplierLineRef: nul(rows[i]?.externalSupplierLineRef ?? ''),
+      ...l,
+      discountAmount: l.discountAmount ?? 0,
+      ...vatPair(rows[i]?.vat),
+      ...(rows[i]?.purchaseOrderId
+        ? {
+            purchaseOrderId: rows[i]?.purchaseOrderId,
+            purchaseOrderLineId: nul(rows[i]?.purchaseOrderLineId ?? ''),
+          }
+        : {}),
+      ...(rows[i]?.jobId ? { jobId: rows[i]?.jobId } : {}),
+    }));
+    const flags = {
+      isTaxInclusive: h.isTaxInclusive === 'yes',
+      isReverseCharge: h.isReverseCharge === 'yes',
+    };
+    if (edit) {
+      save({
+        concurrencyStamp: edit.document.concurrencyStamp,
+        accountingDate: h.accountingDate,
+        taxDate: h.taxDate,
+        dueDate: nul(h.dueDate),
+        lines,
+        ...flags,
+        directExpenseReason: nonPo ? h.directExpenseReason.trim() : null,
+      });
+      return;
+    }
+    const content = await readFile(file!);
+    save(
+      {
+        vendorId: h.vendorId,
+        supplierExternalInvoiceRef: h.supplierExternalInvoiceRef.trim(),
+        supplierInvoiceDate: h.supplierInvoiceDate,
+        receivedDate: h.receivedDate,
+        accountingDate: h.accountingDate,
+        taxDate: h.taxDate,
+        transactionCurrencyCode: h.transactionCurrencyCode,
+        originalFileName: file!.name,
+        originalFileContentBase64: content,
+        originalContentType: file!.type || 'application/octet-stream',
+        supplierDocumentType: 'TaxInvoice',
+        dueDate: nul(h.dueDate),
+        ...flags,
+        isNonPoDirectExpense: nonPo,
+        directExpenseReason: nonPo ? h.directExpenseReason.trim() : null,
+        lines,
+      },
+      `${FIN}/purchase-invoices/intake`,
+    );
+  };
+  return (
+    <Shell
+      open={open}
+      onClose={onClose}
+      title={edit ? `Edit ${edit.document.draftReference}` : 'Record a vendor invoice'}
+      description={
+        edit
+          ? 'Saving returns the invoice to Draft and releases any purchase-order matching.'
+          : "Enter the vendor's tax invoice and attach the original. Every line needs a VAT treatment."
+      }
+      error={w.error}
+      busy={w.isPending}
+      submit={edit ? 'Save changes' : 'Create draft'}
+      onSubmit={() => void submit()}
+    >
+      <div className={grid}>
+        {edit ? null : (
+          <>
+            <LookupPick label="Vendor" required spec={VENDOR} value={h.vendorId} onChange={set('vendorId')} />
+            <TextField
+              label="Vendor invoice number"
+              required
+              value={h.supplierExternalInvoiceRef}
+              onChange={(e) => set('supplierExternalInvoiceRef')(e.target.value)}
+            />
+            <LookupPick
+              label="Currency"
+              required
+              spec={CURRENCY}
+              value={h.transactionCurrencyCode}
+              onChange={set('transactionCurrencyCode')}
+            />
+            <TextField
+              label="Vendor invoice date"
+              type="date"
+              required
+              value={h.supplierInvoiceDate}
+              onChange={(e) => set('supplierInvoiceDate')(e.target.value)}
+            />
+            <TextField
+              label="Received on"
+              type="date"
+              required
+              value={h.receivedDate}
+              onChange={(e) => set('receivedDate')(e.target.value)}
+            />
+            <TextField
+              label="Original invoice file"
+              type="file"
+              required
+              accept=".pdf,image/*"
+              onChange={(e) => setFile((e.target as HTMLInputElement).files?.[0])}
+            />
+            <SelectField
+              label="Against a purchase order"
+              value={h.nonPo}
+              onChange={(e) => set('nonPo')(e.target.value)}
+              options={[
+                { value: 'yes', label: 'No — direct expense' },
+                { value: 'no', label: 'Yes — match it to the PO afterwards' },
+              ]}
+            />
+          </>
+        )}
+        <TextField
+          label="Accounting date"
+          type="date"
+          required
+          value={h.accountingDate}
+          onChange={(e) => set('accountingDate')(e.target.value)}
+        />
+        <TextField
+          label="Tax date"
+          type="date"
+          required
+          value={h.taxDate}
+          onChange={(e) => set('taxDate')(e.target.value)}
+        />
+        <TextField
+          label="Due date"
+          type="date"
+          value={h.dueDate}
+          onChange={(e) => set('dueDate')(e.target.value)}
+        />
+        <SelectField
+          label="Prices include VAT"
+          value={h.isTaxInclusive}
+          onChange={(e) => set('isTaxInclusive')(e.target.value)}
+          options={[
+            { value: 'no', label: 'No' },
+            { value: 'yes', label: 'Yes' },
+          ]}
+        />
+        <SelectField
+          label="Reverse charge (import of services)"
+          value={h.isReverseCharge}
+          onChange={(e) => set('isReverseCharge')(e.target.value)}
+          options={[
+            { value: 'no', label: 'No' },
+            { value: 'yes', label: 'Yes' },
+          ]}
+        />
+        {nonPo ? (
+          <TextField
+            label="Reason (no purchase order)"
+            required
+            value={h.directExpenseReason}
+            onChange={(e) => set('directExpenseReason')(e.target.value)}
+          />
+        ) : null}
+      </div>
+      <LineGrid
+        caption="Invoice lines"
+        cols={cols}
+        rows={rows}
+        blank={blank}
+        errors={errors}
+        onChange={setRows}
+      />
+      <Estimate rows={rows} vat={vat} />
+      <Problem text={problem} />
+    </Shell>
+  );
+}
+
+/* ---------------- Receipts and vendor payments ---------------- */
+
+interface OpenItemRow {
+  id: string;
+  internalDocumentNumber: string;
+  supplierInvoiceRef?: string | null;
+  currencyCode: string;
+  remainingAmount: number;
+  dueDate?: string | null;
+  financialState: string;
+}
+
+function useOpenItems(kind: 'ar' | 'ap', partyId: string) {
+  const can = useFinCan();
+  const q = useFinGet<OpenItemRow[]>(
+    `${FIN}/${kind}/open-items?${kind === 'ar' ? 'customerId' : 'vendorId'}=${encodeURIComponent(partyId)}`,
+    !!partyId && can(kind === 'ar' ? 'finance.ar.view' : 'finance.ap.view'),
+  );
+  return useMemo(
+    () =>
+      (q.data ?? [])
+        .filter((x) => x.financialState === 'Open' || x.financialState === 'PartiallySettled')
+        .map((x) => ({
+          value: x.id,
+          label: `${x.internalDocumentNumber}${x.supplierInvoiceRef ? ` (${x.supplierInvoiceRef})` : ''} · ${x.currencyCode} ${aed(x.remainingAmount)} due`,
+          hint: x.dueDate ? `Due ${x.dueDate}` : undefined,
+        })),
+    [q.data],
+  );
+}
+
+export function SettlementForm({
+  kind,
+  open,
+  onClose,
+  edit,
+  onDone,
+}: FormProps & { kind: 'receipts' | 'vendor-payments' }) {
+  const ar = kind === 'receipts';
+  const d = edit?.document;
+  const { save, w } = useSave(kind, edit, onDone);
+  const methods = useOpts('payment-methods');
+  const banks = useOpts('company-bank-accounts');
+  const [h, setH] = useState({
+    partyId: (ar ? d?.customerId : d?.vendorId) ?? '',
+    date: d?.accountingDate ?? today(),
+    accountingDate: d?.accountingDate ?? today(),
+    currency: d?.transactionCurrencyCode ?? 'AED',
+    excess: ar ? 'CustomerAdvance' : 'Reject',
+    reference: d?.supplierExternalInvoiceRef ?? '',
+    notes: '',
+  });
+  const items = useOpenItems(ar ? 'ar' : 'ap', h.partyId);
+  const fcols: GridCol[] = [
+    { key: 'paymentMethodId', label: 'Method', kind: 'pick', options: methods, required: true, width: '20%' },
+    {
+      key: 'companyBankAccountId',
+      label: 'Bank / cash account',
+      kind: 'pick',
+      options: banks,
+      required: true,
+      width: '24%',
+    },
+    { key: 'originalAmount', label: 'Amount', kind: 'number', required: true, width: '13%' },
+    { key: 'valueDate', label: 'Value date', kind: 'date', required: true, width: '14%' },
+    { key: 'paymentReference', label: 'Reference', width: '15%' },
+    { key: 'chequeNumber', label: 'Cheque no.', width: '12%' },
+  ];
+  const acols: GridCol[] = [
+    {
+      key: 'item',
+      label: ar ? 'Customer invoice' : 'Vendor invoice',
+      kind: 'pick',
+      options: items,
+      required: true,
+      width: '65%',
+    },
+    { key: 'amount', label: 'Amount', kind: 'number', required: true, width: '25%' },
+  ];
+  const fblank: GridValue = {
+    paymentMethodId: '',
+    companyBankAccountId: '',
+    originalAmount: '',
+    valueDate: today(),
+    paymentReference: '',
+    chequeNumber: '',
+  };
+  const [funding, setFunding] = useState<GridValue[]>(
+    edit?.fundingLines.length
+      ? edit.fundingLines.map((f) => ({
+          paymentMethodId: f.paymentMethodId,
+          companyBankAccountId: f.companyBankAccountId,
+          originalAmount: num(f.originalAmount),
+          valueDate: f.valueDate,
+          paymentReference: f.paymentReference ?? '',
+          chequeNumber: '',
+        }))
+      : [{ ...fblank }],
+  );
+  // Draft allocation plan: receipt lines "ReceiptAllocation" → priorTaxEventId (RCS:1366-1383);
+  // vendor payment lines "AP_ALLOC" → originalDocumentLineId (VPS:1527-1549).
+  const [allocs, setAllocs] = useState<GridValue[]>(
+    (edit?.lines ?? [])
+      .filter((l) => (ar ? l.classification === 'ReceiptAllocation' : l.description === 'AP_ALLOC'))
+      .map((l) => ({
+        item: String((ar ? l.priorTaxEventId : l.originalDocumentLineId) ?? ''),
+        amount: num(l.netAmount),
+      })),
+  );
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [aerrors, setAerrors] = useState<Record<number, string>>({});
+  const [problem, setProblem] = useState<string>();
+  const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const total = funding.reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
+  const allocated = allocs.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const submit = () => {
+    const e1 = checkLines(funding, fcols, ['originalAmount']);
+    const e2 = checkLines(allocs, acols, ['amount']);
+    setErrors(e1);
+    setAerrors(e2);
+    const p = !h.partyId
+      ? `Choose the ${ar ? 'customer' : 'vendor'}.`
+      : allocated > total + 0.0001
+        ? 'Allocations are more than the amount received/paid.'
+        : !ar && h.excess === 'Reject' && total > allocated + 0.0001
+          ? 'The payment is more than the invoices allocated. Allocate the rest, or choose how to keep the excess.'
+          : new Set(allocs.map((a) => a.item)).size < allocs.length
+            ? 'The same invoice is allocated twice.'
+            : undefined;
+    setProblem(p);
+    if (p || Object.keys(e1).length || Object.keys(e2).length) return;
+    const fl = funding.map((f) => ({
+      paymentMethodId: f.paymentMethodId,
+      companyBankAccountId: f.companyBankAccountId,
+      ...(ar ? { currencyCode: h.currency } : {}),
+      originalAmount: Number(f.originalAmount),
+      valueDate: f.valueDate,
+      paymentReference: nul(f.paymentReference ?? ''),
+      chequeNumber: nul(f.chequeNumber ?? ''),
+    }));
+    const al = allocs.map((a) =>
+      ar
+        ? { targetOpenItemId: a.item, allocationAmount: Number(a.amount) }
+        : { targetApOpenItemId: a.item, allocatedAmount: Number(a.amount) },
+    );
+    const stamp = edit ? { concurrencyStamp: edit.document.concurrencyStamp } : {};
+    if (ar)
+      save({
+        ...stamp,
+        ...(edit ? {} : { customerId: h.partyId, transactionCurrencyCode: h.currency }),
+        receiptDate: h.date,
+        accountingDate: h.accountingDate,
+        valueDate: funding[0]?.valueDate ?? h.date,
+        fundingLines: fl,
+        allocations: al,
+        excessHandlingMode: h.excess,
+        reference: nul(h.reference),
+        notes: nul(h.notes),
+      });
+    else
+      save({
+        ...stamp,
+        ...(edit ? {} : { vendorId: h.partyId }),
+        paymentDate: h.date,
+        accountingDate: h.accountingDate,
+        currencyCode: h.currency,
+        excessHandlingMode: h.excess,
+        externalPaymentRef: nul(h.reference),
+        notes: nul(h.notes),
+        fundingLines: fl,
+        allocations: al,
+      });
+  };
+  const excess = ar
+    ? [
+        { value: 'CustomerAdvance', label: 'Keep as customer advance' },
+        { value: 'UnallocatedReceipt', label: 'Leave unallocated' },
+      ]
+    : [
+        { value: 'Reject', label: 'Not allowed — pay invoices exactly' },
+        { value: 'VendorAdvance', label: 'Keep as vendor advance' },
+        { value: 'UnallocatedPayment', label: 'Leave unallocated' },
+      ];
+  return (
+    <Shell
+      open={open}
+      onClose={onClose}
+      title={
+        edit ? `Edit ${edit.document.draftReference}` : ar ? 'New customer receipt' : 'New vendor payment'
+      }
+      description={
+        ar
+          ? 'Record money received and which customer invoices it settles. Nothing reaches the bank or ledger until it is posted.'
+          : 'Prepare a payment and the vendor invoices it settles. It needs another person to approve; nothing is paid or posted here.'
+      }
+      error={w.error}
+      busy={w.isPending}
+      submit={edit ? 'Save changes' : 'Create draft'}
+      onSubmit={submit}
+    >
+      <div className={grid}>
+        {edit ? null : (
+          <>
+            <LookupPick
+              label={ar ? 'Customer' : 'Vendor'}
+              required
+              spec={ar ? CUSTOMER : VENDOR}
+              value={h.partyId}
+              onChange={(v) => {
+                set('partyId')(v);
+                setAllocs([]);
+              }}
+            />
+            {ar ? (
+              <LookupPick
+                label="Currency"
+                required
+                spec={CURRENCY}
+                value={h.currency}
+                onChange={set('currency')}
+              />
+            ) : null}
+          </>
+        )}
+        {!ar ? (
+          <LookupPick
+            label="Currency"
+            required
+            spec={CURRENCY}
+            value={h.currency}
+            onChange={set('currency')}
+          />
+        ) : null}
+        <TextField
+          label={ar ? 'Receipt date' : 'Payment date'}
+          type="date"
+          required
+          value={h.date}
+          onChange={(e) => set('date')(e.target.value)}
+        />
+        <TextField
+          label="Accounting date"
+          type="date"
+          required
+          value={h.accountingDate}
+          onChange={(e) => set('accountingDate')(e.target.value)}
+        />
+        <SelectField
+          label="Amount not allocated"
+          value={h.excess}
+          onChange={(e) => set('excess')(e.target.value)}
+          options={excess}
+        />
+        <TextField label="Reference" value={h.reference} onChange={(e) => set('reference')(e.target.value)} />
+      </div>
+      <h3 className="text-body-s font-semibold">{ar ? 'Money received' : 'Paid from'}</h3>
+      <LineGrid
+        caption="Funding lines"
+        cols={fcols}
+        rows={funding}
+        blank={fblank}
+        errors={errors}
+        onChange={setFunding}
+      />
+      <h3 className="text-body-s font-semibold">Invoices settled</h3>
+      {h.partyId && !items.length ? (
+        <p className="text-body-s text-fg-muted">No open invoices for this {ar ? 'customer' : 'vendor'}.</p>
+      ) : null}
+      <LineGrid
+        caption="Allocations"
+        cols={acols}
+        rows={allocs}
+        blank={{ item: '', amount: '' }}
+        errors={aerrors}
+        onChange={setAllocs}
+      />
+      {allocs.length === 0 ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => setAllocs([{ item: '', amount: '' }])}
+        >
+          Allocate to an invoice
+        </Button>
+      ) : null}
+      <p className="text-right text-body-s text-fg-muted">
+        Total {aed(total)} · allocated {aed(allocated)} · not allocated {aed(Math.max(0, total - allocated))}
+      </p>
+      <TextareaField label="Notes" value={h.notes} onChange={(e) => set('notes')(e.target.value)} />
+      <Problem text={problem} />
+    </Shell>
+  );
+}
+
+/* ---------------- Journal voucher ---------------- */
+
+export function JournalVoucherForm({ open, onClose, edit, onDone }: FormProps) {
+  const d = edit?.document;
+  const { save, w } = useSave('journal-vouchers', edit, onDone);
+  const accounts = useFinGet<
+    {
+      id: string;
+      accountCode: string;
+      name: string;
+      isActive: boolean;
+      isPostingAccount: boolean;
+      controlAccountRole?: string | null;
+    }[]
+  >(`${FIN}/chart-of-accounts?postingOnly=true`);
+  const accOpts = useMemo(
+    () =>
+      (accounts.data ?? [])
+        .filter((a) => a.isActive && !a.controlAccountRole)
+        .map((a) => ({ value: a.id, label: `${a.accountCode} · ${a.name}`, keywords: a.accountCode })),
+    [accounts.data],
+  );
+  const centres = useOpts('cost-centres');
+  const currencies = useOpts('currencies', 'isoCode');
+  const [h, setH] = useState({
+    accountingDate: d?.accountingDate ?? today(),
+    narration: d?.directExpenseReason ?? '',
+    referenceNumber: d?.supplierExternalInvoiceRef ?? '',
+    evidenceReference: d?.originalEvidenceFileName ?? '',
+  });
+  const cols: GridCol[] = [
+    { key: 'glAccountId', label: 'Account', kind: 'pick', options: accOpts, required: true, width: '30%' },
+    {
+      key: 'direction',
+      label: 'Dr / Cr',
+      kind: 'pick',
+      required: true,
+      options: [
+        { value: 'Debit', label: 'Debit' },
+        { value: 'Credit', label: 'Credit' },
+      ],
+      width: '11%',
+    },
+    { key: 'originalAmount', label: 'Amount', kind: 'number', required: true, width: '13%' },
+    {
+      key: 'currencyCode',
+      label: 'Currency',
+      kind: 'pick',
+      options: currencies,
+      required: true,
+      width: '10%',
+    },
+    { key: 'costCentreId', label: 'Cost centre', kind: 'pick', options: centres, width: '16%' },
+    { key: 'description', label: 'Line note', width: '20%' },
+  ];
+  const blank: GridValue = {
+    glAccountId: '',
+    direction: 'Debit',
+    originalAmount: '',
+    currencyCode: 'AED',
+    costCentreId: '',
+    description: '',
+  };
+  const [rows, setRows] = useState<GridValue[]>(
+    edit?.lines.length
+      ? edit.lines.map((l) => ({
+          glAccountId: l.glAccountId ?? '',
+          direction: Number(l.debitAmount ?? 0) > 0 ? 'Debit' : 'Credit',
+          originalAmount: num(Number(l.debitAmount ?? 0) > 0 ? l.debitAmount : l.creditAmount),
+          currencyCode: l.currencyCode ?? 'AED',
+          costCentreId: l.costCentreId ?? '',
+          description: l.description ?? '',
+        }))
+      : [{ ...blank }, { ...blank, direction: 'Credit' }],
+  );
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [problem, setProblem] = useState<string>();
+  const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const aedOnly = rows.every((r) => r.currencyCode === 'AED');
+  const dr = rows
+    .filter((r) => r.direction === 'Debit')
+    .reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
+  const cr = rows
+    .filter((r) => r.direction === 'Credit')
+    .reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
+  const submit = () => {
+    const errs = checkLines(rows, cols, ['originalAmount']);
+    setErrors(errs);
+    const p = !h.narration.trim()
+      ? 'Write the narration.'
+      : rows.length < 2
+        ? 'A journal needs at least two lines.'
+        : undefined;
+    setProblem(p);
+    if (p || Object.keys(errs).length) return;
+    save({
+      ...(edit ? { concurrencyStamp: edit.document.concurrencyStamp } : {}),
+      accountingDate: h.accountingDate,
+      narration: h.narration.trim(),
+      referenceNumber: nul(h.referenceNumber),
+      evidenceReference: nul(h.evidenceReference),
+      reasonCode: null,
+      lines: toLines(rows, cols),
+    });
+  };
+  return (
+    <Shell
+      open={open}
+      onClose={onClose}
+      title={edit ? `Edit ${edit.document.draftReference}` : 'New journal voucher'}
+      description="A manual journal between ordinary accounts. Control accounts (receivables, payables, VAT, accruals, PDC) are not offered. It must balance before it can be submitted, and another person approves it."
+      error={w.error}
+      busy={w.isPending}
+      submit={edit ? 'Save changes' : 'Create draft'}
+      onSubmit={submit}
+    >
+      <div className={grid}>
+        <TextField
+          label="Accounting date"
+          type="date"
+          required
+          value={h.accountingDate}
+          onChange={(e) => set('accountingDate')(e.target.value)}
+        />
+        <TextField
+          label="Reference"
+          value={h.referenceNumber}
+          onChange={(e) => set('referenceNumber')(e.target.value)}
+        />
+        <TextField
+          label="Evidence reference"
+          value={h.evidenceReference}
+          onChange={(e) => set('evidenceReference')(e.target.value)}
+        />
+      </div>
+      <TextareaField
+        label="Narration"
+        required
+        value={h.narration}
+        onChange={(e) => set('narration')(e.target.value)}
+      />
+      <LineGrid
+        caption="Journal lines"
+        cols={cols}
+        rows={rows}
+        blank={blank}
+        errors={errors}
+        onChange={setRows}
+      />
+      <p
+        className={`text-right text-body-s ${aedOnly && Math.abs(dr - cr) > 0.0001 ? 'text-danger' : 'text-fg-muted'}`}
+      >
+        Debits {aed(dr)} · Credits {aed(cr)}
+        {aedOnly
+          ? Math.abs(dr - cr) > 0.0001
+            ? ` · out of balance by ${aed(Math.abs(dr - cr))} (allowed in a draft, not on submit)`
+            : ' · balanced'
+          : ' · foreign-currency lines are converted to AED by the server'}
+      </p>
+      <Problem text={problem} />
+    </Shell>
+  );
+}
+
+export function DocForm(props: FormProps & { kind: DocKind }) {
+  const { kind, ...p } = props;
+  const key = `${kind}-${props.edit?.document.id ?? 'new'}`;
+  if (kind === 'sales-invoices') return <SalesInvoiceForm key={key} {...p} />;
+  if (kind === 'purchase-invoices') return <PurchaseInvoiceForm key={key} {...p} />;
+  if (kind === 'journal-vouchers') return <JournalVoucherForm key={key} {...p} />;
+  return <SettlementForm key={key} kind={kind} {...p} />;
+}

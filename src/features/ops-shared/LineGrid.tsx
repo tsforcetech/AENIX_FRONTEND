@@ -120,13 +120,15 @@ export function LineGrid({
         </table>
       </div>
       {errors && Object.keys(errors).length ? (
-        <ul role="alert" className="space-y-1 text-body-s text-danger">
-          {Object.entries(errors).map(([i, m]) => (
-            <li key={i}>
-              Line {Number(i) + 1}: {m}
-            </li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul className="space-y-1 text-body-s text-danger">
+            {Object.entries(errors).map(([i, m]) => (
+              <li key={i}>
+                Line {Number(i) + 1}: {m}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {fixed || !blank ? null : (
         <Button

@@ -1,5 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { DocPage, DocsListPage } from './DocsPages';
 import { FinanceHomePage } from './FinanceHomePage';
 import { JournalPage, JournalsPage } from './JournalsPage';
 import { PayablesPage, ReceivablesPage } from './LedgersPage';
@@ -7,7 +8,7 @@ import { PeriodsPage } from './PeriodsPage';
 import { ReportsPage } from './ReportsPage';
 import { VatPage } from './VatPage';
 
-/** Live (API) accounts (FE-INT-05-A): finance workbench, financial years & periods, journal register (05-A); reports, receivables, payables, VAT (05-B). */
+/** Live (API) accounts (FE-INT-05-A): finance workbench, financial years & periods, journal register (05-A); reports, receivables, payables, VAT (05-B); financial documents up to approval (05-C). */
 export function financeRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'finance', component: FinanceHomePage }),
@@ -18,5 +19,7 @@ export function financeRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'finance/receivables', component: ReceivablesPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/payables', component: PayablesPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/vat', component: VatPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind', component: DocsListPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind/$id', component: DocPage }),
   ];
 }
