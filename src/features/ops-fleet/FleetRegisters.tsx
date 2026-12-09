@@ -723,6 +723,8 @@ export function DocumentsRegister({ can, open, names }: { can: Can; open: Open; 
                             extra: { concurrencyStamp: r.concurrencyStamp, approve: false },
                             path: docPath(r.id, '/verify'),
                             submitLabel: 'Reject',
+                            tone: 'danger',
+                            cancelLabel: 'Back',
                             done: 'Document rejected',
                           })
                         }

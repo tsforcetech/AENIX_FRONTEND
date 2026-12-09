@@ -40,6 +40,17 @@ export function SearchInput({
         aria-label={label}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          // Esc clears the search at once; Enter searches without waiting for the pause.
+          if (e.key === 'Escape' && draft) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDraft('');
+            onChange('');
+          } else if (e.key === 'Enter' && draft !== value) {
+            onChange(draft);
+          }
+        }}
         placeholder={placeholder}
         className={clsx(inputClasses, 'h-10 pl-9')}
       />

@@ -6,12 +6,12 @@ import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
-import { TextareaField } from '@/shared/ui/Field';
+import { TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
-import { LookupPick } from '@/features/ops-shared/LineGrid';
+import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import {
   ActionDialog,
   Section,
@@ -31,6 +31,7 @@ import {
   UOM,
   addDays,
   comPath,
+  day,
   today,
   useComCan,
   useComGet,
@@ -40,6 +41,7 @@ import {
   type Enquiry,
   type Pipeline,
 } from './commercial-api';
+import { NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
 
 /** Activities this browser scheduled (ids only): the activity list does not say which are open (API-ISS-016). */
@@ -74,6 +76,8 @@ export function EnquiryPage() {
   const pipelines = useComGet<Pipeline[]>(`${COM}/enquiry-pipelines`, can('config.view'));
   const [action, setAction] = useState<ActionSpec>();
   const [moving, setMoving] = useState(false);
+  const [activity, setActivity] = useState<'log' | 'schedule'>();
+  const lostNames = useNames(LOST_REASON);
   const [scheduled, setScheduled] = useState(readScheduled);
   const crumbs = [{ label: 'Enquiries', to: '/crm/enquiries' }];
   if (!can('enquiry.view'))
@@ -212,8 +216,8 @@ export function EnquiryPage() {
           <DescriptionList
             columns={3}
             items={[
-              { label: 'Enquiry date', value: e.enquiryDate },
-              { label: 'Needed by', value: d(e.requiredByDate) },
+              { label: 'Enquiry date', value: day(e.enquiryDate) },
+              { label: 'Needed by', value: day(e.requiredByDate) },
               {
                 label: 'Pipeline',
                 value: pipe ? `${pipe.pipeline.code} · ${pipe.pipeline.name}` : d(e.pipelineId),
@@ -225,7 +229,7 @@ export function EnquiryPage() {
               {
                 label: 'Next follow-up',
                 value: e.nextFollowUpDate
-                  ? `${e.nextFollowUpDate}${e.nextAction ? ` · ${e.nextAction}` : ''}`
+                  ? `${day(e.nextFollowUpDate)}${e.nextAction ? ` · ${e.nextAction}` : ''}`
                   : '—',
               },
               {
@@ -242,12 +246,24 @@ export function EnquiryPage() {
                   '—'
                 ),
               },
-              { label: 'Lost reason', value: d(e.lostReasonCode) },
+              ...(e.lostReasonCode
+                ? [{ label: 'Lost reason', value: lostNames[e.lostReasonCode] ?? e.lostReasonCode }]
+                : []),
               { label: 'Description', value: d(e.description) },
             ]}
           />
         </CardBody>
       </Card>
+      {e.convertedQuotationId ? null : ['Closed', 'Cancelled'].includes(e.status) ? null : !e.customerId ? (
+        <NextStep>
+          This enquiry is from a prospect. Add them as a customer in Customers, then link the customer here
+          before converting it to a quotation.
+        </NextStep>
+      ) : (e.requirements ?? []).length === 0 ? (
+        <NextStep>Next: add the services the customer asked for, then convert it to a quotation.</NextStep>
+      ) : (
+        <NextStep>Next: when you are ready to price it, use Convert to quotation.</NextStep>
+      )}
       {write.error && !action && !moving ? <ErrorNote error={write.error} /> : null}
       <Section
         title="Services requested"
@@ -298,7 +314,7 @@ export function EnquiryPage() {
             { key: 's', header: 'Service', cell: (r) => `${d(r.serviceCode)} · ${d(r.serviceName)}` },
             { key: 'w', header: 'What is needed', cell: (r) => d(r.requirementDescription) },
             { key: 'q', header: 'Quantity', cell: (r) => `${r.estimatedQuantity} ${r.unitOfMeasure}` },
-            { key: 'e', header: 'Needed on', hideOnMobile: true, cell: (r) => d(r.expectedDate) },
+            { key: 'e', header: 'Needed on', hideOnMobile: true, cell: (r) => day(r.expectedDate) },
           ]}
         />
       </Section>
@@ -307,52 +323,10 @@ export function EnquiryPage() {
         action={
           manage ? (
             <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: 'Log an activity',
-                    description: 'A call, meeting or note that already happened.',
-                    schema: 'AddEnquiryActivityRequest',
-                    include: ['activityType', 'notes', 'followUpDate'],
-                    required: ['activityType', 'notes'],
-                    initial: { activityType: 'Call' },
-                    extra: { resultingQuotationId: null, assignedUserId: null },
-                    path: `${self}/activities`,
-                    submitLabel: 'Log',
-                    done: 'Activity logged',
-                  })
-                }
-              >
+              <Button size="sm" variant="secondary" onClick={() => setActivity('log')}>
                 Log activity
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: 'Schedule a follow-up',
-                    description: 'Sets the enquiry’s next follow-up when a due date is given.',
-                    schema: 'ScheduleEnquiryActivityRequest',
-                    include: ['activityTypeId', 'activityType', 'notes', 'scheduledAtUtc', 'nextDueDate'],
-                    required: ['activityType', 'notes'],
-                    initial: { activityType: 'FollowUp' },
-                    lookups: { activityTypeId: ACTIVITY_TYPE },
-                    extra: { assignedUserId: null },
-                    path: `${self}/activities/schedule`,
-                    submitLabel: 'Schedule',
-                    done: 'Follow-up scheduled',
-                    onDone: (r) => {
-                      if (r?.id) {
-                        const next = [...readScheduled(), String(r.id)];
-                        writeScheduled(next);
-                        setScheduled(next);
-                      }
-                    },
-                  })
-                }
-              >
+              <Button size="sm" variant="secondary" onClick={() => setActivity('schedule')}>
                 Schedule follow-up
               </Button>
             </div>
@@ -368,7 +342,7 @@ export function EnquiryPage() {
           columns={[
             { key: 't', header: 'Type', cell: (r) => words(r.activityType) },
             { key: 'n', header: 'Notes', cell: (r) => d(r.notes) },
-            { key: 'f', header: 'Follow up', hideOnMobile: true, cell: (r) => d(r.followUpDate) },
+            { key: 'f', header: 'Follow up', hideOnMobile: true, cell: (r) => day(r.followUpDate) },
             { key: 'w', header: 'When', hideOnMobile: true, cell: (r) => dt(r.createdAtUtc) },
             {
               key: 'x',
@@ -383,7 +357,7 @@ export function EnquiryPage() {
                       setAction({
                         title: 'Complete the activity',
                         description:
-                          'Record the outcome. A next action or date schedules the next follow-up.',
+                          'Record what happened. Giving a next action or date sets the next follow-up.',
                         schema: 'CompleteEnquiryActivityRequest',
                         include: ['outcome', 'notes', 'nextAction', 'nextFollowUpDate'],
                         required: ['outcome'],
@@ -407,25 +381,39 @@ export function EnquiryPage() {
         />
       </Section>
       {can('history.view') ? (
-        <DataTable
-          caption="Stage history"
-          rows={history.data ?? []}
-          loading={history.isPending}
-          rowKey={(r) => String(r.id)}
-          emptyTitle="No stage moves yet"
-          columns={[
-            {
-              key: 's',
-              header: 'Move',
-              cell: (r) => {
-                const name = (sid: unknown) => pipe?.stages.find((s) => s.id === sid)?.stageName ?? '—';
-                return `${name(r.fromStageId)} → ${name(r.toStageId)}`;
+        <Section title="Stage history">
+          <DataTable
+            caption="Stage history"
+            rows={history.data ?? []}
+            loading={history.isPending}
+            rowKey={(r) => String(r.id)}
+            emptyTitle="No stage moves yet"
+            columns={[
+              {
+                key: 's',
+                header: 'Move',
+                cell: (r) => {
+                  const name = (sid: unknown) => pipe?.stages.find((s) => s.id === sid)?.stageName ?? '—';
+                  return `${name(r.fromStageId)} → ${name(r.toStageId)}`;
+                },
               },
-            },
-            { key: 'st', header: 'Status', cell: (r) => `${words(r.fromStatus)} → ${words(r.toStatus)}` },
-            { key: 'n', header: 'Notes', cell: (r) => d(r.notes ?? r.lostReasonCode) },
-            { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
-          ]}
+              { key: 'st', header: 'Status', cell: (r) => `${words(r.fromStatus)} → ${words(r.toStatus)}` },
+              { key: 'n', header: 'Notes', cell: (r) => d(r.notes ?? r.lostReasonCode) },
+              { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
+            ]}
+          />
+        </Section>
+      ) : null}
+      {activity ? (
+        <ActivityDialog
+          kind={activity}
+          enquiryPath={self}
+          onClose={() => setActivity(undefined)}
+          onScheduled={(aid) => {
+            const next = [...readScheduled(), aid];
+            writeScheduled(next);
+            setScheduled(next);
+          }}
         />
       ) : null}
       {moving && pipe ? (
@@ -528,6 +516,158 @@ function MoveStageDialog({
             {write.isPending ? 'Moving…' : 'Move'}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Common activity types, offered as suggestions; any other word can be typed. */
+const ACTIVITY_SUGGESTIONS = ['Call', 'Meeting', 'Email', 'Site visit', 'Note'];
+
+/**
+ * Log an activity that happened (POST /enquiries/{id}/activities) or schedule a follow-up
+ * (POST /enquiries/{id}/activities/schedule). Hand-built so the labels read plainly (no "Scheduled at UTC",
+ * no duplicate "Activity type" fields from the generated form).
+ */
+function ActivityDialog({
+  kind,
+  enquiryPath,
+  onClose,
+  onScheduled,
+}: {
+  kind: 'log' | 'schedule';
+  enquiryPath: string;
+  onClose: () => void;
+  onScheduled: (activityId: string) => void;
+}) {
+  const write = useComWrite();
+  const toast = useToast();
+  const schedule = kind === 'schedule';
+  const [type, setType] = useState('Call');
+  const [typeId, setTypeId] = useState('');
+  const [notes, setNotes] = useState('');
+  const [when, setWhen] = useState('');
+  const [due, setDue] = useState('');
+  const [problem, setProblem] = useState<string>();
+  const close = () => {
+    write.reset();
+    onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title={schedule ? 'Schedule a follow-up' : 'Log an activity'}
+      description={
+        schedule
+          ? 'Plan the next contact. A due date also sets the enquiry’s next follow-up.'
+          : 'A call, meeting or note that already happened.'
+      }
+    >
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          setProblem(undefined);
+          if (!schedule && !type.trim()) return setProblem('Enter the type of activity.');
+          if (!notes.trim()) return setProblem('Write a short note.');
+          write.mutate(
+            schedule
+              ? {
+                  method: 'post',
+                  path: `${enquiryPath}/activities/schedule`,
+                  body: {
+                    activityTypeId: typeId || null,
+                    activityType: 'FollowUp',
+                    notes: notes.trim(),
+                    scheduledAtUtc: when ? new Date(when).toISOString() : null,
+                    assignedUserId: null,
+                    nextDueDate: due || null,
+                  },
+                }
+              : {
+                  method: 'post',
+                  path: `${enquiryPath}/activities`,
+                  body: {
+                    activityType: type.trim(),
+                    notes: notes.trim(),
+                    resultingQuotationId: null,
+                    assignedUserId: null,
+                    followUpDate: due || null,
+                  },
+                },
+            {
+              onSuccess: (r) => {
+                toast({ title: schedule ? 'Follow-up scheduled' : 'Activity logged' });
+                if (schedule && r?.id) onScheduled(String(r.id));
+                close();
+              },
+            },
+          );
+        }}
+      >
+        {schedule ? (
+          <LookupPick
+            label="Kind of follow-up"
+            spec={ACTIVITY_TYPE}
+            value={typeId}
+            onChange={setTypeId}
+            hint="Optional. Set up the kinds in Setup → Activity types."
+          />
+        ) : (
+          <>
+            <TextField
+              label="Type"
+              required
+              list="enquiry-activity-types"
+              value={type}
+              onChange={(ev) => setType(ev.target.value)}
+              hint="Pick a suggestion or type your own."
+            />
+            <datalist id="enquiry-activity-types">
+              {ACTIVITY_SUGGESTIONS.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          </>
+        )}
+        <TextareaField
+          label="Notes"
+          required
+          rows={3}
+          value={notes}
+          onChange={(ev) => setNotes(ev.target.value)}
+        />
+        {schedule ? (
+          <TextField
+            label="Planned for"
+            type="datetime-local"
+            value={when}
+            onChange={(ev) => setWhen(ev.target.value)}
+            hint="Optional: the date and time of the call or visit."
+          />
+        ) : null}
+        <TextField
+          label={schedule ? 'Next due date' : 'Follow up on'}
+          type="date"
+          value={due}
+          onChange={(ev) => setDue(ev.target.value)}
+        />
+        {problem ? (
+          <p role="alert" className="text-body-s text-danger">
+            {problem}
+          </p>
+        ) : null}
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        <div className="flex gap-2">
+          <Button type="submit" busy={write.isPending}>
+            {schedule ? 'Schedule' : 'Log activity'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
         </div>

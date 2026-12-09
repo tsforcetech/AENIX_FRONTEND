@@ -18,10 +18,11 @@ import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
-import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { formatDateTime } from '@/shared/utils/format';
+import { FieldInput, RequiredNote, orderFields } from './master-ui';
 import { MasterIndex } from './GenericMasterPage';
 
 /**
@@ -112,9 +113,7 @@ function ReadinessView({ r }: { r: Readiness }) {
   const restricted = new Set(r.restrictedCategories ?? []);
   return (
     <div className="space-y-4">
-      <p className="text-caption text-fg-muted">
-        Checked {r.checkedAtUtc.replace('T', ' ').slice(0, 19)} UTC
-      </p>
+      <p className="text-caption text-fg-muted">Checked {formatDateTime(r.checkedAtUtc)} (UAE time)</p>
       <ul className="divide-y divide-border-subtle">
         {r.steps.map((s) => (
           <li key={s.key} className="flex flex-wrap items-start justify-between gap-2 py-2">
@@ -124,14 +123,14 @@ function ReadinessView({ r }: { r: Readiness }) {
                 {s.isMandatory ? <span className="text-caption text-fg-muted">(required)</span> : null}
               </p>
               <p className="text-caption text-fg-muted">
-                {s.category}
+                {humanize(s.category)}
                 {restricted.has(s.category)
                   ? ' · restricted for you — counts not visible'
-                  : ` · ${String(s.count)} records`}
+                  : ` · ${String(s.count)} ${String(s.count) === '1' ? 'record' : 'records'}`}
                 {s.notes ? ` · ${s.notes}` : ''}
               </p>
             </div>
-            <Badge tone={statusTone(s.status)}>{s.status}</Badge>
+            <Badge tone={statusTone(s.status)}>{humanize(s.status)}</Badge>
           </li>
         ))}
       </ul>
@@ -145,14 +144,15 @@ function ReadinessView({ r }: { r: Readiness }) {
       {r.financialReadiness ? (
         <StatusMessage
           kind="empty"
-          title={`Finance: ${String(r.financialReadiness.fin001ControlState ?? '')}`}
-          description={`${r.financialReadiness.isPostingRestricted ? 'Posting is restricted (FIN-001). ' : ''}${String(r.financialReadiness.notes ?? '')}`}
+          title={`Finance: ${humanize(String(r.financialReadiness.fin001ControlState ?? 'not reported'))}`}
+          description={`${r.financialReadiness.isPostingRestricted ? 'Posting to the ledger is switched off until the accountant signs off the rules. ' : ''}${String(r.financialReadiness.notes ?? '')}`}
         />
       ) : null}
       {r.administratorReadiness ? (
         <p className="text-caption text-fg-muted">
-          Administrator: {r.administratorReadiness.adminMfaEnrolled ? 'MFA enrolled' : 'MFA not enrolled'} ·{' '}
-          {String(r.administratorReadiness.adminPermissionCount ?? '')} permissions ·{' '}
+          Administrator:{' '}
+          {r.administratorReadiness.adminMfaEnrolled ? 'two-step sign-in on' : 'two-step sign-in not set up'}{' '}
+          · {String(r.administratorReadiness.adminPermissionCount ?? '')} permissions ·{' '}
           {String(r.administratorReadiness.authenticationNote ?? '')}
         </p>
       ) : null}
@@ -172,7 +172,7 @@ function CompanyCard() {
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-title-s font-semibold">Company profile (M001)</h2>
+        <h2 className="text-title-s font-semibold">Company profile</h2>
         {canManage && c ? (
           <Button
             size="sm"
@@ -219,6 +219,12 @@ function CompanyCard() {
     </Card>
   );
 }
+
+/** Country and currency are chosen from their masters, never typed. */
+const COMPANY_LOOKUPS = {
+  countryCode: { resource: 'countries', value: 'isoAlpha2' },
+  currencyCode: { resource: 'currencies', value: 'isoCode' },
+};
 
 /** A masked TRN (contains "*") must never be sent back; the field is left unchanged then. */
 export const isMasked = (v: unknown) => typeof v === 'string' && v.includes('*');
@@ -271,16 +277,16 @@ function CompanyForm({ company, onDone }: { company: Company; onDone: () => void
           description="It is not shown or changed here. Ask a user with full company rights to update it."
         />
       ) : null}
+      <RequiredNote fields={visible} />
       <div className="grid gap-4 sm:grid-cols-2">
-        {visible.map((f) => (
-          <TextField
+        {orderFields(visible).map((f) => (
+          <FieldInput
             key={f.name}
-            label={humanize(f.name)}
-            required={f.mustFill}
-            type={f.kind === 'date' ? 'date' : f.name === 'email' ? 'email' : 'text'}
+            r={{ lookups: COMPANY_LOOKUPS }}
+            f={f}
+            value={v[f.name] ?? ''}
             error={errors[f.name]}
-            value={typeof v[f.name] === 'string' ? (v[f.name] as string) : ''}
-            onChange={(e) => setV((p) => ({ ...p, [f.name]: e.target.value }))}
+            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
           />
         ))}
       </div>

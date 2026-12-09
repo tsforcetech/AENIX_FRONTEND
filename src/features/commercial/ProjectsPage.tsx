@@ -14,6 +14,7 @@ import {
   CURRENCY,
   CUSTOMER,
   money,
+  span,
   today,
   useComCan,
   useComGet,
@@ -33,6 +34,7 @@ import {
   type Contract,
   type Project,
 } from './contract-api';
+import { emptyText } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 
 const PAGE = 25;
@@ -190,6 +192,21 @@ export function ProjectsPage() {
         loading={q.isPending}
         rowKey={(r) => r.id}
         emptyTitle="No projects"
+        emptyDescription={emptyText({
+          filtered: !!(search.trim() || customerId || status),
+          onClear: () => {
+            setSearch('');
+            setCustomerId('');
+            setStatus('');
+            setPage(1);
+          },
+          hint: 'A project groups the orders and jobs of one customer engagement.',
+          cta: can('project.manage') ? (
+            <Button size="sm" onClick={() => setAction(spec())}>
+              New project
+            </Button>
+          ) : undefined,
+        })}
         columns={[
           {
             key: 'n',
@@ -214,11 +231,11 @@ export function ProjectsPage() {
             key: 'p',
             header: 'Dates',
             hideOnMobile: true,
-            cell: (r) => `${r.startDate} → ${r.endDate ?? 'open'}`,
+            cell: (r) => span(r.startDate, r.endDate),
           },
           {
             key: 'r',
-            header: 'Est. revenue',
+            header: 'Estimated revenue',
             align: 'right',
             cell: (r) => money(r.estimatedRevenue, r.currency),
           },
@@ -226,7 +243,7 @@ export function ProjectsPage() {
             ? [
                 {
                   key: 'm',
-                  header: 'Est. margin',
+                  header: 'Estimated margin',
                   align: 'right' as const,
                   hideOnMobile: true,
                   cell: (r: Project) => money(r.estimatedMargin, r.currency),

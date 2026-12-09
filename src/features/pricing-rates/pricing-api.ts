@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 import type { Tone } from '@/shared/ui/Badge';
+import { BUSINESS_LOCALE, formatDate } from '@/shared/utils/format';
 import { useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
 
 /**
@@ -122,10 +123,14 @@ export const DIMENSIONS = [
 ] as const;
 
 export const words = (s: unknown) => String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2');
+/** "1 Dec 2026 → open-ended": calendar dates in the business format, never raw ISO strings. */
+export const period = (from: unknown, to: unknown) =>
+  `${from ? formatDate(String(from)) : '—'} → ${to ? formatDate(String(to)) : 'open-ended'}`;
+
 export const rate = (v: unknown, cur?: unknown) =>
   v == null || v === ''
     ? '—'
-    : `${cur ? `${String(cur)} ` : ''}${Number(v).toLocaleString(undefined, {
+    : `${cur ? `${String(cur)} ` : ''}${Number(v).toLocaleString(BUSINESS_LOCALE, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 4,
       })}`;

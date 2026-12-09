@@ -1,7 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
+import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
@@ -15,7 +15,9 @@ import {
   CURRENCY,
   PACKAGE,
   comPath,
+  day,
   money,
+  span,
   useComCan,
   useComGet,
   useComWrite,
@@ -23,6 +25,7 @@ import {
   words,
   type Quotation,
 } from './commercial-api';
+import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 
@@ -63,6 +66,7 @@ export function QuotationPage() {
   const stamp = x.concurrencyStamp;
   const draft = x.status === 'Draft';
   const unpriced = x.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
+  const ready = x.lines.length > 0 && unpriced === 0;
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
   return (
     <div className="space-y-5">
@@ -80,12 +84,14 @@ export function QuotationPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {draft && can('quotation.manage') ? (
-              <Button onClick={() => setAdding(true)}>Add line</Button>
+              <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
+                Add line
+              </Button>
             ) : null}
             {draft && can('quotation.submit') ? (
               <Button
-                variant="secondary"
-                disabled={x.lines.length === 0 || unpriced > 0}
+                variant={ready ? 'primary' : 'secondary'}
+                disabled={!ready}
                 title={
                   x.lines.length === 0
                     ? 'Add at least one line first.'
@@ -136,7 +142,7 @@ export function QuotationPage() {
                 onClick={() =>
                   setAction({
                     title: 'Record customer acceptance',
-                    description: `Valid until ${x.validUntil}. Give the evidence (signed copy reference, email, PO number).`,
+                    description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number).`,
                     schema: 'AcceptQuotationRequest',
                     include: ['acceptanceEvidence'],
                     required: ['acceptanceEvidence'],
@@ -219,16 +225,18 @@ export function QuotationPage() {
             ) : null}
             {OPEN.includes(x.status) && can('quotation.manage') ? (
               <Button
-                variant="secondary"
+                variant="danger"
                 onClick={() =>
                   setAction({
                     title: 'Cancel quotation',
+                    description:
+                      'The customer can no longer accept it. This cannot be undone; give the reason.',
                     schema: 'CancelQuotationRequest',
                     include: ['reason'],
                     required: ['reason'],
                     extra: { concurrencyStamp: stamp },
                     path: viaQuery('/cancel'),
-                    submitLabel: 'Cancel quotation',
+                    submitLabel: 'Cancel the quotation',
                     done: 'Quotation cancelled',
                   })
                 }
@@ -244,8 +252,8 @@ export function QuotationPage() {
           <DescriptionList
             columns={3}
             items={[
-              { label: 'Date', value: x.quotationDate },
-              { label: 'Valid', value: `${x.validFrom} → ${x.validUntil}` },
+              { label: 'Date', value: day(x.quotationDate) },
+              { label: 'Valid', value: span(x.validFrom, x.validUntil) },
               { label: 'Total (before VAT)', value: money(x.subtotalAmount, x.currency) },
               {
                 label: 'Contact',
@@ -270,9 +278,37 @@ export function QuotationPage() {
       </Card>
       {unpriced && draft ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
-          {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. Add the priced line again with a
-          rate, then submit. Lines cannot be edited or removed once added (API-ISS-016).
+          {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. Lines cannot be changed once added
+          here, so add the service again with its price (Add line); the quotation can be submitted once every
+          line has a price.
         </p>
+      ) : null}
+      {draft && ready ? (
+        <NextStep>Next: submit it for approval. Someone other than you approves it.</NextStep>
+      ) : x.status === 'Submitted' ? (
+        <NextStep>Waiting for approval by someone other than the person who submitted it.</NextStep>
+      ) : x.status === 'Approved' || x.status === 'Issued' ? (
+        <NextStep>Next: send it to the customer and record their acceptance when they agree.</NextStep>
+      ) : x.status === 'Accepted' ? (
+        <NextStep
+          action={
+            <div className="flex flex-wrap gap-2">
+              {can('sales_order.view') ? (
+                <ButtonLink to="/crm/sales-orders" size="sm" variant="secondary">
+                  Sales orders
+                </ButtonLink>
+              ) : null}
+              {can('contract.view') ? (
+                <ButtonLink to="/crm/contracts" size="sm" variant="secondary">
+                  Contracts
+                </ButtonLink>
+              ) : null}
+            </div>
+          }
+        >
+          Accepted. Next: order it (Sales orders → From quotation) or turn it into a contract (Contracts →
+          From quotation).
+        </NextStep>
       ) : null}
       <Tabs
         label="Quotation sections"

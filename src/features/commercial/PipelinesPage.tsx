@@ -20,6 +20,7 @@ import {
   STAGE_TYPES,
   type Pipeline,
 } from './commercial-api';
+import { ConfirmDialog } from './commercial-ui';
 
 const cols: GridCol[] = [
   { key: 'stageCode', label: 'Stage code', required: true, width: '14%' },
@@ -59,6 +60,7 @@ export function PipelinesPage() {
   const toast = useToast();
   const q = useComGet<Pipeline[]>(`${COM}/enquiry-pipelines`, can('config.view'));
   const [edit, setEdit] = useState<Pipeline | 'new'>();
+  const [off, setOff] = useState<Pipeline>();
   if (!can('config.view'))
     return (
       <div>
@@ -67,6 +69,20 @@ export function PipelinesPage() {
       </div>
     );
   const manage = can('config.manage');
+  const toggle = (p: Pipeline) =>
+    write.mutate(
+      {
+        method: 'post',
+        path: comPath('enquiry-pipelines', p.pipeline.id, p.pipeline.isActive ? '/deactivate' : '/activate'),
+        body: { concurrencyStamp: p.pipeline.concurrencyStamp, reason: null },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: p.pipeline.isActive ? 'Pipeline deactivated' : 'Pipeline activated' });
+          setOff(undefined);
+        },
+      },
+    );
   return (
     <div className="space-y-5">
       <PageHeader
@@ -82,13 +98,25 @@ export function PipelinesPage() {
         }
       />
       {q.error ? <ErrorNote error={q.error} /> : null}
-      {write.error && !edit ? <ErrorNote error={write.error} /> : null}
+      {write.error && !edit && !off ? <ErrorNote error={write.error} /> : null}
       <DataTable
         caption="Enquiry pipelines"
         rows={q.data ?? []}
         loading={q.isPending}
         rowKey={(p) => p.pipeline.id}
         emptyTitle="No pipelines yet"
+        emptyDescription={
+          manage ? (
+            <span className="flex flex-col items-center gap-3">
+              <span>Create one to track enquiries stage by stage. It starts with suggested stages.</span>
+              <Button size="sm" onClick={() => setEdit('new')}>
+                New pipeline
+              </Button>
+            </span>
+          ) : (
+            'Ask an administrator to set up the enquiry stages.'
+          )
+        }
         columns={[
           {
             key: 'c',
@@ -146,25 +174,7 @@ export function PipelinesPage() {
                     variant="ghost"
                     aria-label={`${p.pipeline.isActive ? 'Deactivate' : 'Activate'} ${p.pipeline.code}`}
                     disabled={write.isPending}
-                    onClick={() =>
-                      write.mutate(
-                        {
-                          method: 'post',
-                          path: comPath(
-                            'enquiry-pipelines',
-                            p.pipeline.id,
-                            p.pipeline.isActive ? '/deactivate' : '/activate',
-                          ),
-                          body: { concurrencyStamp: p.pipeline.concurrencyStamp, reason: null },
-                        },
-                        {
-                          onSuccess: () =>
-                            toast({
-                              title: p.pipeline.isActive ? 'Pipeline deactivated' : 'Pipeline activated',
-                            }),
-                        },
-                      )
-                    }
+                    onClick={() => (p.pipeline.isActive ? setOff(p) : toggle(p))}
                   >
                     {p.pipeline.isActive ? 'Deactivate' : 'Activate'}
                   </Button>
@@ -173,6 +183,21 @@ export function PipelinesPage() {
           },
         ]}
       />
+      {off ? (
+        <ConfirmDialog
+          open
+          title={`Deactivate ${off.pipeline.code}?`}
+          message="New enquiries can no longer use this pipeline. Enquiries already on it keep their stages and history. You can activate it again later."
+          confirmLabel="Deactivate"
+          pending={write.isPending}
+          error={write.error}
+          onConfirm={() => toggle(off)}
+          onClose={() => {
+            write.reset();
+            setOff(undefined);
+          }}
+        />
+      ) : null}
       {edit ? (
         <PipelineDialog
           key={edit === 'new' ? 'new' : edit.pipeline.id}

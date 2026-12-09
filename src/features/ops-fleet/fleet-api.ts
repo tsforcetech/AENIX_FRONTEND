@@ -197,7 +197,7 @@ export function useFleetGet<T>(path: string, enabled = true) {
 
 export const useFleetWrite = () => useOpsWrite(fleetKey);
 
-/** "Now" as a datetime-local input value (local time); ContractForm converts it back to UTC on submit. */
+/** "Now" as a datetime-local input value (local time); the form converts it back to UTC on submit. */
 export const nowLocal = () => {
   const n = new Date();
   return new Date(n.getTime() - n.getTimezoneOffset() * 60000).toISOString().slice(0, 16);

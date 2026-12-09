@@ -26,7 +26,7 @@ export function PageHeader({
         <nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-1 text-caption text-fg-muted">
             {crumbs.map((c, i) => (
-              <li key={c.label} className="flex items-center gap-1">
+              <li key={`${i}-${c.label}`} className="flex items-center gap-1">
                 {i > 0 ? <ChevronRight aria-hidden="true" className="size-3" /> : null}
                 {c.to ? (
                   <Link to={c.to} className="hover:text-fg hover:underline">

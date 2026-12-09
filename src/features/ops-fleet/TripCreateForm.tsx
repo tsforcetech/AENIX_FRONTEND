@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SelectField } from '@/shared/ui/Field';
-import { ContractForm, PickField } from '@/features/master-data/master-ui';
+import { PickField } from '@/features/master-data/master-ui';
+import { OpsForm } from '@/features/ops-shared/fields';
 import { useJobGet, useJobs, type Job } from '@/features/ops-jobs/jobs-api';
 import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
@@ -37,7 +38,7 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   const toast = useToast();
   const jobs = useJobs({ search: '', status: 'All', page: 1, pageSize: 100 });
   const [jobId, setJobId] = useState('');
-  const [lineId, setLineId] = useState('');
+  const [picked, setPicked] = useState('');
   const [idem] = useState(newIdempotencyKey);
   const job = useJobGet<Job>(jobId, '', !!jobId);
   const eligibleJobs = (jobs.data?.items ?? []).filter(
@@ -46,6 +47,9 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   const lines = (job.data?.services ?? []).filter(
     (l) => !['Cancelled', 'Completed'].includes(l.operationalStatus),
   );
+  // A job with a single open line needs no second choice.
+  const lineId = picked || (lines.length === 1 ? lines[0]!.id : '');
+  const setLineId = setPicked;
   const line = lines.find((l) => l.id === lineId);
   return (
     <div className="space-y-4">
@@ -85,7 +89,7 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
         />
       </div>
       {line ? (
-        <ContractForm
+        <OpsForm
           key={lineId}
           schema="CreateFleetTripRequest"
           include={SHOWN}
@@ -106,6 +110,10 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
             deliveryLocation: line.deliveryLocation ?? '',
           }}
           lookups={{ routeId: ROUTE, cargoUom: UOM, requiredCapacityUom: UOM }}
+          hints={{
+            plannedDepartureUtc: 'Your local time.',
+            cargoQuantity: `Up to ${String(line.remainingQuantity)} ${line.unitOfMeasure} left on the job line.`,
+          }}
           submitLabel="Create trip"
           pending={write.isPending}
           error={write.error}

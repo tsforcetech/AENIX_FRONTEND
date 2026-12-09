@@ -6,12 +6,13 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AUTO_NUMBER_HINT, autoNumber, isDuplicateNumber } from '@/shared/utils/docNumber';
 import { formatDateTime } from '@/shared/utils/format';
-import { ContractForm, ErrorNote, type Option } from '@/features/master-data/master-ui';
+import { ErrorNote, type Option } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
+import { OpsForm } from './fields';
 
 /**
  * Shared pieces of the live operations screens (jobs, purchase orders, …). Every action is a
- * contract request schema rendered by ContractForm; `extra` carries the values the user does not
+ * contract request schema rendered by OpsForm (./fields); `extra` carries the values the user does not
  * type (concurrency stamps, idempotency keys, ids from the record being acted on).
  */
 
@@ -39,6 +40,14 @@ export interface ActionSpec {
   onDone?: (result: Row | undefined) => void;
   /** The document's own number is assigned automatically (not typed): field name and prefix, e.g. SO. */
   autoNumber?: { field: string; prefix: string };
+  /** Plain labels for fields whose generated label is not clear enough. */
+  labels?: Record<string, string>;
+  /** Help text shown under a field. */
+  hints?: Record<string, ReactNode>;
+  /** "danger" for irreversible actions (cancel, reject, void): red submit button. */
+  tone?: 'danger';
+  /** Wording of the dismiss button, e.g. "Keep job" on a cancel dialog (default "Cancel"). */
+  cancelLabel?: string;
 }
 
 export type WriteVars = { method: 'post' | 'put' | 'delete'; path: string; body?: unknown };
@@ -123,7 +132,7 @@ export function Loadable<T>({
   return <>{children(q.data)}</>;
 }
 
-/** The dialog that runs one ActionSpec through ContractForm and the given write mutation. */
+/** The dialog that runs one ActionSpec through OpsForm and the given write mutation. */
 export function ActionDialog({
   action,
   onClose,
@@ -147,7 +156,7 @@ export function ActionDialog({
       size="lg"
     >
       {action ? (
-        <ContractForm
+        <OpsForm
           key={action.title + action.path}
           schema={action.schema}
           include={action.include?.filter((k) => k !== action.autoNumber?.field)}
@@ -158,6 +167,10 @@ export function ActionDialog({
           options={action.options}
           lookups={action.lookups}
           choices={action.choices}
+          labels={action.labels}
+          hints={action.hints}
+          tone={action.tone}
+          cancelLabel={action.cancelLabel}
           submitLabel={action.submitLabel}
           pending={write.isPending}
           error={write.error}

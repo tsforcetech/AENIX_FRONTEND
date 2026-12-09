@@ -18,6 +18,7 @@ import {
   ENQUIRY_STATUSES,
   PIPELINE,
   comTone,
+  day,
   useComCan,
   useComGet,
   withQuery,
@@ -26,6 +27,7 @@ import {
   type Paged,
   type Pipeline,
 } from './commercial-api';
+import { emptyText } from './commercial-ui';
 
 const PAGE = 25;
 
@@ -79,17 +81,27 @@ export function EnquiriesPage() {
     .filter((s) => s.isActive)
     .sort((a, b) => a.displayOrder - b.displayOrder);
   const items = q.data?.items ?? [];
+  const create = can('enquiry.manage');
+  const newEnquiry = () => void navigate({ to: '/crm/enquiries/new' });
+  const filtered = !!(search.trim() || customerId || pipelineId || status || dueBefore);
+  const clear = () => {
+    setSearch('');
+    setCustomerId('');
+    setPipelineId('');
+    setStatus('');
+    setDueBefore('');
+    setPage(1);
+  };
+  const followUp = (e: Enquiry) =>
+    e.nextFollowUpDate ? `${day(e.nextFollowUpDate)}${e.nextAction ? ` · ${e.nextAction}` : ''}` : '—';
   return (
     <div className="space-y-5">
       <PageHeader
         title="Enquiries"
         description="Customer and prospect requests, from first contact to quotation."
         actions={
-          can('enquiry.manage') ? (
-            <Button
-              icon={<Plus aria-hidden="true" />}
-              onClick={() => void navigate({ to: '/crm/enquiries/new' })}
-            >
+          create ? (
+            <Button icon={<Plus aria-hidden="true" />} onClick={newEnquiry}>
               New enquiry
             </Button>
           ) : null
@@ -177,7 +189,7 @@ export function EnquiriesPage() {
                         <p>{e.subject}</p>
                         <p className="text-caption text-fg-muted">{party(e)}</p>
                         {e.nextFollowUpDate ? (
-                          <p className="text-caption text-fg-muted">Follow up {e.nextFollowUpDate}</p>
+                          <p className="text-caption text-fg-muted">Follow up {day(e.nextFollowUpDate)}</p>
                         ) : null}
                       </li>
                     ))}
@@ -195,6 +207,16 @@ export function EnquiriesPage() {
           loading={q.isPending}
           rowKey={(e) => e.id}
           emptyTitle="No enquiries"
+          emptyDescription={emptyText({
+            filtered,
+            onClear: clear,
+            hint: 'Log every customer or prospect request here, then convert it to a quotation.',
+            cta: create ? (
+              <Button size="sm" onClick={newEnquiry}>
+                New enquiry
+              </Button>
+            ) : undefined,
+          })}
           columns={[
             {
               key: 'n',
@@ -214,14 +236,13 @@ export function EnquiriesPage() {
               ),
             },
             { key: 'p', header: 'Customer', cell: party },
-            { key: 'd', header: 'Date', hideOnMobile: true, cell: (e) => e.enquiryDate },
+            { key: 'd', header: 'Date', hideOnMobile: true, cell: (e) => day(e.enquiryDate) },
             { key: 'st', header: 'Stage', hideOnMobile: true, cell: (e) => d(e.currentStageName) },
             {
               key: 'f',
               header: 'Next follow-up',
               hideOnMobile: true,
-              cell: (e) =>
-                e.nextFollowUpDate ? `${e.nextFollowUpDate}${e.nextAction ? ` · ${e.nextAction}` : ''}` : '—',
+              cell: followUp,
             },
             { key: 's', header: 'Status', cell: (e) => <EnquiryStatus s={e.status} /> },
           ]}

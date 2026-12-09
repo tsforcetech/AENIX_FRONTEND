@@ -92,7 +92,7 @@ export function JobsListPage() {
     <div>
       <PageHeader
         title="Jobs"
-        description="Every operational job (work order) — direct, from a sales order or from a contract. Connected to the AENIX server."
+        description="Every operational job (work order) — direct, from a sales order or from a contract."
         actions={
           canCreate ? (
             <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>

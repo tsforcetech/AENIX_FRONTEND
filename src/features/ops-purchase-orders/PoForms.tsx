@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { contractFields, validate, type FormValues } from '@/shared/contract/schema';
+import { contractFields, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
-import { ConflictNote, ErrorNote, FieldInput, isConflict } from '@/features/master-data/master-ui';
+import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
+import { OpsFieldInput, opsValidate, todayValue } from '@/features/ops-shared/fields';
 import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
 import { emptyPoLine, PoLineFields, poLineBody, poLineValues, validatePoLine } from './PoLineFields';
 import {
@@ -237,7 +238,7 @@ export function AmendmentForm({ po, onDone }: { po: PurchaseOrder; onDone: () =>
   const [value, setValue] = useState('');
   const [notes, setNotes] = useState('');
   const [v, setV] = useState<FormValues>({
-    effectiveDate: new Date().toISOString().slice(0, 10),
+    effectiveDate: todayValue('date'),
     reason: '',
     evidenceReference: '',
     requiresRenewedAcceptance: true,
@@ -252,7 +253,7 @@ export function AmendmentForm({ po, onDone }: { po: PurchaseOrder; onDone: () =>
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = validate(fields, v);
+        const errs = opsValidate(fields, v);
         if (!String(v.reason ?? '').trim()) errs.reason = 'Enter the reason for the amendment';
         if (lineScoped && !lineId) errs.line = 'Choose the line to amend';
         if (numeric && !(value.trim() !== '' && Number(value) >= 0))
@@ -335,7 +336,7 @@ export function AmendmentForm({ po, onDone }: { po: PurchaseOrder; onDone: () =>
           />
         ) : null}
         {fields.map((f) => (
-          <FieldInput
+          <OpsFieldInput
             key={f.name}
             r={{}}
             f={{ ...f, mustFill: f.mustFill || f.name === 'reason' }}

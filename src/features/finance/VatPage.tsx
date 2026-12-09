@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { formatDate } from '@/shared/utils/format';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { SelectField, TextField } from '@/shared/ui/Field';
@@ -89,7 +90,11 @@ export function VatPage() {
           columns={[
             { key: 'c', header: 'Period', cell: (p) => <span className="font-medium">{p.periodCode}</span> },
             { key: 'j', header: 'Jurisdiction', cell: (p) => p.jurisdictionCode, hideOnMobile: true },
-            { key: 'd', header: 'Dates', cell: (p) => `${p.startDate} – ${p.endDate}` },
+            {
+              key: 'd',
+              header: 'Dates',
+              cell: (p) => `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`,
+            },
             { key: 'due', header: 'Due', cell: (p) => d(p.dueDate) },
             {
               key: 's',

@@ -21,6 +21,7 @@ import {
   SERVICE,
   UOM,
   comPath,
+  day,
   money,
   useComCan,
   useComGet,
@@ -28,6 +29,7 @@ import {
   withQuery,
   words,
 } from './commercial-api';
+import { ConfirmDialog, NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
@@ -61,6 +63,7 @@ export function SalesOrderPage() {
   const [action, setAction] = useState<ActionSpec>();
   const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
+  const [removing, setRemoving] = useState<SoLine>();
   const crumbs = [{ label: 'Sales orders', to: '/crm/sales-orders' }];
   if (!can('sales_order.view'))
     return (
@@ -82,6 +85,7 @@ export function SalesOrderPage() {
   const draft = so.commercialStatus === 'Draft';
   const manage = draft && can('sales_order.manage');
   const unpriced = so.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
+  const ready = so.lines.length > 0 && unpriced === 0;
   const editLine = (l: SoLine): ActionSpec => ({
     title: `Edit ${l.description}`,
     schema: 'UpdateSalesOrderLineRequest',
@@ -129,11 +133,15 @@ export function SalesOrderPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            {manage ? <Button onClick={() => setAdding(true)}>Add line</Button> : null}
+            {manage ? (
+              <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
+                Add line
+              </Button>
+            ) : null}
             {draft && can('sales_order.confirm') ? (
               <Button
-                variant="secondary"
-                disabled={so.lines.length === 0 || unpriced > 0}
+                variant={ready ? 'primary' : 'secondary'}
+                disabled={!ready}
                 title={
                   so.lines.length === 0
                     ? 'Add at least one line first.'
@@ -230,17 +238,18 @@ export function SalesOrderPage() {
             ) : null}
             {so.commercialStatus !== 'Cancelled' && can('sales_order.cancel') ? (
               <Button
-                variant="secondary"
+                variant="danger"
                 onClick={() =>
                   setAction({
                     title: 'Cancel sales order',
-                    description: 'Refused while jobs are allocated to it or have completed work.',
+                    description:
+                      'This cannot be undone. It is refused while jobs use the order or have completed work on it.',
                     schema: 'CancelSalesOrderRequest',
                     include: ['reason'],
                     required: ['reason'],
                     extra: { concurrencyStamp: stamp },
                     path: `${self}/cancel`,
-                    submitLabel: 'Cancel order',
+                    submitLabel: 'Cancel the order',
                     done: 'Sales order cancelled',
                   })
                 }
@@ -256,7 +265,7 @@ export function SalesOrderPage() {
           <DescriptionList
             columns={3}
             items={[
-              { label: 'Order date', value: so.orderDate },
+              { label: 'Order date', value: day(so.orderDate) },
               {
                 label: 'Source',
                 value:
@@ -272,7 +281,7 @@ export function SalesOrderPage() {
               },
               { label: 'Total (before VAT)', value: money(so.subtotalAmount, so.currency) },
               { label: 'Customer PO', value: d(so.customerPoRef) },
-              { label: 'Service date', value: d(so.expectedServiceDate) },
+              { label: 'Service date', value: day(so.expectedServiceDate) },
               {
                 label: 'Route',
                 value:
@@ -290,6 +299,20 @@ export function SalesOrderPage() {
           />
         </CardBody>
       </Card>
+      {draft ? (
+        <NextStep>
+          {so.lines.length === 0
+            ? 'Next: add the services ordered (Add line).'
+            : unpriced
+              ? `Next: price ${unpriced === 1 ? 'the unpriced line' : `the ${unpriced} unpriced lines`}, then confirm the order.`
+              : 'Next: confirm the order. After that, changes go through amendments and Operations can create jobs from it.'}
+        </NextStep>
+      ) : so.commercialStatus === 'Confirmed' ? (
+        <NextStep>
+          Confirmed. Operations creates the jobs from this order; follow them on the Execution tab. Use New
+          amendment to change prices or quantities.
+        </NextStep>
+      ) : null}
       <Tabs
         label="Sales order sections"
         value={tab}
@@ -307,7 +330,7 @@ export function SalesOrderPage() {
             : []),
         ]}
       />
-      {write.error && !action && !adding && !amending ? <ErrorNote error={write.error} /> : null}
+      {write.error && !action && !adding && !amending && !removing ? <ErrorNote error={write.error} /> : null}
       {tab === 'lines' ? (
         <DataTable
           caption="Lines"
@@ -371,20 +394,7 @@ export function SalesOrderPage() {
                       variant="ghost"
                       aria-label={`Remove ${l.description}`}
                       disabled={write.isPending}
-                      onClick={() =>
-                        write.mutate(
-                          {
-                            method: 'delete',
-                            path: withQuery(
-                              comPath('sales-orders', so.id, `/lines/${encodeURIComponent(l.id)}`),
-                              {
-                                concurrencyStamp: stamp,
-                              },
-                            ),
-                          },
-                          { onSuccess: () => toast({ title: 'Line removed' }) },
-                        )
-                      }
+                      onClick={() => setRemoving(l)}
                     >
                       Remove
                     </Button>
@@ -461,6 +471,41 @@ export function SalesOrderPage() {
               concurrencyStamp: stamp,
             },
           })}
+        />
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          open
+          title="Remove this line?"
+          message={
+            removing
+              ? `${removing.description} (${removing.orderedQuantity} ${removing.unitOfMeasure}) will be removed from the order.`
+              : ''
+          }
+          confirmLabel="Remove line"
+          pending={write.isPending}
+          error={removing ? write.error : undefined}
+          onClose={() => {
+            write.reset();
+            setRemoving(undefined);
+          }}
+          onConfirm={() => {
+            if (!removing) return;
+            write.mutate(
+              {
+                method: 'delete',
+                path: withQuery(comPath('sales-orders', so.id, `/lines/${encodeURIComponent(removing.id)}`), {
+                  concurrencyStamp: stamp,
+                }),
+              },
+              {
+                onSuccess: () => {
+                  toast({ title: 'Line removed' });
+                  setRemoving(undefined);
+                },
+              },
+            );
+          }}
         />
       ) : null}
       {amending ? <AmendmentDialog so={so} onClose={() => setAmending(false)} /> : null}
@@ -569,7 +614,7 @@ function Amendments({ so, q }: { so: SalesOrder; q: ReturnType<typeof useComGet<
             ),
           },
           { key: 'r', header: 'Reason', cell: (a) => d(a.reason) },
-          { key: 'e', header: 'Effective', hideOnMobile: true, cell: (a) => d(a.effectiveDate) },
+          { key: 'e', header: 'Effective', hideOnMobile: true, cell: (a) => day(a.effectiveDate) },
           { key: 's', header: 'Status', cell: (a) => <SoBadge s={a.status} /> },
           {
             key: 'x',

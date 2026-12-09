@@ -189,7 +189,7 @@ export function PoDetailPage() {
       ) : null}
       {!closed && can('po_cancel') ? (
         <Button
-          variant="secondary"
+          variant="danger"
           onClick={() =>
             setAction({
               title: `Cancel balance of ${po.poNumber}`,
@@ -201,6 +201,8 @@ export function PoDetailPage() {
               extra: { concurrencyStamp: po.concurrencyStamp },
               path: poPath(id, '/cancel-balance'),
               submitLabel: 'Cancel balance',
+              tone: 'danger',
+              cancelLabel: 'Keep order',
               done: 'Balance cancelled',
             })
           }

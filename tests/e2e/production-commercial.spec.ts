@@ -61,7 +61,7 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
     .getByRole('link', { name: 'Enquiry pipelines' })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiry pipelines' })).toBeVisible();
-  await page.getByRole('button', { name: 'New pipeline' }).click();
+  await page.getByRole('button', { name: 'New pipeline' }).first().click();
   const pd = page.getByRole('dialog');
   await pd.getByRole('textbox', { name: 'Code', exact: true }).fill('sales');
   await pd.getByRole('textbox', { name: 'Name', exact: true }).fill('Sales pipeline');
@@ -84,7 +84,7 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Enquiries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiries' })).toBeVisible();
-  await page.getByRole('button', { name: 'New enquiry' }).click();
+  await page.getByRole('button', { name: 'New enquiry' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'New enquiry' })).toBeVisible();
   const ed = page.getByRole('main');
   await ed.getByRole('button', { name: 'Create enquiry' }).click();
@@ -164,7 +164,7 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
   seed(state);
   await signInReal(page);
   await page.goto('/crm/quotations');
-  await page.getByRole('button', { name: 'New quotation' }).click();
+  await page.getByRole('button', { name: 'New quotation' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'New quotation' })).toBeVisible();
   await pick(page.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await expect(page.getByText('Acme Trading · ACME')).toBeVisible();

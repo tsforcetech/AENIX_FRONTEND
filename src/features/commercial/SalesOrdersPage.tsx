@@ -14,11 +14,12 @@ import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
-import { ActionDialog, d, newIdempotencyKey, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
+import { d, newIdempotencyKey, type Row } from '@/features/ops-shared/ops-ui';
 import {
   COM,
   CUSTOMER,
   comTone,
+  day,
   money,
   today,
   useComCan,
@@ -29,6 +30,7 @@ import {
   type Paged,
   type Quotation,
 } from './commercial-api';
+import { emptyText } from './commercial-ui';
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
 
 const PAGE = 25;
@@ -39,14 +41,12 @@ export const SoBadge = ({ s }: { s: unknown }) => (s ? <Badge tone={comTone(s)}>
 export function SalesOrdersPage() {
   const can = useComCan();
   const navigate = useNavigate();
-  const write = useComWrite();
   const [search, setSearch] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [sourceType, setSourceType] = useState('');
   const [status, setStatus] = useState('');
   const [execution, setExecution] = useState('');
   const [page, setPage] = useState(1);
-  const [action, setAction] = useState<ActionSpec>();
   const [fromQuote, setFromQuote] = useState(false);
   const allowed = can('sales_order.view');
   const q = useComGet<Paged<SoListItem>>(
@@ -75,6 +75,9 @@ export function SalesOrdersPage() {
     setPage(1);
     f(v);
   };
+  const create = can('sales_order.manage');
+  const convert = can('sales_order.convert') && can('quotation.view');
+  const newOrder = () => void navigate({ to: '/crm/sales-orders/new' });
   return (
     <div className="space-y-5">
       <PageHeader
@@ -82,16 +85,13 @@ export function SalesOrdersPage() {
         description="Confirmed customer orders. Jobs are created from them in Operations."
         actions={
           <div className="flex flex-wrap gap-2">
-            {can('sales_order.convert') && can('quotation.view') ? (
+            {convert ? (
               <Button variant="secondary" onClick={() => setFromQuote(true)}>
                 From quotation
               </Button>
             ) : null}
-            {can('sales_order.manage') ? (
-              <Button
-                icon={<Plus aria-hidden="true" />}
-                onClick={() => void navigate({ to: '/crm/sales-orders/new' })}
-              >
+            {create ? (
+              <Button icon={<Plus aria-hidden="true" />} onClick={newOrder}>
                 New sales order
               </Button>
             ) : null}
@@ -116,13 +116,19 @@ export function SalesOrdersPage() {
             />
             <PickField
               label="Source"
-              options={[{ value: '', label: 'All' }, ...SOURCE_TYPES.map((s) => ({ value: s, label: s }))]}
+              options={[
+                { value: '', label: 'All' },
+                ...SOURCE_TYPES.map((s) => ({ value: s, label: words(s) })),
+              ]}
               value={sourceType}
               onChange={reset(setSourceType)}
             />
             <PickField
               label="Status"
-              options={[{ value: '', label: 'All' }, ...SO_STATUSES.map((s) => ({ value: s, label: s }))]}
+              options={[
+                { value: '', label: 'All' },
+                ...SO_STATUSES.map((s) => ({ value: s, label: words(s) })),
+              ]}
               value={status}
               onChange={reset(setStatus)}
             />
@@ -145,6 +151,33 @@ export function SalesOrdersPage() {
         loading={q.isPending}
         rowKey={(r) => r.id}
         emptyTitle="No sales orders"
+        emptyDescription={emptyText({
+          filtered: !!(search.trim() || customerId || sourceType || status || execution),
+          onClear: () => {
+            setSearch('');
+            setCustomerId('');
+            setSourceType('');
+            setStatus('');
+            setExecution('');
+            setPage(1);
+          },
+          hint: 'Create an order directly, or from a quotation the customer accepted.',
+          cta:
+            create || convert ? (
+              <span className="flex flex-wrap justify-center gap-2">
+                {convert ? (
+                  <Button size="sm" variant="secondary" onClick={() => setFromQuote(true)}>
+                    Order a quotation
+                  </Button>
+                ) : null}
+                {create ? (
+                  <Button size="sm" onClick={newOrder}>
+                    New sales order
+                  </Button>
+                ) : null}
+              </span>
+            ) : undefined,
+        })}
         columns={[
           {
             key: 'n',
@@ -170,14 +203,19 @@ export function SalesOrdersPage() {
             ),
           },
           { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => r.orderDate },
+          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => day(r.orderDate) },
           {
             key: 'sc',
             header: 'Services',
             hideOnMobile: true,
             cell: (r) => (r.serviceCategories ?? []).map(words).join(', ') || '—',
           },
-          { key: 'a', header: 'Amount', align: 'right', cell: (r) => money(r.commercialAmount, r.currency) },
+          {
+            key: 'a',
+            header: 'Amount (before VAT)',
+            align: 'right',
+            cell: (r) => money(r.commercialAmount, r.currency),
+          },
           { key: 's', header: 'Status', cell: (r) => <SoBadge s={r.commercialStatus} /> },
           {
             key: 'x',
@@ -193,7 +231,6 @@ export function SalesOrdersPage() {
         }
       />
       {fromQuote ? <FromQuotationDialog onClose={() => setFromQuote(false)} onDone={open} /> : null}
-      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>
   );
 }
@@ -235,7 +272,7 @@ function FromQuotationDialog({
         onClose();
       }}
       title="Sales order from a quotation"
-      description="Only accepted quotations can be ordered. Leave quantities as they are to order everything left."
+      description="Pick a quotation the customer accepted. Leave the quantities as they are to order everything still open, or lower them to order part now."
       size="lg"
     >
       <form
@@ -293,6 +330,11 @@ function FromQuotationDialog({
             label="Accepted quotation"
             required
             placeholder={quotes.isPending ? 'Loading…' : 'Type to search…'}
+            hint={
+              quotes.data && quotes.data.items.length === 0
+                ? 'No accepted quotations yet. Record the customer’s acceptance on a quotation first.'
+                : undefined
+            }
             options={(quotes.data?.items ?? []).map((x) => ({
               value: x.id,
               label: `${x.quotationNumber} · ${x.customerName ?? x.customerCode ?? ''} · ${money(x.subtotalAmount, x.currency)}`,
@@ -304,9 +346,14 @@ function FromQuotationDialog({
             }}
           />
           <AutoNumberField label="Order number" />
-          <TextField label="Customer PO" value={po} onChange={(e) => setPo(e.target.value)} />
           <TextField
-            label="Service date"
+            label="Customer PO reference"
+            value={po}
+            onChange={(e) => setPo(e.target.value)}
+            hint="The customer's purchase order number, if any."
+          />
+          <TextField
+            label="Expected service date"
             type="date"
             value={serviceDate}
             onChange={(e) => setServiceDate(e.target.value)}

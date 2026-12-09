@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { LIVE_ROUTES } from '@/app/live';
 import { liveCustomerNavigation, liveStaffNavigation, liveVendorNavigation } from '@/app/live';
 import { api } from '@/shared/api/http';
 import type { SessionPrincipal } from '@/shared/auth/session';
@@ -17,6 +16,8 @@ interface VersionInfo {
   timestampUtc: string;
 }
 
+const slug = (label: string) => `home-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 /** Real-mode landing page: who is signed in, which server, which screens are connected. */
 export function LiveHome({ principal }: { principal: SessionPrincipal }) {
   const version = useQuery({
@@ -30,10 +31,15 @@ export function LiveHome({ principal }: { principal: SessionPrincipal }) {
       : principal.actorType === 'vendor'
         ? liveVendorNavigation
         : liveStaffNavigation;
-  const connected = nav
-    .flatMap((g) => g.items)
-    .filter((i) => !i.pending && !['/home', '/portal', '/vendor-portal'].includes(i.to))
-    .filter((i) => !i.permission || hasPermission(principal, i.permission));
+  // The screens this user can open, grouped as in the menu (no requirement codes: those are for the team).
+  const groups = nav
+    .map((g) => ({
+      label: g.label,
+      items: g.items
+        .filter((i) => !i.pending && !['/home', '/portal', '/vendor-portal'].includes(i.to))
+        .filter((i) => !i.permission || hasPermission(principal, i.permission)),
+    }))
+    .filter((g) => g.items.length > 0);
   const config = getRuntimeConfig();
   return (
     <div>
@@ -41,34 +47,46 @@ export function LiveHome({ principal }: { principal: SessionPrincipal }) {
         title={`Welcome, ${principal.displayName}`}
         description={`${principal.roles?.join(', ') || principal.role} · ${principal.email}`}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
         <Card>
           <CardBody>
-            <h2 className="text-[15px] font-semibold">Connected screens</h2>
-            {connected.length ? (
-              <ul className="mt-3 space-y-2">
-                {connected.map((i) => (
-                  <li key={i.to}>
-                    <Link to={i.to} className="font-medium text-brand hover:underline">
-                      {i.label}
-                    </Link>
-                    <span className="ml-2 text-caption text-fg-muted">
-                      {LIVE_ROUTES.find((r) => r.path === i.to)?.ids.join(', ')}
-                    </span>
-                  </li>
+            <h2 className="text-[15px] font-semibold">Your screens</h2>
+            {groups.length ? (
+              <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {groups.map((g) => (
+                  <section key={g.label} aria-labelledby={slug(g.label)}>
+                    <h3
+                      id={slug(g.label)}
+                      className="mb-2 text-caption font-semibold uppercase tracking-wide text-fg-muted"
+                    >
+                      {g.label}
+                    </h3>
+                    <ul className="space-y-1">
+                      {g.items.map((i) => (
+                        <li key={i.to}>
+                          <Link
+                            to={i.to}
+                            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-body-s font-medium text-fg hover:bg-surface-muted hover:text-brand"
+                          >
+                            <i.icon aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+                            {i.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="mt-3 text-body-s text-fg-muted">
-                No screens are connected for your account yet. More modules are being connected to the AENIX
-                server.
+                No screens are open to your account yet. Ask your administrator for the roles you need.
               </p>
             )}
           </CardBody>
         </Card>
         <Card>
           <CardBody>
-            <h2 className="text-[15px] font-semibold">Server</h2>
+            <h2 className="text-[15px] font-semibold">About this system</h2>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-s">
               <dt className="text-fg-muted">API</dt>
               <dd className="break-all">{config.apiBaseUrl}</dd>

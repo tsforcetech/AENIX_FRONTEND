@@ -12,6 +12,7 @@ import { ActionDialog, d, type ActionSpec, type Row } from '@/features/ops-share
 import {
   DIMENSIONS,
   PRICING,
+  period,
   pricingTone,
   rate,
   usePricingWrite,
@@ -137,13 +138,14 @@ export function RateLookupPage() {
               {
                 key: 'r',
                 header: 'Rate',
+                align: 'right',
                 cell: (r) => `${rate(r.unitRate, r.currency)} / ${d(r.unitOfMeasure)}`,
               },
               {
                 key: 'e',
                 header: 'Effective',
                 hideOnMobile: true,
-                cell: (r) => `${d(r.effectiveFrom)} → ${d(r.effectiveTo)}`,
+                cell: (r) => period(r.effectiveFrom, r.effectiveTo),
               },
               {
                 key: 'o',

@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { Button } from './Button';
 import { StatusMessage } from './StatusMessage';
 
 export interface Column<T> {
@@ -23,8 +24,19 @@ interface DataTableProps<T> {
   error?: unknown;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
+  /** Call to action under the empty state, e.g. a "New …" button. */
+  emptyAction?: ReactNode;
+  /** Offers a "Try again" button on the load error. */
+  onRetry?: () => void;
+  /** Accessible name of a clickable row (defaults to the text of its first cell). */
+  rowLabel?: (row: T) => string;
   footer?: ReactNode;
 }
+
+/** Clicks on a link, button or field inside a row act on that control, not on the row. */
+const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role="button"],[role="combobox"]';
+const fromControl = (e: MouseEvent | KeyboardEvent) =>
+  e.target instanceof Element && e.target !== e.currentTarget && !!e.target.closest(INTERACTIVE);
 
 export function DataTable<T>({
   caption,
@@ -36,6 +48,9 @@ export function DataTable<T>({
   error,
   emptyTitle = 'Nothing here yet',
   emptyDescription,
+  emptyAction,
+  onRetry,
+  rowLabel,
   footer,
 }: DataTableProps<T>) {
   if (error) {
@@ -44,7 +59,14 @@ export function DataTable<T>({
         <StatusMessage
           kind="error"
           title="Could not load records"
-          description="Please retry. If it persists, contact support with the time of the error."
+          description="Check your connection and try again. If it keeps happening, tell support the time of the error."
+          action={
+            onRetry ? (
+              <Button size="sm" variant="secondary" onClick={onRetry}>
+                Try again
+              </Button>
+            ) : undefined
+          }
         />
       </div>
     );
@@ -92,10 +114,30 @@ export function DataTable<T>({
               : rows?.map((row) => (
                   <tr
                     key={rowKey(row)}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onClick={
+                      onRowClick
+                        ? (e) => {
+                            if (!fromControl(e)) onRowClick(row);
+                          }
+                        : undefined
+                    }
+                    // Keyboard users reach and open clickable rows with Tab + Enter (WCAG 2.1.1).
+                    tabIndex={onRowClick ? 0 : undefined}
+                    aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                              e.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
                     className={clsx(
                       'border-b border-border-subtle align-top transition-colors last:border-0',
-                      onRowClick && 'cursor-pointer hover:bg-canvas',
+                      onRowClick &&
+                        'cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg',
                       loading && 'opacity-60',
                     )}
                   >
@@ -124,6 +166,7 @@ export function DataTable<T>({
           </span>
           <p className="font-medium text-fg">{emptyTitle}</p>
           {emptyDescription ? <p className="max-w-sm text-body-s text-fg-muted">{emptyDescription}</p> : null}
+          {emptyAction ? <div className="mt-2">{emptyAction}</div> : null}
         </div>
       ) : null}
       {footer}

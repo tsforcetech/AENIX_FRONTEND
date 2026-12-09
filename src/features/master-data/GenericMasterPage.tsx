@@ -21,9 +21,30 @@ import {
   type MasterRow,
   type StatusFilter,
 } from './master-api';
-import { ErrorNote, LifecycleForm, LookupCell, MasterForm, display } from './master-ui';
+import { ErrorNote, LifecycleForm, LookupCell, MasterForm, display, lookupLabel } from './master-ui';
 import { PackageForm, RecordDetail } from './record-detail';
 import { MASTER_RESOURCES as MASTER_LIST, masterResource, type MasterResource } from './registry';
+
+/** "Branches" → "branch", "Countries" → "country", "Units of measure" → "unit of measure". */
+export function singular(title: string): string {
+  const t = title.toLowerCase().split(' / ')[0]!;
+  const words = t.split(' ');
+  // "Units of measure", "Chart of accounts": the noun before "of" carries the plural.
+  const at = words.indexOf('of') > 0 && !t.startsWith('chart') ? words.indexOf('of') - 1 : words.length - 1;
+  const w = words[at]!;
+  words[at] = /ies$/.test(w)
+    ? w.replace(/ies$/, 'y')
+    : /(ch|sh|x|ss)es$/.test(w)
+      ? w.replace(/es$/, '')
+      : /[^s]s$/.test(w)
+        ? w.slice(0, -1)
+        : w;
+  return words.join(' ').replace(/\b(vat|uom|gl)\b/g, (m) => m.toUpperCase());
+}
+
+/** Numeric/amount columns are right-aligned so figures line up. */
+const NUMERIC_COLUMN =
+  /(price|amount|limit|rate|percent|percentage|factor|days|count|precision|minutes|months|order|quantity|balance)$/i;
 
 /** Generic, contract-driven master screen (FE-INT-02-A). */
 export function GenericMasterPage() {
@@ -69,12 +90,20 @@ function MasterScreen({ r }: { r: MasterResource }) {
     return null;
   };
 
+  const one = singular(r.title);
   const extra = (r.columns ?? []).map<Column<MasterRow>>((c) => ({
     key: c,
-    header: humanize(c),
+    header: r.lookups?.[c] ? lookupLabel(c) : humanize(c),
     hideOnMobile: true,
+    align: !r.lookups?.[c] && NUMERIC_COLUMN.test(c) && !/type$/i.test(c) ? 'right' : undefined,
     cell: (row) => (r.lookups?.[c] ? <LookupCell r={r} field={c} value={row[c]} /> : display(row[c])),
   }));
+  // A click on the row opens the record (detail view, or the edit form).
+  const openRow = r.detail
+    ? (row: MasterRow) => row.id && setOpened(row)
+    : canEdit
+      ? (row: MasterRow) => row.id && setEditing(row)
+      : undefined;
   const columns: Column<MasterRow>[] = [
     {
       key: 'code',
@@ -154,7 +183,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
       <PageHeader
         title={r.title}
         crumbs={[{ label: 'Masters', to: '/setup' }, { label: r.title }]}
-        description={`${r.ids.join(', ')} · Connected to the AENIX server.${r.create ? '' : ' Read-only: the server offers no create action for this master.'}`}
+        description={`${r.group} master data.${r.create ? '' : ' View only — new records are not added on this screen.'}`}
         actions={
           canManage && r.create ? (
             <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
@@ -201,6 +230,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
                 setPage(1);
               }}
               label={`Search ${r.title.toLowerCase()}`}
+              placeholder="Search by code or name…"
               className="mb-2 w-full sm:w-64"
             />
           </div>
@@ -215,9 +245,27 @@ function MasterScreen({ r }: { r: MasterResource }) {
               rows={rows}
               rowKey={(row) => String(row.id ?? row[r.codeField])}
               loading={list.isPending}
-              emptyTitle={search ? 'No matches' : `No ${r.title.toLowerCase()} yet`}
+              onRowClick={openRow ? (row) => void openRow(row) : undefined}
+              emptyTitle={
+                search
+                  ? `No ${r.title.toLowerCase()} match “${search}”`
+                  : status === 'inactive'
+                    ? `No inactive ${r.title.toLowerCase()}`
+                    : `No ${r.title.toLowerCase()} yet`
+              }
               emptyDescription={
-                canManage && r.create && !search ? 'Use “New” to add the first one.' : undefined
+                search
+                  ? 'Check the spelling, or search by code.'
+                  : canManage && r.create && status !== 'inactive'
+                    ? `Add the first ${one} to use it on documents.`
+                    : undefined
+              }
+              emptyAction={
+                canManage && r.create && !search && status !== 'inactive' ? (
+                  <Button size="sm" icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
+                    Add {one}
+                  </Button>
+                ) : undefined
               }
               footer={
                 r.paged && list.data ? (
@@ -233,7 +281,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
           )}
         </Card>
       )}
-      <Dialog open={creating} onClose={() => setCreating(false)} title={`New · ${r.title}`} size="lg">
+      <Dialog open={creating} onClose={() => setCreating(false)} title={`New ${one}`} size="lg">
         {creating && r.create ? (
           r.detail === 'package' ? (
             <PackageForm onDone={() => setCreating(false)} />

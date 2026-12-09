@@ -1,3 +1,4 @@
+import { todayValue } from '@/features/ops-shared/fields';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
@@ -24,7 +25,7 @@ import {
   type Preparation,
 } from './billing-api';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayValue('date');
 
 /**
  * POST /preparations, two steps (BillingWorkbenchService.cs L423–L681):

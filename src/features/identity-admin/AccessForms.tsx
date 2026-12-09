@@ -10,6 +10,23 @@ import { masterResource } from '@/features/master-data/registry';
 import { RESOURCE_LOOKUP, useAdminWrite } from './admin-api';
 
 /**
+ * A scoped record shown by its code and name when the user may read that master; otherwise the
+ * stored id (the server stays the source of truth, nothing is guessed).
+ */
+export function ResourceName({ type, id, prefix = false }: { type: string; id: string; prefix?: boolean }) {
+  const { principal } = useSession();
+  const spec = RESOURCE_LOOKUP[type];
+  const def = spec ? masterResource(spec.resource) : undefined;
+  const lookup = useLookup(
+    spec?.resource,
+    spec?.value ?? 'id',
+    !!spec && id !== '*' && (!def || hasPermission(principal, def.view)),
+  );
+  const name = id === '*' ? 'All' : (lookup.data?.options.find((o) => o.value === id)?.label ?? id);
+  return <>{prefix ? `${type} ${name}` : name}</>;
+}
+
+/**
  * Small hand-built forms for identity access records whose value field depends on the chosen
  * type (a branch, warehouse, customer, vendor or job id). ContractForm lookups are static, so
  * these pick the right list per type and fall back to typing the id.

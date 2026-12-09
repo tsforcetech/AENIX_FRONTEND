@@ -142,7 +142,7 @@ export function FleetPage() {
     <div className="space-y-5">
       <PageHeader
         title="Fleet"
-        description="Trips, vehicles, drivers, maintenance and documents. Connected to the AENIX server."
+        description="Trips, vehicles, drivers, maintenance and documents."
         actions={
           <div className="flex flex-wrap gap-2">
             {can('trip_schedule') ? (
@@ -298,6 +298,11 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
           rowKey={(r) => r.id}
           onRowClick={(r) => onOpen(r.id)}
           emptyTitle={search || status !== 'All' ? 'No trips match' : 'No trips yet'}
+          emptyDescription={
+            search || status !== 'All'
+              ? 'Try another trip or job number, or choose “All”.'
+              : 'Use “New trip” to plan a trip for a confirmed job.'
+          }
           footer={
             list.data ? (
               <Pagination
@@ -334,6 +339,7 @@ function AvailabilityTab({ q }: { q: { data?: Availability; error: unknown; isPe
               rows={a.vehicles}
               rowKey={(r) => r.vehicleId}
               emptyTitle="No vehicles"
+              emptyDescription="Vehicles are set up in master data (Vehicles)."
               columns={[
                 {
                   key: 'v',
@@ -367,6 +373,7 @@ function AvailabilityTab({ q }: { q: { data?: Availability; error: unknown; isPe
               rows={a.drivers}
               rowKey={(r) => r.driverId}
               emptyTitle="No drivers"
+              emptyDescription="Drivers are set up in master data (Drivers)."
               columns={[
                 {
                   key: 'd',

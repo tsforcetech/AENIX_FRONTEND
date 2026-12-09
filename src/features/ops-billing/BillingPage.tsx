@@ -552,7 +552,12 @@ function PreparationsTab() {
             if (id.trim()) void navigate({ to: '/ops/billing/preparations/$id', params: { id: id.trim() } });
           }}
         >
-          <TextField label="Preparation id" value={id} onChange={(e) => setId(e.target.value)} />
+          <TextField
+            label="Preparation reference"
+            hint="Paste the reference from a preparation link a colleague shared."
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+          />
           <Button type="submit" variant="secondary">
             Open
           </Button>
@@ -563,6 +568,7 @@ function PreparationsTab() {
         rows={recent}
         rowKey={(r) => r.id}
         emptyTitle="No preparations on this device yet"
+        emptyDescription="Tick charges under Unbilled charges and choose “Prepare invoice” to start one."
         columns={[
           {
             key: 'n',

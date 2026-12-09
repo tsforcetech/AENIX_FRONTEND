@@ -7,7 +7,7 @@ import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Card as Box, CardBody } from '@/shared/ui/Card';
+import { Card as Box, CardBody, CardHeader } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -23,6 +23,7 @@ import {
   KINDS,
   isKind,
   pricingKey,
+  period,
   pricingTone,
   rate,
   usePricingGet,
@@ -175,7 +176,17 @@ export function RateCardsPage() {
           rows={q.data?.items ?? []}
           loading={q.isPending}
           rowKey={(c) => c.id}
-          emptyTitle={`No ${def.title.toLowerCase()}`}
+          onRowClick={(c) =>
+            void navigate({ to: '/pricing/$kind/$id', params: { kind: def.kind, id: c.id } })
+          }
+          emptyTitle={
+            party || (status && status !== 'Active')
+              ? `No ${def.title.toLowerCase()} match these filters`
+              : `No ${def.title.toLowerCase()} yet`
+          }
+          emptyDescription={
+            canManage && !party ? `Use “New” to create the first ${def.one.toLowerCase()}.` : undefined
+          }
           columns={[
             {
               key: 'c',
@@ -208,9 +219,9 @@ export function RateCardsPage() {
               key: 'e',
               header: 'Effective',
               hideOnMobile: true,
-              cell: (c) => `${c.effectiveFrom} → ${d(c.effectiveTo)}`,
+              cell: (c) => period(c.effectiveFrom, c.effectiveTo),
             },
-            { key: 'l', header: 'Rates', cell: (c) => String(c.lines?.length ?? 0) },
+            { key: 'l', header: 'Rates', align: 'right', cell: (c) => String(c.lines?.length ?? 0) },
             { key: 'v', header: 'Version', hideOnMobile: true, cell: (c) => `v${c.version}` },
             { key: 's', header: 'Status', cell: (c) => <Status s={c.status} /> },
           ]}
@@ -362,99 +373,112 @@ export function RateCardPage() {
             columns={3}
             items={[
               { label: 'Currency', value: c.currency },
-              { label: 'Effective', value: `${c.effectiveFrom} → ${d(c.effectiveTo)}` },
+              { label: 'Effective', value: period(c.effectiveFrom, c.effectiveTo) },
               { label: 'Description', value: d(c.description) },
               { label: 'Last changed', value: dt(c.updatedAtUtc) },
             ]}
           />
         </CardBody>
       </Box>
-      <DataTable
-        caption="Rates"
-        rows={c.lines ?? []}
-        rowKey={(l) => String(l.id)}
-        emptyTitle="No rates yet"
-        columns={[
-          {
-            key: 's',
-            header: 'Service',
-            cell: (l) => (
-              <div>
-                <span className="font-medium">{d(l.serviceCode)}</span>
-                <span className="block text-caption text-fg-muted">{d(l.serviceName)}</span>
-              </div>
-            ),
-          },
-          {
-            key: 'r',
-            header: 'Rate',
-            cell: (l) => `${rate(l.unitRate, c.currency)} / ${d(l.unitOfMeasure)}`,
-          },
-          {
-            key: 'dim',
-            header: 'Applies to',
-            hideOnMobile: true,
-            cell: (l) =>
-              DIMENSIONS.filter((k) => l[k])
-                .map((k) => `${words(k).toLowerCase()}: ${String(l[k])}`)
-                .join(' · ') || 'Any',
-          },
-          {
-            key: 'v',
-            header: 'Version',
-            hideOnMobile: true,
-            cell: (l) => `v${d(l.rateCardVersion ?? l.priceListVersion)}`,
-          },
-          { key: 'st', header: 'Status', cell: (l) => <Status s={l.status} /> },
-        ]}
-      />
-      {def.kind === 'price-lists' ? (
+      <Box>
+        <CardHeader
+          title="Rates"
+          description="Leave route and equipment blank on a rate to make it apply anywhere."
+        />
         <DataTable
-          caption="Assigned customers"
-          rows={(c.assignedCustomerIds ?? []).map((cid) => ({ id: cid }))}
-          rowKey={(r) => String(r.id)}
-          emptyTitle="Not assigned — offered as the standard list"
+          caption="Rates"
+          rows={c.lines ?? []}
+          rowKey={(l) => String(l.id)}
+          emptyTitle="No rates yet"
           columns={[
-            { key: 'c', header: 'Customer', cell: (r) => customers[String(r.id)] ?? String(r.id) },
             {
-              key: 'x',
-              header: 'Remove',
-              cell: (r) =>
-                canManage ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Remove ${customers[String(r.id)] ?? String(r.id)}`}
-                    disabled={write.isPending}
-                    onClick={() =>
-                      write.mutate(
-                        { method: 'delete', path: `${self}/customers/${encodeURIComponent(String(r.id))}` },
-                        { onSuccess: () => toast({ title: 'Customer removed' }) },
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
-                ) : null,
+              key: 's',
+              header: 'Service',
+              cell: (l) => (
+                <div>
+                  <span className="font-medium">{d(l.serviceCode)}</span>
+                  <span className="block text-caption text-fg-muted">{d(l.serviceName)}</span>
+                </div>
+              ),
             },
+            {
+              key: 'r',
+              header: 'Rate',
+              align: 'right',
+              cell: (l) => `${rate(l.unitRate, c.currency)} / ${d(l.unitOfMeasure)}`,
+            },
+            {
+              key: 'dim',
+              header: 'Applies to',
+              hideOnMobile: true,
+              cell: (l) =>
+                DIMENSIONS.filter((k) => l[k])
+                  .map((k) => `${words(k).toLowerCase()}: ${String(l[k])}`)
+                  .join(' · ') || 'Any',
+            },
+            {
+              key: 'v',
+              header: 'Version',
+              hideOnMobile: true,
+              cell: (l) => `v${d(l.rateCardVersion ?? l.priceListVersion)}`,
+            },
+            { key: 'st', header: 'Status', cell: (l) => <Status s={l.status} /> },
           ]}
         />
+      </Box>
+      {def.kind === 'price-lists' ? (
+        <Box>
+          <CardHeader title="Assigned customers" />
+          <DataTable
+            caption="Assigned customers"
+            rows={(c.assignedCustomerIds ?? []).map((cid) => ({ id: cid }))}
+            rowKey={(r) => String(r.id)}
+            emptyTitle="Not assigned — offered as the standard list"
+            columns={[
+              { key: 'c', header: 'Customer', cell: (r) => customers[String(r.id)] ?? String(r.id) },
+              {
+                key: 'x',
+                header: 'Remove',
+                cell: (r) =>
+                  canManage ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove ${customers[String(r.id)] ?? String(r.id)}`}
+                      disabled={write.isPending}
+                      onClick={() =>
+                        write.mutate(
+                          { method: 'delete', path: `${self}/customers/${encodeURIComponent(String(r.id))}` },
+                          { onSuccess: () => toast({ title: 'Customer removed' }) },
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+        </Box>
       ) : null}
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
       {hasPermission(principal, 'pricing.history.view') ? (
-        <DataTable
-          caption="Version history"
-          rows={history.data ?? []}
-          loading={history.isPending}
-          rowKey={(r) => String(r.id)}
-          emptyTitle="No history"
-          columns={[
-            { key: 'v', header: 'Version', cell: (r) => `v${d(r.version)}` },
-            { key: 's', header: 'Status', cell: (r) => <Status s={r.status} /> },
-            { key: 'e', header: 'Effective', cell: (r) => `${d(r.effectiveFrom)} → ${d(r.effectiveTo)}` },
-            { key: 'a', header: 'Saved', cell: (r) => dt(r.createdAtUtc) },
-          ]}
-        />
+        <Box>
+          <CardHeader title="Version history" />
+          <DataTable
+            caption="Version history"
+            rows={history.data ?? []}
+            loading={history.isPending}
+            rowKey={(r) => String(r.id)}
+            emptyTitle="No history"
+            columns={[
+              { key: 'v', header: 'Version', cell: (r) => `v${d(r.version)}` },
+              { key: 's', header: 'Status', cell: (r) => <Status s={r.status} /> },
+              { key: 'e', header: 'Effective', cell: (r) => period(r.effectiveFrom, r.effectiveTo) },
+              { key: 'a', header: 'Saved', cell: (r) => dt(r.createdAtUtc) },
+            ]}
+          />
+        </Box>
       ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
       <QueryActionDialog action={qa} onClose={() => setQa(undefined)} write={write} />

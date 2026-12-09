@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { formatDate } from '@/shared/utils/format';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { SelectField, TextField } from '@/shared/ui/Field';
@@ -588,7 +589,7 @@ function UninvoicedTab({ names }: { names: (id: unknown) => string }) {
         columns={[
           { key: 'po', header: 'Purchase order', cell: (x) => x.purchaseOrderNumber },
           { key: 'v', header: 'Vendor', cell: (x) => names(x.vendorId) },
-          { key: 'c', header: 'Completed', cell: (x) => x.completedAtUtc.slice(0, 10), hideOnMobile: true },
+          { key: 'c', header: 'Completed', cell: (x) => formatDate(x.completedAtUtc), hideOnMobile: true },
           { key: 'q', header: 'Qty left', align: right, cell: (x) => x.remainingUninvoicedQuantity },
           {
             key: 'a',

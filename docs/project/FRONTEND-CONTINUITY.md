@@ -481,3 +481,14 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - MFA secrets are never cached or stored (`gcTime: 0`, no retry).
 - Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 205 passed, 2 skipped.
 - Next gate: live acceptance with an operator account; ledger entry for FE-INT-01-C from Antigravity.
+
+### 2026-12-09 — UX-AUDIT-001: screen-by-screen UX audit and fixes (branch `ux/screen-audit-v1`)
+
+- FE-INT-01-C (PR #31) merged as `ed53360`.
+- Reports: `docs/ux/AUDIT-COMMERCIAL.md`, `docs/ux/AUDIT-OPERATIONS.md`, `docs/ux/AUDIT-FINANCE-ADMIN-SHARED.md` (findings per screen, fixed or deferred with reason).
+- Shared: plain field labels (no UTC/code/Json suffixes), readable coloured status badges, money with its own currency, safe calendar dates, better search pickers, keyboard-openable table rows, retry and create buttons in error/empty states.
+- Commercial: readable dates and filters, next-step notes per document, confirmations on cancel/remove, new contract form, enquiry activity dialog.
+- Operations: one action form with plain validation, required-field note, local "today" dates, danger styling and "Keep …" on cancel dialogs, auto-picked single trip line.
+- Admin/masters/pricing: permission descriptions with tick-all per module, names instead of ids, whole-row open, country/currency pickers on setup.
+- No endpoint, DTO, permission or finance rule added; nothing calls `/post` or `/reverse`.
+- Next gate: owner review on live; accounts part 4 (FE-INT-05-D).

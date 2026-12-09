@@ -14,7 +14,7 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
-import { InlineForm, RequestApproval, ResourceValueField } from './AccessForms';
+import { InlineForm, RequestApproval, ResourceName, ResourceValueField } from './AccessForms';
 import { GrantPermissionsDialog } from './GrantPermissions';
 import {
   ASSIGNABLE_TYPES,
@@ -351,7 +351,11 @@ function ScopesTab({ user, self }: { user: UserDetail; self: boolean }) {
         emptyTitle="No data scopes"
         columns={[
           { key: 't', header: 'Type', cell: (s) => s.scopeType },
-          { key: 'v', header: 'Value', cell: (s) => (s.scopeValue === '*' ? 'All' : s.scopeValue) },
+          {
+            key: 'v',
+            header: 'Applies to',
+            cell: (s) => <ResourceName type={s.scopeType} id={s.scopeValue} />,
+          },
           {
             key: 'a',
             header: 'Effect',
@@ -442,7 +446,7 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
   const [problem, setProblem] = useState('');
   const cols: Column<ResourceAssignment>[] = [
     { key: 't', header: 'Type', cell: (r) => r.resourceType },
-    { key: 'v', header: 'Record', cell: (r) => r.resourceId },
+    { key: 'v', header: 'Record', cell: (r) => <ResourceName type={r.resourceType} id={r.resourceId} /> },
     {
       key: 'when',
       header: 'Assigned',
@@ -741,7 +745,11 @@ function PortalTab({ user }: { user: UserDetail }) {
         rowKey={(b) => b.id}
         emptyTitle="Not linked yet"
         columns={[
-          { key: 'p', header: 'Linked to', cell: (b) => `${b.partyType} ${b.partyId}` },
+          {
+            key: 'p',
+            header: 'Linked to',
+            cell: (b) => <ResourceName type={b.partyType} id={b.partyId} prefix />,
+          },
           {
             key: 'w',
             header: 'Linked',

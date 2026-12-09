@@ -218,7 +218,12 @@ function PermissionMatrix({ roleId, canManage }: { roleId: string; canManage: bo
             </p>
           </div>
           <div className="w-64">
-            <TextField label="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <TextField
+              label="Find a permission"
+              placeholder="e.g. invoice, fleet"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
           </div>
         </div>
         {catalogue.error || held.error ? <ErrorNote error={catalogue.error ?? held.error} /> : null}
@@ -228,7 +233,34 @@ function PermissionMatrix({ roleId, canManage }: { roleId: string; canManage: bo
           <div className="space-y-5">
             {groups.map(([module, perms]) => (
               <fieldset key={module}>
-                <legend className="mb-2 text-body font-semibold capitalize">{module}</legend>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <legend className="text-body font-semibold capitalize">
+                    {module}{' '}
+                    <span className="text-caption font-normal text-fg-muted">
+                      ({perms.filter((p) => current.includes(p.code)).length} of {perms.length})
+                    </span>
+                  </legend>
+                  {canManage ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Tick every ${module} permission`}
+                        onClick={() => setPicked([...new Set([...current, ...perms.map((p) => p.code)])])}
+                      >
+                        Tick all
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Clear every ${module} permission`}
+                        onClick={() => setPicked(current.filter((c) => !perms.some((p) => p.code === c)))}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
                 <ul className="grid gap-2 md:grid-cols-2">
                   {perms.map((p) => (
                     <li key={p.code}>
@@ -241,13 +273,13 @@ function PermissionMatrix({ roleId, canManage }: { roleId: string; canManage: bo
                           onChange={() => toggle(p.code)}
                         />
                         <span>
-                          <code className="text-caption">{p.code}</code>
+                          <span className="font-medium">{p.description || p.code}</span>
                           {p.isHighRisk ? (
                             <Badge tone="warning" className="ml-2">
                               High risk
                             </Badge>
                           ) : null}
-                          <span className="block text-caption text-fg-muted">{p.description}</span>
+                          <code className="block text-caption text-fg-muted">{p.code}</code>
                         </span>
                       </label>
                     </li>
