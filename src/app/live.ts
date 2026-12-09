@@ -142,6 +142,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     ids: ['OP003.01', 'OP003.02', 'OP003.03', 'OP003.04', 'OP003.05'],
   },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
+  {
+    path: '/crm/sales-orders',
+    actors: ['staff'],
+    permission: 'commercial.sales_order.view',
+    ids: ['OP006.01', 'OP006.02', 'OP006.03', 'OP006.04', 'OP006.05', 'OP006.06'],
+  },
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -184,6 +190,7 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/home': { to: '/home' },
   '/enquiries': { to: '/crm/enquiries', permission: 'commercial.enquiry.view' },
   '/quotations': { to: '/crm/quotations', permission: 'commercial.quotation.view' },
+  '/sales-orders': { to: '/crm/sales-orders', permission: 'commercial.sales_order.view' },
   '/work-orders': { to: '/ops/jobs', permission: 'operations.job.view' },
   '/purchase-orders': { to: '/ops/purchase-orders', permission: 'operations.procurement.po_view' },
   '/fleet': { to: '/ops/fleet', permission: 'operations.fleet.trip_view' },

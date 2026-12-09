@@ -5,6 +5,8 @@ import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
+import { SalesOrderPage } from './SalesOrderPage';
+import { SalesOrdersPage } from './SalesOrdersPage';
 
 /** Live (API) commercial: enquiries, quotations, enquiry pipelines (FE-INT-04-A). */
 export function commercialRoutes(parent: AppParentRoute) {
@@ -14,5 +16,7 @@ export function commercialRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations/$id', component: QuotationPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders/$id', component: SalesOrderPage }),
   ];
 }

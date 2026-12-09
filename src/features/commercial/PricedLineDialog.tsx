@@ -1,0 +1,316 @@
+import { useState } from 'react';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Dialog } from '@/shared/ui/Dialog';
+import { TextField } from '@/shared/ui/Field';
+import { useToast } from '@/shared/ui/Toast';
+import { ErrorNote } from '@/features/master-data/master-ui';
+import { LookupPick } from '@/features/ops-shared/LineGrid';
+import { d, type Row, type WriteVars } from '@/features/ops-shared/ops-ui';
+import { COM, SERVICE, UOM, money, today, useComWrite, words, type RatePick } from './commercial-api';
+
+export interface PricedLine {
+  serviceId: string;
+  description: string;
+  quantity: number;
+  unitOfMeasure: string;
+  /** unitSellingPrice, rateSourceType, rateCard/Line/Version, isUnpriced, manualPriceReason. */
+  pricing: Record<string, unknown>;
+}
+
+/**
+ * A quotation or sales-order line priced from the agreed rate found by POST /quotations/select-rate
+ * (CE:633-653, permission commercial.quotation.view). Agreed rates need no reason; a manual price needs
+ * the manual-price permission and a reason; "Price later" adds it unpriced (blocked at submit/confirm).
+ */
+export function PricedLineDialog({
+  customerId,
+  currency,
+  effectiveDate,
+  manual,
+  rateLookup,
+  onClose,
+  write,
+  submit,
+}: {
+  customerId: string;
+  currency: string;
+  effectiveDate?: string | null;
+  manual: boolean;
+  rateLookup: boolean;
+  onClose: () => void;
+  write: ReturnType<typeof useComWrite>;
+  submit: (l: PricedLine) => WriteVars;
+}) {
+  const find = useComWrite();
+  const toast = useToast();
+  const [serviceId, setServiceId] = useState('');
+  const [uom, setUom] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [description, setDescription] = useState('');
+  const [found, setFound] = useState<RatePick>();
+  const [pick, setPick] = useState<Row>();
+  const [mode, setMode] = useState<'rate' | 'manual' | 'later'>(
+    rateLookup ? 'rate' : manual ? 'manual' : 'later',
+  );
+  const [manualPrice, setManualPrice] = useState('');
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string>();
+  const close = () => {
+    write.reset();
+    find.reset();
+    onClose();
+  };
+  const candidates = found?.candidates ?? [];
+  const chosen: Row | undefined =
+    pick ??
+    (found?.isMatch
+      ? {
+          rateSourceType: found.rateSourceType,
+          rateCardId: found.rateCardId,
+          rateLineId: found.rateLineId,
+          rateVersion: found.rateVersion,
+          unitRate: found.unitRate,
+        }
+      : undefined);
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title="Add a line"
+      description="Pick the service; the agreed rate is looked up for you."
+      size="lg"
+    >
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setProblem(undefined);
+          if (!serviceId || !uom) return setProblem('Choose the service and the unit.');
+          if (!(Number(quantity) > 0)) return setProblem('Quantity must be more than zero.');
+          if (!description.trim()) return setProblem('Enter a description for the customer.');
+          let pricing: Record<string, unknown>;
+          if (mode === 'rate') {
+            if (!chosen) return setProblem('Find the rate and choose one, or price it another way.');
+            pricing = {
+              unitSellingPrice: Number(chosen.unitRate),
+              rateSourceType: chosen.rateSourceType,
+              rateCardId: chosen.rateCardId,
+              rateLineId: chosen.rateLineId,
+              rateVersion: chosen.rateVersion,
+              isUnpriced: false,
+              manualPriceReason: null,
+            };
+          } else if (mode === 'manual') {
+            if (!(Number(manualPrice) >= 0) || manualPrice.trim() === '')
+              return setProblem('Enter the price.');
+            if (!reason.trim()) return setProblem('Give the reason for a manual price.');
+            pricing = {
+              unitSellingPrice: Number(manualPrice),
+              rateSourceType: 'Manual',
+              rateCardId: null,
+              rateLineId: null,
+              rateVersion: null,
+              isUnpriced: false,
+              manualPriceReason: reason.trim(),
+            };
+          } else {
+            pricing = {
+              unitSellingPrice: 0,
+              rateSourceType: 'UnpricedDraft',
+              rateCardId: null,
+              rateLineId: null,
+              rateVersion: null,
+              isUnpriced: true,
+              manualPriceReason: null,
+            };
+          }
+          write.mutate(
+            submit({
+              serviceId,
+              description: description.trim(),
+              quantity: Number(quantity),
+              unitOfMeasure: uom,
+              pricing,
+            }),
+            {
+              onSuccess: () => {
+                toast({ title: 'Line added' });
+                close();
+              },
+            },
+          );
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-3">
+          <LookupPick
+            label="Service"
+            spec={SERVICE}
+            required
+            value={serviceId}
+            onChange={(v) => {
+              setServiceId(v);
+              setFound(undefined);
+              setPick(undefined);
+            }}
+          />
+          <TextField
+            label="Quantity"
+            required
+            inputMode="decimal"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+          <LookupPick
+            label="Unit"
+            spec={UOM}
+            required
+            value={uom}
+            onChange={(v) => {
+              setUom(v);
+              setFound(undefined);
+              setPick(undefined);
+            }}
+          />
+          <div className="sm:col-span-3">
+            <TextField
+              label="Description"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              hint="Shown to the customer."
+            />
+          </div>
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="text-body-s font-semibold">Price</legend>
+          <div className="flex flex-wrap gap-4 text-body-s">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="mode" checked={mode === 'rate'} onChange={() => setMode('rate')} />{' '}
+              Agreed rate
+            </label>
+            {manual ? (
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="mode"
+                  checked={mode === 'manual'}
+                  onChange={() => setMode('manual')}
+                />{' '}
+                Manual price
+              </label>
+            ) : null}
+            <label className="flex items-center gap-2">
+              <input type="radio" name="mode" checked={mode === 'later'} onChange={() => setMode('later')} />{' '}
+              Price later
+            </label>
+          </div>
+        </fieldset>
+        {mode === 'rate' ? (
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!serviceId || !uom || find.isPending}
+              onClick={() => {
+                setPick(undefined);
+                find.mutate(
+                  {
+                    method: 'post',
+                    path: `${COM}/quotations/select-rate`,
+                    body: {
+                      customerId,
+                      serviceId,
+                      currency,
+                      unitOfMeasure: uom,
+                      effectiveDate: effectiveDate || today(),
+                      selectedRateCardId: null,
+                      selectedRateLineId: null,
+                      selectedRateVersion: null,
+                      quantity: Number(quantity) || null,
+                    },
+                  },
+                  { onSuccess: (r) => setFound(r as unknown as RatePick) },
+                );
+              }}
+            >
+              {find.isPending ? 'Finding…' : 'Find rate'}
+            </Button>
+            {find.error ? <ErrorNote error={find.error} /> : null}
+            {found?.isMatch ? (
+              <p role="status" className="text-body-s">
+                <Badge tone="success">Rate found</Badge> {money(found.unitRate, found.currency ?? currency)}{' '}
+                per {d(found.unitOfMeasure ?? uom)} from {words(found.rateSourceType)}
+              </p>
+            ) : found ? (
+              <div role="status" className="space-y-2 text-body-s">
+                <p>
+                  <Badge tone={candidates.length ? 'warning' : 'danger'}>
+                    {candidates.length ? 'Choose a rate' : 'No agreed rate'}
+                  </Badge>{' '}
+                  {d(found.errorMessage)}
+                </p>
+                {candidates.length ? (
+                  <ul className="space-y-1">
+                    {candidates.map((c) => (
+                      <li key={String(c.rateLineId)}>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="candidate"
+                            checked={pick?.rateLineId === c.rateLineId}
+                            onChange={() => setPick(c)}
+                          />
+                          {d(c.rateCardCode)} · {money(c.unitRate, c.currency)} / {d(c.unitOfMeasure)} ·{' '}
+                          {words(c.rateSourceType)}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {mode === 'manual' ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label={`Price (${currency})`}
+              required
+              inputMode="decimal"
+              value={manualPrice}
+              onChange={(e) => setManualPrice(e.target.value)}
+            />
+            <TextField
+              label="Reason for manual price"
+              required
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              hint="Refused while an agreed rate exists."
+            />
+          </div>
+        ) : null}
+        {mode === 'later' ? (
+          <p className="text-body-s text-fg-muted">
+            The line is added unpriced. The quotation cannot be submitted until it is priced.
+          </p>
+        ) : null}
+        {problem ? (
+          <p role="alert" className="text-body-s text-danger">
+            {problem}
+          </p>
+        ) : null}
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={write.isPending}>
+            {write.isPending ? 'Adding…' : 'Add line'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

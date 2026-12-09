@@ -1,0 +1,859 @@
+import { Link, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Card, CardBody } from '@/shared/ui/Card';
+import { DataTable } from '@/shared/ui/DataTable';
+import { DescriptionList } from '@/shared/ui/DescriptionList';
+import { Dialog } from '@/shared/ui/Dialog';
+import { TextField } from '@/shared/ui/Field';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { Tabs } from '@/shared/ui/Tabs';
+import { useToast } from '@/shared/ui/Toast';
+import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { LookupPick } from '@/features/ops-shared/LineGrid';
+import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
+import {
+  PACKAGE,
+  SERVICE,
+  UOM,
+  comPath,
+  money,
+  useComCan,
+  useComGet,
+  useComWrite,
+  withQuery,
+  words,
+} from './commercial-api';
+import { PricedLineDialog } from './PricedLineDialog';
+import { SoBadge } from './SalesOrdersPage';
+import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
+
+const LINE_KEEP = [
+  'pricingOverrideAuditId',
+  'billingProfileId',
+  'executionMethodCode',
+  'transportMode',
+  'expectedServiceDate',
+  'rateCardId',
+  'rateLineId',
+  'rateVersion',
+] as const;
+
+/** OP006.02–.04 — sales order: lines, confirm, cancel, execution, billing (FIN-001), amendments, history. */
+export function SalesOrderPage() {
+  const { id } = useParams({ strict: false });
+  const sid = String(id ?? '');
+  const can = useComCan();
+  const write = useComWrite();
+  const toast = useToast();
+  const self = comPath('sales-orders', sid);
+  const q = useComGet<SalesOrder>(self, !!sid && can('sales_order.view'));
+  const [tab, setTab] = useState('lines');
+  const execution = useComGet<Row>(`${self}/execution-status`, tab === 'execution');
+  const billing = useComGet<Row>(`${self}/billing-summary`, tab === 'billing');
+  const amendments = useComGet<Row[]>(`${self}/amendments`, tab === 'amendments');
+  const versions = useComGet<Row[]>(`${self}/versions`, tab === 'versions' && can('sales_order.history'));
+  const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('sales_order.history'));
+  const [action, setAction] = useState<ActionSpec>();
+  const [adding, setAdding] = useState(false);
+  const [amending, setAmending] = useState(false);
+  const crumbs = [{ label: 'Sales orders', to: '/crm/sales-orders' }];
+  if (!can('sales_order.view'))
+    return (
+      <div>
+        <PageHeader title="Sales order" crumbs={crumbs} />
+        <StatusMessage kind="denied" title="You do not have permission to view sales orders" />
+      </div>
+    );
+  if (q.error)
+    return (
+      <div>
+        <PageHeader title="Sales order" crumbs={[...crumbs, { label: 'Sales order' }]} />
+        <ErrorNote error={q.error} />
+      </div>
+    );
+  const so = q.data;
+  if (!so) return <StatusMessage kind="loading" title="Loading sales order…" />;
+  const stamp = so.concurrencyStamp;
+  const draft = so.commercialStatus === 'Draft';
+  const manage = draft && can('sales_order.manage');
+  const unpriced = so.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
+  const editLine = (l: SoLine): ActionSpec => ({
+    title: `Edit ${l.description}`,
+    schema: 'UpdateSalesOrderLineRequest',
+    method: 'put',
+    include: [
+      'description',
+      'orderedQuantity',
+      'unitOfMeasure',
+      'unitSellingPrice',
+      'manualPriceReason',
+      'remarks',
+    ],
+    required: ['orderedQuantity', 'unitOfMeasure', 'unitSellingPrice'],
+    initial: { ...l },
+    lookups: { unitOfMeasure: UOM },
+    extra: {
+      ...Object.fromEntries(LINE_KEEP.map((k) => [k, l[k] ?? null])),
+      rateSourceType: l.rateSourceType === 'UnpricedDraft' ? 'Manual' : l.rateSourceType,
+      isUnpriced: false,
+      concurrencyStamp: stamp,
+    },
+    check: (b) =>
+      l.rateSourceType !== String(b.rateSourceType) || l.rateSourceType === 'Manual'
+        ? !String(b.manualPriceReason ?? '').trim()
+          ? 'Give the reason for the manual price.'
+          : undefined
+        : undefined,
+    path: comPath('sales-orders', so.id, `/lines/${encodeURIComponent(l.id)}`),
+    submitLabel: 'Save line',
+    done: 'Line saved',
+  });
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={`Sales order ${so.orderNumber}`}
+        description={so.customerName ?? so.customerCode ?? undefined}
+        crumbs={[...crumbs, { label: so.orderNumber }]}
+        meta={
+          <div className="flex flex-wrap gap-2">
+            <SoBadge s={so.commercialStatus} />
+            <Badge tone="neutral">Execution: {words(so.executionStatus)}</Badge>
+            <Badge tone="neutral">Version {so.currentVersionNumber}</Badge>
+            {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
+          </div>
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {manage ? <Button onClick={() => setAdding(true)}>Add line</Button> : null}
+            {draft && can('sales_order.confirm') ? (
+              <Button
+                variant="secondary"
+                disabled={so.lines.length === 0 || unpriced > 0}
+                title={
+                  so.lines.length === 0
+                    ? 'Add at least one line first.'
+                    : unpriced
+                      ? 'Price every line first.'
+                      : undefined
+                }
+                onClick={() =>
+                  setAction({
+                    title: 'Confirm sales order',
+                    description:
+                      'Locks the order as version 1. Changes after this go through amendments. Jobs are created from it in Operations.',
+                    schema: 'ConfirmSalesOrderRequest',
+                    include: ['notes'],
+                    extra: { concurrencyStamp: stamp },
+                    path: `${self}/confirm`,
+                    submitLabel: 'Confirm order',
+                    done: 'Sales order confirmed',
+                  })
+                }
+              >
+                Confirm
+              </Button>
+            ) : null}
+            {so.commercialStatus === 'Confirmed' && can('sales_order.amend') ? (
+              <Button onClick={() => setAmending(true)}>New amendment</Button>
+            ) : null}
+            {manage ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setAction({
+                      title: 'Edit sales order',
+                      schema: 'UpdateSalesOrderDraftRequest',
+                      method: 'put',
+                      include: [
+                        'customerPoRef',
+                        'customerExternalRef',
+                        'expectedServiceDate',
+                        'originLocation',
+                        'destinationLocation',
+                        'notes',
+                      ],
+                      initial: { ...so },
+                      extra: Object.fromEntries(
+                        [
+                          'customerContactId',
+                          'customerAddressId',
+                          'projectId',
+                          'divisionId',
+                          'ownerUserId',
+                          'commercialTermsId',
+                          'paymentTermsId',
+                          'billingProfileId',
+                          'executionMethodCode',
+                          'transportMode',
+                        ]
+                          .map((k) => [k, so[k] ?? null] as [string, unknown])
+                          .concat([['concurrencyStamp', stamp]]),
+                      ),
+                      path: self,
+                      submitLabel: 'Save',
+                      done: 'Sales order saved',
+                    })
+                  }
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setAction({
+                      title: 'Add a service package',
+                      schema: 'AddSalesOrderPackageRequest',
+                      include: ['servicePackageId', 'quantityMultiplier', 'remarks'],
+                      required: ['servicePackageId', 'quantityMultiplier'],
+                      initial: { quantityMultiplier: 1 },
+                      lookups: { servicePackageId: PACKAGE },
+                      extra: {
+                        defaultRateSourceType: null,
+                        componentOverrides: null,
+                        concurrencyStamp: stamp,
+                      },
+                      path: `${self}/packages`,
+                      submitLabel: 'Add package',
+                      done: 'Package added',
+                    })
+                  }
+                >
+                  Add package
+                </Button>
+              </>
+            ) : null}
+            {so.commercialStatus !== 'Cancelled' && can('sales_order.cancel') ? (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setAction({
+                    title: 'Cancel sales order',
+                    description: 'Refused while jobs are allocated to it or have completed work.',
+                    schema: 'CancelSalesOrderRequest',
+                    include: ['reason'],
+                    required: ['reason'],
+                    extra: { concurrencyStamp: stamp },
+                    path: `${self}/cancel`,
+                    submitLabel: 'Cancel order',
+                    done: 'Sales order cancelled',
+                  })
+                }
+              >
+                Cancel order
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+      <Card>
+        <CardBody>
+          <DescriptionList
+            columns={3}
+            items={[
+              { label: 'Order date', value: so.orderDate },
+              {
+                label: 'Source',
+                value:
+                  so.sourceType === 'Quotation' && so.quotationId ? (
+                    <Link to="/crm/quotations/$id" params={{ id: so.quotationId }} className="text-link">
+                      Quotation {d(so.quotationNumber)}
+                    </Link>
+                  ) : so.sourceType === 'Contract' ? (
+                    `Contract ${d(so.contractNumber)}`
+                  ) : (
+                    'Direct'
+                  ),
+              },
+              { label: 'Total (before VAT)', value: money(so.subtotalAmount, so.currency) },
+              { label: 'Customer PO', value: d(so.customerPoRef) },
+              { label: 'Service date', value: d(so.expectedServiceDate) },
+              {
+                label: 'Route',
+                value:
+                  so.originLocation || so.destinationLocation
+                    ? `${d(so.originLocation)} → ${d(so.destinationLocation)}`
+                    : '—',
+              },
+              { label: 'Confirmed', value: dt(so.confirmedAtUtc) },
+              {
+                label: 'Cancelled',
+                value: so.cancelledAtUtc ? `${dt(so.cancelledAtUtc)} · ${d(so.cancellationReason)}` : '—',
+              },
+              { label: 'Notes', value: d(so.notes) },
+            ]}
+          />
+        </CardBody>
+      </Card>
+      <Tabs
+        label="Sales order sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'lines', label: 'Lines', count: so.lines.length },
+          { value: 'execution', label: 'Execution' },
+          { value: 'billing', label: 'Billing' },
+          { value: 'amendments', label: 'Amendments' },
+          ...(can('sales_order.history')
+            ? [
+                { value: 'versions', label: 'Versions' },
+                { value: 'history', label: 'Status history' },
+              ]
+            : []),
+        ]}
+      />
+      {write.error && !action && !adding && !amending ? <ErrorNote error={write.error} /> : null}
+      {tab === 'lines' ? (
+        <DataTable
+          caption="Lines"
+          rows={so.lines}
+          rowKey={(l) => l.id}
+          emptyTitle="No lines yet"
+          columns={[
+            {
+              key: 's',
+              header: 'Service',
+              cell: (l) => (
+                <div>
+                  <span className="font-medium">{l.description}</span>
+                  <span className="block text-caption text-fg-muted">
+                    {d(l.serviceCode)} · {words(l.serviceCategory)}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: 'q',
+              header: 'Ordered',
+              cell: (l) =>
+                `${l.orderedQuantity} ${l.unitOfMeasure}${l.cancelledQuantity ? ` (${l.cancelledQuantity} cancelled)` : ''}`,
+            },
+            { key: 'r', header: 'Rate', align: 'right', cell: (l) => money(l.unitSellingPrice, l.currency) },
+            {
+              key: 'a',
+              header: 'Amount',
+              align: 'right',
+              cell: (l) => money(l.commercialAmount, l.currency),
+            },
+            {
+              key: 'src',
+              header: 'Priced from',
+              hideOnMobile: true,
+              cell: (l) => (
+                <Badge tone={l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
+                  {words(l.rateSourceType)}
+                </Badge>
+              ),
+            },
+            {
+              key: 'x',
+              header: 'Actions',
+              cell: (l) =>
+                manage ? (
+                  <div className="flex gap-1">
+                    {!l.sourceQuotationLineId ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Edit ${l.description}`}
+                        onClick={() => setAction(editLine(l))}
+                      >
+                        Edit
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove ${l.description}`}
+                      disabled={write.isPending}
+                      onClick={() =>
+                        write.mutate(
+                          {
+                            method: 'delete',
+                            path: withQuery(
+                              comPath('sales-orders', so.id, `/lines/${encodeURIComponent(l.id)}`),
+                              {
+                                concurrencyStamp: stamp,
+                              },
+                            ),
+                          },
+                          { onSuccess: () => toast({ title: 'Line removed' }) },
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ) : null,
+            },
+          ]}
+        />
+      ) : null}
+      {tab === 'execution' ? <Execution q={execution} /> : null}
+      {tab === 'billing' ? <Billing q={billing} /> : null}
+      {tab === 'amendments' ? <Amendments so={so} q={amendments} /> : null}
+      {tab === 'versions' ? (
+        <DataTable
+          caption="Versions"
+          rows={versions.data ?? []}
+          loading={versions.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No versions yet — created when the order is confirmed"
+          columns={[
+            { key: 'v', header: 'Version', cell: (r) => String(r.versionNumber) },
+            {
+              key: 'a',
+              header: 'Amount',
+              align: 'right',
+              cell: (r) => money(r.totalCommercialAmount, so.currency),
+            },
+            { key: 'r', header: 'Reason', cell: (r) => d(r.reason) },
+            { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
+          ]}
+        />
+      ) : null}
+      {tab === 'history' ? (
+        <DataTable
+          caption="Status history"
+          rows={history.data ?? []}
+          loading={history.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No history"
+          columns={[
+            { key: 's', header: 'Change', cell: (r) => `${words(r.fromStatus)} → ${words(r.toStatus)}` },
+            { key: 'r', header: 'Reason', cell: (r) => d(r.reason) },
+            { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
+          ]}
+        />
+      ) : null}
+      {adding ? (
+        <PricedLineDialog
+          customerId={so.customerId}
+          currency={so.currency}
+          effectiveDate={so.expectedServiceDate ?? so.orderDate}
+          manual={can('sales_order.manual_price')}
+          rateLookup={can('quotation.view')}
+          onClose={() => setAdding(false)}
+          write={write}
+          submit={(l) => ({
+            method: 'post',
+            path: `${self}/lines`,
+            body: {
+              line: {
+                serviceId: l.serviceId,
+                description: l.description,
+                orderedQuantity: l.quantity,
+                unitOfMeasure: l.unitOfMeasure,
+                currency: so.currency,
+                pricingOverrideAuditId: null,
+                billingProfileId: null,
+                executionMethodCode: null,
+                transportMode: null,
+                expectedServiceDate: null,
+                remarks: null,
+                ...l.pricing,
+              },
+              concurrencyStamp: stamp,
+            },
+          })}
+        />
+      ) : null}
+      {amending ? <AmendmentDialog so={so} onClose={() => setAmending(false)} /> : null}
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </div>
+  );
+}
+
+function Execution({ q }: { q: ReturnType<typeof useComGet<Row>> }) {
+  if (q.error) return <ErrorNote error={q.error} />;
+  const x = q.data;
+  if (!x) return <StatusMessage kind="loading" title="Loading execution…" />;
+  return (
+    <div className="space-y-3">
+      <p role="note" className="text-body-s text-fg-muted">
+        {d(x.availabilityMessage)}
+      </p>
+      <DataTable
+        caption="Execution by line"
+        rows={(x.lineReferences as Row[] | undefined) ?? []}
+        rowKey={(r) => String(r.salesOrderLineId)}
+        emptyTitle="No lines"
+        columns={[
+          { key: 's', header: 'Service', cell: (r) => `${d(r.serviceCode)} · ${d(r.serviceName)}` },
+          { key: 'o', header: 'Ordered', cell: (r) => `${d(r.orderedQuantity)} ${d(r.unitOfMeasure)}` },
+          { key: 'r', header: 'Left', cell: (r) => d(r.remainingCommercialQuantity) },
+          { key: 'a', header: 'On jobs', cell: (r) => d(r.allocatedToJobsQuantity) },
+          { key: 'c', header: 'Completed', cell: (r) => d(r.completedQuantity) },
+        ]}
+      />
+    </div>
+  );
+}
+
+function Billing({ q }: { q: ReturnType<typeof useComGet<Row>> }) {
+  if (q.error) return <ErrorNote error={q.error} />;
+  const b = q.data;
+  if (!b) return <StatusMessage kind="loading" title="Loading billing…" />;
+  const cur = b.currency;
+  return (
+    <Card>
+      <CardBody>
+        <p role="note" className="mb-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
+          {d(b.availabilityMessage)}
+        </p>
+        <DescriptionList
+          columns={3}
+          items={[
+            { label: 'Order amount', value: money(b.commercialAmount, cur) },
+            { label: 'Billing status', value: words(b.billingStatus) },
+            {
+              label: 'Invoiced',
+              value: b.postedInvoiceAmount == null ? 'Not available' : money(b.postedInvoiceAmount, cur),
+            },
+            {
+              label: 'Advances not applied',
+              value:
+                b.unallocatedAdvanceAmount == null ? 'Not available' : money(b.unallocatedAdvanceAmount, cur),
+            },
+            {
+              label: 'Outstanding',
+              value:
+                b.outstandingInvoiceBalance == null
+                  ? 'Not available'
+                  : money(b.outstandingInvoiceBalance, cur),
+            },
+          ]}
+        />
+      </CardBody>
+    </Card>
+  );
+}
+
+function Amendments({ so, q }: { so: SalesOrder; q: ReturnType<typeof useComGet<Row[]>> }) {
+  const can = useComCan();
+  const write = useComWrite();
+  const [action, setAction] = useState<ActionSpec>();
+  const base = (a: Row, sub: string) =>
+    comPath('sales-orders', so.id, `/amendments/${encodeURIComponent(String(a.id))}${sub}`);
+  const lineName = (lid: unknown) => so.lines.find((l) => l.id === lid)?.description ?? '—';
+  return (
+    <>
+      {write.error && !action ? <ErrorNote error={write.error} /> : null}
+      <DataTable
+        caption="Amendments"
+        rows={q.data ?? []}
+        loading={q.isPending}
+        rowKey={(r) => String(r.id)}
+        emptyTitle={
+          so.commercialStatus === 'Confirmed'
+            ? 'No amendments'
+            : 'Amendments start once the order is confirmed'
+        }
+        columns={[
+          {
+            key: 'n',
+            header: 'Amendment',
+            cell: (a) => (
+              <div>
+                <span className="font-medium">{d(a.amendmentNumber)}</span>
+                <span className="block text-caption text-fg-muted">
+                  {words(a.amendmentType)}
+                  {a.affectedLineId ? ` · ${lineName(a.affectedLineId)}` : ''}
+                </span>
+              </div>
+            ),
+          },
+          { key: 'r', header: 'Reason', cell: (a) => d(a.reason) },
+          { key: 'e', header: 'Effective', hideOnMobile: true, cell: (a) => d(a.effectiveDate) },
+          { key: 's', header: 'Status', cell: (a) => <SoBadge s={a.status} /> },
+          {
+            key: 'x',
+            header: 'Next step',
+            cell: (a) => {
+              const s = String(a.status);
+              if (s === 'Draft' && can('sales_order.amend'))
+                return (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Submit ${String(a.amendmentNumber)}`}
+                    onClick={() =>
+                      setAction({
+                        title: `Submit ${String(a.amendmentNumber)}`,
+                        description: 'Someone other than you must approve it.',
+                        schema: 'SubmitSalesOrderAmendmentRequest',
+                        include: [],
+                        extra: { concurrencyStamp: a.concurrencyStamp },
+                        path: base(a, '/submit'),
+                        submitLabel: 'Submit',
+                        done: 'Amendment submitted',
+                      })
+                    }
+                  >
+                    Submit
+                  </Button>
+                );
+              if (s === 'Submitted' && can('sales_order.amend_approve'))
+                return (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Approve or reject ${String(a.amendmentNumber)}`}
+                    onClick={() =>
+                      setAction({
+                        title: `Decide ${String(a.amendmentNumber)}`,
+                        schema: 'ApproveSalesOrderAmendmentRequest',
+                        include: ['decision', 'comments'],
+                        required: ['decision'],
+                        choices: { decision: ['Approved', 'Rejected'] },
+                        initial: { decision: 'Approved' },
+                        extra: {
+                          contentFingerprint: a.contentFingerprint,
+                          concurrencyStamp: a.concurrencyStamp,
+                        },
+                        path: base(a, '/approve'),
+                        submitLabel: 'Record decision',
+                        done: 'Decision recorded',
+                      })
+                    }
+                  >
+                    Approve / reject
+                  </Button>
+                );
+              if (s === 'Approved' && can('sales_order.amend_approve'))
+                return (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Activate ${String(a.amendmentNumber)}`}
+                    onClick={() =>
+                      setAction({
+                        title: `Activate ${String(a.amendmentNumber)}`,
+                        description: 'Applies the change as a new version of the order.',
+                        schema: 'ActivateSalesOrderAmendmentRequest',
+                        include: [],
+                        extra: { concurrencyStamp: a.concurrencyStamp },
+                        path: base(a, '/activate'),
+                        submitLabel: 'Activate',
+                        done: 'Amendment activated',
+                      })
+                    }
+                  >
+                    Activate
+                  </Button>
+                );
+              return null;
+            },
+          },
+        ]}
+      />
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </>
+  );
+}
+
+const LINE_TYPES = ['RateChange', 'QuantityChange', 'CancelRemainder'];
+const TYPE_HELP: Record<string, string> = {
+  RateChange: 'A new price for one line (manual price with a reason).',
+  QuantityChange: 'A new ordered quantity for one line; it cannot go below what jobs already use.',
+  CancelRemainder: 'Cancel part of what is left on one line.',
+  AddService: 'A new service line (manual price with a reason).',
+  TermsChange: 'Change the customer PO, the service date or the notes.',
+};
+
+/** POST /sales-orders/{id}/amendments (SOE:345-357); proposedValueJson keys per type (SOS:1585-1826). */
+function AmendmentDialog({ so, onClose }: { so: SalesOrder; onClose: () => void }) {
+  const write = useComWrite();
+  const toast = useToast();
+  const [type, setType] = useState('QuantityChange');
+  const [f, setF] = useState<Record<string, string>>({
+    amendmentNumber: '',
+    reason: '',
+    effectiveDate: '',
+    evidenceReference: '',
+  });
+  const [problem, setProblem] = useState<string>();
+  const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const field = (k: string, label: string, extra: Record<string, unknown> = {}) => (
+    <TextField label={label} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} {...extra} />
+  );
+  const num = (k: string) => Number(f[k]);
+  const build = (): Record<string, unknown> | string => {
+    switch (type) {
+      case 'RateChange':
+        if (!(f.price ?? '').trim() || !(num('price') >= 0)) return 'Enter the new price.';
+        if (!(f.priceReason ?? '').trim()) return 'Give the reason for the new price.';
+        return {
+          unitSellingPrice: num('price'),
+          rateSourceType: 'Manual',
+          manualPriceReason: (f.priceReason ?? '').trim(),
+        };
+      case 'QuantityChange':
+        if (!(num('quantity') > 0)) return 'Enter the new quantity.';
+        return { orderedQuantity: num('quantity') };
+      case 'CancelRemainder':
+        if (!(num('cancel') > 0)) return 'Enter the quantity to cancel.';
+        return { cancelQuantity: num('cancel') };
+      case 'AddService':
+        if (!f.serviceId || !f.uom) return 'Choose the service and the unit.';
+        if (!(num('quantity') > 0)) return 'Enter the quantity.';
+        if (!(f.price ?? '').trim() || !(f.priceReason ?? '').trim())
+          return 'Enter the price and its reason.';
+        return {
+          serviceId: f.serviceId,
+          description: (f.description ?? '').trim() || null,
+          orderedQuantity: num('quantity'),
+          unitOfMeasure: f.uom,
+          currency: so.currency,
+          unitSellingPrice: num('price'),
+          rateSourceType: 'Manual',
+          rateCardId: null,
+          rateLineId: null,
+          rateVersion: null,
+          pricingOverrideAuditId: null,
+          isUnpriced: false,
+          manualPriceReason: (f.priceReason ?? '').trim(),
+          billingProfileId: null,
+          executionMethodCode: null,
+          transportMode: null,
+          expectedServiceDate: null,
+          remarks: null,
+        };
+      default: {
+        const v: Record<string, unknown> = {};
+        if ((f.po ?? '').trim()) v.customerPoRef = (f.po ?? '').trim();
+        if (f.serviceDate) v.expectedServiceDate = f.serviceDate;
+        if ((f.notes ?? '').trim()) v.notes = (f.notes ?? '').trim();
+        return Object.keys(v).length ? v : 'Change at least one of the terms.';
+      }
+    }
+  };
+  const lineType = LINE_TYPES.includes(type);
+  return (
+    <Dialog
+      open
+      onClose={() => {
+        write.reset();
+        onClose();
+      }}
+      title="New amendment"
+      description="Changes a confirmed order after approval. It is saved as a draft to submit."
+      size="lg"
+    >
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setProblem(undefined);
+          if (!(f.amendmentNumber ?? '').trim()) return setProblem('Enter the amendment number.');
+          if (lineType && !f.lineId) return setProblem('Choose the line.');
+          if (!(f.reason ?? '').trim()) return setProblem('Give the reason.');
+          const v = build();
+          if (typeof v === 'string') return setProblem(v);
+          write.mutate(
+            {
+              method: 'post',
+              path: comPath('sales-orders', so.id, '/amendments'),
+              body: {
+                amendmentNumber: (f.amendmentNumber ?? '').trim(),
+                amendmentType: type,
+                affectedLineId: lineType ? f.lineId : null,
+                proposedValueJson: JSON.stringify(v),
+                effectiveDate: f.effectiveDate || null,
+                reason: (f.reason ?? '').trim(),
+                evidenceReference: (f.evidenceReference ?? '').trim() || null,
+                concurrencyStamp: so.concurrencyStamp,
+              },
+            },
+            {
+              onSuccess: () => {
+                toast({ title: 'Amendment saved as draft' });
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <PickField
+            label="Change"
+            required
+            options={AMENDMENT_TYPES.map((t) => ({ value: t, label: words(t) }))}
+            value={type}
+            onChange={setType}
+            hint={TYPE_HELP[type]}
+          />
+          {field('amendmentNumber', 'Amendment number', { required: true })}
+          {lineType ? (
+            <PickField
+              label="Line"
+              required
+              options={so.lines.map((l) => ({
+                value: l.id,
+                label: `${l.description} · ${l.orderedQuantity} ${l.unitOfMeasure} · ${money(l.unitSellingPrice, l.currency)}`,
+              }))}
+              value={f.lineId ?? ''}
+              onChange={set('lineId')}
+            />
+          ) : null}
+          {type === 'RateChange' ? (
+            <>
+              {field('price', `New price (${so.currency})`, { required: true, inputMode: 'decimal' })}
+              {field('priceReason', 'Why this price', { required: true })}
+            </>
+          ) : null}
+          {type === 'QuantityChange'
+            ? field('quantity', 'New quantity', { required: true, inputMode: 'decimal' })
+            : null}
+          {type === 'CancelRemainder'
+            ? field('cancel', 'Quantity to cancel', { required: true, inputMode: 'decimal' })
+            : null}
+          {type === 'AddService' ? (
+            <>
+              <LookupPick
+                label="Service"
+                spec={SERVICE}
+                required
+                value={f.serviceId ?? ''}
+                onChange={set('serviceId')}
+              />
+              <LookupPick label="Unit" spec={UOM} required value={f.uom ?? ''} onChange={set('uom')} />
+              {field('quantity', 'Quantity', { required: true, inputMode: 'decimal' })}
+              {field('description', 'Description')}
+              {field('price', `Price (${so.currency})`, { required: true, inputMode: 'decimal' })}
+              {field('priceReason', 'Why this price', { required: true })}
+            </>
+          ) : null}
+          {type === 'TermsChange' ? (
+            <>
+              {field('po', 'New customer PO')}
+              {field('serviceDate', 'New service date', { type: 'date' })}
+              {field('notes', 'New notes')}
+            </>
+          ) : null}
+          {field('effectiveDate', 'Effective from', { type: 'date' })}
+          {field('reason', 'Reason', { required: true })}
+          {field('evidenceReference', 'Evidence reference', { hint: 'Customer email, signed change form…' })}
+        </div>
+        {problem ? (
+          <p role="alert" className="text-body-s text-danger">
+            {problem}
+          </p>
+        ) : null}
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={write.isPending}>
+            {write.isPending ? 'Saving…' : 'Save amendment'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
