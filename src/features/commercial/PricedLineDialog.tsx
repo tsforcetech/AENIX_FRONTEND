@@ -5,7 +5,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { TextField } from '@/shared/ui/Field';
 import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
-import { LookupPick } from '@/features/ops-shared/LineGrid';
+import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { d, type Row, type WriteVars } from '@/features/ops-shared/ops-ui';
 import { COM, SERVICE, UOM, money, today, useComWrite, words, type RatePick } from './commercial-api';
 
@@ -46,6 +46,7 @@ export function PricedLineDialog({
   submit: (l: PricedLine) => WriteVars;
 }) {
   const find = useComWrite();
+  const serviceNames = useNames(SERVICE);
   const toast = useToast();
   const [serviceId, setServiceId] = useState('');
   const [uom, setUom] = useState('');
@@ -154,6 +155,9 @@ export function PricedLineDialog({
             value={serviceId}
             onChange={(v) => {
               setServiceId(v);
+              // Suggest the service name as the customer-facing description; the user can change it.
+              if (!description.trim() && serviceNames[v])
+                setDescription(serviceNames[v].replace(/^[^·]*·\s*/, ''));
               setFound(undefined);
               setPick(undefined);
             }}
@@ -297,13 +301,14 @@ export function PricedLineDialog({
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              hint="Refused while an agreed rate exists."
+              hint="Not allowed when the customer has an agreed rate for this service."
             />
           </div>
         ) : null}
         {mode === 'later' ? (
           <p className="text-body-s text-fg-muted">
-            The line is added unpriced. The quotation cannot be submitted until it is priced.
+            The line is added without a price. The document cannot be submitted or confirmed until every line
+            has a price.
           </p>
         ) : null}
         {problem ? (

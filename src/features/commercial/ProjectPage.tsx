@@ -12,7 +12,9 @@ import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import {
   comPath,
+  day,
   money,
+  span,
   useComCan,
   useComGet,
   useComWrite,
@@ -21,6 +23,7 @@ import {
   type Paged,
 } from './commercial-api';
 import { CONTRACTS, EMPLOYEE, PROJECT_MOVES, type Contract, type ProjectOverview } from './contract-api';
+import { NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 import { projectForm } from './ProjectsPage';
 
@@ -87,9 +90,7 @@ export function ProjectPage() {
         meta={
           <div className="flex flex-wrap gap-2">
             <StatusBadge s={p.status} />
-            <Badge tone="neutral">
-              {p.startDate} → {p.endDate ?? 'open'}
-            </Badge>
+            <Badge tone="neutral">{span(p.startDate, p.endDate)}</Badge>
           </div>
         }
         actions={
@@ -182,6 +183,12 @@ export function ProjectPage() {
           ) : null}
         </CardBody>
       </Card>
+      {p.status === 'Draft' ? (
+        <NextStep>
+          Next: add the milestones you have agreed with the customer, then use Change status to make the
+          project active so orders and jobs can be linked to it.
+        </NextStep>
+      ) : null}
       <Tabs
         label="Project sections"
         value={tab}
@@ -199,8 +206,8 @@ export function ProjectPage() {
           emptyTitle="No milestones"
           columns={[
             { key: 'n', header: 'Milestone', cell: (r) => <span className="font-medium">{d(r.name)}</span> },
-            { key: 'p', header: 'Planned', cell: (r) => d(r.plannedDate) },
-            { key: 'a', header: 'Done on', cell: (r) => d(r.actualCompletionDate) },
+            { key: 'p', header: 'Planned', cell: (r) => day(r.plannedDate) },
+            { key: 'a', header: 'Done on', cell: (r) => day(r.actualCompletionDate) },
             { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
             { key: 'o', header: 'Notes', hideOnMobile: true, cell: (r) => d(r.notes) },
             {

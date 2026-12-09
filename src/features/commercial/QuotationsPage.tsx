@@ -9,21 +9,21 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
-import { ActionDialog, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import {
   COM,
   CUSTOMER,
   QUOTATION_STATUSES,
   comTone,
+  day,
   money,
   useComCan,
   useComGet,
-  useComWrite,
   withQuery,
   words,
   type Paged,
   type Quotation,
 } from './commercial-api';
+import { emptyText } from './commercial-ui';
 
 const PAGE = 25;
 
@@ -34,11 +34,9 @@ export const QuoteStatus = ({ s }: { s: unknown }) =>
 export function QuotationsPage() {
   const can = useComCan();
   const navigate = useNavigate();
-  const write = useComWrite();
   const [customerId, setCustomerId] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [action, setAction] = useState<ActionSpec>();
   const allowed = can('quotation.view');
   const q = useComGet<Paged<Quotation>>(
     withQuery(`${COM}/quotations`, { customerId, status, page: String(page), pageSize: String(PAGE) }),
@@ -51,17 +49,16 @@ export function QuotationsPage() {
         <StatusMessage kind="denied" title="You do not have permission to view quotations" />
       </div>
     );
+  const create = can('quotation.manage');
+  const newQuote = () => void navigate({ to: '/crm/quotations/new' });
   return (
     <div className="space-y-5">
       <PageHeader
         title="Quotations"
-        description="Priced offers to customers: draft, submit, approve, then record acceptance."
+        description="Priced offers to customers: draft, submit, approve, then record the customer's acceptance."
         actions={
-          can('quotation.manage') ? (
-            <Button
-              icon={<Plus aria-hidden="true" />}
-              onClick={() => void navigate({ to: '/crm/quotations/new' })}
-            >
+          create ? (
+            <Button icon={<Plus aria-hidden="true" />} onClick={newQuote}>
               New quotation
             </Button>
           ) : null
@@ -84,7 +81,7 @@ export function QuotationsPage() {
               label="Status"
               options={[
                 { value: '', label: 'All' },
-                ...QUOTATION_STATUSES.map((s) => ({ value: s, label: s })),
+                ...QUOTATION_STATUSES.map((s) => ({ value: s, label: words(s) })),
               ]}
               value={status}
               onChange={(v) => {
@@ -102,6 +99,20 @@ export function QuotationsPage() {
         loading={q.isPending}
         rowKey={(r) => r.id}
         emptyTitle="No quotations"
+        emptyDescription={emptyText({
+          filtered: !!(customerId || status),
+          onClear: () => {
+            setCustomerId('');
+            setStatus('');
+            setPage(1);
+          },
+          hint: 'Quotations you create, or convert from an enquiry, appear here.',
+          cta: create ? (
+            <Button size="sm" onClick={newQuote}>
+              New quotation
+            </Button>
+          ) : undefined,
+        })}
         columns={[
           {
             key: 'n',
@@ -121,9 +132,14 @@ export function QuotationsPage() {
             ),
           },
           { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => r.quotationDate },
-          { key: 'v', header: 'Valid until', hideOnMobile: true, cell: (r) => r.validUntil },
-          { key: 'a', header: 'Amount', align: 'right', cell: (r) => money(r.subtotalAmount, r.currency) },
+          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => day(r.quotationDate) },
+          { key: 'v', header: 'Valid until', hideOnMobile: true, cell: (r) => day(r.validUntil) },
+          {
+            key: 'a',
+            header: 'Amount (before VAT)',
+            align: 'right',
+            cell: (r) => money(r.subtotalAmount, r.currency),
+          },
           { key: 's', header: 'Status', cell: (r) => <QuoteStatus s={r.status} /> },
         ]}
         footer={
@@ -132,7 +148,6 @@ export function QuotationsPage() {
           ) : null
         }
       />
-      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>
   );
 }

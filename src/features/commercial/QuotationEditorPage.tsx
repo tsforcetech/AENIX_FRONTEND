@@ -24,6 +24,7 @@ import {
   CURRENCY,
   CUSTOMER,
   addDays,
+  day,
   money,
   today,
   useComCan,
@@ -267,7 +268,7 @@ export function QuotationEditorPage() {
                   { value: '', label: 'Not linked to an enquiry' },
                   ...(enquiries.data?.items ?? []).map((e) => ({
                     value: e.id,
-                    label: `${e.enquiryNumber} · ${e.enquiryDate}`,
+                    label: `${e.enquiryNumber} · ${e.subject} · ${day(e.enquiryDate)}`,
                   })),
                 ]}
               />

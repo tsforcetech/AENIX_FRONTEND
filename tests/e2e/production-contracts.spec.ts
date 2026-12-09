@@ -239,7 +239,10 @@ test('contracts: from an accepted quotation, then renew with a new price', async
     noticeDate: null,
     reason: 'Customer renews for 2028',
   });
-  const to = String(body.proposedEffectiveTo);
+  // Dates are shown as people read them (e.g. "8 Dec 2028"), in the business locale and time zone.
+  const to = new Intl.DateTimeFormat('en-AE', { dateStyle: 'medium', timeZone: 'Asia/Dubai' }).format(
+    new Date(String(body.proposedEffectiveTo).slice(0, 10)),
+  );
   await page.getByRole('tab', { name: 'Renewals' }).click();
   await expect(page.getByText('Pallet storage → AED 22.00 · 45 days to pay')).toBeVisible();
   await page.getByRole('button', { name: `Submit renewal to ${to}` }).click();

@@ -17,11 +17,12 @@ import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
-  CURRENCY,
   PACKAGE,
   addDays,
   comPath,
+  day,
   money,
+  span,
   today,
   useComCan,
   useComGet,
@@ -40,6 +41,8 @@ import {
   contractMovePerm,
   type Contract,
 } from './contract-api';
+import { NextStep } from './commercial-ui';
+import { ContractHeaderDialog } from './ContractHeaderDialog';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
 
@@ -121,7 +124,7 @@ export function ContractPage() {
   const versions = useComGet<Row[]>(`${self}/versions`, tab === 'versions');
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const [action, setAction] = useState<ActionSpec>();
-  const [dialog, setDialog] = useState<'line' | 'amend' | 'renew'>();
+  const [dialog, setDialog] = useState<'line' | 'amend' | 'renew' | 'edit'>();
   const crumbs = [{ label: 'Customer contracts', to: '/crm/contracts' }];
   if (!can('contract.view'))
     return (
@@ -145,8 +148,7 @@ export function ContractPage() {
   const moves = (CONTRACT_MOVES[c.status] ?? []).filter((t) => can(contractMovePerm(t)));
   const flow = (rows: Row[] | undefined, kind: 'amendment' | 'renewal', labelKey: string) =>
     (rows ?? []).map((r) => {
-      const label =
-        kind === 'amendment' ? String(r[labelKey]) : `renewal to ${String(r.proposedEffectiveTo)}`;
+      const label = kind === 'amendment' ? String(r[labelKey]) : `renewal to ${day(r.proposedEffectiveTo)}`;
       const spec = flowButton(
         r,
         label,
@@ -168,17 +170,19 @@ export function ContractPage() {
           <div className="flex flex-wrap gap-2">
             <StatusBadge s={c.status} />
             <Badge tone="neutral">Version {c.currentVersionNumber}</Badge>
-            <Badge tone="neutral">
-              {c.effectiveFrom} → {c.effectiveTo}
-            </Badge>
+            <Badge tone="neutral">{span(c.effectiveFrom, c.effectiveTo)}</Badge>
           </div>
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            {manage ? <Button onClick={() => setDialog('line')}>Add line</Button> : null}
+            {manage ? (
+              <Button variant={c.lines.length ? 'secondary' : 'primary'} onClick={() => setDialog('line')}>
+                Add line
+              </Button>
+            ) : null}
             {moves.length ? (
               <Button
-                variant="secondary"
+                variant={draft && c.lines.length ? 'primary' : 'secondary'}
                 onClick={() =>
                   setAction({
                     title: 'Change contract status',
@@ -221,28 +225,7 @@ export function ContractPage() {
             ) : null}
             {manage ? (
               <>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Edit contract',
-                      schema: 'UpdateContractRequest',
-                      method: 'put',
-                      exclude: ['concurrencyStamp'],
-                      required: ['contractName', 'currency', 'effectiveFrom', 'effectiveTo'],
-                      initial: { ...c },
-                      lookups: { currency: CURRENCY },
-                      extra: { concurrencyStamp: stamp },
-                      check: (b) =>
-                        String(b.effectiveTo) < String(b.effectiveFrom)
-                          ? 'The end date is before the start date.'
-                          : undefined,
-                      path: self,
-                      submitLabel: 'Save',
-                      done: 'Contract saved',
-                    })
-                  }
-                >
+                <Button variant="secondary" onClick={() => setDialog('edit')}>
                   Edit
                 </Button>
                 <Button
@@ -251,7 +234,7 @@ export function ContractPage() {
                     setAction({
                       title: 'Commercial setup',
                       description:
-                        'Contract type, terms, billing and renewal notice. The server does not show these back yet (API-ISS-016), so fill every field each time you save.',
+                        'Contract type, terms, billing and renewal notice. These settings are not shown back on the contract yet, so fill in every field each time you save.',
                       schema: 'ConfigureContractCommercialRequest',
                       include: [
                         'contractTypeId',
@@ -345,15 +328,27 @@ export function ContractPage() {
                 value: c.paymentTermsDays == null ? '—' : `${c.paymentTermsDays} days`,
               },
               { label: 'Fuel surcharge', value: c.fuelSurchargePct == null ? '—' : `${c.fuelSurchargePct}%` },
-              { label: 'Minimum monthly storage', value: money(c.minimumMonthlyStorage, c.currency) },
+              { label: 'Minimum monthly storage charge', value: money(c.minimumMonthlyStorage, c.currency) },
               { label: 'Storage free days', value: d(c.storageFreeDays) },
-              { label: 'Terms', value: d(c.commercialTerms) },
+              { label: 'Terms and conditions', value: d(c.commercialTerms) },
               { label: 'Description', value: d(c.contractDescription) },
               { label: 'Remarks', value: d(c.remarks) },
             ]}
           />
         </CardBody>
       </Card>
+      {draft ? (
+        <NextStep>
+          {c.lines.length === 0
+            ? 'Next: add the agreed price for each service, then activate the contract so quotations and orders can use its prices.'
+            : 'Next: when the prices are agreed, use Change status to activate the contract.'}
+        </NextStep>
+      ) : c.status === 'Active' ? (
+        <NextStep>
+          Active: its prices are used for {c.customerName ?? 'this customer'} until {day(c.effectiveTo)}.
+          Change a price with an amendment; extend it with a renewal.
+        </NextStep>
+      ) : null}
       <Tabs
         label="Contract sections"
         value={tab}
@@ -427,7 +422,7 @@ export function ContractPage() {
               ),
             },
             { key: 'c', header: 'Change', cell: ({ r }) => describeChange(r.proposedValueJson, c) },
-            { key: 'e', header: 'Effective', hideOnMobile: true, cell: ({ r }) => d(r.effectiveDate) },
+            { key: 'e', header: 'Effective', hideOnMobile: true, cell: ({ r }) => day(r.effectiveDate) },
             { key: 'r', header: 'Reason', hideOnMobile: true, cell: ({ r }) => d(r.reason) },
             { key: 's', header: 'Status', cell: ({ r }) => <StatusBadge s={r.status} /> },
             {
@@ -491,7 +486,7 @@ export function ContractPage() {
             {
               key: 'p',
               header: 'New period',
-              cell: ({ r }) => `${d(r.proposedEffectiveFrom)} → ${d(r.proposedEffectiveTo)}`,
+              cell: ({ r }) => span(r.proposedEffectiveFrom, r.proposedEffectiveTo),
             },
             { key: 'c', header: 'Changes', hideOnMobile: true, cell: ({ r }) => describeRenewal(r, c) },
             { key: 'r', header: 'Reason', hideOnMobile: true, cell: ({ r }) => d(r.reason) },
@@ -572,8 +567,8 @@ export function ContractPage() {
                   </div>
                 ),
               },
-              { key: 'i', header: 'Issued', hideOnMobile: true, cell: (r) => d(r.issueDate) },
-              { key: 'e', header: 'Expires', hideOnMobile: true, cell: (r) => d(r.expiryDate) },
+              { key: 'i', header: 'Issued', hideOnMobile: true, cell: (r) => day(r.issueDate) },
+              { key: 'e', header: 'Expires', hideOnMobile: true, cell: (r) => day(r.expiryDate) },
               { key: 'f', header: 'File', hideOnMobile: true, cell: (r) => d(r.fileReference) },
               { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.verificationStatus} /> },
               {
@@ -637,7 +632,7 @@ export function ContractPage() {
           emptyTitle="No history"
           columns={[
             { key: 's', header: 'Change', cell: (r) => `${words(r.fromStatus)} → ${words(r.toStatus)}` },
-            { key: 'e', header: 'Effective', cell: (r) => d(r.effectiveDate) },
+            { key: 'e', header: 'Effective', cell: (r) => day(r.effectiveDate) },
             { key: 'r', header: 'Reason', cell: (r) => d(r.reason) },
             { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
           ]}
@@ -673,6 +668,9 @@ export function ContractPage() {
             },
           })}
         />
+      ) : null}
+      {dialog === 'edit' ? (
+        <ContractHeaderDialog mode={{ kind: 'edit', contract: c }} onClose={() => setDialog(undefined)} />
       ) : null}
       {dialog === 'amend' ? <AmendmentDialog c={c} onClose={() => setDialog(undefined)} /> : null}
       {dialog === 'renew' ? <RenewalDialog c={c} onClose={() => setDialog(undefined)} /> : null}

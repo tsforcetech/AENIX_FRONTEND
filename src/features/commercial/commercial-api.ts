@@ -3,6 +3,7 @@ import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import type { Tone } from '@/shared/ui/Badge';
+import { BUSINESS_LOCALE, formatDate } from '@/shared/utils/format';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
 
@@ -96,10 +97,15 @@ export const words = (s: unknown) =>
 export const money = (v: unknown, cur?: unknown) =>
   v == null || v === ''
     ? '—'
-    : `${cur ? `${String(cur)} ` : ''}${Number(v).toLocaleString(undefined, {
+    : `${cur ? `${String(cur)} ` : ''}${Number(v).toLocaleString(BUSINESS_LOCALE, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}`;
+
+/** A calendar date from the API (YYYY-MM-DD) as people read it, e.g. "9 Dec 2026"; '—' when empty. */
+export const day = (v: unknown) => (typeof v === 'string' && v ? formatDate(v.slice(0, 10)) : '—');
+/** A from → to period; an open end reads "open-ended". */
+export const span = (from: unknown, to: unknown) => `${day(from)} → ${to ? day(to) : 'open-ended'}`;
 
 const TONES: Record<string, Tone> = {
   Open: 'info',
