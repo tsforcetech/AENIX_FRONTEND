@@ -468,3 +468,16 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - sticky Cancel / Create enquiry bar (Ctrl+S).
 - Traceability: FE-INT-04-D row covers it.
 - Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 203 passed, 2 skipped.
+
+### 2026-12-09 — FE-INT-01-C: several authenticator apps and new recovery codes (branch `feature/fe-int-01-c-mfa-devices`)
+
+- FE-INT-04-E (PR #30) merged as `cf34815`.
+- Source: AENIX handoff `docs/handoff/FRONTEND-IMPLEMENTATION-v1` at `99ffc21` (BACKEND-MFA-MULTIDEVICE-001/002). Contract re-synced: 1.0.0-p12-002, 675 schemas.
+- **Sign-in security** (`/account/security`, account menu, staff only):
+  - list of authenticator apps with status, last used, and "N of max in use";
+  - add an app: name + fresh code (or recovery code) → QR/key → code from the new app; closing midway cancels the pending setup;
+  - rename; remove with a fresh code, optional reason and a warning that other sessions are signed out; the last active app cannot be removed;
+  - new recovery codes, shown once, Done only after "I have saved my recovery codes".
+- MFA secrets are never cached or stored (`gcTime: 0`, no retry).
+- Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 205 passed, 2 skipped.
+- Next gate: live acceptance with an operator account; ledger entry for FE-INT-01-C from Antigravity.

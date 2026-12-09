@@ -27,6 +27,8 @@ export interface MockState {
   listQueries: string[];
   /** Independent approvers the server would count for a new privilege request (handoff v1.6 §4.5). */
   eligibleApprovers?: number;
+  /** Own MFA authenticator devices (FE-INT-01-C); served only when seeded. */
+  mfaDevices?: Record<string, unknown>[];
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
@@ -222,6 +224,93 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    // FE-INT-01-C: multiple MFA authenticator devices + recovery codes (BACKEND-MFA-MULTIDEVICE-001/002).
+    const md = path.match(
+      /^\/api\/v1\/identity\/auth\/mfa\/(devices|recovery-codes\/regenerate)(?:\/([^/]+))?(?:\/(verify|cancel|revoke))?$/,
+    );
+    if (md && state.mfaDevices) {
+      const devs = state.mfaDevices;
+      const [, kind, id, act] = md;
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: path, body, csrf });
+      const stepOk = (b: Record<string, unknown> | null) =>
+        b?.currentMfaCode === '123456' || b?.currentRecoveryCode === 'RC-1';
+      const stepFail = () =>
+        json(route, 403, {
+          error: 'Step-up MFA verification failed. Provide a fresh, unused authenticator code.',
+          code: 'StepUpVerificationFailed',
+        });
+      const active = () => devs.filter((d) => d.status === 'Active').length;
+      if (kind === 'recovery-codes/regenerate') {
+        if (!stepOk(body)) return stepFail();
+        return json(route, 200, {
+          success: true,
+          recoveryCodes: ['NEW-1', 'NEW-2', 'NEW-3', 'NEW-4'],
+          message: 'ok',
+        });
+      }
+      if (method === 'GET' && !id)
+        return json(route, 200, {
+          activeCount: active(),
+          pendingCount: devs.filter((d) => d.status === 'Pending').length,
+          maxActiveDevices: 5,
+          maxPendingDevices: 3,
+          devices: devs,
+        });
+      if (id === 'setup') {
+        if (!stepOk(body)) return stepFail();
+        const dev = {
+          id: `dev-${devs.length + 1}`,
+          deviceName: body!.deviceName,
+          status: 'Pending',
+          createdAtUtc: '2026-12-09T10:00:00Z',
+          verifiedAtUtc: null,
+          lastUsedAtUtc: null,
+          enrollmentExpiresAtUtc: '2026-12-09T10:10:00Z',
+          revokedAtUtc: null,
+          canRevoke: false,
+        };
+        devs.push(dev);
+        return json(route, 200, {
+          deviceId: dev.id,
+          deviceName: dev.deviceName,
+          key: 'NEWKEY',
+          formattedKey: 'newk ey',
+          qrCodeUri: 'otpauth://totp/AENIX%20ERP:tester?secret=NEWKEY&issuer=AENIX%20ERP',
+          expiresAtUtc: dev.enrollmentExpiresAtUtc,
+        });
+      }
+      const dev = devs.find((d) => d.id === id);
+      if (!dev)
+        return json(route, 404, { error: 'Authenticator device was not found.', code: 'DeviceNotFound' });
+      if (act === 'verify') {
+        if (body!.code !== '654321')
+          return json(route, 400, {
+            error: 'Invalid verification code.',
+            code: 'InvalidMfaVerificationCode',
+          });
+        Object.assign(dev, { status: 'Active', verifiedAtUtc: '2026-12-09T10:01:00Z', canRevoke: true });
+        return json(route, 200, { success: true, deviceId: id, status: 'Active', message: 'ok' });
+      }
+      if (act === 'cancel') {
+        dev.status = 'Cancelled';
+        return json(route, 200, { success: true, message: 'Pending authenticator enrollment cancelled.' });
+      }
+      if (act === 'revoke') {
+        if (!stepOk(body)) return stepFail();
+        if (active() <= 1)
+          return json(route, 409, {
+            error: 'The last active device cannot be revoked.',
+            code: 'LastActiveDeviceCannotBeRevoked',
+          });
+        Object.assign(dev, { status: 'Revoked', revokedAtUtc: '2026-12-09T11:00:00Z', canRevoke: false });
+        return json(route, 200, { success: true, message: 'Authenticator device revoked successfully.' });
+      }
+      if (method === 'PUT') {
+        dev.deviceName = body!.deviceName;
+        return json(route, 200, dev);
+      }
+    }
     // FE-INT-02-C: identity administration (users, roles, permissions, approvals, bindings, audit).
     const im = path.match(
       /^\/api\/v1\/identity\/(users|roles|permissions|privilege-requests|party-bindings|resource-assignments|bound-grants|audit)(?:\/([^/]+))?(\/.*)?$/,

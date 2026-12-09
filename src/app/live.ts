@@ -42,6 +42,8 @@ export interface LiveRoute {
 
 export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/home', actors: ['staff'], ids: ['OP001 (shell)'] },
+  // Own MFA devices and recovery codes (FE-INT-01-C); any signed-in staff user.
+  { path: '/account/security', actors: ['staff'], ids: ['FE-INT-01-C', 'MFA-MULTIDEVICE'] },
   { path: '/portal', actors: ['customer'], ids: ['Portal shell'] },
   { path: '/vendor-portal', actors: ['vendor'], ids: ['Portal shell'] },
   {
