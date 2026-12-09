@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import clsx from 'clsx';
-import { Bell, ChevronDown, LogOut, Menu, Plus, Search } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, Plus, Search, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import { useSignOut, type SessionPrincipal } from '@/shared/auth/session';
@@ -153,6 +153,15 @@ function UserMenu({ principal }: { principal: SessionPrincipal }) {
             <p className="truncate text-caption text-fg-muted">{principal.email}</p>
           </div>
           <div className="my-1 h-px bg-border-subtle" />
+          {!PROTOTYPE_MODE ? (
+            <Link
+              to="/account/security"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-body-s text-fg hover:bg-surface-muted"
+            >
+              <ShieldCheck aria-hidden="true" className="size-4" /> Sign-in security
+            </Link>
+          ) : null}
           <button
             type="button"
             disabled={signingOut}

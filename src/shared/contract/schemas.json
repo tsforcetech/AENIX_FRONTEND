@@ -1,6 +1,6 @@
 {
   "contractVersion": "1.0.0-p12-002",
-  "sha256": "d9a13a08fa268f8d9651f4364dc92de24cf3badcc69e336ae29caafab397fbd7",
+  "sha256": "0605a25751f8ad751b5b35911c4e50ae0ecfeb3e1985fe4a9d8a1a8e0de29531",
   "schemas": {
     "AcceptExternalInvitationRequest": {
       "required": ["token"],
@@ -15966,6 +15966,156 @@
         }
       }
     },
+    "MfaDeviceDto": {
+      "required": [
+        "id",
+        "deviceName",
+        "status",
+        "createdAtUtc",
+        "verifiedAtUtc",
+        "lastUsedAtUtc",
+        "enrollmentExpiresAtUtc",
+        "revokedAtUtc",
+        "canRevoke"
+      ],
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deviceName": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "verifiedAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "lastUsedAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "enrollmentExpiresAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "revokedAtUtc": {
+          "type": ["null", "string"],
+          "format": "date-time"
+        },
+        "canRevoke": {
+          "type": "boolean"
+        }
+      }
+    },
+    "MfaDeviceSetupRequest": {
+      "required": ["deviceName"],
+      "type": "object",
+      "properties": {
+        "deviceName": {
+          "type": "string"
+        },
+        "currentMfaCode": {
+          "type": ["null", "string"]
+        },
+        "currentRecoveryCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "MfaDeviceSetupResponse": {
+      "required": ["deviceId", "deviceName", "key", "formattedKey", "qrCodeUri", "expiresAtUtc"],
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deviceName": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "formattedKey": {
+          "type": "string"
+        },
+        "qrCodeUri": {
+          "type": "string"
+        },
+        "expiresAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "MfaDeviceVerifyRequest": {
+      "required": ["code"],
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "MfaDeviceVerifyResponse": {
+      "required": ["success", "deviceId", "status", "message"],
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "deviceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "MfaDevicesListResponse": {
+      "required": ["activeCount", "pendingCount", "maxActiveDevices", "maxPendingDevices", "devices"],
+      "type": "object",
+      "properties": {
+        "activeCount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "pendingCount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "maxActiveDevices": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "maxPendingDevices": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/MfaDeviceDto"
+          }
+        }
+      }
+    },
     "MfaSetupResponse": {
       "required": ["key", "formattedKey", "qrCodeUri"],
       "type": "object",
@@ -20236,6 +20386,35 @@
         }
       }
     },
+    "RegenerateRecoveryCodesRequest": {
+      "type": "object",
+      "properties": {
+        "currentMfaCode": {
+          "type": ["null", "string"]
+        },
+        "currentRecoveryCode": {
+          "type": ["null", "string"]
+        }
+      }
+    },
+    "RegenerateRecoveryCodesResponse": {
+      "required": ["success", "recoveryCodes", "message"],
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "recoveryCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
     "RegisterIssuedChequeRequest": {
       "required": [
         "vendorId",
@@ -20424,6 +20603,15 @@
         },
         "idempotencyKey": {
           "type": ["null", "string"]
+        }
+      }
+    },
+    "RenameMfaDeviceRequest": {
+      "required": ["deviceName"],
+      "type": "object",
+      "properties": {
+        "deviceName": {
+          "type": "string"
         }
       }
     },
@@ -21399,6 +21587,20 @@
       "properties": {
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "RevokeMfaDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "currentMfaCode": {
+          "type": ["null", "string"]
+        },
+        "currentRecoveryCode": {
+          "type": ["null", "string"]
+        },
+        "reason": {
+          "type": ["null", "string"]
         }
       }
     },

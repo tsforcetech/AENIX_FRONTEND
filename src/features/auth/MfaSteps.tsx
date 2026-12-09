@@ -224,7 +224,7 @@ export function MfaEnrollStep({ onDone, onCancel }: { onDone: () => Promise<void
   );
 }
 
-function SetupKey({ setup }: { setup: MfaSetupResponse }) {
+export function SetupKey({ setup }: { setup: MfaSetupResponse }) {
   const valid = isTotpUri(setup.qrCodeUri);
   return (
     <div className="space-y-3 rounded-xl bg-canvas p-4 text-body-s">
