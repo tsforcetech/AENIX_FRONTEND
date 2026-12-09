@@ -20,6 +20,7 @@ import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import { Loadable, Section } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, type FinanceDashboard } from './finance-api';
 import { KINDS } from './docs-api';
+import { ACCOUNTS_D_AREAS } from './accounts-d-api';
 
 interface Readiness {
   financialReadiness?: { isPostingRestricted?: boolean; fin001ControlState?: string; notes?: string } | null;
@@ -40,6 +41,7 @@ export function FinanceHomePage() {
   const fin = readiness.data?.financialReadiness;
   const setup = ACCOUNTS_SETUP.filter((r) => can(r.view));
   const docs = Object.values(KINDS).filter((k) => can(k.perm.view));
+  const banking = ACCOUNTS_D_AREAS.filter((a) => can(a.permission));
   const work = [
     {
       to: '/finance/periods' as const,
@@ -137,6 +139,24 @@ export function FinanceHomePage() {
           </div>
         </Section>
       ) : null}
+      {banking.length ? (
+        <Section title="Banking, refunds & opening balances">
+          <div className="grid gap-3 md:grid-cols-2">
+            {banking.map((a) => (
+              <Link key={a.to} to={a.to} className="block">
+                <Card className="flex items-start gap-3 p-4 transition-shadow hover:shadow-card-hover">
+                  <a.icon aria-hidden="true" className="mt-0.5 size-5 text-brand" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{a.label}</p>
+                    <p className="text-body-s text-fg-muted">{a.text}</p>
+                  </div>
+                  <ChevronRight aria-hidden="true" className="size-4 text-fg-muted" />
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      ) : null}
       {work.length ? (
         <Section title="Ledger & reports">
           <div className="grid gap-3 md:grid-cols-2">
@@ -170,7 +190,7 @@ export function FinanceHomePage() {
           </div>
         </Section>
       ) : null}
-      {!work.length && !setup.length && !docs.length && !can('finance.invoice.view') ? (
+      {!work.length && !setup.length && !docs.length && !banking.length && !can('finance.invoice.view') ? (
         <StatusMessage
           kind="denied"
           title="You do not have permission to use Accounts"

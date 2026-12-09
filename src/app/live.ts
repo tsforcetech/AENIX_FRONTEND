@@ -21,6 +21,7 @@ import {
   SearchCheck,
   Workflow,
 } from 'lucide-react';
+import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
@@ -184,6 +185,14 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: k.perm.view,
     ids: ['FE-INT-05-C'],
   })) satisfies LiveRoute[]),
+  // Accounts (FE-INT-05-D): contra, opening balances, refunds, vendor bank accounts, bank statements and
+  // reconciliation up to approval/close; cheques and advances read only. Nothing is posted (FIN-001).
+  ...ACCOUNTS_D_AREAS.map((a) => ({
+    path: a.to,
+    actors: ['staff'] as const,
+    permission: a.permission,
+    ids: ['FE-INT-05-D'],
+  })),
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -252,6 +261,16 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
     to: '/finance/docs/journal-vouchers',
     permission: KINDS['journal-vouchers'].perm.view,
   },
+  '/accounts/contra': { to: '/finance/contra-vouchers', permission: ACC_D.contra.view },
+  '/accounts/opening-balances': { to: '/finance/opening-balances', permission: ACC_D.opening.view },
+  '/accounts/customer-refunds': { to: '/finance/customer-refunds', permission: ACC_D.customerRefund.view },
+  '/accounts/vendor-refunds': { to: '/finance/vendor-refunds', permission: ACC_D.vendorRefund.view },
+  '/accounts/customer-advances': { to: '/finance/customer-advances', permission: ACC_D.customerAdvance },
+  '/accounts/vendor-advances': { to: '/finance/vendor-advances', permission: ACC_D.vendorAdvance },
+  '/accounting/bank-reconciliation': { to: '/finance/bank-reconciliation', permission: ACC_D.bankRec.view },
+  '/accounts/bank-statements': { to: '/finance/bank-statements', permission: ACC_D.bankRec.view },
+  '/collections/pdc': { to: '/finance/received-cheques', permission: ACC_D.receivedCheque },
+  '/accounts/pdc-payable': { to: '/finance/issued-cheques', permission: ACC_D.issuedCheque },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
@@ -313,6 +332,13 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       icon: CreditCard,
       phase: 8,
       permission: 'finance.funding_account.select',
+    },
+    {
+      label: 'Vendor bank accounts',
+      to: '/finance/vendor-bank-accounts',
+      icon: Landmark,
+      phase: 8,
+      permission: ACC_D.vendorBank.view,
     },
   ],
   Masters: [

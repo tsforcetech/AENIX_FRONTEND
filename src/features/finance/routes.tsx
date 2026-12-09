@@ -7,6 +7,7 @@ import { PayablesPage, ReceivablesPage } from './LedgersPage';
 import { PeriodsPage } from './PeriodsPage';
 import { ReportsPage } from './ReportsPage';
 import { VatPage } from './VatPage';
+import { accountsDRoutes } from './accounts-d-routes';
 
 /** Live (API) accounts (FE-INT-05-A): finance workbench, financial years & periods, journal register (05-A); reports, receivables, payables, VAT (05-B); financial documents up to approval (05-C). */
 export function financeRoutes(parent: AppParentRoute) {
@@ -21,5 +22,6 @@ export function financeRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'finance/vat', component: VatPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind', component: DocsListPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind/$id', component: DocPage }),
+    ...accountsDRoutes(parent),
   ];
 }

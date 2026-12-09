@@ -34,6 +34,8 @@ export function Dialog({
       onClose={(e) => {
         // Ignore close events bubbling up from a nested dialog (e.g. an import dialog inside a form dialog).
         if (e.target !== e.currentTarget) return;
+        // A dialog hidden on purpose (open → false, e.g. while a follow-up dialog is shown) is not a user close.
+        if (!open) return;
         onClose();
       }}
       aria-labelledby={titleId}
