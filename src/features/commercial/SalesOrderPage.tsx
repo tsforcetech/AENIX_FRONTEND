@@ -11,6 +11,8 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
@@ -670,7 +672,6 @@ function AmendmentDialog({ so, onClose }: { so: SalesOrder; onClose: () => void 
   const toast = useToast();
   const [type, setType] = useState('QuantityChange');
   const [f, setF] = useState<Record<string, string>>({
-    amendmentNumber: '',
     reason: '',
     effectiveDate: '',
     evidenceReference: '',
@@ -749,17 +750,18 @@ function AmendmentDialog({ so, onClose }: { so: SalesOrder; onClose: () => void 
         onSubmit={(e) => {
           e.preventDefault();
           setProblem(undefined);
-          if (!(f.amendmentNumber ?? '').trim()) return setProblem('Enter the amendment number.');
           if (lineType && !f.lineId) return setProblem('Choose the line.');
           if (!(f.reason ?? '').trim()) return setProblem('Give the reason.');
           const v = build();
           if (typeof v === 'string') return setProblem(v);
-          write.mutate(
-            {
+          mutateNumbered(
+            write,
+            'SOA',
+            (n) => ({
               method: 'post',
               path: comPath('sales-orders', so.id, '/amendments'),
               body: {
-                amendmentNumber: (f.amendmentNumber ?? '').trim(),
+                amendmentNumber: n,
                 amendmentType: type,
                 affectedLineId: lineType ? f.lineId : null,
                 proposedValueJson: JSON.stringify(v),
@@ -768,7 +770,7 @@ function AmendmentDialog({ so, onClose }: { so: SalesOrder; onClose: () => void 
                 evidenceReference: (f.evidenceReference ?? '').trim() || null,
                 concurrencyStamp: so.concurrencyStamp,
               },
-            },
+            }),
             {
               onSuccess: () => {
                 toast({ title: 'Amendment saved as draft' });
@@ -787,7 +789,7 @@ function AmendmentDialog({ so, onClose }: { so: SalesOrder; onClose: () => void 
             onChange={setType}
             hint={TYPE_HELP[type]}
           />
-          {field('amendmentNumber', 'Amendment number', { required: true })}
+          <AutoNumberField label="Amendment number" />
           {lineType ? (
             <PickField
               label="Line"

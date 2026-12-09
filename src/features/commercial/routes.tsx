@@ -7,8 +7,10 @@ import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
+import { QuotationEditorPage } from './QuotationEditorPage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
+import { SalesOrderEditorPage } from './SalesOrderEditorPage';
 import { SalesOrderPage } from './SalesOrderPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
 
@@ -18,9 +20,15 @@ export function commercialRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries', component: EnquiriesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/$id', component: EnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/quotations/new', component: QuotationEditorPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations/$id', component: QuotationPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/sales-orders/new',
+      component: SalesOrderEditorPage,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders/$id', component: SalesOrderPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/contracts', component: ContractsPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/contracts/$id', component: ContractPage }),

@@ -10,12 +10,13 @@ import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, newIdempotencyKey, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
   COM,
-  CURRENCY,
   CUSTOMER,
   comTone,
   money,
@@ -89,47 +90,7 @@ export function SalesOrdersPage() {
             {can('sales_order.manage') ? (
               <Button
                 icon={<Plus aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    title: 'New sales order',
-                    description:
-                      'A direct order without a quotation. Add and price the lines on the next screen.',
-                    schema: 'CreateDirectSalesOrderRequest',
-                    include: [
-                      'orderNumber',
-                      'orderDate',
-                      'customerId',
-                      'currency',
-                      'customerPoRef',
-                      'customerExternalRef',
-                      'expectedServiceDate',
-                      'originLocation',
-                      'destinationLocation',
-                      'notes',
-                    ],
-                    required: ['orderNumber', 'customerId', 'currency'],
-                    initial: { orderDate: today(), currency: 'AED' },
-                    lookups: { customerId: CUSTOMER, currency: CURRENCY },
-                    extra: {
-                      customerContactId: null,
-                      customerAddressId: null,
-                      contractId: null,
-                      projectId: null,
-                      divisionId: null,
-                      ownerUserId: null,
-                      commercialTermsId: null,
-                      paymentTermsId: null,
-                      billingProfileId: null,
-                      executionMethodCode: null,
-                      transportMode: null,
-                      lines: [],
-                    },
-                    path: SO,
-                    submitLabel: 'Create',
-                    done: 'Sales order created',
-                    onDone: open,
-                  })
-                }
+                onClick={() => void navigate({ to: '/crm/sales-orders/new' })}
               >
                 New sales order
               </Button>
@@ -254,7 +215,6 @@ function FromQuotationDialog({
     withQuery(`${COM}/quotations`, { status: 'Accepted', page: '1', pageSize: '100' }),
   );
   const [quotationId, setQuotationId] = useState('');
-  const [orderNumber, setOrderNumber] = useState('');
   const [po, setPo] = useState('');
   const [serviceDate, setServiceDate] = useState('');
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -285,7 +245,6 @@ function FromQuotationDialog({
           e.preventDefault();
           setProblem(undefined);
           if (!quotationId) return setProblem('Choose the quotation.');
-          if (!orderNumber.trim()) return setProblem('Enter the order number.');
           const allocations = lines
             .filter((l) => qty[String(l.quotationLineId)] !== undefined)
             .map((l) => ({
@@ -299,13 +258,15 @@ function FromQuotationDialog({
                 `${lineName(a.quotationLineId)}: order between 0 and ${String(l.remainingConvertibleQuantity)}.`,
               );
           }
-          write.mutate(
-            {
+          mutateNumbered(
+            write,
+            'SO',
+            (n) => ({
               method: 'post',
               path: `${SO}/from-quotation`,
               body: {
                 quotationId,
-                orderNumber: orderNumber.trim(),
+                orderNumber: n,
                 orderDate: today(),
                 projectId: null,
                 customerPoRef: po.trim() || null,
@@ -315,7 +276,7 @@ function FromQuotationDialog({
                 idempotencyKey: key,
                 lineAllocations: allocations.length ? allocations : null,
               },
-            },
+            }),
             {
               onSuccess: (r) => {
                 toast({ title: 'Sales order created' });
@@ -342,12 +303,7 @@ function FromQuotationDialog({
               setQty({});
             }}
           />
-          <TextField
-            label="Order number"
-            required
-            value={orderNumber}
-            onChange={(e) => setOrderNumber(e.target.value)}
-          />
+          <AutoNumberField label="Order number" />
           <TextField label="Customer PO" value={po} onChange={(e) => setPo(e.target.value)} />
           <TextField
             label="Service date"

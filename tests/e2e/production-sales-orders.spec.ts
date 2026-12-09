@@ -35,8 +35,27 @@ function seed(state: MockState) {
       name: 'Acme Trading',
       status: 'Active',
       concurrencyStamp: 'c',
-      contacts: [],
-      addresses: [],
+      contacts: [
+        { id: 'ct-0', fullName: 'Old Contact', isPrimary: false, status: 'Inactive' },
+        {
+          id: 'ct-1',
+          fullName: 'Rana Haddad',
+          jobTitle: 'Logistics manager',
+          isPrimary: true,
+          status: 'Active',
+        },
+      ],
+      addresses: [
+        {
+          id: 'ad-1',
+          addressType: 'Billing',
+          addressLine1: 'Office 12, Al Quoz',
+          city: 'Dubai',
+          countryCode: 'AE',
+          isDefault: true,
+          status: 'Active',
+        },
+      ],
     },
   ];
   state.masters.services = [
@@ -49,59 +68,65 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   page,
 }) => {
   const state = await mockApi(page, seller);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sales orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales orders' })).toBeVisible();
   await page.getByRole('button', { name: 'New sales order' }).click();
-  const nd = page.getByRole('dialog');
-  await nd.getByRole('textbox', { name: 'Order number' }).fill('SO-500');
-  await pick(nd.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
-  await nd.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-500' })).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({
-    orderNumber: 'SO-500',
-    customerId: 'cust-1',
-    currency: 'AED',
-    contractId: null,
-    lines: [],
-  });
-  await expect(page.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  await expect(page.getByRole('heading', { level: 1, name: 'New sales order' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm sales order' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose the customer.');
+  await pick(page.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
+  // The customer's primary contact and default address are filled in.
+  await expect(page.getByRole('combobox', { name: 'Contact person' })).toHaveValue('ct-1');
+  await expect(page.getByRole('combobox', { name: 'Customer address' })).toHaveValue('ad-1');
+  await page.getByRole('textbox', { name: 'Customer PO reference' }).fill('PO-44821');
+  await page.getByRole('textbox', { name: 'Origin / location' }).fill('Jebel Ali WH 3');
 
-  await page.getByRole('button', { name: 'Add line' }).click();
-  const ld = page.getByRole('dialog');
-  await pick(ld.getByLabel('Service'), 'svc-1');
-  await ld.getByRole('textbox', { name: 'Quantity' }).fill('40');
-  await pick(ld.getByLabel('Unit'), 'PLT');
-  await ld.getByRole('textbox', { name: 'Description' }).fill('Pallet storage per month');
-  await ld.getByRole('button', { name: 'Find rate' }).click();
-  await expect(ld.getByText('Rate found')).toBeVisible();
-  await ld.getByRole('button', { name: 'Add line' }).click();
-  await expect(page.getByText('Line added')).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({
-    line: {
-      serviceId: 'svc-1',
-      orderedQuantity: 40,
-      unitOfMeasure: 'PLT',
-      currency: 'AED',
-      unitSellingPrice: 12.5,
-      rateSourceType: 'SellingNegotiated',
-      rateCardId: 'rc-1',
-      billingProfileId: null,
-    },
-    concurrencyStamp: 'ss-1',
-  });
-  await expect(page.getByText('AED 500.00').first()).toBeVisible();
+  await pick(page.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
+  await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');
+  await pick(page.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
+  await page.getByRole('textbox', { name: 'Description line 1' }).fill('Pallet storage per month');
+  await expect(page.getByRole('cell', { name: '500.00', exact: true })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole('button', { name: 'Confirm' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm order' }).click();
+  await page.getByRole('button', { name: 'Confirm sales order' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-261209-143005' })).toBeVisible();
   await expect(page.getByText('Sales order confirmed')).toBeVisible();
+  const created = state.posts.find((x) => x.url === '/api/v1/commercial/sales-orders')!;
+  expect(created.body).toMatchObject({
+    orderNumber: 'SO-261209-143005',
+    customerId: 'cust-1',
+    customerContactId: 'ct-1',
+    customerAddressId: 'ad-1',
+    customerPoRef: 'PO-44821',
+    originLocation: 'Jebel Ali WH 3',
+    currency: 'AED',
+    contractId: null,
+    transportMode: null,
+    lines: [
+      {
+        serviceId: 'svc-1',
+        description: 'Pallet storage per month',
+        orderedQuantity: 40,
+        unitOfMeasure: 'PLT',
+        currency: 'AED',
+        unitSellingPrice: 12.5,
+        rateSourceType: 'SellingNegotiated',
+        rateCardId: 'rc-1',
+        isUnpriced: false,
+        billingProfileId: null,
+        transportMode: null,
+      },
+    ],
+  });
   expect(state.posts.at(-1)!).toMatchObject({
     url: '/api/v1/commercial/sales-orders/so-1/confirm',
-    body: { concurrencyStamp: 'ss-1+' },
+    body: { concurrencyStamp: 'ss-1', notes: null },
   });
+  await expect(page.getByText('AED 500.00').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add line' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Billing' }).click();
@@ -110,7 +135,6 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
 
   await page.getByRole('button', { name: 'New amendment' }).click();
   const ad = page.getByRole('dialog');
-  await ad.getByRole('textbox', { name: 'Amendment number' }).fill('AM-1');
   await ad.getByRole('button', { name: 'Save amendment' }).click();
   await expect(ad.getByText('Choose the line.')).toBeVisible();
   await pick(ad.getByLabel(/^Line/), 'sol-1');
@@ -120,27 +144,27 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await ad.getByRole('button', { name: 'Save amendment' }).click();
   await expect(page.getByText('Amendment saved as draft')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
-    amendmentNumber: 'AM-1',
+    amendmentNumber: 'SOA-261209-143005',
     amendmentType: 'QuantityChange',
     affectedLineId: 'sol-1',
     proposedValueJson: '{"orderedQuantity":50}',
     reason: 'Customer added pallets',
     effectiveDate: null,
-    concurrencyStamp: 'ss-1++',
+    concurrencyStamp: 'ss-1+',
   });
 
   await page.getByRole('tab', { name: 'Amendments' }).click();
-  await page.getByRole('button', { name: 'Submit AM-1' }).click();
+  await page.getByRole('button', { name: 'Submit SOA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Amendment submitted')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve or reject AM-1' }).click();
+  await page.getByRole('button', { name: 'Approve or reject SOA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Record decision' }).click();
   await expect(page.getByText('Decision recorded')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     decision: 'Approved',
     contentFingerprint: 'a'.repeat(64),
   });
-  await page.getByRole('button', { name: 'Activate AM-1' }).click();
+  await page.getByRole('button', { name: 'Activate SOA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Activate' }).click();
   await expect(page.getByText('Amendment activated')).toBeVisible();
   await expect(page.getByText('Version 2')).toBeVisible();
@@ -149,6 +173,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
 
 test('sales orders: order part of an accepted quotation', async ({ page }) => {
   const state = await mockApi(page, seller);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters.quotations = [
     {
@@ -182,17 +207,16 @@ test('sales orders: order part of an accepted quotation', async ({ page }) => {
   await pick(fd.getByLabel('Accepted quotation'), 'qt-9');
   await expect(fd.getByText('20 of 20 PLT')).toBeVisible();
   await fd.getByRole('textbox', { name: 'Order now Pallet storage' }).fill('25');
-  await fd.getByRole('textbox', { name: 'Order number' }).fill('SO-9');
   await fd.getByRole('button', { name: 'Create sales order' }).click();
   await expect(fd.getByText('Pallet storage: order between 0 and 20.')).toBeVisible();
   await fd.getByRole('textbox', { name: 'Order now Pallet storage' }).fill('10');
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await fd.getByRole('button', { name: 'Create sales order' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-9' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-261209-143005' })).toBeVisible();
   const body = state.posts.at(-1)!.body as Record<string, unknown>;
   expect(body).toMatchObject({
     quotationId: 'qt-9',
-    orderNumber: 'SO-9',
+    orderNumber: 'SO-261209-143005',
     lineAllocations: [{ quotationLineId: 'ql-1', quantityToConvert: 10 }],
   });
   expect(String(body.idempotencyKey)).toMatch(/.{8,}/);

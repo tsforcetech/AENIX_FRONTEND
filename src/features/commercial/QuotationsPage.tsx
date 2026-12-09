@@ -12,13 +12,10 @@ import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import {
   COM,
-  CURRENCY,
   CUSTOMER,
   QUOTATION_STATUSES,
-  addDays,
   comTone,
   money,
-  today,
   useComCan,
   useComGet,
   useComWrite,
@@ -32,30 +29,6 @@ const PAGE = 25;
 
 export const QuoteStatus = ({ s }: { s: unknown }) =>
   s ? <Badge tone={comTone(s)}>{words(s)}</Badge> : null;
-
-/** POST /quotations (CE:455-492) — header only; lines are priced on the next screen. */
-export const newQuotation = (onDone: (r: Record<string, unknown> | undefined) => void): ActionSpec => ({
-  title: 'New quotation',
-  description: 'Lines are added and priced on the next screen, where rates are looked up for you.',
-  schema: 'CreateQuotationRequest',
-  exclude: ['lines', 'enquiryId'],
-  required: ['quotationNumber', 'customerId', 'currency', 'validFrom', 'validUntil'],
-  initial: {
-    quotationDate: today(),
-    validFrom: today(),
-    validUntil: addDays(today(), 30),
-    currency: 'AED',
-    paymentTermsDays: 30,
-  },
-  lookups: { customerId: CUSTOMER, currency: CURRENCY },
-  extra: { lines: null, enquiryId: null },
-  path: `${COM}/quotations`,
-  submitLabel: 'Create',
-  done: 'Quotation created',
-  check: (b) =>
-    String(b.validUntil) < String(b.validFrom) ? 'Valid until cannot be before valid from.' : undefined,
-  onDone,
-});
 
 /** OP003.01 — GET /quotations?customerId&status&page. */
 export function QuotationsPage() {
@@ -87,13 +60,7 @@ export function QuotationsPage() {
           can('quotation.manage') ? (
             <Button
               icon={<Plus aria-hidden="true" />}
-              onClick={() =>
-                setAction(
-                  newQuotation((r) => {
-                    if (r?.id) void navigate({ to: '/crm/quotations/$id', params: { id: String(r.id) } });
-                  }),
-                )
-              }
+              onClick={() => void navigate({ to: '/crm/quotations/new' })}
             >
               New quotation
             </Button>

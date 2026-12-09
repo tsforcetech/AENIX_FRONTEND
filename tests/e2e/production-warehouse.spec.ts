@@ -82,6 +82,7 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   page,
 }) => {
   const state = await mockApi(page, keeper);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -96,18 +97,17 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   await expect(pl.getByText('Choose the customer and the warehouse.')).toBeVisible();
   await pick(pl.getByRole('combobox', { name: 'Customer (stock owner)' }), 'cust-1');
   await pick(pl.getByRole('combobox', { name: 'Warehouse' }), 'wh-1');
-  await pl.getByRole('textbox', { name: 'Product list number' }).fill('PL-7001');
   await pick(pl.getByRole('combobox', { name: 'SKU line 1' }), 'SKU-100');
   await pl.getByRole('textbox', { name: 'Quantity line 1' }).fill('50');
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await pl.getByRole('button', { name: 'Save product list' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Product list PL-7001' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Product list PL-/ })).toBeVisible();
   const created = state.posts.find((p) => p.url.endsWith('/operations/warehouse/product-lists'))!;
   expect(created.body).toMatchObject({
     customerId: 'cust-1',
     warehouseId: 'wh-1',
-    plNumber: 'PL-7001',
+    plNumber: null,
     confirmImmediately: true,
     lines: [{ customerSku: 'SKU-100', expectedQuantity: 50, sourceUomCode: 'CTN' }],
   });
@@ -157,11 +157,10 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   const out = page.getByRole('dialog');
   await pick(out.getByRole('combobox', { name: 'Customer (stock owner)' }), 'cust-1');
   await pick(out.getByRole('combobox', { name: 'Warehouse' }), 'wh-1');
-  await out.getByRole('textbox', { name: 'Request number' }).fill('OUT-9001');
   await pick(out.getByRole('combobox', { name: 'SKU line 1' }), 'SKU-100');
   await out.getByRole('textbox', { name: 'Quantity line 1' }).fill('20');
   await out.getByRole('button', { name: 'Save request' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Outbound OUT-9001' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Outbound OUT-/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
@@ -181,6 +180,7 @@ test('warehouse: reserving more than the free stock is refused by the server and
   page,
 }) => {
   const state = await mockApi(page, keeper);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters['wh-stock'] = [
     {
@@ -239,6 +239,7 @@ test('warehouse: a product list imported from a CSV file is checked row by row b
   page,
 }) => {
   const state = await mockApi(page, keeper);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/ops/warehouse');

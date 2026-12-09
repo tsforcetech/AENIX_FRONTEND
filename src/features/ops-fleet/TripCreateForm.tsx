@@ -3,6 +3,7 @@ import { SelectField } from '@/shared/ui/Field';
 import { ContractForm, PickField } from '@/features/master-data/master-ui';
 import { useJobGet, useJobs, type Job } from '@/features/ops-jobs/jobs-api';
 import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { useToast } from '@/shared/ui/Toast';
 import { FLEET, ROUTE, UOM, useFleetWrite } from './fleet-api';
 
@@ -13,7 +14,6 @@ import { FLEET, ROUTE, UOM, useFleetWrite } from './fleet-api';
  * arrival not before departure.
  */
 const SHOWN = [
-  'tripNumber',
   'transportMode',
   'routeId',
   'pickupLocation',
@@ -50,6 +50,7 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
+        <AutoNumberField label="Trip number" />
         <PickField
           searchable
           label="Job"
@@ -90,6 +91,7 @@ export function TripCreateForm({ onDone }: { onDone: (id?: string) => void }) {
           include={SHOWN}
           required={['plannedDepartureUtc', 'plannedArrivalUtc', 'cargoQuantity']}
           extra={{
+            tripNumber: null,
             jobId,
             jobServiceLineId: lineId,
             executionComponentType: null,

@@ -152,11 +152,16 @@ export function FleetPage() {
                   setAction({
                     title: 'Dedicated vehicle reservation',
                     description:
-                      'Reserves a vehicle (and optionally a driver) for one customer over a period.',
+                      'Reserves a vehicle (and optionally a driver) for one customer over a period. The reservation number is assigned automatically.',
                     schema: 'CreateDedicatedReservationRequest',
-                    exclude: ['idempotencyKey', 'contractId', 'customerProjectId'],
-                    required: ['reservationNumber', 'vehicleId', 'customerId', 'startUtc', 'endUtc'],
-                    extra: { contractId: null, customerProjectId: null, idempotencyKey: newIdempotencyKey() },
+                    exclude: ['idempotencyKey', 'contractId', 'customerProjectId', 'reservationNumber'],
+                    required: ['vehicleId', 'customerId', 'startUtc', 'endUtc'],
+                    extra: {
+                      reservationNumber: null,
+                      contractId: null,
+                      customerProjectId: null,
+                      idempotencyKey: newIdempotencyKey(),
+                    },
                     lookups: { vehicleId: VEHICLE, driverId: DRIVER, customerId: CUSTOMER },
                     path: `${FLEET}/dedicated-reservations`,
                     submitLabel: 'Reserve',

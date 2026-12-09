@@ -52,6 +52,7 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   page,
 }) => {
   const state = await mockApi(page, seller);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -85,7 +86,6 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiries' })).toBeVisible();
   await page.getByRole('button', { name: 'New enquiry' }).click();
   const ed = page.getByRole('dialog');
-  await ed.getByRole('textbox', { name: 'Enquiry number' }).fill('enq-001');
   await pick(ed.getByLabel('Customer'), 'cust-1');
   await ed.getByRole('textbox', { name: 'Subject' }).fill('Pallet storage for Q1');
   await pick(ed.getByLabel('Pipeline'), 'enquiry-pipelines-1');
@@ -96,10 +96,10 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await ed.getByRole('button', { name: 'Create enquiry' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'ENQ-001 · Pallet storage for Q1' }),
+    page.getByRole('heading', { level: 1, name: 'ENQ-261209-143005 · Pallet storage for Q1' }),
   ).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
-    enquiryNumber: 'enq-001',
+    enquiryNumber: 'ENQ-261209-143005',
     customerId: 'cust-1',
     isProspect: false,
     pipelineId: 'enquiry-pipelines-1',
@@ -141,12 +141,11 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
 
   await page.getByRole('button', { name: 'Convert to quotation' }).click();
   const qd = page.getByRole('dialog');
-  await qd.getByRole('textbox', { name: 'Quotation number' }).fill('qt-001');
   await qd.getByRole('button', { name: 'Create quotation' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-001' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-261209-143005' })).toBeVisible();
   const conv = state.posts.at(-1)!.body as Record<string, unknown>;
   expect(conv).toMatchObject({
-    quotationNumber: 'qt-001',
+    quotationNumber: 'QT-261209-143005',
     createNewAlternative: false,
     concurrencyStamp: 'en-1+',
   });
@@ -159,69 +158,75 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
   page,
 }) => {
   const state = await mockApi(page, seller);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/crm/quotations');
   await page.getByRole('button', { name: 'New quotation' }).click();
-  const nd = page.getByRole('dialog');
-  await nd.getByRole('textbox', { name: 'Quotation number' }).fill('QT-100');
-  await pick(nd.getByLabel('Customer'), 'cust-1');
-  await nd.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-100' })).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({
-    quotationNumber: 'QT-100',
+  await expect(page.getByRole('heading', { level: 1, name: 'New quotation' })).toBeVisible();
+  await pick(page.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
+  await expect(page.getByText('Acme Trading · ACME')).toBeVisible();
+
+  // Line 1: the customer's agreed rate is found as soon as service, unit and quantity are in.
+  await pick(page.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
+  await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Storage');
+  await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');
+  await pick(page.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
+  await page.getByRole('textbox', { name: 'Description line 1' }).fill('Pallet storage per month');
+  await expect(page.getByRole('cell', { name: '500.00', exact: true })).toBeVisible();
+  const lookup = state.posts.filter((x) => x.url.endsWith('/select-rate')).at(-1)!;
+  expect(lookup.body).toMatchObject({
+    customerId: 'cust-1',
+    serviceId: 'svc-1',
+    unitOfMeasure: 'PLT',
+    quantity: 40,
+  });
+
+  // Line 2: a manual price needs a reason.
+  await page.getByRole('button', { name: 'Add service' }).click();
+  await pick(page.getByRole('combobox', { name: 'Service line 2' }), 'svc-1');
+  await pick(page.getByRole('combobox', { name: 'Unit line 2' }), 'PLT');
+  await page.getByRole('textbox', { name: 'Description line 2' }).fill('Handling in');
+  await page.getByRole('combobox', { name: 'Pricing line 2' }).selectOption('manual');
+  await page.getByRole('textbox', { name: 'Manual price line 2' }).fill('80');
+  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Line 2: give the reason for the manual price.');
+  await page.getByRole('textbox', { name: 'Manual price reason line 2' }).fill('One-off handling');
+  await expect(page.getByText('AED 580.00').first()).toBeVisible();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-261209-143005' })).toBeVisible();
+  await expect(page.getByText('Quotation submitted for approval')).toBeVisible();
+  const created = state.posts.find((x) => x.url === '/api/v1/commercial/quotations')!;
+  expect(created.body).toMatchObject({
+    quotationNumber: 'QT-261209-143005',
     customerId: 'cust-1',
     currency: 'AED',
-    lines: null,
+    lines: [
+      {
+        serviceId: 'svc-1',
+        description: 'Pallet storage per month',
+        quantity: 40,
+        unitOfMeasure: 'PLT',
+        currency: 'AED',
+        unitSellingPrice: 12.5,
+        rateSourceType: 'SellingNegotiated',
+        rateCardId: 'rc-1',
+        rateLineId: 'rl-1',
+        rateVersion: 2,
+        isUnpriced: false,
+      },
+      {
+        description: 'Handling in',
+        quantity: 1,
+        unitSellingPrice: 80,
+        rateSourceType: 'Manual',
+        manualPriceReason: 'One-off handling',
+      },
+    ],
   });
-
-  await page.getByRole('button', { name: 'Add line' }).click();
-  const ld = page.getByRole('dialog');
-  await pick(ld.getByLabel('Service'), 'svc-1');
-  await ld.getByRole('textbox', { name: 'Quantity' }).fill('40');
-  await pick(ld.getByLabel('Unit'), 'PLT');
-  await ld.getByRole('textbox', { name: 'Description' }).fill('Pallet storage per month');
-  await ld.getByRole('button', { name: 'Find rate' }).click();
-  await expect(ld.getByText('Rate found')).toBeVisible();
-  await expect((await axe(page).analyze()).violations).toEqual([]);
-  await ld.getByRole('button', { name: 'Add line' }).click();
-  await expect(page.getByText('Line added')).toBeVisible();
-  const line = state.posts.at(-1)!;
-  expect(line.url).toContain('/lines?concurrencyStamp=qs-1');
-  expect(line.body).toMatchObject({
-    serviceId: 'svc-1',
-    quantity: 40,
-    currency: 'AED',
-    unitSellingPrice: 12.5,
-    rateSourceType: 'SellingNegotiated',
-    rateCardId: 'rc-1',
-    rateLineId: 'rl-1',
-    rateVersion: 2,
-  });
-
-  await page.getByRole('button', { name: 'Add line' }).click();
-  const md = page.getByRole('dialog');
-  await pick(md.getByLabel('Service'), 'svc-1');
-  await pick(md.getByLabel('Unit'), 'PLT');
-  await md.getByRole('textbox', { name: 'Description' }).fill('Handling in');
-  await md.getByRole('radio', { name: 'Manual price' }).check();
-  await md.getByRole('textbox', { name: 'Price (AED)' }).fill('80');
-  await md.getByRole('button', { name: 'Add line' }).click();
-  await expect(md.getByText('Give the reason for a manual price.')).toBeVisible();
-  await md.getByRole('textbox', { name: 'Reason for manual price' }).fill('One-off handling');
-  await md.getByRole('button', { name: 'Add line' }).click();
-  await expect(page.getByText('Line added')).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({
-    rateSourceType: 'Manual',
-    unitSellingPrice: 80,
-    manualPriceReason: 'One-off handling',
-  });
-  await expect(page.getByText('AED 580.00').first()).toBeVisible();
-
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText('Submitted for approval')).toBeVisible();
-  expect(state.posts.at(-1)!.url).toContain('/submit?concurrencyStamp=qs-1%2B%2B');
+  expect(state.posts.at(-1)!.url).toContain('/qt-1/submit?concurrencyStamp=qs-1');
 
   await page.getByRole('button', { name: 'Approve / reject' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Record decision' }).click();
@@ -247,6 +252,7 @@ test('commercial: setup lists use the generic engine; without permissions the me
   page,
 }) => {
   const state = await mockApi(page, seller);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters['payment-terms'] = [
     {

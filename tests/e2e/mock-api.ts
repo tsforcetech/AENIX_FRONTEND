@@ -884,13 +884,21 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
       if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
       if (method === 'POST' && !id) {
+        const inline = ((body?.lines as Record<string, unknown>[] | null) ?? []).map((l, i) => ({
+          ...l,
+          id: `ql-${i + 1}`,
+          revisionNumber: 1,
+          serviceCode: 'STOR',
+          serviceName: 'Storage',
+          lineAmount: Number(l.quantity) * Number(l.unitSellingPrice),
+        }));
         const created = {
           ...body,
           id: `qt-${quotes.length + 1}`,
-          lines: [],
+          lines: inline,
           status: 'Draft',
           currentRevisionNumber: 1,
-          subtotalAmount: 0,
+          subtotalAmount: inline.reduce((t, r) => t + r.lineAmount, 0),
           concurrencyStamp: 'qs-1',
           contentFingerprint: 'f'.repeat(64),
         };
@@ -1314,7 +1322,11 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         ...extra,
       });
       if (method === 'POST' && !id) {
-        const created = header(body!, { sourceType: 'Direct', lines: [], subtotalAmount: 0 });
+        const inline = ((body!.lines as Record<string, unknown>[] | null) ?? []).map((l, i) =>
+          mkLine(l, i + 1),
+        );
+        const created = header(body!, { sourceType: 'Direct', lines: inline, subtotalAmount: 0 });
+        total(created);
         sos.push(created);
         return json(route, 201, created);
       }
@@ -2551,6 +2563,7 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       if (sub === '/trips') {
         const t = {
           ...body,
+          tripNumber: body!.tripNumber ?? `TRP-000${trips.length + 1}`,
           id: `trip-${trips.length + 1}`,
           customerId: 'cu-1',
           executionMethodCode: 'Internal',

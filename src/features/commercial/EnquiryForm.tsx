@@ -2,6 +2,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ComboOption } from '@/shared/ui/Combobox';
 import { TextField, TextareaField } from '@/shared/ui/Field';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { useToast } from '@/shared/ui/Toast';
 import { useLookup } from '@/features/master-data/master-api';
 import type { LookupSpec } from '@/features/master-data/registry';
@@ -68,7 +70,6 @@ export function EnquiryForm({ onClose }: { onClose: () => void }) {
   const uoms = useOptions({ resource: 'uoms', value: 'code' });
   const [prospect, setProspect] = useState(false);
   const [h, setH] = useState({
-    enquiryNumber: '',
     enquiryDate: today(),
     customerId: '',
     prospectName: '',
@@ -108,7 +109,6 @@ export function EnquiryForm({ onClose }: { onClose: () => void }) {
       problem={problem}
       onSubmit={() => {
         setProblem(undefined);
-        if (!h.enquiryNumber.trim()) return setProblem('Enter the enquiry number.');
         if (!h.subject.trim()) return setProblem('Enter a subject.');
         if (!prospect && !h.customerId) return setProblem('Choose the customer, or tick "New prospect".');
         if (prospect && !h.prospectName.trim() && !h.contactPerson.trim())
@@ -116,12 +116,14 @@ export function EnquiryForm({ onClose }: { onClose: () => void }) {
         const errs = checkLines(rows, cols, ['estimatedQuantity']);
         setErrors(errs);
         if (Object.keys(errs).length) return;
-        write.mutate(
-          {
+        mutateNumbered(
+          write,
+          'ENQ',
+          (n) => ({
             method: 'post',
             path: `${COM}/enquiries/enhanced`,
             body: {
-              enquiryNumber: h.enquiryNumber.trim(),
+              enquiryNumber: n,
               enquiryDate: h.enquiryDate,
               customerId: prospect ? null : h.customerId,
               isProspect: prospect,
@@ -145,7 +147,7 @@ export function EnquiryForm({ onClose }: { onClose: () => void }) {
                 ? toLines(rows, cols).map((l) => ({ ...requirementNulls, ...l }))
                 : null,
             },
-          },
+          }),
           {
             onSuccess: (r) => {
               const e = r as unknown as Enquiry | undefined;
@@ -159,10 +161,7 @@ export function EnquiryForm({ onClose }: { onClose: () => void }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-3">
-        {text('enquiryNumber', 'Enquiry number', {
-          required: true,
-          hint: 'Your reference, e.g. ENQ-2026-001.',
-        })}
+        <AutoNumberField label="Enquiry number" />
         {text('enquiryDate', 'Enquiry date', { type: 'date', required: true })}
         <label className="flex items-center gap-2 pt-7 text-body-s">
           <input type="checkbox" checked={prospect} onChange={(e) => setProspect(e.target.checked)} />
