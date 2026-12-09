@@ -25,6 +25,8 @@ export interface MockState {
   company: Record<string, unknown>;
   /** Query strings seen on GET customer-categories (server-side filter). */
   listQueries: string[];
+  /** Independent approvers the server would count for a new privilege request (handoff v1.6 §4.5). */
+  eligibleApprovers?: number;
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
@@ -324,23 +326,73 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
           assigns.push(a);
           return json(route, 201, a);
         }
-        if (sub === '/bound-grants') {
+        if (sub === '/bound-grants' || sub === '/bound-grants/batch') {
           if (method === 'GET')
             return json(
               route,
               200,
               grants.filter((g) => g.userId === id),
             );
-          const g = {
-            ...body,
-            id: `bg-${grants.length + 1}`,
-            userId: id,
-            isActive: true,
-            grantedAtUtc: '2026-12-08T10:00:00Z',
-            grantedBy: 'tester',
+          // BoundGrantService rules used by the screens (handoff v1.6 §2, §5).
+          const grant = (b: Record<string, unknown>): { status: number; body: Record<string, unknown> } => {
+            const code = String(b.permissionCode);
+            if (!perms.some((x) => x.code === code))
+              return {
+                status: 404,
+                body: { error: `Permission '${code}' not found.`, code: 'PermissionNotFound' },
+              };
+            if (b.scopeType === 'Company' && b.scopeValue !== 'DEFAULT')
+              return {
+                status: 403,
+                body: {
+                  error: 'Cross-company access is strictly prohibited.',
+                  code: 'CrossCompanyScopeDenied',
+                },
+              };
+            if (b.isAllowed !== false && code.startsWith('identity.'))
+              return {
+                status: 403,
+                body: {
+                  error: `Granting high-risk security privilege '${code}' requires independent privilege approval.`,
+                  code: 'HighRiskGrantRequiresApproval',
+                },
+              };
+            const g = {
+              ...b,
+              id: `bg-${grants.length + 1}`,
+              userId: id,
+              roleName: null,
+              isActive: true,
+              grantedAtUtc: '2026-12-08T10:00:00Z',
+              grantedBy: 'tester',
+              revokedAtUtc: null,
+              revokeReason: null,
+            };
+            grants.push(g);
+            return { status: 201, body: g };
           };
-          grants.push(g);
-          return json(route, 201, g);
+          if (sub === '/bound-grants') {
+            const r = grant(body!);
+            return json(route, r.status, r.body);
+          }
+          const items = (body!.grants as Record<string, unknown>[] | undefined) ?? [];
+          if (!items.length)
+            return json(route, 400, {
+              error: 'At least one bound grant item is required.',
+              code: 'EmptyBatch',
+            });
+          const created: Record<string, unknown>[] = [];
+          for (const it of items) {
+            const r = grant(it);
+            if (r.status !== 201)
+              return json(route, r.status, {
+                ...r.body,
+                createdCount: created.length,
+                createdGrants: created,
+              });
+            created.push(r.body);
+          }
+          return json(route, 200, { createdCount: created.length, grants: created });
         }
         if (method === 'PUT') {
           Object.assign(u, body);
@@ -407,6 +459,7 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
           const role = roles.find((r) => r.id === body!.roleId);
           const r = {
             id: `pr-${reqs.length + 1}`,
+            requesterUserId: '9a1b2c3d-0000-0000-0000-000000000001',
             requesterUserName: 'tester',
             targetUserId: target.id,
             targetUserName: target.userName,
@@ -422,9 +475,30 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
             reviewNotes: null,
           };
           reqs.push(r);
-          return json(route, 201, { id: r.id, status: 'Pending', fingerprint: 'f' });
+          const eligible = state.eligibleApprovers ?? 1;
+          return json(route, 201, {
+            id: r.id,
+            status: 'Pending',
+            fingerprint: 'f',
+            eligibleIndependentApproverCount: eligible,
+            bootstrapRequired: eligible === 0,
+          });
         }
         const r = reqs.find((x) => x.id === id)!;
+        if (r.status !== 'Pending')
+          return json(route, 409, {
+            error: `Privilege request is already '${String(r.status)}'.`,
+            code: 'RequestAlreadyProcessed',
+          });
+        if (sub === '/cancel') {
+          r.status = 'Cancelled';
+          r.reviewNotes = body?.notes ?? null;
+          return json(route, 200, {
+            id: r.id,
+            status: 'Cancelled',
+            message: 'Privilege approval request cancelled successfully.',
+          });
+        }
         r.status = body!.approve ? 'Approved' : 'Rejected';
         r.reviewNotes = body!.notes;
         if (body!.approve && r.roleName) {

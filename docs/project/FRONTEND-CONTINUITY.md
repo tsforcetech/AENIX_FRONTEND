@@ -321,6 +321,28 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-02-D: identity grants & approvals for backend handoff v1.6 (branch `feature/fe-int-02-d-admin-approval-v16`)
+
+- FE-INT-05-C (PR #26) merged as `d62e3ec`; the live bundle was checked for `/finance/docs`.
+- AENIX `main` moved to `433978c` (BACKEND-ADMIN-APPROVAL-FIX-001-v1): contract `1.0.0-p12-002`, 849 paths, two new routes (`/users/{id}/bound-grants/batch`, `/privilege-requests/{id}/cancel`). `src/shared/contract/schemas.json` re-synced (665 schemas).
+- User page → **Permissions** tab (was “Scoped permissions”):
+  - **Grant permissions** dialog: search, module filter, “select all shown”, per-module select.
+  - Scope defaults to the whole company (`Company`/`DEFAULT`); a branch, warehouse, customer, vendor or job can be chosen instead. Optional role; allow or deny, with a warning that deny is not removal.
+  - Already-granted permissions are marked and cannot be picked again.
+  - Security permissions (`identity.*`) cannot be ticked. They show **Ask for approval** and go to independent approval; a notice appears when no independent approver exists yet (`bootstrapRequired`).
+  - One permission → single grant (201); several → batch. On a batch failure the screen shows what was granted, which permission stopped it and why, and keeps only the unsent ones selected (non-atomic batch).
+  - Revoked grants hidden by default (“Show revoked”).
+- **Privilege approvals:**
+  - Status filter, with pending requests first.
+  - **Cancel request** (requester or approval administrator).
+  - Approve/Reject hidden on requests you raised or that are about you, with an explanation.
+  - Cancelled status shown.
+- Error bodies now keep `createdCount`/`bootstrapRequired` (problem-details `extra`).
+- Backend issues raised: API-ISS-018.
+- Traceability: FE-INT-02-D row added → API WIRED.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 203 passed, 2 skipped (3 new grant/approval tests).
+- Next gate: runtime acceptance of handoff v1.6 scenarios ID-A01…A15 on the live API (needs the independent approver bootstrapped by the server owner), then accounts part 4. Ask Antigravity for the ledger entries for FE-INT-02-D and FE-INT-05-A/B/C and responses to API-ISS-010…018.
+
 ### 2026-12-09 — FE-INT-05-C: accounts part 3 — financial documents up to approval (branch `feature/fe-int-05c-accounts-documents`)
 
 - FE-INT-05-B (PR #25) merged as `4d39ea6`; the live bundle was checked for `/finance/reports`.

@@ -18,6 +18,8 @@ export interface ProblemDetails {
   code?: string;
   /** True when the server sent its own explanation (`{ error }`, `{ message }` or `{ errors: [..] }`). */
   explained?: boolean;
+  /** Extra numeric/array fields some endpoints send with `{ error, code }` (e.g. batch grants' `createdCount`). */
+  extra?: Record<string, unknown>;
 }
 
 export class ProblemDetailsError extends Error {
@@ -57,6 +59,14 @@ export function toProblemDetails(status: number, body: unknown): ProblemDetails 
       errors: isErrorMap(b.errors) ? b.errors : undefined,
       code: typeof b.code === 'string' ? b.code : undefined,
       explained: typeof b.detail !== 'string' && !!legacy,
+      extra:
+        'createdCount' in b || 'bootstrapRequired' in b
+          ? {
+              createdCount: b.createdCount,
+              createdGrants: b.createdGrants,
+              bootstrapRequired: b.bootstrapRequired,
+            }
+          : undefined,
     };
   }
   return { status };

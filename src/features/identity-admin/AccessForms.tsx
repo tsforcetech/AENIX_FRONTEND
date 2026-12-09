@@ -170,8 +170,13 @@ export function RequestApproval({
             },
           },
           {
-            onSuccess: () => {
-              toast({ title: 'Sent for approval' });
+            onSuccess: (r) => {
+              const res = (r ?? {}) as { bootstrapRequired?: boolean };
+              toast({
+                title: res.bootstrapRequired
+                  ? 'Sent for approval, but no independent approver exists yet. The server owner must set one up before it can be decided.'
+                  : 'Sent for approval. Nothing changes until another administrator approves it.',
+              });
               onDone();
             },
           },

@@ -68,6 +68,7 @@ export interface UserScope {
 
 export interface PrivilegeRequest {
   id: string;
+  requesterUserId: string;
   requesterUserName: string;
   targetUserId: string;
   targetUserName: string;
@@ -79,6 +80,7 @@ export interface PrivilegeRequest {
   requestType: string;
   status: string;
   requestedAtUtc: string;
+  reviewedByUserId?: string | null;
   reviewedAtUtc: string | null;
   reviewNotes: string | null;
 }
@@ -134,6 +136,30 @@ export const SCOPE_TYPES = [
   'OwnRecord',
   'Global',
 ];
+/** The only company scope value bound grants accept (BoundGrantService.cs L109–L116, handoff v1.6 §2). */
+export const COMPANY_SCOPE = 'DEFAULT';
+
+/**
+ * Security privileges always need independent approval: the ten identity codes in
+ * PrivilegeAuthorizationService.HighRiskSecurityPermissionCodes, or any high-risk identity permission
+ * (BoundGrantService.cs L132–L142). Other high-risk (operational) permissions may be granted directly by
+ * a delegating administrator; the server decides.
+ */
+const SECURITY_CODES = new Set([
+  'identity.roles.manage',
+  'identity.approvals.manage',
+  'identity.users.manage',
+  'identity.audit.view',
+  'identity.scopes.manage',
+  'identity.grants.manage',
+  'identity.assignments.manage',
+  'identity.parties.bind',
+  'identity.privilege.delegate',
+  'identity.privilege.approve',
+]);
+export const needsIndependentApproval = (p: Pick<Permission, 'code' | 'module' | 'isHighRisk'>) =>
+  SECURITY_CODES.has(p.code.toLowerCase()) || (p.isHighRisk && p.module.toLowerCase() === 'identity');
+
 /** Resource assignments refuse Company (InternalResourceAssignmentService.cs L97). */
 export const ASSIGNABLE_TYPES = ['Branch', 'Warehouse', 'Customer', 'Vendor', 'Job'];
 /** PartyTypes (ResourceAuthorizationContracts.cs L27–L28). */
