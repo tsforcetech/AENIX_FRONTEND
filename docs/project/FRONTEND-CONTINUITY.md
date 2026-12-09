@@ -492,6 +492,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Admin/masters/pricing: permission descriptions with tick-all per module, names instead of ids, whole-row open, country/currency pickers on setup.
 - No endpoint, DTO, permission or finance rule added; nothing calls `/post` or `/reverse`.
 - Next gate: owner review on live; accounts part 4 (FE-INT-05-D).
+
 ### 2026-12-09 — FE-INT-05-D: accounts part 4 — banking, contra, opening balances, refunds (branch `feature/fe-int-05-d-accounts`)
 
 - Based on `main` `1a3d139` (FE-INT-04-E). Backend reference `433978c`.

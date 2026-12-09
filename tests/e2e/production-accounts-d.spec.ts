@@ -550,7 +550,7 @@ test('vendor refund: preparer cannot approve; cancel sends the document stamp', 
 test('vendor bank accounts: add, maker cannot verify, checker verifies and deactivates', async ({ page }) => {
   const state = await start(page);
   await page.goto('/finance/vendor-bank-accounts');
-  await expect(main(page).getByRole('cell', { name: '****1111' })).toBeVisible();
+  await expect(main(page).getByRole('cell', { name: '****1111', exact: true })).toBeVisible();
   await main(page).getByRole('button', { name: 'Add bank account' }).click();
   const dlg = page.getByRole('dialog', { name: 'Add a vendor bank account' });
   await dlg.getByRole('button', { name: 'Add account' }).click();
