@@ -74,7 +74,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await page.goto('/home');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sales orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales orders' })).toBeVisible();
-  await page.getByRole('button', { name: 'New sales order' }).click();
+  await page.getByRole('button', { name: 'New sales order' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'New sales order' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm sales order' }).click();
   await expect(page.getByRole('alert')).toHaveText('Choose the customer.');
@@ -133,7 +133,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await expect(page.getByText('Invoice amounts are not available until FIN-001 is approved.')).toBeVisible();
   await expect(page.getByText('Not available').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'New amendment' }).click();
+  await page.getByRole('button', { name: 'New amendment' }).first().click();
   const ad = page.getByRole('dialog');
   await ad.getByRole('button', { name: 'Save amendment' }).click();
   await expect(ad.getByText('Choose the line.')).toBeVisible();
