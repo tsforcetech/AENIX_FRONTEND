@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
-import { contractFields, validate, type FormValues } from '@/shared/contract/schema';
+import { contractFields, type FormValues } from '@/shared/contract/schema';
 import { SelectField } from '@/shared/ui/Field';
-import { FieldInput, PickField } from '@/features/master-data/master-ui';
+import { PickField } from '@/features/master-data/master-ui';
+import { OpsFieldInput, opsValidate } from '@/features/ops-shared/fields';
 import type { PagedResult } from '@/features/master-data/master-api';
 import type { LookupSpec } from '@/features/master-data/registry';
 import type { Paged } from '@/features/ops-jobs/jobs-api';
@@ -82,7 +83,7 @@ export function poLineValues(l: Record<string, unknown>): FormValues {
 
 export function validatePoLine(v: FormValues): Record<string, string> {
   const fields = contractFields(PO_LINE_SCHEMA).filter((f) => SHOWN.includes(f.name));
-  const errs = validate(fields, v);
+  const errs = opsValidate(fields, v);
   const qty = String(v.orderedQuantity ?? '').trim();
   if (!v.serviceId) errs.serviceId = 'Choose a service';
   if (!qty) errs.orderedQuantity = 'Enter ordered quantity';
@@ -257,7 +258,7 @@ export function PoLineFields({
         </>
       ) : null}
       {fields.map((f) => (
-        <FieldInput
+        <OpsFieldInput
           key={f.name}
           r={{ lookups: LOOKUPS }}
           f={{

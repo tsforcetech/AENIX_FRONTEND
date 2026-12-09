@@ -59,9 +59,19 @@ export function LineGrid({
                 #
               </th>
               {cols.map((c) => (
-                <th key={c.key} scope="col" className="px-2 py-2 font-medium" style={{ width: c.width }}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  className={`px-2 py-2 font-medium ${c.kind === 'number' ? 'text-right' : ''}`}
+                  style={{ width: c.width }}
+                >
                   {c.label}
-                  {c.required ? <span className="text-danger"> *</span> : null}
+                  {c.required && !c.readOnly ? (
+                    <span aria-hidden="true" className="text-brand">
+                      {' '}
+                      *
+                    </span>
+                  ) : null}
                 </th>
               ))}
               {fixed ? null : (
@@ -73,7 +83,10 @@ export function LineGrid({
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={i} className="border-t border-border-subtle align-top">
+              <tr
+                key={i}
+                className={`border-t border-border-subtle align-top ${errors?.[i] ? 'bg-danger-subtle/40' : ''}`}
+              >
                 <td className="px-2 py-2 text-fg-muted tabular-nums">{i + 1}</td>
                 {cols.map((c) => {
                   const name = `${c.label} line ${i + 1}`;
@@ -81,7 +94,11 @@ export function LineGrid({
                   return (
                     <td key={c.key} className="px-2 py-1.5">
                       {c.readOnly ? (
-                        <span className="block pt-2">{v || '—'}</span>
+                        <span
+                          className={`block pt-2 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
+                        >
+                          {v || '—'}
+                        </span>
                       ) : c.kind === 'pick' ? (
                         <Combobox
                           ariaLabel={name}
@@ -92,7 +109,9 @@ export function LineGrid({
                       ) : (
                         <input
                           aria-label={name}
-                          className={`${inputClasses} h-9`}
+                          aria-invalid={errors?.[i] ? true : undefined}
+                          className={`${inputClasses} h-9 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
+                          placeholder={c.hint}
                           type={c.kind === 'date' ? 'date' : 'text'}
                           inputMode={c.kind === 'number' ? 'decimal' : undefined}
                           value={v}
@@ -131,14 +150,20 @@ export function LineGrid({
         </div>
       ) : null}
       {fixed || !blank ? null : (
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<Plus aria-hidden="true" />}
-          onClick={() => onChange([...rows, { ...blank }])}
-        >
-          Add line
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Plus aria-hidden="true" />}
+            onClick={() => onChange([...rows, { ...blank }])}
+          >
+            Add line
+          </Button>
+          <span className="text-caption text-fg-muted">
+            {rows.length} {rows.length === 1 ? 'line' : 'lines'}
+            {cols.some((c) => c.required && !c.readOnly) ? ' · columns marked * are required' : ''}
+          </span>
+        </div>
       )}
     </div>
   );

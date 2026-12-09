@@ -86,7 +86,7 @@ export function TripDetailPage() {
     label: string,
     show: boolean,
     a: () => ActionSpec,
-    variant: 'primary' | 'secondary' = 'secondary',
+    variant: 'primary' | 'secondary' | 'danger' = 'secondary',
   ) =>
     show ? (
       <Button variant={variant} onClick={() => open(a())}>
@@ -230,17 +230,24 @@ export function TripDetailPage() {
         }),
         'primary',
       )}
-      {btn('Cancel trip', !ENDED.includes(st) && can('trip_manage'), () => ({
-        title: `Cancel ${trip.tripNumber}`,
-        description: 'Releases its resource bookings. This cannot be undone.',
-        schema: 'FleetActionConcurrencyRequest',
-        include: ['reason'],
-        required: ['reason'],
-        extra: { concurrencyStamp: stamp, idempotencyKey: newIdempotencyKey() },
-        path: tripPath(id, '/cancel'),
-        submitLabel: 'Cancel trip',
-        done: 'Trip cancelled',
-      }))}
+      {btn(
+        'Cancel trip',
+        !ENDED.includes(st) && can('trip_manage'),
+        () => ({
+          title: `Cancel ${trip.tripNumber}`,
+          description: 'Releases its resource bookings. This cannot be undone.',
+          schema: 'FleetActionConcurrencyRequest',
+          include: ['reason'],
+          required: ['reason'],
+          extra: { concurrencyStamp: stamp, idempotencyKey: newIdempotencyKey() },
+          path: tripPath(id, '/cancel'),
+          submitLabel: 'Cancel trip',
+          tone: 'danger',
+          cancelLabel: 'Keep trip',
+          done: 'Trip cancelled',
+        }),
+        'danger',
+      )}
     </div>
   );
 
@@ -426,6 +433,8 @@ export function TripDetailPage() {
                   },
                   path: tripPath(id, `/pod/${encodeURIComponent(String(r.id))}/verify`),
                   submitLabel: 'Reject',
+                  tone: 'danger',
+                  cancelLabel: 'Back',
                   done: 'Proof of delivery rejected',
                 })
               }

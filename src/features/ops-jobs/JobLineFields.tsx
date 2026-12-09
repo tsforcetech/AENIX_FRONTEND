@@ -1,14 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
-import {
-  contractFields,
-  initialValues,
-  toRequestBody,
-  validate,
-  type FormValues,
-} from '@/shared/contract/schema';
+import { contractFields, initialValues, toRequestBody, type FormValues } from '@/shared/contract/schema';
 import { SelectField } from '@/shared/ui/Field';
-import { FieldInput, PickField } from '@/features/master-data/master-ui';
+import { PickField } from '@/features/master-data/master-ui';
+import { OpsFieldInput, opsValidate } from '@/features/ops-shared/fields';
 import type { PagedResult } from '@/features/master-data/master-api';
 import type { LookupSpec } from '@/features/master-data/registry';
 
@@ -52,7 +47,7 @@ export function emptyLine(): FormValues {
 
 export function validateLine(v: FormValues): Record<string, string> {
   const fields = contractFields(LINE_SCHEMA).filter((f) => SHOWN.includes(f.name) || f.name === 'serviceId');
-  const errs = validate(fields, v);
+  const errs = opsValidate(fields, v);
   if (!v.serviceId) errs.serviceId = 'Choose a service';
   if (!String(v.orderedQuantity ?? '').trim()) errs.orderedQuantity = 'Enter ordered quantity';
   else if (Number(v.orderedQuantity) <= 0) errs.orderedQuantity = 'Quantity must be more than zero';
@@ -148,7 +143,7 @@ export function JobLineFields({
         onChange={(e) => pickSource(e.target.value)}
       />
       {fields.map((f) => (
-        <FieldInput
+        <OpsFieldInput
           key={f.name}
           r={{ lookups: LOOKUPS }}
           f={{ ...f, mustFill: f.mustFill || ['orderedQuantity', 'unitOfMeasure'].includes(f.name) }}

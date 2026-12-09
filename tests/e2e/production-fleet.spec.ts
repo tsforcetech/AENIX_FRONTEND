@@ -114,8 +114,8 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   await expect(jobSelect.locator('option', { hasText: 'JOB-0002' })).toHaveCount(0);
   await pick(jobSelect, 'job-1');
   await pick(dialog.getByRole('combobox', { name: 'Job service line' }), 'line-1');
-  await dialog.getByLabel('Planned departure UTC').fill('2026-12-10T08:00');
-  await dialog.getByLabel('Planned arrival UTC').fill('2026-12-10T14:00');
+  await dialog.getByLabel('Planned departure').fill('2026-12-10T08:00');
+  await dialog.getByLabel('Planned arrival').fill('2026-12-10T14:00');
   await dialog.getByRole('button', { name: 'Create trip' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'TRP-0001' })).toBeVisible();

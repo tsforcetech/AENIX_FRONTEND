@@ -108,7 +108,7 @@ export function PoListPage() {
     <div>
       <PageHeader
         title="Purchase orders"
-        description="Buying from vendors — direct purchases and purchase orders raised from job vendor assignments. Connected to the AENIX server."
+        description="Buying from vendors — direct purchases and purchase orders raised from job vendor assignments."
         actions={
           canDirect || canConvert ? (
             <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>

@@ -1,3 +1,4 @@
+import { todayValue } from '@/features/ops-shared/fields';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -19,7 +20,7 @@ import { Panel, RowsTable, StatusBadge, col, useCan } from './WhCommon';
 import type { Ctx } from './WarehousePage';
 import { CUSTOMER, WH, qty, useWhGet, useWhWrite, withQuery, words } from './wh-api';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayValue('date');
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
 /**

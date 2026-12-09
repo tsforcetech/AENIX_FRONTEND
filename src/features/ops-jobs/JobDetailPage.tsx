@@ -146,7 +146,7 @@ export function JobDetailPage() {
       ) : null}
       {open && can('cancel') ? (
         <Button
-          variant="secondary"
+          variant="danger"
           onClick={() =>
             setAction({
               title: `Cancel job ${j.jobNumber}`,
@@ -158,6 +158,8 @@ export function JobDetailPage() {
               extra: { concurrencyStamp: j.concurrencyStamp },
               path: jobPath(id, '/cancel'),
               submitLabel: 'Cancel job',
+              tone: 'danger',
+              cancelLabel: 'Keep job',
               done: 'Job cancelled',
             })
           }

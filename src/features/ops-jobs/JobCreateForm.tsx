@@ -1,18 +1,13 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import {
-  contractFields,
-  initialValues,
-  toRequestBody,
-  validate,
-  type FormValues,
-} from '@/shared/contract/schema';
+import { contractFields, initialValues, toRequestBody, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
-import { ConflictNote, ErrorNote, FieldInput, isConflict } from '@/features/master-data/master-ui';
+import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
+import { OpsFieldInput, opsValidate, todayValue } from '@/features/ops-shared/fields';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { emptyLine, JobLineFields, lineBody, validateLine } from './JobLineFields';
 import { JOBS, newIdempotencyKey, useJobWrite } from './jobs-api';
@@ -50,7 +45,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   const [idem] = useState(newIdempotencyKey);
   const [v, setV] = useState<FormValues>(() => ({
     ...initialValues(all),
-    jobDate: new Date().toISOString().slice(0, 10),
+    jobDate: todayValue('date'),
     currency: 'AED',
   }));
   const [lines, setLines] = useState<FormValues[]>(() => [emptyLine()]);
@@ -64,7 +59,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = validate(fields, v);
+        const errs = opsValidate(fields, v);
         if (!v.customerId) errs.customerId = 'Choose a customer';
         if (String(v.currency ?? '').trim().length !== 3) errs.currency = 'Enter a 3-letter currency code';
         const lerrs = lines.map(validateLine);
@@ -94,7 +89,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <AutoNumberField label="Job number" />
         {fields.map((f) => (
-          <FieldInput
+          <OpsFieldInput
             key={f.name}
             r={{ lookups: JOB_LOOKUPS }}
             f={f}

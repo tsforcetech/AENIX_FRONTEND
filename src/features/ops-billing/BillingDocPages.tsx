@@ -355,6 +355,8 @@ export function PreparationPage() {
                         extra: { concurrencyStamp: s.concurrencyStamp },
                         path: `${BILL}/preparations/${encodeURIComponent(id)}/cancel`,
                         submitLabel: 'Cancel preparation',
+                        tone: 'danger',
+                        cancelLabel: 'Keep preparation',
                         done: 'Preparation cancelled',
                       })
                     }

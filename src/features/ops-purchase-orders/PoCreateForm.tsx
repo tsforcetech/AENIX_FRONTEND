@@ -1,19 +1,14 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import {
-  contractFields,
-  initialValues,
-  toRequestBody,
-  validate,
-  type FormValues,
-} from '@/shared/contract/schema';
+import { contractFields, initialValues, toRequestBody, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
 import { SelectField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { useToast } from '@/shared/ui/Toast';
-import { ConflictNote, ErrorNote, FieldInput, isConflict, PickField } from '@/features/master-data/master-ui';
+import { ConflictNote, ErrorNote, isConflict, PickField } from '@/features/master-data/master-ui';
+import { OpsFieldInput, opsValidate, todayValue } from '@/features/ops-shared/fields';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { useJobGet, useJobs } from '@/features/ops-jobs/jobs-api';
 import { newIdempotencyKey, type Row } from '@/features/ops-shared/ops-ui';
@@ -118,7 +113,7 @@ export function PoCreateForm({
   );
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayValue('date');
 
 function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
   const toast = useToast();
@@ -140,7 +135,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = validate(fields, v);
+        const errs = opsValidate(fields, v);
         if (!vendorId) errs.vendorId = 'Choose a vendor';
         if (!String(v.procurementPurpose ?? '').trim())
           errs.procurementPurpose = 'Enter the procurement purpose';
@@ -174,7 +169,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <AutoNumberField label="PO number" />
         {fields.map((f) => (
-          <FieldInput
+          <OpsFieldInput
             key={f.name}
             r={{ lookups: PO_LOOKUPS }}
             f={f}
@@ -258,7 +253,7 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = validate(fields, v);
+        const errs = opsValidate(fields, v);
         if (!jobId) errs.jobId = 'Choose a job';
         if (!picked.length) errs.assignments = 'Choose at least one vendor assignment';
         else if (new Set(picked.map(vendorOf)).size > 1)
@@ -295,7 +290,7 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
           }}
         />
         {fields.map((f) => (
-          <FieldInput
+          <OpsFieldInput
             key={f.name}
             r={{}}
             f={f}
