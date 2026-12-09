@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   ChevronRight,
   Database,
+  FileText,
   HandCoins,
   Percent,
   Wallet,
@@ -18,6 +19,7 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import { Loadable, Section } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, type FinanceDashboard } from './finance-api';
+import { KINDS } from './docs-api';
 
 interface Readiness {
   financialReadiness?: { isPostingRestricted?: boolean; fin001ControlState?: string; notes?: string } | null;
@@ -37,6 +39,7 @@ export function FinanceHomePage() {
   });
   const fin = readiness.data?.financialReadiness;
   const setup = ACCOUNTS_SETUP.filter((r) => can(r.view));
+  const docs = Object.values(KINDS).filter((k) => can(k.perm.view));
   const work = [
     {
       to: '/finance/periods' as const,
@@ -119,6 +122,21 @@ export function FinanceHomePage() {
           </Loadable>
         </Section>
       ) : null}
+      {docs.length ? (
+        <Section title="Documents">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {docs.map((k) => (
+              <Link key={k.kind} to="/finance/docs/$kind" params={{ kind: k.kind }} className="block">
+                <Card className="flex items-center gap-3 p-4 transition-shadow hover:shadow-card-hover">
+                  <FileText aria-hidden="true" className="size-4 text-brand" />
+                  <span className="flex-1 font-medium">{k.title}</span>
+                  <ChevronRight aria-hidden="true" className="size-4 text-fg-muted" />
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      ) : null}
       {work.length ? (
         <Section title="Ledger & reports">
           <div className="grid gap-3 md:grid-cols-2">
@@ -152,7 +170,7 @@ export function FinanceHomePage() {
           </div>
         </Section>
       ) : null}
-      {!work.length && !setup.length && !can('finance.invoice.view') ? (
+      {!work.length && !setup.length && !docs.length && !can('finance.invoice.view') ? (
         <StatusMessage
           kind="denied"
           title="You do not have permission to use Accounts"

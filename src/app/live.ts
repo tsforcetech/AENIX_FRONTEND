@@ -21,6 +21,7 @@ import {
   SearchCheck,
   Workflow,
 } from 'lucide-react';
+import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
@@ -174,6 +175,13 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/finance/receivables', actors: ['staff'], permission: 'finance.ar.view', ids: ['FE-INT-05-B'] },
   { path: '/finance/payables', actors: ['staff'], ids: ['FE-INT-05-B'] },
   { path: '/finance/vat', actors: ['staff'], permission: 'finance.vat.view', ids: ['FE-INT-05-B'] },
+  // Accounts (FE-INT-05-C): financial documents up to approval — never posted from here (FIN-001).
+  ...(Object.values(KINDS).map((k) => ({
+    path: `/finance/docs/${k.kind}`,
+    actors: ['staff'] as const,
+    permission: k.perm.view,
+    ids: ['FE-INT-05-C'],
+  })) satisfies LiveRoute[]),
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -231,6 +239,17 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/accounts/vendor-accounts': { to: '/finance/payables', permission: 'finance.ap_settlement.view' },
   '/accounts/vat': { to: '/finance/vat', permission: 'finance.vat.view' },
   '/accounts/vat-reconciliation': { to: '/finance/reports', permission: 'finance.vat.view' },
+  '/invoices': { to: '/finance/docs/sales-invoices', permission: KINDS['sales-invoices'].perm.view },
+  '/vendor-bills': {
+    to: '/finance/docs/purchase-invoices',
+    permission: KINDS['purchase-invoices'].perm.view,
+  },
+  '/collections': { to: '/finance/docs/receipts', permission: KINDS.receipts.perm.view },
+  '/payments': { to: '/finance/docs/vendor-payments', permission: KINDS['vendor-payments'].perm.view },
+  '/accounts/journals': {
+    to: '/finance/docs/journal-vouchers',
+    permission: KINDS['journal-vouchers'].perm.view,
+  },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
