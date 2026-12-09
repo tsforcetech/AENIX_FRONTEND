@@ -363,6 +363,8 @@ export function LifecycleForm({
   const m = useMasterLifecycle(r, action);
   const toast = useToast();
   const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const needReason = !!r.reasonRequired && action === 'deactivate';
   const conflict = isConflict(m.error);
   const verb = action === 'activate' ? 'Activate' : 'Deactivate';
   return (
@@ -372,6 +374,7 @@ export function LifecycleForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (m.isPending) return;
+        if (needReason && !reason.trim()) return setMissing(true);
         m.mutate(
           {
             id: String(row.id),
@@ -387,7 +390,16 @@ export function LifecycleForm({
         );
       }}
     >
-      <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <TextField
+        label={needReason ? 'Reason' : 'Reason (optional)'}
+        required={needReason}
+        value={reason}
+        onChange={(e) => {
+          setMissing(false);
+          setReason(e.target.value);
+        }}
+        error={missing ? 'Give the reason.' : undefined}
+      />
       {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
       <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
         <Button type="button" variant="secondary" onClick={onDone}>

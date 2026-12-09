@@ -1,4 +1,8 @@
 import {
+  BookOpenText,
+  CreditCard,
+  Landmark,
+  Network,
   Database,
   FileCheck2,
   Home,
@@ -160,6 +164,10 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'commercial.sales_order.view',
     ids: ['OP006.01', 'OP006.02', 'OP006.03', 'OP006.04', 'OP006.05', 'OP006.06'],
   },
+  // Accounts (FE-INT-05-A): finance workbench, years & periods, journal register. Set-up masters are /data/*.
+  { path: '/finance', actors: ['staff'], ids: ['FE-INT-05-A'] },
+  { path: '/finance/periods', actors: ['staff'], permission: 'finance.invoice.view', ids: ['M007', 'M070'] },
+  { path: '/finance/journals', actors: ['staff'], permission: 'finance.journal.view', ids: ['FE-INT-05-A'] },
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -210,6 +218,9 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/fleet': { to: '/ops/fleet', permission: 'operations.fleet.trip_view' },
   '/warehouse': { to: '/ops/warehouse', permission: 'operations.warehouse.view' },
   '/billing': { to: '/ops/billing', permission: 'operations.billing.view' },
+  '/accounts': { to: '/finance', permission: 'finance.invoice.view' },
+  '/accounting': { to: '/finance/journals', permission: 'finance.journal.view' },
+  '/accounting/period-close': { to: '/finance/periods', permission: 'finance.invoice.view' },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
@@ -232,6 +243,38 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       icon: FileCheck2,
       phase: 4,
       permission: 'operations.procurement.invoice_match_prepare',
+    },
+  ],
+  'Accounting management': [
+    {
+      label: 'Chart of accounts',
+      to: '/data/chart-of-accounts',
+      icon: BookOpenText,
+      phase: 8,
+      permission: 'finance.invoice.view',
+    },
+    {
+      label: 'Cost centres',
+      to: '/data/cost-centres',
+      icon: Network,
+      phase: 8,
+      permission: 'finance.invoice.view',
+    },
+  ],
+  'Banking & cheques': [
+    {
+      label: 'Bank & cash accounts',
+      to: '/data/company-bank-accounts',
+      icon: Landmark,
+      phase: 8,
+      permission: 'finance.funding_account.select',
+    },
+    {
+      label: 'Payment methods',
+      to: '/data/payment-methods',
+      icon: CreditCard,
+      phase: 8,
+      permission: 'finance.funding_account.select',
     },
   ],
   Masters: [

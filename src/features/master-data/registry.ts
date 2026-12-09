@@ -27,7 +27,8 @@ export interface MasterResource {
     | 'Documents'
     | 'Transport & fleet'
     | 'Pricing'
-    | 'Commercial';
+    | 'Commercial'
+    | 'Accounts';
   path: string;
   view: string;
   manage: string;
@@ -37,6 +38,8 @@ export interface MasterResource {
   update?: string;
   /** POST /{id}/deactivate registered. */
   deactivate?: boolean;
+  /** The server rejects deactivation without a reason (Finance). */
+  reasonRequired?: boolean;
   /** POST /{id}/activate registered. */
   activate?: boolean;
   /** List envelope: plain array or PagedResult {items,totalCount,pageNumber,pageSize}. */
@@ -267,8 +270,10 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     path: '/api/v1/master/exchange-rates',
     view: 'tax.config.view',
     manage: 'tax.config.manage',
-    create: 'CreateExchangeRateRequest',
-    // List model ExchangeRateMaster uses from/to + effectiveDateUtc (request uses source/target).
+    // No create here: OpenAPI maps POST /master/exchange-rates to the Finance CreateExchangeRateRequest
+    // (source/target/effectiveDate) but the handler binds from/to/effectiveDateUtc, so a contract-shaped body
+    // fails with 500 (API-ISS-017). Rates are entered under Accounts → Exchange rates (same table).
+    // List model ExchangeRateMaster uses from/to + effectiveDateUtc.
     codeField: 'fromCurrencyCode',
     nameField: 'toCurrencyCode',
     activeField: 'isActive',
@@ -990,6 +995,157 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     columns: ['reportingClassification'],
     lookups: { divisionId: DIVISION, defaultBillingProfileId: { resource: 'billing-profiles', value: 'id' } },
     source: 'ExtendedCommercialEndpoints.cs XE:211-224, XE:342-350',
+  },
+  // ---------------- Accounts setup (FE-INT-05-A; FinanceEndpoints FE, GeneralLedgerEndpoints GLE,
+  // CustomerSettlementEndpoints CSE, AdvancedFinanceEndpoints AFE). Company-wide (DEFAULT). Lists are plain
+  // arrays incl. inactive rows; creates return 200; PUT is a full replace; deactivation needs a reason.
+  // Configuration only: nothing here posts to the ledger (FIN-001 governs posting).
+  {
+    key: 'account-groups',
+    title: 'Account groups',
+    ids: ['M061'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/account-groups',
+    view: 'finance.invoice.view',
+    manage: 'finance.coa.manage',
+    create: 'CreateAccountGroupRequest',
+    update: 'UpdateAccountGroupRequest',
+    deactivate: true,
+    reasonRequired: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['classification', 'normalBalance', 'statementSection', 'displayOrder'],
+    lookups: { parentGroupId: { resource: 'account-groups', value: 'id' } },
+    choices: {
+      classification: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'],
+      normalBalance: ['Debit', 'Credit'],
+    },
+    source:
+      'FinanceEndpoints.cs FE:106-123; GeneralLedgerEndpoints.cs GLE:68-96; FinanceCoreServices.cs FCS:569-743',
+  },
+  {
+    key: 'chart-of-accounts',
+    title: 'Chart of accounts',
+    ids: ['M062'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/chart-of-accounts',
+    view: 'finance.invoice.view',
+    manage: 'finance.coa.manage',
+    create: 'CreateChartOfAccountRequest',
+    update: 'UpdateChartOfAccountRequest',
+    deactivate: true,
+    reasonRequired: true,
+    codeField: 'accountCode',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['classification', 'normalBalance', 'isPostingAccount', 'controlAccountRole', 'currencyCode'],
+    lookups: {
+      accountGroupId: { resource: 'account-groups', value: 'id' },
+      parentAccountId: { resource: 'chart-of-accounts', value: 'id' },
+      currencyCode: CURRENCY,
+    },
+    choices: {
+      classification: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'],
+      normalBalance: ['Debit', 'Credit'],
+    },
+    source: 'FinanceEndpoints.cs FE:125-142; GeneralLedgerEndpoints.cs GLE:98-136; FCS:745-995',
+  },
+  {
+    key: 'cost-centres',
+    title: 'Cost centres',
+    ids: ['M069'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/cost-centres',
+    view: 'finance.invoice.view',
+    manage: 'finance.coa.manage',
+    create: 'CreateCostCentreRequest',
+    update: 'UpdateCostCentreRequest',
+    deactivate: true,
+    reasonRequired: true,
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['department', 'reportingClassification'],
+    lookups: {
+      parentCostCentreId: { resource: 'cost-centres', value: 'id' },
+      divisionId: DIVISION,
+      branchId: BRANCH,
+    },
+    source: 'FinanceEndpoints.cs FE:87-104; GeneralLedgerEndpoints.cs GLE:48-66; FCS:432-567',
+  },
+  {
+    key: 'numbering-series',
+    title: 'Document numbering',
+    ids: ['M081'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/numbering-series',
+    view: 'finance.invoice.view',
+    manage: 'finance.period.manage',
+    create: 'CreateDocumentNumberingSeriesRequest',
+    codeField: 'seriesCode',
+    nameField: 'documentType',
+    activeField: 'isActive',
+    columns: ['prefix', 'nextSequence', 'paddingLength', 'fiscalYearCode'],
+    source: 'FinanceEndpoints.cs FE:144-166; FCS:1037-1110',
+  },
+  {
+    key: 'fx-rates',
+    title: 'Exchange rates (accounts)',
+    ids: ['M060'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/exchange-rates',
+    view: 'finance.journal.view',
+    manage: 'finance.fx_rate.manage',
+    create: 'CreateExchangeRateRequest',
+    codeField: 'sourceCurrencyCode',
+    nameField: 'targetCurrencyCode',
+    activeField: 'isActive',
+    columns: ['effectiveDate', 'rate', 'rateType', 'source'],
+    lookups: { sourceCurrencyCode: CURRENCY, targetCurrencyCode: CURRENCY },
+    source: 'AdvancedFinanceEndpoints.cs AFE:360-390; FxAndClosingService.cs FXS:34-90',
+  },
+  {
+    key: 'payment-methods',
+    title: 'Payment methods',
+    ids: ['M067'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/payment-methods?activeOnly=false',
+    view: 'finance.funding_account.select',
+    manage: 'finance.funding_account.manage',
+    create: 'CreatePaymentMethodRequest',
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['methodType', 'defaultAccountType', 'requiresChequeDetails', 'requiresBankAccount'],
+    choices: {
+      methodType: ['Cash', 'BankTransfer', 'Card', 'CurrentCheque', 'PostDatedCheque'],
+      // Listed in the DTO comment (CSD:24); the server does not validate it.
+      defaultAccountType: ['Cash', 'Bank', 'MerchantClearing', 'PdcReceivable'],
+    },
+    source: 'CustomerSettlementEndpoints.cs CSE:36-53; FundingMasterAndReceiptService.cs FMS:79-124',
+  },
+  {
+    key: 'company-bank-accounts',
+    title: 'Company bank & cash accounts',
+    ids: ['M066'],
+    group: 'Accounts',
+    path: '/api/v1/accounts/company-bank-accounts?activeOnly=false',
+    view: 'finance.funding_account.select',
+    manage: 'finance.funding_account.manage',
+    create: 'CreateCompanyBankAccountRequest',
+    codeField: 'accountCode',
+    nameField: 'accountName',
+    activeField: 'isActive',
+    columns: ['accountType', 'currencyCode', 'maskedAccountNumber'],
+    lookups: {
+      currencyCode: CURRENCY,
+      glAccountId: { resource: 'chart-of-accounts', value: 'id' },
+      clearingGlAccountId: { resource: 'chart-of-accounts', value: 'id' },
+    },
+    choices: { accountType: ['Bank', 'Cash', 'MerchantClearing'] },
+    hidden: ['bankId'],
+    source: 'CustomerSettlementEndpoints.cs CSE:17-34; FundingMasterAndReceiptService.cs FMS:23-77',
   },
 ];
 
