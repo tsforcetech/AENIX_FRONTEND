@@ -17,10 +17,11 @@ export function Dialog({
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  size?: 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const descId = useId();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -36,7 +37,8 @@ export function Dialog({
         onClose();
       }}
       aria-labelledby={titleId}
-      className={`m-auto w-[calc(100%-2rem)] ${size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg'} rounded-2xl border border-border-subtle bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]`}
+      aria-describedby={open && description ? descId : undefined}
+      className={`m-auto w-[calc(100%-2rem)] ${size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : size === 'sm' ? 'max-w-md' : 'max-w-lg'} rounded-2xl border border-border-subtle bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]`}
     >
       {open ? (
         <div className="flex max-h-[85dvh] flex-col">
@@ -45,7 +47,11 @@ export function Dialog({
               <h2 id={titleId} className="text-[17px] font-semibold">
                 {title}
               </h2>
-              {description ? <p className="mt-0.5 text-body-s text-fg-muted">{description}</p> : null}
+              {description ? (
+                <p id={descId} className="mt-0.5 text-body-s text-fg-muted">
+                  {description}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"

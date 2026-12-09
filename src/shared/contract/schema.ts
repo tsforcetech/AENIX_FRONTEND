@@ -73,27 +73,84 @@ export function contractFields(name: string): ContractField[] {
   });
 }
 
-/** "defaultPaymentTermsId" → "Default payment terms", "trn" → "TRN". */
+const ACRONYMS: Record<string, string> = {
+  trn: 'TRN',
+  vat: 'VAT',
+  uom: 'UOM',
+  url: 'URL',
+  uri: 'URI',
+  id: 'ID',
+  iso: 'ISO',
+  sla: 'SLA',
+  gps: 'GPS',
+  po: 'PO',
+  pod: 'POD',
+  grn: 'GRN',
+  asn: 'ASN',
+  sku: 'SKU',
+  skus: 'SKUs',
+  hs: 'HS',
+  un: 'UN',
+  locode: 'LOCODE',
+  gl: 'GL',
+  fx: 'FX',
+  ap: 'AP',
+  ar: 'AR',
+  aed: 'AED',
+  mfa: 'MFA',
+  iban: 'IBAN',
+  swift: 'SWIFT',
+  bic: 'BIC',
+  cbm: 'CBM',
+  kpi: 'KPI',
+  kpis: 'KPIs',
+  csv: 'CSV',
+  qr: 'QR',
+  sql: 'SQL',
+  pdc: 'PDC',
+};
+const UNITS: Record<string, string> = { kg: 'kg', km: 'km', cm: 'cm', sqm: 'sqm', ms: 'ms', px: 'px' };
+
+/**
+ * Plain-language label for a contract field name. DTO plumbing (Id, Utc, Json, Masked) is dropped,
+ * "is" flags read as the flag, acronyms are upper-cased, units stay lower-case:
+ * "defaultPaymentTermsId" → "Default payment terms", "trn" → "TRN", "isActive" → "Active",
+ * "plannedDepartureUtc" → "Planned departure", "roleIds" → "Roles", "surchargePct" → "Surcharge %",
+ * "PENDING_APPROVAL" / "pending_approval" → "Pending approval".
+ */
 export function humanize(name: string): string {
-  const ACR: Record<string, string> = {
-    trn: 'TRN',
-    vat: 'VAT',
-    uom: 'UOM',
-    url: 'URL',
-    id: 'ID',
-    iso: 'ISO',
-    sla: 'SLA',
-    utc: 'UTC',
-    gps: 'GPS',
-    po: 'PO',
-  };
-  const words = name
+  let n = name.trim();
+  if (!n) return '';
+  // Short codes ("FCL", "AE") are already readable.
+  if (/^[A-Z0-9]{1,3}$/.test(n)) return n;
+  // snake_case, kebab-case and SCREAMING_CASE values (statuses, enum codes).
+  if (/[_-]/.test(n) || /^[A-Z0-9]+$/.test(n)) n = n.toLowerCase().replace(/[_-]+/g, ' ');
+  n = n
+    .replace(/Ids$/, 's')
     .replace(/Id$/, '')
+    .replace(/Json$/, '')
+    .replace(/Masked$/, '')
+    .replace(/Utc$/, '')
+    .replace(/Utc(?=[A-Z])/g, '')
+    .replace(/^is(?=[A-Z])/, '')
+    .replace(/WhatsApp/g, 'Whatsapp')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .split(' ')
+    .replace(/([a-z])(\d)$/, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  const words = n
+    .split(/\s+/)
     .filter(Boolean)
-    .map((w) => ACR[w.toLowerCase()] ?? w.toLowerCase());
-  const s = words.join(' ');
+    .map((w) => {
+      const l = w.toLowerCase();
+      if (l === 'pct') return '%';
+      if (l === 'whatsapp') return 'WhatsApp';
+      return ACRONYMS[l] ?? UNITS[l] ?? l;
+    });
+  // "categorys" from "categoryIds" → "categories".
+  const last = words.length - 1;
+  if (last >= 0 && /[^aeiou]ys$/.test(words[last]!)) words[last] = words[last]!.replace(/ys$/, 'ies');
+  const s = words.join(' ').replace(/ %$/, ' %');
+  if (!s) return name;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

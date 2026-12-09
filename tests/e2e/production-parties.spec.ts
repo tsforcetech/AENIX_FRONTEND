@@ -40,7 +40,7 @@ test('customers: category lookup, create, contacts added and removed with the pa
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Code', exact: true }).fill('BETA');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Beta Freight');
-  await pick(dialog.getByRole('combobox', { name: 'Category code' }), 'RETAIL');
+  await pick(dialog.getByRole('combobox', { name: 'Category', exact: true }), 'RETAIL');
   await expect(dialog.getByRole('textbox', { name: 'Primary contact' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('cell', { name: 'BETA', exact: true })).toBeVisible();
@@ -168,7 +168,7 @@ test('service packages: create with components, revise as a new version', async 
   await pick(dialog.getByRole('combobox', { name: 'Pricing mode' }), 'SumOfComponents');
   await pick(dialog.getByRole('combobox', { name: 'Service' }), 'sv-1');
   await dialog.getByRole('textbox', { name: 'Default quantity' }).fill('2');
-  await pick(dialog.getByRole('combobox', { name: 'UOM code' }), 'CNTR');
+  await pick(dialog.getByRole('combobox', { name: 'UOM', exact: true }), 'CNTR');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('cell', { name: 'IMP-PKG', exact: true })).toBeVisible();
   expect(state.posts.find((p) => p.url === '/api/v1/master/service-packages')?.body).toMatchObject({

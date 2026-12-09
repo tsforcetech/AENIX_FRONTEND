@@ -1,6 +1,7 @@
 import { CalendarPlus, ClipboardCheck, Lock, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { formatDate } from '@/shared/utils/format';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
@@ -290,7 +291,11 @@ export function PeriodsPage() {
                 cell: (p) => <span className="font-medium">{p.periodCode}</span>,
               },
               { key: 'name', header: 'Name', cell: (p) => p.name, hideOnMobile: true },
-              { key: 'dates', header: 'Dates', cell: (p) => `${p.startDate} – ${p.endDate}` },
+              {
+                key: 'dates',
+                header: 'Dates',
+                cell: (p) => `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`,
+              },
               { key: 'status', header: 'Status', cell: (p) => badge(p.status) },
               {
                 key: 'ctl',

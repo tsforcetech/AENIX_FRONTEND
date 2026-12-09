@@ -71,3 +71,28 @@ describe('contract defaults', () => {
     expect(initialValues(fields, { multiplicity: null }).multiplicity).toBe('');
   });
 });
+
+describe('humanize (plain-language labels)', () => {
+  it.each([
+    ['defaultPaymentTermsId', 'Default payment terms'],
+    ['isActive', 'Active'],
+    ['plannedDepartureUtc', 'Planned departure'],
+    ['createdAtUtc', 'Created at'],
+    ['filtersJson', 'Filters'],
+    ['trnMasked', 'TRN'],
+    ['roleIds', 'Roles'],
+    ['categoryIds', 'Categories'],
+    ['surchargePct', 'Surcharge %'],
+    ['addressLine1', 'Address line 1'],
+    ['weightKg', 'Weight kg'],
+    ['glAccountCode', 'GL account code'],
+    ['PENDING_APPROVAL', 'Pending approval'],
+    ['pending_approval', 'Pending approval'],
+    ['SumOfComponents', 'Sum of components'],
+    ['FCL', 'FCL'],
+    ['issueDate', 'Issue date'],
+    ['unLocode', 'UN LOCODE'],
+  ])('%s → %s', (input, out) => {
+    expect(humanize(input)).toBe(out);
+  });
+});

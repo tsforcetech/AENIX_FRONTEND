@@ -12,7 +12,9 @@ export function DescriptionList({
       {items.map((it) => (
         <div key={it.label} className="min-w-0">
           <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">{it.label}</dt>
-          <dd className="mt-1 break-words text-body-s text-fg">{it.value ?? '—'}</dd>
+          <dd className="mt-1 break-words text-body-s text-fg">
+            {it.value == null || it.value === '' ? '—' : it.value}
+          </dd>
         </div>
       ))}
     </dl>

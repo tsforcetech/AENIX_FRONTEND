@@ -16,6 +16,7 @@ import { ComboboxField } from '@/shared/ui/Combobox';
 import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { formatDate, formatDateTime } from '@/shared/utils/format';
 import {
   useCreateMaster,
   useLookup,
@@ -111,12 +112,37 @@ export function ConflictNote() {
   );
 }
 
+/** Read-only text for any server value: dates in the business format, lists joined, Yes/No. */
 export function display(v: unknown): string {
   if (v == null || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v);
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T00:00(:00(\.0+)?)?(Z|[+-]00:00)?$/.test(v))
+    return formatDate(v.slice(0, 10));
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return formatDateTime(v);
+  if (Array.isArray(v))
+    return v.length ? v.map((x) => (x != null && typeof x === 'object' ? '…' : display(x))).join(', ') : '—';
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
+}
+
+/** Lookup fields store a code or id; the label names the thing ("Category", not "Category code"). */
+export const lookupLabel = (name: string) =>
+  humanize(name).replace(/ (code|ISO code)$/i, '') || humanize(name);
+
+/** Free-text fields that deserve a multi-line box spanning the form. */
+const LONG_TEXT = /(description|notes|remarks|instructions|comments|narration|reason)$/i;
+
+/** Text and choice fields first, tick boxes together at the end (easier to scan and fill). */
+export function orderFields<F extends ContractField>(fields: F[]): F[] {
+  return [...fields.filter((f) => f.kind !== 'boolean'), ...fields.filter((f) => f.kind === 'boolean')];
+}
+
+/** One-line legend for the red asterisk. */
+export function RequiredNote({ fields }: { fields: ContractField[] }) {
+  return fields.some((f) => f.mustFill) ? (
+    <p className="text-caption text-fg-muted">Fields marked * are required.</p>
+  ) : null;
 }
 
 /** Shows a lookup id as its option label when the lookup is loaded. */
@@ -169,6 +195,7 @@ export function FieldInput({
   );
   const choices = r.choices?.[f.name];
   const local = r.options?.[f.name];
+  const lookupAllowed = !!spec && (!lookupDef || hasPermission(principal, lookupDef.view));
   if (f.kind === 'boolean') {
     return (
       <label htmlFor={checkId} className="flex items-center gap-2 self-end pb-2 text-body-s">
@@ -210,20 +237,39 @@ export function FieldInput({
       />
     );
   }
+  if (spec && lookupAllowed && lookup.isLoading) {
+    return (
+      <ComboboxField
+        label={lookupLabel(f.name)}
+        required={f.mustFill}
+        hint="Loading the list…"
+        options={[]}
+        value=""
+        onChange={() => undefined}
+        disabled
+        placeholder="Loading…"
+      />
+    );
+  }
   if (spec && lookup.data) {
     const opts = lookup.data.options
       .filter((o) => !o.inactive || o.value === str)
       .map((o) => ({ value: o.value, label: o.inactive ? `${o.label} (inactive)` : o.label }));
     if (str && !opts.some((o) => o.value === str))
-      opts.push({ value: str, label: 'Current value (not in list)' });
+      opts.push({ value: str, label: `${str} (current value, not in the list)` });
     return (
       <PickField
         searchable
-        label={label}
+        label={lookupLabel(f.name)}
         required={f.mustFill}
         error={error}
         options={opts}
-        hint={lookup.data.truncated ? 'Showing the first 100 records — type to search them.' : hint}
+        placeholder="Type a code or name to search…"
+        hint={
+          lookup.data.truncated
+            ? 'Showing the first 100 records — type to search them.'
+            : (hint ?? (opts.length === 0 ? 'No records yet — add them under Masters first.' : undefined))
+        }
         value={str}
         onChange={onChange}
       />
@@ -235,21 +281,47 @@ export function FieldInput({
         label={label}
         required={f.mustFill}
         error={error}
-        hint="JSON"
+        hint={hint ?? 'Advanced: structured data in JSON format. Leave blank unless you were given a value.'}
         value={str}
         onChange={(e) => onChange(e.target.value)}
         className="sm:col-span-2"
       />
     );
   }
+  if (f.kind === 'text' && LONG_TEXT.test(f.name) && !spec) {
+    return (
+      <TextareaField
+        label={label}
+        required={f.mustFill}
+        error={error}
+        hint={hint}
+        rows={2}
+        value={str}
+        onChange={(e) => onChange(e.target.value)}
+        className="sm:col-span-2"
+      />
+    );
+  }
+  const lower = f.name.toLowerCase();
   const type =
     f.kind === 'date'
       ? 'date'
       : f.kind === 'datetime'
         ? 'datetime-local'
-        : f.name.toLowerCase().includes('email')
+        : lower.includes('email')
           ? 'email'
-          : 'text';
+          : /(phone|mobile|whatsapp)/.test(lower)
+            ? 'tel'
+            : 'text';
+  const fallbackHint = spec
+    ? lookup.isError
+      ? 'The list could not be loaded — type the code instead.'
+      : !lookupAllowed
+        ? `Your account cannot open the ${humanize(spec.resource.replace(/-/g, ' ')).toLowerCase()} list — type the ${f.kind === 'uuid' ? 'record reference' : 'code'}.`
+        : undefined
+    : f.kind === 'datetime'
+      ? 'Your local time.'
+      : undefined;
   return (
     <TextField
       label={label}
@@ -257,7 +329,7 @@ export function FieldInput({
       error={error}
       type={type}
       inputMode={f.kind === 'number' ? 'decimal' : f.kind === 'integer' ? 'numeric' : undefined}
-      hint={spec && lookup.isError ? 'List unavailable — enter the value.' : hint}
+      hint={hint ?? fallbackHint}
       value={str}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -323,8 +395,9 @@ export function MasterForm({
         }
       }}
     >
+      <RequiredNote fields={visible} />
       <div className="grid gap-4 sm:grid-cols-2">
-        {visible.map((f) => (
+        {orderFields(visible).map((f) => (
           <FieldInput
             key={f.name}
             r={r}
@@ -470,8 +543,9 @@ export function ContractForm({
         onSubmit(toRequestBody(all, v, extra));
       }}
     >
+      <RequiredNote fields={fields} />
       <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((f) => (
+        {orderFields(fields).map((f) => (
           <FieldInput
             key={f.name}
             r={{ lookups, choices, options }}

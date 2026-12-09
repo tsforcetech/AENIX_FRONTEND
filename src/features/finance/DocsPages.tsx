@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge, type Tone } from '@/shared/ui/Badge';
+import { formatDate } from '@/shared/utils/format';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
@@ -209,7 +210,7 @@ export function DocsListPage() {
                 },
               ]
             : []),
-          { key: 'date', header: 'Accounting date', cell: (x) => x.accountingDate },
+          { key: 'date', header: 'Accounting date', cell: (x) => formatDate(x.accountingDate) },
           { key: 'cur', header: 'Currency', cell: (x) => x.transactionCurrencyCode, hideOnMobile: true },
           { key: 'gross', header: 'Amount', align: right, cell: (x) => aed(x.grossAmount) },
           { key: 'st', header: 'Status', cell: (x) => <Status s={x.documentStatus} /> },
@@ -482,7 +483,7 @@ export function DocPage() {
                           header: 'Bank / cash account',
                           cell: (f) => names.bank(f.companyBankAccountId),
                         },
-                        { key: 'v', header: 'Value date', cell: (f) => f.valueDate },
+                        { key: 'v', header: 'Value date', cell: (f) => formatDate(f.valueDate) },
                         {
                           key: 'r',
                           header: 'Reference',

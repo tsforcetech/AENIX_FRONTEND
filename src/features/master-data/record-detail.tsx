@@ -58,7 +58,12 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 }
 
 function fieldsList(row: Row, names: string[]) {
-  return names.filter((n) => n in row).map((n) => ({ label: humanize(n), value: display(row[n]) }));
+  return names
+    .filter((n) => n in row)
+    .map((n) => ({
+      label: humanize(n),
+      value: n === 'status' && typeof row[n] === 'string' ? <StatusBadge status={row[n]} /> : display(row[n]),
+    }));
 }
 
 export function RecordDetail({ r, row, canEdit }: { r: MasterResource; row: MasterRow; canEdit: boolean }) {
@@ -459,7 +464,7 @@ function ServiceDetail({ r, id, canEdit }: { r: MasterResource; id: string; canE
         )}
       </Section>
       <Section
-        title="Required documents (M073)"
+        title="Required documents"
         action={
           canManage && !adding ? (
             <Button

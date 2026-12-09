@@ -1,6 +1,15 @@
 import clsx from 'clsx';
 import { Check, ChevronsUpDown } from 'lucide-react';
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { FieldShell, inputClasses } from './Field';
 
 export interface ComboOption {
@@ -28,6 +37,8 @@ export function Combobox({
   describedBy,
   className,
   inputProps,
+  required,
+  disabled,
 }: {
   options: ComboOption[];
   value: string;
@@ -39,6 +50,9 @@ export function Combobox({
   describedBy?: string;
   className?: string;
   inputProps?: Record<string, string | number | undefined>;
+  /** Announced to assistive technology (the visible "*" comes from the field label). */
+  required?: boolean;
+  disabled?: boolean;
 }) {
   const autoId = useId();
   const inputId = id ?? `${autoId}-input`;
@@ -54,11 +68,28 @@ export function Combobox({
     const q = (query ?? '').trim().toLowerCase();
     if (!q) return options;
     const words = q.split(/\s+/);
-    return options.filter((o) => {
-      const hay = `${o.label} ${o.hint ?? ''} ${o.keywords ?? ''}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
+    // Rank: label starts with the text, then a word in the label starts with it, then anywhere.
+    const rank = (o: ComboOption) => {
+      const label = o.label.toLowerCase();
+      if (label.startsWith(q)) return 0;
+      if (label.split(/[\s·/,-]+/).some((w) => w.startsWith(words[0]!))) return 1;
+      return 2;
+    };
+    return options
+      .filter((o) => {
+        const hay = `${o.label} ${o.hint ?? ''} ${o.keywords ?? ''}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      })
+      .map((o, i) => ({ o, i, r: rank(o) }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map((x) => x.o);
   }, [options, query]);
+
+  // Keep the highlighted option visible while moving with the arrow keys.
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [active, open, listId]);
 
   useLayoutEffect(() => {
     if (!open || !inputRef.current) return;
@@ -118,6 +149,8 @@ export function Combobox({
         aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        aria-required={required || undefined}
+        disabled={disabled}
         autoComplete="off"
         placeholder={selected ? undefined : placeholder}
         value={query ?? selected?.label ?? ''}
@@ -127,7 +160,14 @@ export function Combobox({
           setOpen(true);
         }}
         onFocus={(e) => e.currentTarget.select()}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!open) {
+            // Re-opening starts from the selected option so the list does not jump to the top.
+            const at = filtered.findIndex((o) => o.value === value);
+            setActive(at >= 0 ? at : 0);
+          }
+          setOpen(true);
+        }}
         onBlur={() => {
           // Allow option mousedown to run first.
           setTimeout(() => {
@@ -136,7 +176,7 @@ export function Combobox({
           }, 120);
         }}
         onKeyDown={onKeyDown}
-        className={clsx(inputClasses, 'h-9 pr-8')}
+        className={clsx(inputClasses, 'h-10 pr-8')}
         {...inputProps}
       />
       <ChevronsUpDown
@@ -151,7 +191,13 @@ export function Combobox({
           style={{ position: 'fixed', left: rect.left, top: rect.top, width: rect.width }}
           className="z-50 max-h-72 overflow-y-auto rounded-xl border border-border-subtle bg-surface p-1 shadow-2xl"
         >
-          {filtered.length === 0 ? <li className="px-3 py-2 text-body-s text-fg-muted">No matches</li> : null}
+          {filtered.length === 0 ? (
+            <li role="presentation" className="px-3 py-2 text-body-s text-fg-muted">
+              {options.length === 0
+                ? 'No options available'
+                : `No matches for “${(query ?? '').trim()}” — try a code or part of the name`}
+            </li>
+          ) : null}
           {filtered.map((o, i) => (
             <li
               key={o.value}
@@ -201,7 +247,9 @@ export function ComboboxField({
 }) {
   return (
     <FieldShell label={label} error={error} hint={hint} required={required} className={className}>
-      {({ id, describedBy }) => <Combobox id={id} invalid={!!error} describedBy={describedBy} {...props} />}
+      {({ id, describedBy }) => (
+        <Combobox id={id} invalid={!!error} describedBy={describedBy} required={required} {...props} />
+      )}
     </FieldShell>
   );
 }

@@ -113,6 +113,36 @@ const statusTone: Record<string, Tone> = {
   'PDC issued': 'warning',
 };
 
+const toneByLower = new Map(Object.entries(statusTone).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** Tone for any status text, including server enum spellings ("PendingApproval", "IN_TRANSIT"). */
+export function toneForStatus(status: string): Tone {
+  const exact = statusTone[status];
+  if (exact) return exact;
+  const words = readableStatus(status).toLowerCase();
+  const known = toneByLower.get(words);
+  if (known) return known;
+  if (/reject|fail|bounce|overdue|error|blocked|short|damage|expired|cancel+ed|void/.test(words))
+    return /cancel|void|expired/.test(words) ? 'neutral' : 'danger';
+  if (/pending|await|hold|draft|partial|review|submitted|requested|open/.test(words))
+    return /draft/.test(words) ? 'neutral' : 'warning';
+  if (/complete|paid|approved|active|verified|closed|delivered|ready|match|success/.test(words))
+    return /inactive/.test(words) ? 'neutral' : 'success';
+  if (/progress|transit|dispatch|running/.test(words)) return 'brand';
+  return 'neutral';
+}
+
+/** "PendingApproval" / "PENDING_APPROVAL" → "Pending approval"; already-readable text is unchanged. */
+export function readableStatus(status: string): string {
+  if (statusTone[status] || /\s/.test(status) || /^[A-Z0-9]{1,3}$/.test(status)) return status;
+  const spaced = (/[_-]/.test(status) || /^[A-Z]{4,}$/.test(status) ? status.toLowerCase() : status)
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : status;
+}
+
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={statusTone[status] ?? 'neutral'}>{status}</Badge>;
+  return <Badge tone={toneForStatus(status)}>{readableStatus(status)}</Badge>;
 }

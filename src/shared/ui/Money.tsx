@@ -1,17 +1,22 @@
 import clsx from 'clsx';
 import { formatMoney } from '@/shared/utils/format';
 
+/** Display-only amount. `currency` defaults to AED; pass the document currency when it can differ. */
 export function Money({
   amount,
+  currency,
   className,
   muted,
 }: {
-  amount: number | string;
+  amount: number | string | null | undefined;
+  currency?: string | null;
   className?: string;
   muted?: boolean;
 }) {
   return (
-    <span className={clsx('tabular-nums', muted && 'text-fg-muted', className)}>{formatMoney(amount)}</span>
+    <span className={clsx('whitespace-nowrap tabular-nums', muted && 'text-fg-muted', className)}>
+      {formatMoney(amount, currency)}
+    </span>
   );
 }
 

@@ -18,6 +18,7 @@ import {
   type PartyBinding,
   type PrivilegeRequest,
 } from './admin-api';
+import { ResourceName } from './AccessForms';
 
 const tone = (s: string): Tone =>
   (
@@ -209,7 +210,11 @@ export function PortalAccessPage() {
                     </Link>
                   ),
                 },
-                { key: 'p', header: 'Acts for', cell: (b) => `${b.partyType} ${b.partyId}` },
+                {
+                  key: 'p',
+                  header: 'Acts for',
+                  cell: (b) => <ResourceName type={b.partyType} id={b.partyId} prefix />,
+                },
                 {
                   key: 'w',
                   header: 'Linked',
