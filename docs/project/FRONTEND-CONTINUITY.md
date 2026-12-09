@@ -321,6 +321,21 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-04-B: commercial part 2 — sales orders (branch `feature/fe-int-04b-sales-orders`)
+
+- FE-INT-04-A (commercial part 1, PR #21) merged as `ba2a5d5`; the live bundle was checked for `/crm/enquiries`.
+- New live menu: Sales → **Sales orders** (`/crm/sales-orders`).
+  - **List:** search, customer, source, status and execution filters.
+  - **New sales order** (direct) and **From quotation**: choose an accepted quotation and see what is left per line; order all of it or part of it (checked against what is left; idempotent).
+  - **Detail:** add a line that looks up the agreed rate, or takes a manual price with a reason (`manual_price` only), or "price later"; edit (lines not from a quotation) and remove lines; add a package; edit; **Confirm** (only when every line is priced); **Cancel** with a reason.
+  - **Amendments** on confirmed orders: a type-specific form (rate, quantity, cancel remainder, add service, terms), then **Submit**, **Approve / reject** (content fingerprint sent), **Activate**.
+  - **Tabs:** execution by line, billing (FIN-001 message; amounts "Not available"), versions, status history.
+- The quotation line dialog was extracted as `PricedLineDialog` and is shared by quotations and sales orders.
+- Backend issues raised: API-ISS-016 item 10.
+- Traceability: OP006.01–.06 → API WIRED (160 API WIRED, 249 NOT STARTED).
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 182 passed, 2 skipped (3 new sales-order tests).
+- Next gate: commercial part 3 (contracts, projects); then accounts (FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-04-A/B and responses to API-ISS-010…016.
+
 ### 2026-12-09 — FE-INT-04-A: commercial part 1 — enquiries, quotations, commercial setup (branch `feature/fe-int-04a-commercial`)
 
 - FE-INT-02-B (pricing, PR #20) merged as `fe62100`; the live bundle was checked for `/pricing/selling`.

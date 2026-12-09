@@ -887,6 +887,206 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       bump();
       return json(route, 200, x);
     }
+    // FE-INT-04-B sales orders: direct and from quotation, lines, confirm, amendments, execution, billing.
+    const som = path.match(/^\/api\/v1\/commercial\/sales-orders(?:\/([^/]+))?(\/.*)?$/);
+    if (som) {
+      const sos = (state.masters.salesOrders ??= []);
+      const quotes = (state.masters.quotations ??= []);
+      const [, id, sub = ''] = som;
+      if (method === 'GET' && id === 'quotation-availability') {
+        const q = quotes.find((x) => x.id === sub.slice(1));
+        return json(
+          route,
+          200,
+          ((q?.lines as Record<string, unknown>[] | undefined) ?? []).map((l) => ({
+            quotationLineId: l.id,
+            originalQuantity: l.quantity,
+            convertedQuantity: 0,
+            remainingConvertibleQuantity: l.quantity,
+            unitOfMeasure: l.unitOfMeasure,
+          })),
+        );
+      }
+      if (method === 'GET' && !id) {
+        const st = url.searchParams.get('commercialStatus');
+        const items = sos
+          .filter((x) => !st || x.commercialStatus === st)
+          .map((x) => ({ ...x, commercialAmount: x.subtotalAmount, serviceCategories: ['Warehouse'] }));
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const total = (x: Record<string, unknown>) =>
+        (x.subtotalAmount = (x.lines as Record<string, unknown>[]).reduce(
+          (t, r) => t + Number(r.commercialAmount),
+          0,
+        ));
+      const mkLine = (l: Record<string, unknown>, n: number) => ({
+        ...l,
+        id: `sol-${n}`,
+        versionNumber: 1,
+        serviceCode: 'STOR',
+        serviceName: 'Storage',
+        serviceCategory: 'Warehouse',
+        cancelledQuantity: 0,
+        remainingQuantity: l.orderedQuantity,
+        allocatedQuantity: null,
+        completedQuantity: null,
+        commercialAmount: Number(l.orderedQuantity) * Number(l.unitSellingPrice),
+        sourceQuotationLineId: l.sourceQuotationLineId ?? null,
+        sourceContractLineId: null,
+      });
+      const header = (b: Record<string, unknown>, extra: Record<string, unknown>) => ({
+        customerCode: 'ACME',
+        customerName: 'Acme Trading',
+        quotationId: null,
+        quotationNumber: null,
+        contractId: null,
+        contractNumber: null,
+        projectCode: null,
+        originLocation: null,
+        destinationLocation: null,
+        ...b,
+        id: `so-${sos.length + 1}`,
+        commercialStatus: 'Draft',
+        executionStatus: 'Unavailable',
+        billingStatus: 'Unavailable',
+        currentVersionNumber: 0,
+        confirmedAtUtc: null,
+        cancelledAtUtc: null,
+        cancellationReason: null,
+        concurrencyStamp: 'ss-1',
+        ...extra,
+      });
+      if (method === 'POST' && !id) {
+        const created = header(body!, { sourceType: 'Direct', lines: [], subtotalAmount: 0 });
+        sos.push(created);
+        return json(route, 201, created);
+      }
+      if (method === 'POST' && id === 'from-quotation') {
+        const q = quotes.find((x) => x.id === body!.quotationId)!;
+        const alloc = (body!.lineAllocations as Record<string, unknown>[] | null) ?? null;
+        const lines = (q.lines as Record<string, unknown>[])
+          .map((l) => ({
+            l,
+            n: alloc
+              ? Number(alloc.find((a) => a.quotationLineId === l.id)?.quantityToConvert ?? 0)
+              : Number(l.quantity),
+          }))
+          .filter((x) => x.n > 0)
+          .map((x, i) => mkLine({ ...x.l, orderedQuantity: x.n, sourceQuotationLineId: x.l.id }, i + 1));
+        const created = header(
+          { ...body!, customerId: q.customerId, currency: q.currency },
+          { sourceType: 'Quotation', quotationNumber: q.quotationNumber, lines, subtotalAmount: 0 },
+        );
+        total(created);
+        sos.push(created);
+        return json(route, 201, created);
+      }
+      const x = sos.find((r) => r.id === id);
+      if (!x) return json(route, 404, { message: 'Sales order not found.' });
+      const lines = x.lines as Record<string, unknown>[];
+      const ams = (state.masters[`so-am-${String(id)}`] ??= []);
+      if (method === 'GET' && !sub) return json(route, 200, x);
+      if (method === 'GET' && sub === '/amendments') return json(route, 200, ams);
+      if (method === 'GET' && (sub === '/versions' || sub === '/status-history'))
+        return json(route, 200, state.masters[`so${sub}`] ?? []);
+      if (method === 'GET' && sub === '/execution-status')
+        return json(route, 200, {
+          salesOrderId: id,
+          executionStatus: x.executionStatus,
+          availabilityMessage: 'Job allocation is shown once Operations links jobs to this order.',
+          lineReferences: lines.map((l) => ({
+            salesOrderLineId: l.id,
+            serviceCode: l.serviceCode,
+            serviceName: l.serviceName,
+            orderedQuantity: l.orderedQuantity,
+            unitOfMeasure: l.unitOfMeasure,
+            remainingCommercialQuantity: l.remainingQuantity,
+            allocatedToJobsQuantity: null,
+            completedQuantity: null,
+          })),
+        });
+      if (method === 'GET' && sub === '/billing-summary')
+        return json(route, 200, {
+          salesOrderId: id,
+          currency: x.currency,
+          commercialAmount: x.subtotalAmount,
+          billingStatus: 'Unavailable',
+          postedInvoiceAmount: null,
+          unallocatedAdvanceAmount: null,
+          outstandingInvoiceBalance: null,
+          availabilityMessage: 'Invoice amounts are not available until FIN-001 is approved.',
+        });
+      const am = sub.match(/^\/amendments\/([^/]+)\/(submit|approve|activate)$/);
+      if (am) {
+        const a = ams.find((r) => r.id === am[1])!;
+        if (body!.concurrencyStamp !== a.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        a.status = am[2] === 'submit' ? 'Submitted' : am[2] === 'approve' ? body!.decision : 'Active';
+        a.concurrencyStamp = `${String(a.concurrencyStamp)}+`;
+        if (am[2] === 'activate') {
+          const v = JSON.parse(String(a.proposedValueJson)) as Record<string, unknown>;
+          const l = lines.find((r) => r.id === a.affectedLineId);
+          if (l && v.orderedQuantity) {
+            l.orderedQuantity = v.orderedQuantity;
+            l.commercialAmount = Number(v.orderedQuantity) * Number(l.unitSellingPrice);
+          }
+          total(x);
+          x.currentVersionNumber = Number(x.currentVersionNumber) + 1;
+        }
+        return json(route, 200, a);
+      }
+      const stamp = url.searchParams.get('concurrencyStamp') ?? body?.concurrencyStamp;
+      if (stamp !== x.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      x.concurrencyStamp = `${String(x.concurrencyStamp)}+`;
+      if (sub === '/lines' && method === 'POST') {
+        lines.push(mkLine(body!.line as Record<string, unknown>, lines.length + 1));
+        total(x);
+        return json(route, 201, x);
+      }
+      const lm = sub.match(/^\/lines\/([^/]+)$/);
+      if (lm && method === 'DELETE') x.lines = lines.filter((l) => l.id !== lm[1]);
+      else if (lm && method === 'PUT') {
+        const l = lines.find((r) => r.id === lm[1])!;
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(l, rest, {
+          commercialAmount: Number(rest.orderedQuantity) * Number(rest.unitSellingPrice),
+        });
+      } else if (sub === '/confirm') {
+        if (lines.some((l) => l.isUnpriced)) return json(route, 400, { title: 'BadRequest', status: 400 });
+        Object.assign(x, {
+          commercialStatus: 'Confirmed',
+          executionStatus: 'NotStarted',
+          currentVersionNumber: 1,
+          confirmedAtUtc: '2026-12-09T10:00:00Z',
+        });
+      } else if (sub === '/cancel')
+        Object.assign(x, {
+          commercialStatus: 'Cancelled',
+          cancelledAtUtc: '2026-12-09T11:00:00Z',
+          cancellationReason: body!.reason,
+        });
+      else if (sub === '/amendments') {
+        const a = {
+          ...body,
+          id: `am-${ams.length + 1}`,
+          status: 'Draft',
+          contentFingerprint: 'a'.repeat(64),
+          concurrencyStamp: 'as-1',
+        };
+        ams.push(a);
+        return json(route, 201, a);
+      } else if (method === 'PUT' && !sub) {
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(x, rest);
+      }
+      total(x);
+      return json(route, 200, x);
+    }
     // FE-INT-02-B pricing: selling rate cards, price lists, history, rate lookup, override requests.
     const sc = path.match(
       /^\/api\/v1\/pricing\/(selling-rate-cards|price-lists)(?:\/([^/]+))?(?:\/(lines|deactivate|customers))?(?:\/([^/]+))?$/,
