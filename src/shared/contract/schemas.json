@@ -1,6 +1,6 @@
 {
   "contractVersion": "1.0.0-p12-002",
-  "sha256": "cabe13b76cb56984eff1067b290bee6d56ac8db10cb11edf0fa6bae8c74f1cc0",
+  "sha256": "d9a13a08fa268f8d9651f4364dc92de24cf3badcc69e336ae29caafab397fbd7",
   "schemas": {
     "AcceptExternalInvitationRequest": {
       "required": ["token"],
@@ -2056,6 +2056,23 @@
         }
       }
     },
+    "BoundGrantBatchResponse": {
+      "required": ["createdCount", "grants"],
+      "type": "object",
+      "properties": {
+        "createdCount": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": ["integer", "string"],
+          "format": "int32"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/BoundGrantDto"
+          }
+        }
+      }
+    },
     "BoundGrantDto": {
       "required": [
         "id",
@@ -2414,6 +2431,14 @@
         },
         "reason": {
           "type": "string"
+        }
+      }
+    },
+    "CancelPrivilegeApprovalRequest": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": ["null", "string"]
         }
       }
     },
@@ -4129,6 +4154,18 @@
         "validTo": {
           "type": ["null", "string"],
           "format": "date"
+        }
+      }
+    },
+    "CreateBoundGrantBatchRequest": {
+      "required": ["grants"],
+      "type": "object",
+      "properties": {
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CreateBoundGrantRequest"
+          }
         }
       }
     },

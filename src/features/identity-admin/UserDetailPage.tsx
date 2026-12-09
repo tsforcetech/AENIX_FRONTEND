@@ -15,8 +15,10 @@ import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { InlineForm, RequestApproval, ResourceValueField } from './AccessForms';
+import { GrantPermissionsDialog } from './GrantPermissions';
 import {
   ASSIGNABLE_TYPES,
+  COMPANY_SCOPE,
   ID,
   PARTY_TYPES,
   SCOPE_TYPES,
@@ -182,7 +184,7 @@ export function UserDetailPage() {
               { value: 'roles', label: 'Roles', count: u.roles.length },
               { value: 'scopes', label: 'Data scopes', count: u.scopes.length },
               { value: 'records', label: 'Record access' },
-              { value: 'grants', label: 'Scoped permissions' },
+              { value: 'grants', label: 'Permissions' },
               ...(portal ? [{ value: 'portal', label: 'Portal link' }] : []),
             ]}
           />
@@ -191,7 +193,7 @@ export function UserDetailPage() {
           {tab === 'roles' ? <RolesTab user={u} self={self} /> : null}
           {tab === 'scopes' ? <ScopesTab user={u} self={self} /> : null}
           {tab === 'records' ? <RecordsTab userId={id} internal={u.userCategory === 'Internal'} /> : null}
-          {tab === 'grants' ? <GrantsTab userId={id} /> : null}
+          {tab === 'grants' ? <GrantsTab user={u} /> : null}
           {tab === 'portal' ? <PortalTab user={u} /> : null}
         </div>
       </Card>
@@ -568,8 +570,9 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
   );
 }
 
-/** Bound grants (BoundGrantService): one permission limited to one scope, allow or deny. */
-function GrantsTab({ userId }: { userId: string }) {
+/** Bound grants (BoundGrantService): permissions given to the user, each limited to one scope. */
+function GrantsTab({ user }: { user: UserDetail }) {
+  const userId = user.id;
   const { principal } = useSession();
   const canManage =
     hasPermission(principal, 'identity.grants.manage') || hasPermission(principal, 'identity.users.manage');
@@ -579,39 +582,42 @@ function GrantsTab({ userId }: { userId: string }) {
   const write = useAdminWrite();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
-  const [approval, setApproval] = useState(false);
+  const [showRevoked, setShowRevoked] = useState(false);
   const [revoking, setRevoking] = useState<BoundGrant>();
   const [reason, setReason] = useState('');
-  const [form, setForm] = useState({
-    roleId: '',
-    permissionCode: '',
-    scopeType: 'Branch',
-    scopeValue: '',
-    isAllowed: true,
-  });
-  const [problem, setProblem] = useState('');
-  const highRisk = perms.data?.find((p) => p.code === form.permissionCode)?.isHighRisk;
   return (
     <Section
-      title="Scoped permissions"
+      title="Permissions"
       action={
-        canManage && !adding ? (
-          <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-            Grant permission
+        canManage ? (
+          <Button size="sm" onClick={() => setAdding(true)} disabled={!perms.data}>
+            Grant permissions
           </Button>
         ) : null
       }
     >
       <p className="text-body-s text-fg-muted">
-        A single permission limited to one record, for example “approve purchase orders” for one branch only.
+        Permissions given to this person directly (or through one of their roles), each for the whole company
+        or for one branch, warehouse, customer, vendor or job. A role on its own gives access only if the role
+        has permissions mapped to it. Changes apply after the person signs in again.
       </p>
+      <label className="flex items-center gap-2 text-body-s">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={showRevoked}
+          onChange={(e) => setShowRevoked(e.target.checked)}
+        />
+        Show revoked
+      </label>
       <Loadable q={q}>
         {(rows) => (
           <DataTable
-            caption="Scoped permissions"
-            rows={rows}
+            caption="Permissions granted"
+            rows={rows.filter((r) => showRevoked || r.isActive)}
             rowKey={(r) => r.id}
-            emptyTitle="No scoped permissions"
+            emptyTitle="No permissions granted yet"
+            emptyDescription={canManage ? 'Use “Grant permissions” to give access.' : undefined}
             columns={[
               {
                 key: 'p',
@@ -621,27 +627,43 @@ function GrantsTab({ userId }: { userId: string }) {
               {
                 key: 's',
                 header: 'Scope',
-                cell: (r) => `${r.scopeType}: ${r.scopeValue === '*' ? 'All' : r.scopeValue}`,
+                cell: (r) =>
+                  r.scopeType === 'Company' && r.scopeValue === COMPANY_SCOPE
+                    ? 'Whole company'
+                    : `${r.scopeType}: ${r.scopeValue === '*' ? 'All' : r.scopeValue}`,
               },
               { key: 'r', header: 'Via role', hideOnMobile: true, cell: (r) => d(r.roleName) },
+              {
+                key: 'g',
+                header: 'Granted',
+                hideOnMobile: true,
+                cell: (r) => `${dt(r.grantedAtUtc)} · ${r.grantedBy}`,
+              },
               {
                 key: 'e',
                 header: 'Status',
                 cell: (r) => (
                   <div className="flex flex-col items-start gap-1">
-                    <Badge tone={r.isAllowed ? 'success' : 'danger'}>{r.isAllowed ? 'Allow' : 'Deny'}</Badge>
+                    <Badge tone={!r.isActive ? 'neutral' : r.isAllowed ? 'success' : 'danger'}>
+                      {!r.isActive ? 'Revoked' : r.isAllowed ? 'Allow' : 'Deny'}
+                    </Badge>
                     {r.isActive ? null : (
-                      <span className="text-caption text-fg-muted">Revoked: {d(r.revokeReason)}</span>
+                      <span className="text-caption text-fg-muted">{d(r.revokeReason)}</span>
                     )}
                   </div>
                 ),
               },
               {
                 key: 'x',
-                header: '',
+                header: <span className="sr-only">Actions</span>,
                 cell: (r) =>
                   r.isActive && canManage ? (
-                    <Button size="sm" variant="ghost" onClick={() => setRevoking(r)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setRevoking(r)}
+                      aria-label={`Revoke ${r.permissionCode}`}
+                    >
                       Revoke
                     </Button>
                   ) : null,
@@ -650,96 +672,15 @@ function GrantsTab({ userId }: { userId: string }) {
           />
         )}
       </Loadable>
-      {adding ? (
-        <InlineForm
-          title="Grant a scoped permission"
-          submitLabel="Grant"
-          pending={write.isPending}
-          error={write.error}
-          problem={problem}
-          onCancel={() => setAdding(false)}
-          onSubmit={() => {
-            if (!form.permissionCode || !form.scopeValue.trim())
-              return setProblem('Choose the permission and the record');
-            setProblem('');
-            write.mutate(
-              {
-                method: 'post',
-                path: userPath(userId, '/bound-grants'),
-                body: { ...form, roleId: form.roleId || null, scopeValue: form.scopeValue.trim() },
-              },
-              {
-                onSuccess: () => {
-                  toast({ title: 'Permission granted' });
-                  setAdding(false);
-                },
-              },
-            );
-          }}
-        >
-          <SelectField
-            label="Permission"
-            required
-            placeholder={perms.isPending ? 'Loading…' : 'Choose…'}
-            options={(perms.data ?? []).map((p) => ({
-              value: p.code,
-              label: `${p.code}${p.isHighRisk ? ' (high risk)' : ''}`,
-            }))}
-            value={form.permissionCode}
-            onChange={(e) => setForm({ ...form, permissionCode: e.target.value })}
-            hint={
-              highRisk
-                ? 'High-risk: the server may require independent approval — use “Ask for approval”.'
-                : undefined
-            }
-          />
-          <SelectField
-            label="Via role (optional)"
-            options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
-            value={form.roleId}
-            onChange={(e) => setForm({ ...form, roleId: e.target.value })}
-          />
-          <SelectField
-            label="Scope type"
-            required
-            options={SCOPE_TYPES.map((t) => ({ value: t, label: t }))}
-            value={form.scopeType}
-            onChange={(e) => setForm({ ...form, scopeType: e.target.value, scopeValue: '' })}
-          />
-          <ResourceValueField
-            type={form.scopeType}
-            value={form.scopeValue}
-            onChange={(v) => setForm({ ...form, scopeValue: v })}
-          />
-          <label className="flex items-center gap-2 text-body-s">
-            <input
-              type="checkbox"
-              className="size-4"
-              checked={form.isAllowed}
-              onChange={(e) => setForm({ ...form, isAllowed: e.target.checked })}
-            />
-            Allow (untick to deny)
-          </label>
-          {form.permissionCode && form.scopeValue ? (
-            <div className="sm:col-span-2">
-              <Button type="button" size="sm" variant="ghost" onClick={() => setApproval(true)}>
-                Ask for approval instead
-              </Button>
-            </div>
-          ) : null}
-        </InlineForm>
-      ) : null}
-      {approval ? (
-        <RequestApproval
-          targetUserId={userId}
-          permissionCode={form.permissionCode}
-          scopeType={form.scopeType}
-          scopeValue={form.scopeValue}
-          what={`${form.permissionCode} on ${form.scopeType} ${form.scopeValue}`}
-          onDone={() => {
-            setApproval(false);
-            setAdding(false);
-          }}
+      {adding && perms.data ? (
+        <GrantPermissionsDialog
+          open={adding}
+          onClose={() => setAdding(false)}
+          userId={userId}
+          userName={`${user.firstName} ${user.lastName}`.trim() || user.userName}
+          permissions={perms.data}
+          roles={roles.data ?? []}
+          grants={q.data ?? []}
         />
       ) : null}
       {revoking ? (

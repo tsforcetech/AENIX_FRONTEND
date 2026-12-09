@@ -6,7 +6,7 @@ import { Badge, type Tone } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
-import { TextField } from '@/shared/ui/Field';
+import { SelectField, TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { ActionDialog, Loadable, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
@@ -21,10 +21,13 @@ import {
 
 const tone = (s: string): Tone =>
   (
-    ({ Pending: 'warning', Approved: 'success', Rejected: 'danger', Expired: 'neutral' }) as Record<
-      string,
-      Tone
-    >
+    ({
+      Pending: 'warning',
+      Approved: 'success',
+      Rejected: 'danger',
+      Cancelled: 'neutral',
+      Expired: 'neutral',
+    }) as Record<string, Tone>
   )[s] ?? 'neutral';
 
 const Denied = ({ title, what }: { title: string; what: string }) => (
@@ -41,11 +44,22 @@ export function PrivilegeRequestsPage() {
   const q = useIdGet<PrivilegeRequest[]>(`${ID}/privilege-requests`, allowed);
   const write = useAdminWrite();
   const [action, setAction] = useState<ActionSpec>();
+  const [status, setStatus] = useState('');
   if (!allowed) return <Denied title="Privilege approvals" what="privilege requests" />;
+  const me = principal?.userId;
+  const cancel = (r: PrivilegeRequest): ActionSpec => ({
+    title: `Cancel request for ${r.targetUserName}`,
+    description: 'The request is closed without granting anything. It stays in the history.',
+    schema: 'CancelPrivilegeApprovalRequest',
+    include: ['notes'],
+    path: `${ID}/privilege-requests/${encodeURIComponent(r.id)}/cancel`,
+    submitLabel: 'Cancel request',
+    done: 'Request cancelled',
+  });
   const decide = (r: PrivilegeRequest, approve: boolean): ActionSpec => ({
     title: `${approve ? 'Approve' : 'Reject'} request for ${r.targetUserName}`,
     description: approve
-      ? 'Approving applies the access at once. It is refused if the role or the user changed since the request, or if you raised it or are its subject.'
+      ? 'Approving applies the access at once. It is refused if the role or the user changed since the request. You must have signed in with MFA.'
       : 'The requester sees your notes.',
     schema: 'PrivilegeApprovalDecisionRequest',
     include: ['notes'],
@@ -59,14 +73,27 @@ export function PrivilegeRequestsPage() {
     <div>
       <PageHeader
         title="Privilege approvals"
-        description="High-risk roles and permissions are applied only after another administrator approves them."
+        description="Protected roles (System Administrator, Management, Finance Approver) and security permissions are applied only after an independent administrator approves them. Ordinary permissions are granted directly on the user’s Permissions tab."
       />
       <Card>
+        <div className="flex flex-wrap items-end gap-3 p-4">
+          <SelectField
+            label="Status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            options={[
+              { value: '', label: 'All' },
+              ...['Pending', 'Approved', 'Rejected', 'Cancelled'].map((s) => ({ value: s, label: s })),
+            ]}
+          />
+        </div>
         <Loadable q={q}>
           {(rows) => (
             <DataTable
               caption="Privilege requests"
-              rows={rows}
+              rows={rows
+                .filter((r) => !status || r.status === status)
+                .sort((a, b) => Number(b.status === 'Pending') - Number(a.status === 'Pending'))}
               rowKey={(r) => r.id}
               emptyTitle="No privilege requests"
               columns={[
@@ -114,12 +141,24 @@ export function PrivilegeRequestsPage() {
                   header: '',
                   cell: (r) =>
                     r.status === 'Pending' ? (
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" onClick={() => setAction(decide(r, true))}>
-                          Approve
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => setAction(decide(r, false))}>
-                          Reject
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {r.requesterUserId === me || r.targetUserId === me ? (
+                          <span className="text-caption text-fg-muted">
+                            {r.targetUserId === me ? 'About you' : 'Raised by you'} — another administrator
+                            decides
+                          </span>
+                        ) : (
+                          <>
+                            <Button size="sm" onClick={() => setAction(decide(r, true))}>
+                              Approve
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => setAction(decide(r, false))}>
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => setAction(cancel(r))}>
+                          Cancel request
                         </Button>
                       </div>
                     ) : null,

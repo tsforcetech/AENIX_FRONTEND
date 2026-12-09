@@ -244,7 +244,9 @@ test('roles, approvals, portal link and audit: permission matrix, delete refusal
   ).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Privilege requests' }).getByText('Approved', { exact: true }),
+  ).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/pr-1/decision'))?.body).toEqual({
     approve: true,
     notes: null,
