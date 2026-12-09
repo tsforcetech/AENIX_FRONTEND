@@ -1,0 +1,277 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { mockApi, pick, signInReal, type MockState } from './mock-api';
+
+/** FE-INT-04-A: pipelines, enquiries and quotations against a simulated AENIX API. */
+const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+const C = (s: string) => `commercial.${s}`;
+const seller = {
+  userCategory: 'Internal' as const,
+  mfa: 'none' as const,
+  permissions: [
+    ...[
+      'config.view',
+      'config.manage',
+      'enquiry.view',
+      'enquiry.manage',
+      'enquiry.pipeline_move',
+      'history.view',
+      'quotation.view',
+      'quotation.manage',
+      'quotation.submit',
+      'quotation.approve',
+      'quotation.accept',
+      'quotation.manual_price',
+      'quotation.revise',
+    ].map(C),
+    'master.customer.view',
+    'master.service.view',
+    'master.reference.view',
+  ],
+};
+
+function seed(state: MockState) {
+  state.masters.customers = [
+    {
+      id: 'cust-1',
+      code: 'ACME',
+      name: 'Acme Trading',
+      status: 'Active',
+      concurrencyStamp: 'c',
+      contacts: [],
+      addresses: [],
+    },
+  ];
+  state.masters.services = [
+    { id: 'svc-1', code: 'STOR', name: 'Storage', status: 'Active', concurrencyStamp: 's' },
+  ];
+  state.masters.uoms = [{ id: 'u-1', code: 'PLT', name: 'Pallet', isActive: true }];
+}
+
+test('commercial: build a pipeline, log an enquiry, move it, follow up and convert it to a quotation', async ({
+  page,
+}) => {
+  const state = await mockApi(page, seller);
+  seed(state);
+  await signInReal(page);
+  await page.goto('/home');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Enquiry pipelines' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Enquiry pipelines' })).toBeVisible();
+  await page.getByRole('button', { name: 'New pipeline' }).click();
+  const pd = page.getByRole('dialog');
+  await pd.getByRole('textbox', { name: 'Code', exact: true }).fill('sales');
+  await pd.getByRole('textbox', { name: 'Name', exact: true }).fill('Sales pipeline');
+  await expect(pd.getByRole('textbox', { name: 'Stage name line 4' })).toHaveValue('Lost');
+  await pd.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByText('Pipeline created')).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    code: 'sales',
+    isDefault: false,
+    stages: [
+      { stageCode: 'NEW', stageType: 'Open', displayOrder: 1, probability: 10 },
+      { stageCode: 'QUAL' },
+      { stageCode: 'WON', stageType: 'Won', probability: 100 },
+      { stageCode: 'LOST', stageType: 'Lost' },
+    ],
+  });
+  await expect(
+    page.getByRole('table', { name: 'Enquiry pipelines' }).getByText('Qualified · 40%'),
+  ).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Enquiries' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Enquiries' })).toBeVisible();
+  await page.getByRole('button', { name: 'New enquiry' }).click();
+  const ed = page.getByRole('dialog');
+  await ed.getByRole('textbox', { name: 'Enquiry number' }).fill('enq-001');
+  await pick(ed.getByLabel('Customer'), 'cust-1');
+  await ed.getByRole('textbox', { name: 'Subject' }).fill('Pallet storage for Q1');
+  await pick(ed.getByLabel('Pipeline'), 'enquiry-pipelines-1');
+  await ed.getByRole('button', { name: 'Add line' }).click();
+  await pick(ed.getByLabel('Service line 1'), 'svc-1');
+  await ed.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');
+  await pick(ed.getByLabel('Unit line 1'), 'PLT');
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  await ed.getByRole('button', { name: 'Create enquiry' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'ENQ-001 · Pallet storage for Q1' }),
+  ).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    enquiryNumber: 'enq-001',
+    customerId: 'cust-1',
+    isProspect: false,
+    pipelineId: 'enquiry-pipelines-1',
+    requirements: [{ serviceId: 'svc-1', estimatedQuantity: 40, unitOfMeasure: 'PLT', transportMode: null }],
+  });
+
+  // Lost needs a reason; then move to Qualified instead.
+  await page.getByRole('button', { name: 'Move stage' }).click();
+  const md = page.getByRole('dialog');
+  await pick(md.getByLabel('New stage'), 'stage-1-4');
+  await md.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(md.getByText('Choose why it was lost.')).toBeVisible();
+  await pick(md.getByLabel('New stage'), 'stage-1-2');
+  await md.getByRole('textbox', { name: 'Notes' }).fill('Budget confirmed');
+  await md.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByText('Moved to Qualified')).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    targetStageId: 'stage-1-2',
+    lostReasonCode: null,
+    concurrencyStamp: 'en-1',
+  });
+  await expect(page.getByRole('table', { name: 'Stage history' }).getByText('New → Qualified')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Schedule follow-up' }).click();
+  const sd = page.getByRole('dialog');
+  await sd.getByRole('textbox', { name: 'Notes' }).fill('Call about rates');
+  await sd.getByLabel('Next due date').fill('2026-12-12');
+  await sd.getByRole('button', { name: 'Schedule' }).click();
+  await expect(page.getByText('Follow-up scheduled')).toBeVisible();
+  await page
+    .getByRole('table', { name: 'Activities' })
+    .getByRole('button', { name: 'Complete Follow Up' })
+    .click();
+  const cd = page.getByRole('dialog');
+  await cd.getByRole('textbox', { name: 'Outcome' }).fill('Wants a quote');
+  await cd.getByRole('button', { name: 'Complete' }).click();
+  await expect(page.getByText('Activity completed')).toBeVisible();
+  expect(state.posts.at(-1)!.url).toContain('/activities/act-1/complete');
+
+  await page.getByRole('button', { name: 'Convert to quotation' }).click();
+  const qd = page.getByRole('dialog');
+  await qd.getByRole('textbox', { name: 'Quotation number' }).fill('qt-001');
+  await qd.getByRole('button', { name: 'Create quotation' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-001' })).toBeVisible();
+  const conv = state.posts.at(-1)!.body as Record<string, unknown>;
+  expect(conv).toMatchObject({
+    quotationNumber: 'qt-001',
+    createNewAlternative: false,
+    concurrencyStamp: 'en-1+',
+  });
+  expect(String(conv.idempotencyKey)).toMatch(/.{8,}/);
+  await expect(page.getByText('1 unpriced')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+});
+
+test('commercial: price lines from the agreed rate and by hand, submit, approve, accept and preview', async ({
+  page,
+}) => {
+  const state = await mockApi(page, seller);
+  seed(state);
+  await signInReal(page);
+  await page.goto('/crm/quotations');
+  await page.getByRole('button', { name: 'New quotation' }).click();
+  const nd = page.getByRole('dialog');
+  await nd.getByRole('textbox', { name: 'Quotation number' }).fill('QT-100');
+  await pick(nd.getByLabel('Customer'), 'cust-1');
+  await nd.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-100' })).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    quotationNumber: 'QT-100',
+    customerId: 'cust-1',
+    currency: 'AED',
+    lines: null,
+  });
+
+  await page.getByRole('button', { name: 'Add line' }).click();
+  const ld = page.getByRole('dialog');
+  await pick(ld.getByLabel('Service'), 'svc-1');
+  await ld.getByRole('textbox', { name: 'Quantity' }).fill('40');
+  await pick(ld.getByLabel('Unit'), 'PLT');
+  await ld.getByRole('textbox', { name: 'Description' }).fill('Pallet storage per month');
+  await ld.getByRole('button', { name: 'Find rate' }).click();
+  await expect(ld.getByText('Rate found')).toBeVisible();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  await ld.getByRole('button', { name: 'Add line' }).click();
+  await expect(page.getByText('Line added')).toBeVisible();
+  const line = state.posts.at(-1)!;
+  expect(line.url).toContain('/lines?concurrencyStamp=qs-1');
+  expect(line.body).toMatchObject({
+    serviceId: 'svc-1',
+    quantity: 40,
+    currency: 'AED',
+    unitSellingPrice: 12.5,
+    rateSourceType: 'SellingNegotiated',
+    rateCardId: 'rc-1',
+    rateLineId: 'rl-1',
+    rateVersion: 2,
+  });
+
+  await page.getByRole('button', { name: 'Add line' }).click();
+  const md = page.getByRole('dialog');
+  await pick(md.getByLabel('Service'), 'svc-1');
+  await pick(md.getByLabel('Unit'), 'PLT');
+  await md.getByRole('textbox', { name: 'Description' }).fill('Handling in');
+  await md.getByRole('radio', { name: 'Manual price' }).check();
+  await md.getByRole('textbox', { name: 'Price (AED)' }).fill('80');
+  await md.getByRole('button', { name: 'Add line' }).click();
+  await expect(md.getByText('Give the reason for a manual price.')).toBeVisible();
+  await md.getByRole('textbox', { name: 'Reason for manual price' }).fill('One-off handling');
+  await md.getByRole('button', { name: 'Add line' }).click();
+  await expect(page.getByText('Line added')).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    rateSourceType: 'Manual',
+    unitSellingPrice: 80,
+    manualPriceReason: 'One-off handling',
+  });
+  await expect(page.getByText('AED 580.00').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByText('Submitted for approval')).toBeVisible();
+  expect(state.posts.at(-1)!.url).toContain('/submit?concurrencyStamp=qs-1%2B%2B');
+
+  await page.getByRole('button', { name: 'Approve / reject' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Record decision' }).click();
+  await expect(page.getByText('Decision recorded')).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    decision: 'Approved',
+    contentFingerprint: 'f'.repeat(64),
+  });
+
+  await page.getByRole('button', { name: 'Record acceptance' }).click();
+  const ad = page.getByRole('dialog');
+  await ad.getByRole('textbox', { name: 'Acceptance evidence' }).fill('Signed copy, email 9 Dec');
+  await ad.getByRole('button', { name: 'Record acceptance' }).click();
+  await expect(page.getByText('Acceptance recorded')).toBeVisible();
+  await expect(page.getByText('Accepted').first()).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Preview' }).click();
+  await expect(page.getByText('VAT is calculated on the tax invoice (FIN-001).')).toBeVisible();
+  await expect(page.getByText('Subtotal AED 580.00')).toBeVisible();
+});
+
+test('commercial: setup lists use the generic engine; without permissions the menu hides commercial', async ({
+  page,
+}) => {
+  const state = await mockApi(page, seller);
+  seed(state);
+  state.masters['payment-terms'] = [
+    {
+      id: 'pt-1',
+      code: 'N30',
+      name: '30 days',
+      dueDateBasis: 'InvoiceDate',
+      creditDays: 30,
+      advancePercent: 0,
+      isActive: true,
+      concurrencyStamp: 'p',
+    },
+  ];
+  await signInReal(page);
+  await page.goto('/data/payment-terms');
+  await expect(page.getByRole('heading', { level: 1, name: 'Payment terms' })).toBeVisible();
+  await expect(page.getByText('30 days')).toBeVisible();
+
+  const page2 = await page.context().newPage();
+  await mockApi(page2, { userCategory: 'Internal', mfa: 'none', permissions: ['master.customer.view'] });
+  await signInReal(page2);
+  await page2.goto('/home');
+  const nav = page2.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link', { name: 'Enquiries' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Quotations' })).toHaveCount(0);
+  await page2.goto('/crm/quotations');
+  await expect(page2.getByText(/Access denied|You do not have permission/).first()).toBeVisible();
+});

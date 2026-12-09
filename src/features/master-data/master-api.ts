@@ -96,10 +96,13 @@ export function useLookup(resourceKey: string | undefined, valueField: string, e
     retry: false,
     queryFn: async ({ signal }): Promise<{ options: LookupOption[]; truncated: boolean }> => {
       const def = r!;
+      const full0 = masterResource(resourceKey!);
       const raw = def.paged
         ? await api.get<PagedResult<MasterRow>>(`${def.path}?page=1&pageSize=${MAX_PAGE_SIZE}`, { signal })
         : await api.get<MasterRow[]>(def.path, { signal });
-      const rows = Array.isArray(raw) ? raw : (raw.items ?? []);
+      const listed = Array.isArray(raw) ? raw : (raw.items ?? []);
+      const unwrap = !full0 && resourceKey ? LOOKUP_ONLY[resourceKey]?.unwrap : undefined;
+      const rows = unwrap ? listed.map((x) => (x[unwrap] ?? {}) as MasterRow) : listed;
       const truncated = !Array.isArray(raw) && raw.totalCount > rows.length;
       const full = masterResource(resourceKey!);
       return {

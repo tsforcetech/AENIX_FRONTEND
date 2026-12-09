@@ -516,6 +516,377 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const items = state.masters.vendors ?? [];
       return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
     }
+    // FE-INT-04-A commercial: config masters, pipelines, enquiries (enhanced), quotations.
+    const cm = path.match(
+      /^\/api\/v1\/commercial\/(enquiry-pipelines|enquiry-sources|enquiry-types|activity-types|commercial-terms|payment-terms|contract-types|contract-amendment-types|project-types)(?:\/([^/]+))?(?:\/(activate|deactivate))?$/,
+    );
+    if (cm && (cm[1] !== 'payment-terms' || state.masters['payment-terms'] || method !== 'GET')) {
+      const [, res, id, act] = cm;
+      const table = (state.masters[res] ??= []);
+      const head = (r: Record<string, unknown>) =>
+        res === 'enquiry-pipelines' ? (r.pipeline as Record<string, unknown>) : r;
+      if (method === 'GET' && !id) return json(route, 200, table);
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const n = table.length + 1;
+        const stages = ((body.stages as Record<string, unknown>[] | undefined) ?? []).map((x, i) => ({
+          ...x,
+          id: `stage-${n}-${i + 1}`,
+          pipelineId: `${res}-${n}`,
+          isActive: true,
+        }));
+        const { stages: _st, ...rest } = body;
+        void _st;
+        const row = {
+          ...rest,
+          id: `${res}-${n}`,
+          code: String(body.code).toUpperCase(),
+          isActive: true,
+          concurrencyStamp: 'cm-1',
+        };
+        const created = res === 'enquiry-pipelines' ? { pipeline: row, stages } : row;
+        table.push(created);
+        return json(route, 201, created);
+      }
+      const cur = table.find((r) => head(r).id === id);
+      if (!cur || body.concurrencyStamp !== head(cur).concurrencyStamp)
+        return json(route, 409, {
+          title: 'Conflict',
+          status: 409,
+          detail: 'Not found or concurrency conflict.',
+        });
+      if (act) {
+        head(cur).isActive = act === 'activate';
+        head(cur).concurrencyStamp = `${String(head(cur).concurrencyStamp)}+`;
+        return json(route, 200, { id, status: act === 'activate' ? 'Active' : 'Inactive' });
+      }
+      const { concurrencyStamp: _c, stages, ...rest } = body;
+      void _c;
+      Object.assign(head(cur), rest, { concurrencyStamp: `${String(head(cur).concurrencyStamp)}+` });
+      if (res === 'enquiry-pipelines')
+        cur.stages = (stages as Record<string, unknown>[]).map((x, i) => ({
+          ...x,
+          id: `${String(id)}-v-${i}`,
+          pipelineId: id,
+          isActive: true,
+        }));
+      return json(route, 200, cur);
+    }
+    if (path === '/api/v1/commercial/lost-enquiry-reasons')
+      return json(route, 200, [
+        {
+          id: 'lr-1',
+          category: 'LostEnquiryReasons',
+          code: 'PRICE',
+          name: 'Price too high',
+          displayOrder: 1,
+          isActive: true,
+        },
+      ]);
+    const enq = path.match(/^\/api\/v1\/commercial\/enquiries(?:\/(enhanced)|\/([^/]+)(\/.*)?)?$/);
+    if (enq) {
+      const enquiries = (state.masters.enquiries ??= []);
+      const acts = (state.masters['enq-activities'] ??= []);
+      const moves = (state.masters['enq-moves'] ??= []);
+      const [, listAll, id, sub = ''] = enq;
+      if (listAll && method === 'GET') {
+        state.listQueries.push(`enquiries${url.search}`);
+        const s = (url.searchParams.get('search') ?? '').toLowerCase();
+        const pid = url.searchParams.get('pipelineId');
+        const items = enquiries.filter(
+          (e) =>
+            (!s || `${String(e.enquiryNumber)} ${String(e.subject)}`.toLowerCase().includes(s)) &&
+            (!pid || e.pipelineId === pid),
+        );
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const pipes = state.masters['enquiry-pipelines'] ?? [];
+      const stagesOf = (pid: unknown) =>
+        (pipes.find((p) => (p.pipeline as Record<string, unknown>).id === pid)?.stages ?? []) as Record<
+          string,
+          unknown
+        >[];
+      if (listAll && method === 'POST') {
+        const first = stagesOf(body!.pipelineId)[0];
+        const cust = (state.masters.customers ?? []).find((c) => c.id === body!.customerId);
+        const created = {
+          ...body,
+          id: `enq-${enquiries.length + 1}`,
+          enquiryNumber: String(body!.enquiryNumber).toUpperCase(),
+          customerName: cust?.name ?? null,
+          currentStageId: first?.id ?? null,
+          currentStageName: first?.stageName ?? null,
+          currentStageType: first?.stageType ?? null,
+          probability: first?.probability ?? null,
+          status: 'Open',
+          convertedQuotationId: null,
+          lostReasonCode: null,
+          concurrencyStamp: 'en-1',
+          requirements: ((body!.requirements as Record<string, unknown>[] | null) ?? []).map((r, i) => ({
+            ...r,
+            id: `req-${i + 1}`,
+            serviceCode: 'STOR',
+            serviceName: 'Storage',
+          })),
+        };
+        enquiries.push(created);
+        return json(route, 201, created);
+      }
+      const e = enquiries.find((x) => x.id === id);
+      if (!e) return json(route, 404, { title: 'NotFound', status: 404 });
+      const bump = () => (e.concurrencyStamp = `${String(e.concurrencyStamp)}+`);
+      if (method === 'GET' && sub === '/enhanced') return json(route, 200, e);
+      if (method === 'GET' && sub === '/activities')
+        return json(
+          route,
+          200,
+          acts.filter((a) => a.enquiryId === id),
+        );
+      if (method === 'GET' && sub === '/stage-history')
+        return json(
+          route,
+          200,
+          moves.filter((a) => a.enquiryId === id),
+        );
+      if (sub === '/activities') {
+        const a = {
+          ...body,
+          id: `act-${acts.length + 1}`,
+          enquiryId: id,
+          createdAtUtc: '2026-12-09T08:00:00Z',
+        };
+        acts.push(a);
+        return json(route, 201, a);
+      }
+      if (sub === '/activities/schedule') {
+        const a = {
+          ...body,
+          id: `act-${acts.length + 1}`,
+          enquiryId: id,
+          status: 'Scheduled',
+          createdAtUtc: '2026-12-09T08:00:00Z',
+        };
+        acts.push(a);
+        if (body!.nextDueDate) e.nextFollowUpDate = body!.nextDueDate;
+        return json(route, 201, a);
+      }
+      const done = sub.match(/^\/activities\/([^/]+)\/complete$/);
+      if (done) {
+        const a = acts.find((x) => x.id === done[1])!;
+        if (!body!.outcome)
+          return json(route, 400, {
+            title: 'BadRequest',
+            status: 400,
+            detail: 'Outcome is required when completing an activity.',
+          });
+        Object.assign(a, { status: 'Completed', outcome: body!.outcome });
+        return json(route, 200, a);
+      }
+      if (sub === '/stage-transition') {
+        if (body!.concurrencyStamp !== e.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        const st = stagesOf(e.pipelineId).find((x) => x.id === body!.targetStageId)!;
+        if (st.stageType === 'Lost' && !body!.lostReasonCode)
+          return json(route, 400, { title: 'BadRequest', status: 400, detail: 'Lost reason is required.' });
+        moves.push({
+          id: `mv-${moves.length + 1}`,
+          enquiryId: id,
+          fromStageId: e.currentStageId,
+          toStageId: st.id,
+          fromStatus: e.status,
+          toStatus: st.stageType === 'Lost' ? 'Closed' : 'In_Progress',
+          notes: body!.notes,
+          createdAtUtc: '2026-12-09T09:00:00Z',
+        });
+        Object.assign(e, {
+          currentStageId: st.id,
+          currentStageName: st.stageName,
+          probability: st.probability,
+          status: st.stageType === 'Lost' ? 'Closed' : 'In_Progress',
+          lostReasonCode: body!.lostReasonCode,
+        });
+        bump();
+        return json(route, 200, e);
+      }
+      if (sub === '/requirements') {
+        if (url.searchParams.get('concurrencyStamp') !== e.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        const r = {
+          ...body,
+          id: `req-${(e.requirements as unknown[]).length + 1}`,
+          serviceCode: 'STOR',
+          serviceName: 'Storage',
+        };
+        (e.requirements as unknown[]).push(r);
+        bump();
+        return json(route, 201, r);
+      }
+      if (sub === '/convert-to-quotation') {
+        const quotes = (state.masters.quotations ??= []);
+        const qn = {
+          id: `qt-${quotes.length + 1}`,
+          quotationNumber: String(body!.quotationNumber).toUpperCase(),
+          quotationDate: body!.quotationDate,
+          customerId: e.customerId,
+          customerName: e.customerName,
+          enquiryId: id,
+          enquiryNumber: e.enquiryNumber,
+          currency: body!.currency,
+          validFrom: body!.validFrom,
+          validUntil: body!.validUntil,
+          paymentTermsDays: 30,
+          currentRevisionNumber: 1,
+          status: 'Draft',
+          subtotalAmount: 0,
+          concurrencyStamp: 'qs-1',
+          contentFingerprint: 'f'.repeat(64),
+          lines: (e.requirements as Record<string, unknown>[]).map((r, i) => ({
+            id: `ql-${i + 1}`,
+            revisionNumber: 1,
+            serviceId: r.serviceId,
+            serviceCode: 'STOR',
+            serviceName: 'Storage',
+            description: r.requirementDescription ?? 'Storage',
+            quantity: r.estimatedQuantity,
+            unitOfMeasure: r.unitOfMeasure,
+            currency: body!.currency,
+            unitSellingPrice: 0,
+            lineAmount: 0,
+            rateSourceType: 'UnpricedDraft',
+            isUnpriced: true,
+          })),
+        };
+        quotes.push(qn);
+        Object.assign(e, { convertedQuotationId: qn.id, status: 'Quoted' });
+        return json(route, 200, {
+          quotationId: qn.id,
+          quotationNumber: qn.quotationNumber,
+          wasExistingConversion: false,
+          enquiryId: id,
+        });
+      }
+      if (sub === '/status') {
+        e.status = body!.targetStatus;
+        bump();
+        return json(route, 200, e);
+      }
+      if (method === 'PUT') {
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(e, rest);
+        bump();
+        return json(route, 200, e);
+      }
+    }
+    const qm = path.match(/^\/api\/v1\/commercial\/quotations(?:\/([^/]+))?(\/.*)?$/);
+    if (qm) {
+      const quotes = (state.masters.quotations ??= []);
+      const [, id, sub = ''] = qm;
+      if (id === 'select-rate') {
+        const body = req.postDataJSON() as Record<string, unknown>;
+        state.posts.push({ url: path, body, csrf });
+        return json(route, 200, {
+          isMatch: true,
+          rateSourceType: 'SellingNegotiated',
+          rateCardId: 'rc-1',
+          rateLineId: 'rl-1',
+          rateVersion: 2,
+          unitRate: 12.5,
+          currency: body.currency,
+          unitOfMeasure: body.unitOfMeasure,
+          errorMessage: null,
+          candidates: null,
+        });
+      }
+      if (method === 'GET' && !id) {
+        const items = quotes.filter(
+          (x) => !url.searchParams.get('status') || x.status === url.searchParams.get('status'),
+        );
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+      }
+      const body = method === 'GET' ? null : (req.postDataJSON() as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `qt-${quotes.length + 1}`,
+          lines: [],
+          status: 'Draft',
+          currentRevisionNumber: 1,
+          subtotalAmount: 0,
+          concurrencyStamp: 'qs-1',
+          contentFingerprint: 'f'.repeat(64),
+        };
+        quotes.push(created);
+        return json(route, 201, created);
+      }
+      const x = quotes.find((r) => r.id === id);
+      if (!x) return json(route, 404, { message: 'Quotation not found.' });
+      const lines = x.lines as Record<string, unknown>[];
+      if (method === 'GET' && !sub) return json(route, 200, x);
+      if (method === 'GET' && (sub === '/revisions' || sub === '/approvals' || sub === '/status-history'))
+        return json(route, 200, state.masters[`qt${sub}`] ?? []);
+      if (method === 'GET' && sub === '/preview')
+        return json(route, 200, {
+          quotationId: id,
+          quotationNumber: x.quotationNumber,
+          revisionNumber: 1,
+          quotationDate: x.quotationDate,
+          validFrom: x.validFrom,
+          validUntil: x.validUntil,
+          isExpired: false,
+          status: x.status,
+          companyName: 'Aenix Logistics',
+          customerCode: 'ACME',
+          customerName: 'Acme Trading',
+          currency: x.currency,
+          paymentTermsDays: 30,
+          subtotalAmount: x.subtotalAmount,
+          taxStatusNote: 'VAT is calculated on the tax invoice (FIN-001).',
+          lines: lines.map((l) => ({ ...l, lineId: l.id })),
+        });
+      const stamp = url.searchParams.get('concurrencyStamp') ?? body?.concurrencyStamp;
+      if (stamp !== x.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      const bump = () => (x.concurrencyStamp = `${String(x.concurrencyStamp)}+`);
+      if (sub === '/lines') {
+        const l = {
+          ...body,
+          id: `ql-${lines.length + 1}`,
+          revisionNumber: 1,
+          serviceCode: 'STOR',
+          serviceName: 'Storage',
+          lineAmount: Number(body!.quantity) * Number(body!.unitSellingPrice),
+        };
+        lines.push(l);
+        x.subtotalAmount = lines.reduce((t, r) => t + Number(r.lineAmount), 0);
+        bump();
+        return json(route, 201, l);
+      }
+      if (sub === '/submit') {
+        if (lines.some((l) => l.isUnpriced))
+          return json(route, 400, { title: 'BadRequest', status: 400, detail: 'Unpriced lines.' });
+        x.status = 'Submitted';
+      } else if (sub === '/approve') {
+        if (body!.contentFingerprint !== x.contentFingerprint)
+          return json(route, 422, { title: 'Unprocessable', status: 422 });
+        x.status = body!.decision;
+      } else if (sub === '/accept') x.status = 'Accepted';
+      else if (sub === '/cancel') x.status = 'Cancelled';
+      else if (sub === '/revisions') {
+        x.currentRevisionNumber = Number(x.currentRevisionNumber) + 1;
+        x.status = 'Draft';
+      } else if (method === 'PUT' && !sub) {
+        const { concurrencyStamp: _c, ...rest } = body!;
+        void _c;
+        Object.assign(x, rest);
+      }
+      bump();
+      return json(route, 200, x);
+    }
     // FE-INT-02-B pricing: selling rate cards, price lists, history, rate lookup, override requests.
     const sc = path.match(
       /^\/api\/v1\/pricing\/(selling-rate-cards|price-lists)(?:\/([^/]+))?(?:\/(lines|deactivate|customers))?(?:\/([^/]+))?$/,
