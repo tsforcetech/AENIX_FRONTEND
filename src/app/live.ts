@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpenText,
   CreditCard,
   Landmark,
@@ -168,6 +169,11 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/finance', actors: ['staff'], ids: ['FE-INT-05-A'] },
   { path: '/finance/periods', actors: ['staff'], permission: 'finance.invoice.view', ids: ['M007', 'M070'] },
   { path: '/finance/journals', actors: ['staff'], permission: 'finance.journal.view', ids: ['FE-INT-05-A'] },
+  // Accounts (FE-INT-05-B): financial reports, receivables, payables, VAT — read only; tabs gate themselves.
+  { path: '/finance/reports', actors: ['staff'], ids: ['FE-INT-05-B'] },
+  { path: '/finance/receivables', actors: ['staff'], permission: 'finance.ar.view', ids: ['FE-INT-05-B'] },
+  { path: '/finance/payables', actors: ['staff'], ids: ['FE-INT-05-B'] },
+  { path: '/finance/vat', actors: ['staff'], permission: 'finance.vat.view', ids: ['FE-INT-05-B'] },
   // Administration (FE-INT-02-C): users, roles & permissions, privilege approvals, portal links, audit.
   { path: '/admin/users', actors: ['staff'], permission: 'identity.users.view', ids: ['M076'] },
   { path: '/admin/roles', actors: ['staff'], permission: 'identity.roles.view', ids: ['M077'] },
@@ -221,6 +227,10 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/accounts': { to: '/finance', permission: 'finance.invoice.view' },
   '/accounting': { to: '/finance/journals', permission: 'finance.journal.view' },
   '/accounting/period-close': { to: '/finance/periods', permission: 'finance.invoice.view' },
+  '/accounts/customer-accounts': { to: '/finance/receivables', permission: 'finance.ar.view' },
+  '/accounts/vendor-accounts': { to: '/finance/payables', permission: 'finance.ap_settlement.view' },
+  '/accounts/vat': { to: '/finance/vat', permission: 'finance.vat.view' },
+  '/accounts/vat-reconciliation': { to: '/finance/reports', permission: 'finance.vat.view' },
   '/masters': { to: '/setup' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
@@ -246,6 +256,13 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
     },
   ],
   'Accounting management': [
+    {
+      label: 'Financial reports',
+      to: '/finance/reports',
+      icon: BarChart3,
+      phase: 8,
+      permission: 'finance.statement.view',
+    },
     {
       label: 'Chart of accounts',
       to: '/data/chart-of-accounts',

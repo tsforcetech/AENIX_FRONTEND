@@ -321,6 +321,20 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-05-B: accounts part 2 — financial reports, receivables, payables, VAT (branch `feature/fe-int-05b-accounts-reports`)
+
+- FE-INT-05-A (PR #24) merged as `49e0824`; the live bundle was checked for `/finance` and `/finance/periods`.
+- New live screens (read only; each tab gated by its finance permission), linked from the Finance workbench and the menu (Accounting management → **Financial reports**; Receivables & payables → **Customer account**, **Vendor account**; Tax & closing → **VAT management**, **VAT reconciliation**):
+  - **Financial reports** (`/finance/reports`): trial balance (with zero-balance option and balanced check), profit & loss (cost centre, optional comparison period with variance), balance sheet, account statement (any account, running balance, paged), reconciliations (nine control accounts, VAT control, FX control), cash & bank funding.
+  - **Receivables** (`/finance/receivables`): ageing with customer names and totals, open items by state, customer statement with credit exposure and holds.
+  - **Payables** (`/finance/payables`): ageing with advances/credits, open items (paged, due-before), vendor statement per currency, completed work not yet invoiced.
+  - **VAT** (`/finance/vat`): return periods and the VAT register (period, direction, dates; page VAT total).
+- Not offered: VAT return preparation/approval/submission and every posting or payment flow (FIN-001).
+- Backend issues raised: API-ISS-017 item 12.
+- Traceability: FE-INT-05-B row added → API WIRED.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 194 passed, 2 skipped (3 new report tests).
+- Next gate: accounts part 3 — document entry up to approval (sales/purchase invoices, receipts, payments, journals) with posting held behind FIN-001; then documents, notifications, reports/dashboards, portals. Ask Antigravity for the ledger entries for FE-INT-05-A/B, responses to API-ISS-010…017 and default finance role grants.
+
 ### 2026-12-09 — FE-INT-05-A: accounts part 1 — set-up, years & periods, journal register (branch `feature/fe-int-05a-accounts-setup`)
 
 - FE-INT-04-C (contracts and projects, PR #23) merged as `045d2ac`; the live bundle was checked for `/crm/contracts`.

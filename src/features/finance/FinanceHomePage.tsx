@@ -1,6 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, CalendarCheck, ChevronRight, Database } from 'lucide-react';
+import {
+  BarChart3,
+  BookOpen,
+  CalendarCheck,
+  ChevronRight,
+  Database,
+  HandCoins,
+  Percent,
+  Wallet,
+} from 'lucide-react';
 import { api } from '@/shared/api/http';
 import { Card } from '@/shared/ui/Card';
 import { KpiCard } from '@/shared/ui/KpiCard';
@@ -43,6 +52,39 @@ export function FinanceHomePage() {
       icon: BookOpen,
       show: can('finance.journal.view'),
     },
+    {
+      to: '/finance/reports' as const,
+      label: 'Financial reports',
+      text: 'Trial balance, profit & loss, balance sheet, account statement, reconciliations, cash & bank.',
+      icon: BarChart3,
+      show: [
+        'finance.statement.view',
+        'finance.journal.view',
+        'finance.reconciliation.view',
+        'finance.collection.view',
+      ].some(can),
+    },
+    {
+      to: '/finance/receivables' as const,
+      label: 'Receivables',
+      text: 'Customer ageing, open items, statements and credit exposure.',
+      icon: HandCoins,
+      show: can('finance.ar.view'),
+    },
+    {
+      to: '/finance/payables' as const,
+      label: 'Payables',
+      text: 'Vendor ageing, open items, statements and work completed but not yet invoiced.',
+      icon: Wallet,
+      show: can('finance.ap_settlement.view') || can('finance.ap.view'),
+    },
+    {
+      to: '/finance/vat' as const,
+      label: 'VAT',
+      text: 'VAT return periods and the VAT register of posted documents.',
+      icon: Percent,
+      show: can('finance.vat.view'),
+    },
   ].filter((w) => w.show);
   return (
     <div className="space-y-6">
@@ -78,7 +120,7 @@ export function FinanceHomePage() {
         </Section>
       ) : null}
       {work.length ? (
-        <Section title="Ledger">
+        <Section title="Ledger & reports">
           <div className="grid gap-3 md:grid-cols-2">
             {work.map((w) => (
               <Link key={w.to} to={w.to} className="block">

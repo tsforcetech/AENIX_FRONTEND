@@ -3048,6 +3048,262 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       cur.concurrencyStamp = stamp;
       return json(route, 200, cur);
     }
+    // FE-INT-05-B accounts read views: reports, receivables, payables, VAT (fixed sample answers).
+    if (path.startsWith('/api/v1/accounts/') && method === 'GET') {
+      const rp = path.slice('/api/v1/accounts/'.length);
+      const fixed: Record<string, unknown> = {
+        'reports/trial-balance/summary': {
+          fromDate: url.searchParams.get('fromDate'),
+          toDate: url.searchParams.get('toDate'),
+          totalOpeningDebitAed: 0,
+          totalOpeningCreditAed: 0,
+          totalPeriodDebitAed: 500,
+          totalPeriodCreditAed: 500,
+          totalClosingDebitAed: 500,
+          totalClosingCreditAed: 500,
+          discrepancyAed: 0,
+          isBalanced: true,
+          rows: [
+            {
+              glAccountId: 'gl-1',
+              accountCode: '1100',
+              accountName: 'Bank — current account',
+              classification: 'Asset',
+              openingDebitAed: 0,
+              openingCreditAed: 0,
+              periodDebitAed: 500,
+              periodCreditAed: 0,
+              closingDebitAed: 500,
+              closingCreditAed: 0,
+            },
+            {
+              glAccountId: 'gl-2',
+              accountCode: '2100',
+              accountName: 'Trade payables',
+              classification: 'Liability',
+              openingDebitAed: 0,
+              openingCreditAed: 0,
+              periodDebitAed: 0,
+              periodCreditAed: 500,
+              closingDebitAed: 0,
+              closingCreditAed: 500,
+            },
+          ],
+        },
+        'reports/profit-and-loss/summary': {
+          revenueAed: 10000,
+          directCostAed: 6000,
+          grossProfitAed: 4000,
+          operatingExpensesAed: 1500,
+          otherIncomeAed: 0,
+          otherExpensesAed: 0,
+          realizedFxNetAed: 0,
+          unrealizedFxNetAed: 0,
+          netProfitAed: 2500,
+          comparisonNetProfitAed: null,
+          lines: [
+            {
+              glAccountId: 'gl-4',
+              accountCode: '4100',
+              accountName: 'Freight revenue',
+              section: 'Revenue',
+              amountAed: 10000,
+            },
+          ],
+        },
+        'reports/balance-sheet': {
+          totalAssetsAed: 500,
+          totalLiabilitiesAed: 500,
+          equityExcludingCurrentEarningsAed: 0,
+          currentYearEarningsAed: 0,
+          totalEquityAed: 0,
+          totalLiabilitiesAndEquityAed: 500,
+          differenceAed: 0,
+          isBalanced: true,
+          lines: [
+            {
+              glAccountId: 'gl-1',
+              accountCode: '1100',
+              accountName: 'Bank — current account',
+              classification: 'Asset',
+              accountGroupName: 'Current assets',
+              balanceAed: 500,
+            },
+          ],
+        },
+        'reports/control-reconciliation/comprehensive': {
+          isFullyReconciled: false,
+          items: [
+            {
+              controlName: 'Accounts Payable',
+              accountRole: 'AP',
+              controlGlBalanceAed: 500,
+              subledgerBalanceAed: 450,
+              differenceAed: 50,
+              isReconciled: false,
+              notes: null,
+            },
+          ],
+        },
+        'reports/vat-reconciliation': {
+          outputVatGlAed: 500,
+          outputVatFactsAed: 500,
+          recoverableInputVatGlAed: 25,
+          recoverableInputVatFactsAed: 25,
+          reverseChargeOutputFactsAed: 0,
+          reverseChargeInputFactsAed: 0,
+          settledVatAed: 0,
+          netVatPositionAed: 475,
+          timingDifferenceAed: 0,
+          unexplainedDifferenceAed: 0,
+          isReconciled: true,
+        },
+        'reports/fx-reconciliation': {
+          realizedFxGlNetAed: 0,
+          unrealizedFxGlNetAed: 0,
+          totalActiveRevaluationDeltaAed: 0,
+          isReconciled: true,
+        },
+        'reports/cash-bank-funding': [],
+        'ar/aging': [
+          {
+            customerId: 'cust-1',
+            currencyCode: 'AED',
+            totalOpenAmount: 1500,
+            totalOpenAed: 1500,
+            currentNotDueAed: 1000,
+            days1To30Aed: 0,
+            days31To60Aed: 0,
+            days61To90Aed: 0,
+            daysOver90Aed: 500,
+          },
+        ],
+        'ar/open-items': [
+          {
+            id: 'ar-1',
+            internalDocumentNumber: 'INV-0001',
+            customerId: 'cust-1',
+            invoiceDate: '2027-01-05',
+            dueDate: '2027-02-04',
+            currencyCode: 'AED',
+            originalAmount: 1500,
+            remainingAmount: 1500,
+            remainingAedCarryingAmount: 1500,
+            financialState: 'Open',
+            disputeStatus: 'None',
+          },
+        ],
+        'ar/customer-statement': {
+          closingBalanceByCurrency: { AED: 1500 },
+          totalClosingAedCarryingAmount: 1500,
+          separateCustomerAdvanceBalanceAed: 0,
+          customerCreditBalanceAed: 0,
+          movements: [
+            {
+              accountingDate: '2027-01-05',
+              documentType: 'SalesInvoice',
+              internalDocumentNumber: 'INV-0001',
+              currencyCode: 'AED',
+              debitAmount: 1500,
+              creditAmount: 0,
+              runningBalance: 1500,
+            },
+          ],
+          openItems: [],
+        },
+        'reports/ap-aging': {
+          vendors: [
+            {
+              vendorId: 'ven-1',
+              currencyCode: 'AED',
+              current: 300,
+              days1To30: 0,
+              days31To60: 0,
+              days61To90: 0,
+              over90Days: 0,
+              totalOutstanding: 300,
+              availableAdvances: 0,
+              availableCredits: 0,
+            },
+          ],
+        },
+        'ap-open-items': { items: [], totalCount: 0, page: 1, pageSize: 50 },
+        'reports/vendor-statement': { currencies: [] },
+        'reports/completed-uninvoiced': [],
+        'vat/reporting-periods': [
+          {
+            id: 'vp-1',
+            periodCode: 'VAT-2027Q1',
+            jurisdictionCode: 'AE',
+            startDate: '2027-01-01',
+            endDate: '2027-03-31',
+            dueDate: '2027-04-28',
+            status: 'Open',
+          },
+        ],
+        'vat/register': {
+          items: [
+            {
+              taxFactId: 'tf-1',
+              documentNumber: 'INV-0001',
+              documentType: 'SalesInvoice',
+              taxDirection: 'Output',
+              taxClassification: 'StandardRated',
+              taxRatePercent: 5,
+              taxableAmountAed: 10000,
+              taxAmountAed: 500,
+              recoverableAmountAed: 0,
+              nonrecoverableAmountAed: 0,
+              dateOfSupply: '2027-01-05',
+            },
+          ],
+          totalCount: 1,
+          page: 1,
+          pageSize: 100,
+        },
+      };
+      const glst = rp.match(/^reports\/general-ledger\/([^/]+)\/statement$/);
+      const exp = rp.match(/^ar\/credit-exposure\/([^/]+)$/);
+      if (rp in fixed || glst || exp) {
+        state.listQueries.push(`${rp}${url.search}`);
+        if (glst)
+          return json(route, 200, {
+            accountCode: '1100',
+            accountName: 'Bank — current account',
+            normalBalance: 'Debit',
+            openingBalanceAed: 0,
+            periodDebitAed: 500,
+            periodCreditAed: 0,
+            closingBalanceAed: 500,
+            totalLineCount: 1,
+            lines: [
+              {
+                journalId: 'j-1',
+                journalNumber: 'JV-0001',
+                accountingDate: '2027-01-15',
+                sourceEventType: 'PurchaseInvoice',
+                debitAed: 500,
+                creditAed: 0,
+                runningBalanceAed: 500,
+              },
+            ],
+          });
+        if (exp)
+          return json(route, 200, {
+            approvedCreditLimit: 5000,
+            creditLimitCurrency: 'AED',
+            openReceivableAed: 1500,
+            overdueReceivableAed: 500,
+            disputedAmountAed: 0,
+            unbilledEarnedAmountAed: 0,
+            availableCustomerAdvanceAed: 0,
+            customerCreditBalanceAed: 0,
+            isOnCreditHold: false,
+            activeHolds: [],
+          });
+        return json(route, 200, fixed[rp]);
+      }
+    }
     if (path === '/api/v1/accounts/journals/register' && method === 'GET') {
       state.listQueries.push(`journals${url.search}`);
       const items = state.masters['acc-journals'] ?? [];
