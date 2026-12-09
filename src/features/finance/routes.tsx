@@ -2,14 +2,21 @@ import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
 import { FinanceHomePage } from './FinanceHomePage';
 import { JournalPage, JournalsPage } from './JournalsPage';
+import { PayablesPage, ReceivablesPage } from './LedgersPage';
 import { PeriodsPage } from './PeriodsPage';
+import { ReportsPage } from './ReportsPage';
+import { VatPage } from './VatPage';
 
-/** Live (API) accounts (FE-INT-05-A): finance workbench, financial years & periods, journal register. */
+/** Live (API) accounts (FE-INT-05-A): finance workbench, financial years & periods, journal register (05-A); reports, receivables, payables, VAT (05-B). */
 export function financeRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'finance', component: FinanceHomePage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/periods', component: PeriodsPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/journals', component: JournalsPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/journals/$id', component: JournalPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/reports', component: ReportsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/receivables', component: ReceivablesPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/payables', component: PayablesPage }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/vat', component: VatPage }),
   ];
 }
