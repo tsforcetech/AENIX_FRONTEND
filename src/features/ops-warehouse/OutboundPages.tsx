@@ -7,6 +7,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import {
   ActionDialog,
@@ -180,12 +181,7 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
           value={h.warehouseId}
           onChange={set('warehouseId')}
         />
-        <TextField
-          label="Request number"
-          value={h.requestNumber}
-          onChange={(e) => set('requestNumber')(e.target.value)}
-          hint="Leave blank to number it automatically."
-        />
+        <AutoNumberField label="Request number" />
         <TextField
           label="Release on"
           type="datetime-local"

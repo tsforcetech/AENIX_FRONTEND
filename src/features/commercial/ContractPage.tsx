@@ -11,6 +11,8 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
@@ -798,7 +800,6 @@ function AmendmentDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           setProblem(undefined);
-          if (!v('amendmentNumber').trim()) return setProblem('Enter the amendment number.');
           if (!v('amendmentTypeId')) return setProblem('Choose the amendment type.');
           let proposed: Row;
           let previous: Row;
@@ -823,12 +824,14 @@ function AmendmentDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
           }
           if (!v('effectiveDate')) return setProblem('Enter the effective date.');
           if (!v('reason').trim()) return setProblem('Give the reason.');
-          write.mutate(
-            {
+          mutateNumbered(
+            write,
+            'CTA',
+            (n) => ({
               method: 'post',
               path: comPath('contracts', c.id, '/amendments'),
               body: {
-                amendmentNumber: v('amendmentNumber').trim(),
+                amendmentNumber: n,
                 amendmentTypeId: v('amendmentTypeId'),
                 affectedScope: scope,
                 previousValueJson: JSON.stringify(previous),
@@ -837,7 +840,7 @@ function AmendmentDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
                 reason: v('reason').trim(),
                 evidenceReference: v('evidence').trim() || null,
               },
-            },
+            }),
             {
               onSuccess: () => {
                 toast({ title: 'Amendment saved as draft' });
@@ -858,12 +861,7 @@ function AmendmentDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
             value={kind}
             onChange={(x) => setKind(x as 'rate' | 'terms')}
           />
-          <TextField
-            label="Amendment number"
-            required
-            value={v('amendmentNumber')}
-            onChange={(e) => set('amendmentNumber')(e.target.value)}
-          />
+          <AutoNumberField label="Amendment number" />
           <LookupPick
             label="Amendment type"
             spec={AMENDMENT_TYPE}

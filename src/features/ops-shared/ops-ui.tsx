@@ -4,6 +4,7 @@ import { api } from '@/shared/api/http';
 import { Dialog } from '@/shared/ui/Dialog';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { AUTO_NUMBER_HINT, autoNumber, isDuplicateNumber } from '@/shared/utils/docNumber';
 import { formatDateTime } from '@/shared/utils/format';
 import { ContractForm, ErrorNote, type Option } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
@@ -36,6 +37,8 @@ export interface ActionSpec {
   check?: (body: Record<string, unknown>) => string | undefined;
   /** Called with the server's response after a successful write (e.g. to open the new record). */
   onDone?: (result: Row | undefined) => void;
+  /** The document's own number is assigned automatically (not typed): field name and prefix, e.g. SO. */
+  autoNumber?: { field: string; prefix: string };
 }
 
 export type WriteVars = { method: 'post' | 'put' | 'delete'; path: string; body?: unknown };
@@ -52,6 +55,31 @@ export function useOpsWrite(key: readonly unknown[]) {
           : api.delete<Row>(v.path),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
+}
+
+/**
+ * Sends a create request whose document number is assigned automatically; if the server says the
+ * number is taken, retries with the next suffix (up to three times).
+ */
+export function mutateNumbered(
+  write: {
+    mutate: (
+      v: WriteVars,
+      o: { onSuccess: (r: Row | undefined) => void; onError: (e: unknown) => void },
+    ) => void;
+  },
+  prefix: string,
+  make: (number: string) => WriteVars,
+  opts: { onSuccess: (r: Row | undefined, number: string) => void; onError?: (e: unknown) => void },
+) {
+  const go = (attempt: number) => {
+    const n = autoNumber(prefix, attempt);
+    write.mutate(make(n), {
+      onSuccess: (r) => opts.onSuccess(r, n),
+      onError: (e) => (attempt < 3 && isDuplicateNumber(e) ? go(attempt + 1) : opts.onError?.(e)),
+    });
+  };
+  go(0);
 }
 
 export const d = (v: unknown) => (v == null || v === '' ? '—' : String(v));
@@ -111,17 +139,21 @@ export function ActionDialog({
       open={!!action}
       onClose={onClose}
       title={action?.title ?? ''}
-      description={action?.description}
+      description={
+        action?.autoNumber
+          ? `${action.description ? `${action.description} ` : ''}The number is ${AUTO_NUMBER_HINT.toLowerCase()}`
+          : action?.description
+      }
       size="lg"
     >
       {action ? (
         <ContractForm
           key={action.title + action.path}
           schema={action.schema}
-          include={action.include}
-          exclude={action.exclude}
+          include={action.include?.filter((k) => k !== action.autoNumber?.field)}
+          exclude={action.autoNumber ? [...(action.exclude ?? []), action.autoNumber.field] : action.exclude}
           extra={action.extra}
-          required={action.required}
+          required={action.required?.filter((k) => k !== action.autoNumber?.field)}
           initial={action.initial}
           options={action.options}
           lookups={action.lookups}
@@ -139,16 +171,24 @@ export function ActionDialog({
               toast({ title: problem });
               return;
             }
-            write.mutate(
-              { method: action.method ?? 'post', path: action.path, body },
-              {
-                onSuccess: (result) => {
-                  toast({ title: action.done });
-                  onClose();
-                  action.onDone?.(result);
-                },
-              },
-            );
+            const onSuccess = (result: Row | undefined) => {
+              toast({ title: action.done });
+              onClose();
+              action.onDone?.(result);
+            };
+            const auto = action.autoNumber;
+            if (auto)
+              mutateNumbered(
+                write,
+                auto.prefix,
+                (n) => ({
+                  method: action.method ?? 'post',
+                  path: action.path,
+                  body: { ...body, [auto.field]: n },
+                }),
+                { onSuccess },
+              );
+            else write.mutate({ method: action.method ?? 'post', path: action.path, body }, { onSuccess });
           }}
         />
       ) : null}

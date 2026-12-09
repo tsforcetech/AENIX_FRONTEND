@@ -8,6 +8,7 @@ import type { ComboOption } from '@/shared/ui/Combobox';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { useLookup } from '@/features/master-data/master-api';
 import { ActionDialog, newIdempotencyKey, type ActionSpec } from '@/features/ops-shared/ops-ui';
@@ -288,12 +289,7 @@ export function ProductListForm({ open, onClose }: { open: boolean; onClose: () 
           value={h.warehouseId}
           onChange={set('warehouseId')}
         />
-        <TextField
-          label="Product list number"
-          value={h.plNumber}
-          onChange={(e) => set('plNumber')(e.target.value)}
-          hint="Leave blank to number it automatically."
-        />
+        <AutoNumberField label="Product list number" />
         <TextField
           label="Shipment reference"
           value={h.shipmentReference}
@@ -557,12 +553,7 @@ export function GrnForm({
             onChange={set('operatorVendorId')}
           />
         ) : null}
-        <TextField
-          label="GRN number"
-          value={h.grnNumber}
-          onChange={(e) => set('grnNumber')(e.target.value)}
-          hint="Leave blank to number it automatically."
-        />
+        <AutoNumberField label="GRN number" />
         <TextField
           label="Vendor GRN reference"
           value={h.vendorGrnReference}

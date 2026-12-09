@@ -114,6 +114,7 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   page,
 }) => {
   const state = await mockApi(page, buyer);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -126,7 +127,6 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   await dialog.getByRole('button', { name: 'Create draft PO' }).click();
   await expect(dialog.getByText('Choose a vendor')).toBeVisible();
   await expect(dialog.getByText('Enter the procurement purpose')).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'PO number' }).fill('PO-0001');
   await pick(dialog.getByRole('combobox', { name: 'Vendor' }), 'vn-1');
   await dialog.getByRole('textbox', { name: 'Procurement purpose' }).fill('Trucking for JOB-0001');
   await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-2');
@@ -137,11 +137,11 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   await dialog.getByRole('textbox', { name: 'Ordered quantity' }).fill('2');
   await dialog.getByRole('button', { name: 'Create draft PO' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'PO-0001' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'PO-261209-143005' })).toBeVisible();
   expect(state.listQueries).toContain('buying-rate-cards?vendorId=vn-1&status=Active&page=1&pageSize=100');
   const post = state.posts.find((p) => p.url === '/api/v1/operations/purchase-orders/direct');
   expect(post?.body).toMatchObject({
-    poNumber: 'PO-0001',
+    poNumber: 'PO-261209-143005',
     vendorId: 'vn-1',
     currency: 'AED',
     procurementPurpose: 'Trucking for JOB-0001',
@@ -195,6 +195,7 @@ test('purchase orders: vendor acceptance, fulfillment, verification and a rate a
   page,
 }) => {
   const state = await mockApi(page, buyer);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters['purchase-orders'] = [issuedPo()];
   await signInReal(page);
@@ -293,6 +294,7 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
   page,
 }) => {
   const state = await mockApi(page, buyer);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters['purchase-orders'] = [
     issuedPo({

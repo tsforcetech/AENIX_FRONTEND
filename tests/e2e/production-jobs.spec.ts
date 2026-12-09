@@ -38,6 +38,7 @@ test('live menu shows only connected screens: no "Soon" items, empty groups hidd
 
 test('jobs: create a draft with a standard-priced line, confirm, start and complete it', async ({ page }) => {
   const state = await mockApi(page, ops);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   state.masters.customers = [
     { id: 'cu-1', code: 'ACME', name: 'Acme Trading', status: 'Active', concurrencyStamp: 'c' },
   ];
@@ -60,9 +61,7 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   await page.getByRole('button', { name: 'New job' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Create draft job' }).click();
-  await expect(dialog.getByText('Enter job number')).toBeVisible();
   await expect(dialog.getByText('Choose a service')).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Job number' }).fill('JOB-0001');
   await pick(dialog.getByRole('combobox', { name: 'Customer' }), 'cu-1');
   await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-1');
   await expect(dialog.getByRole('textbox', { name: 'Unit selling price' })).toHaveValue('200.00');
@@ -70,10 +69,10 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   await dialog.getByRole('textbox', { name: 'Ordered quantity' }).fill('2');
   await dialog.getByRole('button', { name: 'Create draft job' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'JOB-0001' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'JOB-261209-143005' })).toBeVisible();
   const post = state.posts.find((p) => p.url === '/api/v1/operations/jobs');
   expect(post?.body).toMatchObject({
-    jobNumber: 'JOB-0001',
+    jobNumber: 'JOB-261209-143005',
     customerId: 'cu-1',
     currency: 'AED',
     assignedEmployeeIds: null,
@@ -122,11 +121,12 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole('link', { name: 'Jobs', exact: true }).first().click();
-  await expect(page.getByRole('cell', { name: /JOB-0001/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /JOB-261209-143005/ })).toBeVisible();
 });
 
 test('jobs: cancel needs a reason; without job rights the list is denied', async ({ page }) => {
   const state = await mockApi(page, ops);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   state.masters.jobs = [
     {
       id: 'job-9',

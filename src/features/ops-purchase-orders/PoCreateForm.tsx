@@ -10,6 +10,8 @@ import {
 import { Button } from '@/shared/ui/Button';
 import { SelectField } from '@/shared/ui/Field';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { useToast } from '@/shared/ui/Toast';
 import { ConflictNote, ErrorNote, FieldInput, isConflict, PickField } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
@@ -30,7 +32,6 @@ import { POS, usePoWrite } from './po-api';
 const DIRECT = 'CreateDirectPurchaseOrderRequest';
 const FROM_VA = 'CreatePurchaseOrderFromVendorAssignmentsRequest';
 const DIRECT_SHOWN = [
-  'poNumber',
   'poDate',
   'vendorId',
   'currency',
@@ -42,7 +43,6 @@ const DIRECT_SHOWN = [
   'remarks',
 ];
 const FROM_VA_SHOWN = [
-  'poNumber',
   'poDate',
   'plannedServiceStartUtc',
   'plannedServiceEndUtc',
@@ -158,11 +158,13 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
           idempotencyKey: idem,
           lines: lines.map(poLineBody),
         });
-        write.mutate(
-          { method: 'post', path: `${POS}/direct`, body },
+        mutateNumbered(
+          write,
+          'PO',
+          (n) => ({ method: 'post', path: `${POS}/direct`, body: { ...body, poNumber: n } }),
           {
-            onSuccess: (created) => {
-              toast({ title: `Purchase order ${String(v.poNumber)} created as draft` });
+            onSuccess: (created, n) => {
+              toast({ title: `Purchase order ${n} created as draft` });
               onDone(typeof created?.id === 'string' ? created.id : undefined);
             },
           },
@@ -170,6 +172,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <AutoNumberField label="PO number" />
         {fields.map((f) => (
           <FieldInput
             key={f.name}
@@ -267,11 +270,13 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
           vendorAssignmentIds: picked,
           idempotencyKey: idem,
         });
-        write.mutate(
-          { method: 'post', path: `${POS}/from-vendor-assignments`, body },
+        mutateNumbered(
+          write,
+          'PO',
+          (n) => ({ method: 'post', path: `${POS}/from-vendor-assignments`, body: { ...body, poNumber: n } }),
           {
-            onSuccess: (created) => {
-              toast({ title: `Purchase order ${String(v.poNumber)} created as draft` });
+            onSuccess: (created, n) => {
+              toast({ title: `Purchase order ${n} created as draft` });
               onDone(typeof created?.id === 'string' ? created.id : undefined);
             },
           },
@@ -279,6 +284,7 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <AutoNumberField label="PO number" />
         <JobSelect
           required
           value={jobId}

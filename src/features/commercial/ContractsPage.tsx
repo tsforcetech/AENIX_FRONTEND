@@ -83,6 +83,7 @@ export function ContractsPage() {
     description:
       'Copies the customer, currency, payment terms and priced lines of an approved or accepted quotation.',
     schema: 'CreateContractFromQuotationRequest',
+    autoNumber: { field: 'contractNumber', prefix: 'CT' },
     required: ['quotationId', 'contractNumber', 'contractName', 'effectiveFrom', 'effectiveTo'],
     initial: { effectiveFrom: today(), effectiveTo: addDays(today(), 364) },
     options: { quotationId: quoteOptions },
@@ -115,6 +116,7 @@ export function ContractsPage() {
                     title: 'New contract',
                     description: 'Add the agreed service prices on the next screen, then activate it.',
                     schema: 'CreateContractRequest',
+                    autoNumber: { field: 'contractNumber', prefix: 'CT' },
                     include: [
                       'contractNumber',
                       'contractName',

@@ -98,6 +98,7 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   page,
 }) => {
   const state = await mockApi(page, dispatcher);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -113,14 +114,13 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   await expect(jobSelect.locator('option', { hasText: 'JOB-0002' })).toHaveCount(0);
   await pick(jobSelect, 'job-1');
   await pick(dialog.getByRole('combobox', { name: 'Job service line' }), 'line-1');
-  await dialog.getByRole('textbox', { name: 'Trip number' }).fill('TRP-0001');
   await dialog.getByLabel('Planned departure UTC').fill('2026-12-10T08:00');
   await dialog.getByLabel('Planned arrival UTC').fill('2026-12-10T14:00');
   await dialog.getByRole('button', { name: 'Create trip' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'TRP-0001' })).toBeVisible();
   expect(state.posts.find((p) => p.url === '/api/v1/operations/fleet/trips')?.body).toMatchObject({
-    tripNumber: 'TRP-0001',
+    tripNumber: null,
     jobId: 'job-1',
     jobServiceLineId: 'line-1',
     cargoQuantity: '1',
@@ -203,6 +203,7 @@ test('fleet registers: expenses approve, document add and verify, maintenance cl
   page,
 }) => {
   const state = await mockApi(page, dispatcher);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters['fleet-expenses'] = [
     {

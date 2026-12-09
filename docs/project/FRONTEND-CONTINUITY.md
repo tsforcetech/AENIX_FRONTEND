@@ -434,3 +434,25 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: OP002.01–.05, OP003.01–.05, M019–M024, M026, M027, M086–M088 → API WIRED (154 API WIRED, 255 NOT STARTED).
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 179 passed, 2 skipped (3 new commercial tests).
 - Next gate: commercial part 2 (sales orders), part 3 (contracts, projects); then accounts (FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-02-B and FE-INT-04-A and responses to API-ISS-010…016.
+
+### 2026-12-09 — FE-INT-04-D: quotation & sales-order document pages; automatic document numbers (branch `feature/fe-int-04-d-quotation-editor`)
+
+- User feedback addressed: new quotation and sales order were master-style popups with no service lines, and every create form asked the user to type the document number.
+- **New quotation** (`/crm/quotations/new`), laid out like the prototype (`max-w-5xl` cards, sticky total bar, Ctrl+S / Ctrl+Enter / Alt+N):
+  - Customer & contact: searchable customer, customer card, contact picker that fills attention/email/phone, optional enquiry link.
+  - Details: dates, validity quick buttons, currency, payment terms taken from the customer.
+  - Price lines: searchable service and unit, the agreed rate found automatically per line (`/quotations/select-rate`), candidate rates to choose from, manual price with reason (permission-gated), or "price later".
+  - Totals and terms. **Save draft** or **Submit for approval** (create with inline `lines`, then `/submit`).
+- **New sales order** (`/crm/sales-orders/new`), the same pattern:
+  - Primary contact and default address pre-filled (`customerContactId`/`customerAddressId`).
+  - PO/external refs, expected service date, route (transport mode/origin/destination), inline priced lines, notes.
+  - **Save draft** or **Confirm sales order** (create, then `/confirm`).
+- Shared `PricedLines.tsx` (line table, rate lookup, totals, customer detail).
+- **Automatic document numbers** (`docNumber.ts`, `AutoNumberField`, `mutateNumbered`, `ActionSpec.autoNumber`):
+  - Users no longer type numbers for quotations, sales orders (direct and from quotation), enquiries, contracts, projects, contract and sales-order amendments, jobs, purchase orders and PO vendor replacement.
+  - The number is assigned on save as `PREFIX-YYMMDD-HHMMSS`, with a retry if it is already taken.
+  - Trips, dedicated reservations, product lists, GRNs and outbound requests are numbered by the server (field hidden, `null` sent).
+  - Backend issue raised: API-ISS-019 (server-side numbering series).
+- Traceability: FE-INT-04-D row → API WIRED.
+- Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 203 passed, 2 skipped.
+- Next gate: accounts part 4 (contra vouchers, opening balances, refunds, vendor bank accounts, bank reconciliation — non-posting steps only; cheques/advances read-only; credit-note approve held per spec anomaly). Ask Antigravity for the ledger entry for FE-INT-04-D and a response to API-ISS-019.

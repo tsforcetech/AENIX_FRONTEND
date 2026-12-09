@@ -119,6 +119,7 @@ export function EnquiryPage() {
                     description:
                       'Creates a draft quotation with these requirements as unpriced lines. Price every line before submitting it.',
                     schema: 'ConvertEnquiryToQuotationRequest',
+                    autoNumber: { field: 'quotationNumber', prefix: 'QT' },
                     include: ['quotationNumber', 'quotationDate', 'validFrom', 'validUntil', 'currency'],
                     required: ['quotationNumber'],
                     initial: {

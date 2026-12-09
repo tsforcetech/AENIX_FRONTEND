@@ -158,6 +158,7 @@ export function PoDetailPage() {
               description:
                 'The unfulfilled balance moves to a new draft purchase order for the new vendor. Leave the cost blank to keep the current buying cost.',
               schema: 'PrepareVendorReplacementRequest',
+              autoNumber: { field: 'newPoNumber', prefix: 'PO' },
               include: [
                 'newVendorId',
                 'newPoNumber',

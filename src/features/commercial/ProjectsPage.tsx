@@ -133,6 +133,7 @@ export function ProjectsPage() {
     title: 'New project',
     description: 'Groups the orders and jobs of one customer engagement. Link a contract to use its prices.',
     schema: 'CreateCustomerProjectRequest',
+    autoNumber: { field: 'projectCode', prefix: 'PRJ' },
     required: ['projectCode', 'projectName', 'customerId', 'startDate', 'currency'],
     initial: { startDate: today(), currency: 'AED' },
     ...projectForm(can, contracts.data?.items ?? []),

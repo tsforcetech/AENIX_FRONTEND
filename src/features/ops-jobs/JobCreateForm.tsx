@@ -10,6 +10,8 @@ import {
 import { Button } from '@/shared/ui/Button';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { ConflictNote, ErrorNote, FieldInput, isConflict } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { emptyLine, JobLineFields, lineBody, validateLine } from './JobLineFields';
@@ -22,7 +24,6 @@ import { JOBS, newIdempotencyKey, useJobWrite } from './jobs-api';
  */
 const SCHEMA = 'CreateDirectJobRequest';
 const SHOWN = [
-  'jobNumber',
   'jobDate',
   'customerId',
   'customerReference',
@@ -77,11 +78,13 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
           idempotencyKey: idem,
           services: lines.map(lineBody),
         });
-        write.mutate(
-          { method: 'post', path: JOBS, body },
+        mutateNumbered(
+          write,
+          'JOB',
+          (n) => ({ method: 'post', path: JOBS, body: { ...body, jobNumber: n } }),
           {
-            onSuccess: (created) => {
-              toast({ title: `Job ${String(v.jobNumber)} created as draft` });
+            onSuccess: (created, n) => {
+              toast({ title: `Job ${n} created as draft` });
               onDone(typeof created?.id === 'string' ? created.id : undefined);
             },
           },
@@ -89,6 +92,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <AutoNumberField label="Job number" />
         {fields.map((f) => (
           <FieldInput
             key={f.name}

@@ -62,6 +62,7 @@ test('contracts: create, price a service, activate, amend the price, add and ver
   page,
 }) => {
   const state = await mockApi(page, manager);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -72,13 +73,12 @@ test('contracts: create, price a service, activate, amend the price, add and ver
   await expect(page.getByRole('heading', { level: 1, name: 'Customer contracts' })).toBeVisible();
   await page.getByRole('button', { name: 'New contract' }).click();
   const nd = page.getByRole('dialog');
-  await nd.getByRole('textbox', { name: 'Contract number' }).fill('CON-100');
   await nd.getByRole('textbox', { name: 'Contract name' }).fill('Storage 2027');
   await pick(nd.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await nd.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Contract CON-100' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Contract CT-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
-    contractNumber: 'CON-100',
+    contractNumber: 'CT-261209-143005',
     contractName: 'Storage 2027',
     customerId: 'cust-1',
     currency: 'AED',
@@ -118,7 +118,6 @@ test('contracts: create, price a service, activate, amend the price, add and ver
 
   await page.getByRole('button', { name: 'New amendment' }).click();
   const ad = page.getByRole('dialog');
-  await ad.getByRole('textbox', { name: 'Amendment number' }).fill('AM-7');
   await pick(ad.getByRole('combobox', { name: /^Amendment type/ }), 'cat-1');
   await pick(ad.getByLabel(/^Service/), 'cl-1');
   await ad.getByRole('textbox', { name: /^New price/ }).fill('14');
@@ -127,7 +126,7 @@ test('contracts: create, price a service, activate, amend the price, add and ver
   await ad.getByRole('button', { name: 'Save amendment' }).click();
   await expect(page.getByText('Amendment saved as draft')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
-    amendmentNumber: 'AM-7',
+    amendmentNumber: 'CTA-261209-143005',
     amendmentTypeId: 'cat-1',
     affectedScope: 'Rate: Pallet storage per month',
     previousValueJson: '{"serviceId":"svc-1","agreedUnitSellingPrice":12.5}',
@@ -137,17 +136,17 @@ test('contracts: create, price a service, activate, amend the price, add and ver
     evidenceReference: null,
   });
   await page.getByRole('tab', { name: 'Amendments' }).click();
-  await page.getByRole('button', { name: 'Submit AM-7' }).click();
+  await page.getByRole('button', { name: 'Submit CTA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('Amendment submitted')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve / reject AM-7' }).click();
+  await page.getByRole('button', { name: 'Approve / reject CTA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Record decision' }).click();
   await expect(page.getByText('Decision recorded')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     decision: 'Approved',
     contentFingerprint: 'c'.repeat(64),
   });
-  await page.getByRole('button', { name: 'Activate AM-7' }).click();
+  await page.getByRole('button', { name: 'Activate CTA-261209-143005' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Activate' }).click();
   await expect(page.getByText('Amendment activated')).toBeVisible();
   await page.getByRole('tab', { name: 'Services' }).click();
@@ -176,6 +175,7 @@ test('contracts: create, price a service, activate, amend the price, add and ver
 
 test('contracts: from an accepted quotation, then renew with a new price', async ({ page }) => {
   const state = await mockApi(page, manager);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   state.masters.quotations = [
     {
@@ -206,13 +206,12 @@ test('contracts: from an accepted quotation, then renew with a new price', async
   await page.getByRole('button', { name: 'From quotation' }).click();
   const fd = page.getByRole('dialog');
   await pick(fd.getByLabel(/^Quotation/), 'qt-9');
-  await fd.getByRole('textbox', { name: 'Contract number' }).fill('CON-9');
   await fd.getByRole('textbox', { name: 'Contract name' }).fill('From QT-9');
   await fd.getByRole('button', { name: 'Create contract' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Contract CON-9' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Contract CT-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     quotationId: 'qt-9',
-    contractNumber: 'CON-9',
+    contractNumber: 'CT-261209-143005',
     fuelSurchargePct: null,
   });
   await expect(page.getByRole('link', { name: 'QT-9' })).toBeVisible();
@@ -255,6 +254,7 @@ test('contracts: from an accepted quotation, then renew with a new price', async
 
 test('projects: create without cost rights, add and complete a milestone, activate', async ({ page }) => {
   const state = await mockApi(page, manager);
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
   await page.goto('/home');
@@ -266,15 +266,14 @@ test('projects: create without cost rights, add and complete a milestone, activa
   await page.getByRole('button', { name: 'New project' }).click();
   const nd = page.getByRole('dialog');
   await expect(nd.getByRole('textbox', { name: /Estimated cost/ })).toHaveCount(0);
-  await nd.getByRole('textbox', { name: 'Project code' }).fill('PRJ-1');
   await nd.getByRole('textbox', { name: 'Project name' }).fill('Expo fit-out');
   await pick(nd.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await nd.getByRole('textbox', { name: 'Estimated revenue' }).fill('50000');
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await nd.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Project PRJ-1' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Project PRJ-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
-    projectCode: 'PRJ-1',
+    projectCode: 'PRJ-261209-143005',
     customerId: 'cust-1',
     estimatedRevenue: '50000',
     estimatedCost: null,
