@@ -85,11 +85,13 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Enquiries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiries' })).toBeVisible();
   await page.getByRole('button', { name: 'New enquiry' }).click();
-  const ed = page.getByRole('dialog');
-  await pick(ed.getByLabel('Customer'), 'cust-1');
+  await expect(page.getByRole('heading', { level: 1, name: 'New enquiry' })).toBeVisible();
+  const ed = page.getByRole('main');
+  await ed.getByRole('button', { name: 'Create enquiry' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose the customer, or tick "New prospect".');
+  await pick(ed.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await ed.getByRole('textbox', { name: 'Subject' }).fill('Pallet storage for Q1');
   await pick(ed.getByLabel('Pipeline'), 'enquiry-pipelines-1');
-  await ed.getByRole('button', { name: 'Add line' }).click();
   await pick(ed.getByLabel('Service line 1'), 'svc-1');
   await ed.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');
   await pick(ed.getByLabel('Unit line 1'), 'PLT');

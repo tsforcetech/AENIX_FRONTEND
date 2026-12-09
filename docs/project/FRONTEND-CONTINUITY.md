@@ -456,3 +456,15 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Traceability: FE-INT-04-D row → API WIRED.
 - Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 203 passed, 2 skipped.
 - Next gate: accounts part 4 (contra vouchers, opening balances, refunds, vendor bank accounts, bank reconciliation — non-posting steps only; cheques/advances read-only; credit-note approve held per spec anomaly). Ask Antigravity for the ledger entry for FE-INT-04-D and a response to API-ISS-019.
+
+### 2026-12-09 — FE-INT-04-E: new enquiry as a full page (branch `feature/fe-int-04-e-enquiry-page`)
+
+- FE-INT-04-D (PR #28) merged as `fd449d2`; the live bundle was checked.
+- **New enquiry** (`/crm/enquiries/new`) replaces the popup:
+  - customer card with a contact picker that fills name/email/phone, or a new prospect;
+  - details (automatic number, dates, subject, description, pipeline, source, type);
+  - services requested (one line ready to fill);
+  - follow-up;
+  - sticky Cancel / Create enquiry bar (Ctrl+S).
+- Traceability: FE-INT-04-D row covers it.
+- Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 203 passed, 2 skipped.
