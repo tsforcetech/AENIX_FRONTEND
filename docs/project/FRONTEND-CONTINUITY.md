@@ -492,3 +492,18 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Admin/masters/pricing: permission descriptions with tick-all per module, names instead of ids, whole-row open, country/currency pickers on setup.
 - No endpoint, DTO, permission or finance rule added; nothing calls `/post` or `/reverse`.
 - Next gate: owner review on live; accounts part 4 (FE-INT-05-D).
+### 2026-12-09 — FE-INT-05-D: accounts part 4 — banking, contra, opening balances, refunds (branch `feature/fe-int-05-d-accounts`)
+
+- Based on `main` `1a3d139` (FE-INT-04-E). Backend reference `433978c`.
+- New live screens, linked from the Finance workbench (**Banking, refunds & opening balances**) and the menu (Accounts → Contra voucher, Opening balances, Customer/Vendor refunds, Customer/Vendor advances, Bank statements, PDC payable; Accounting → Bank reconciliation; Collections → PDC; Banking & cheques → Vendor bank accounts). Each is gated by its `.view` permission:
+  - **Contra vouchers** (`/finance/contra-vouchers`): paged register with account, status and date filters; create (accounts must differ, bank charges need an expense account, destination amount only between currencies); Submit, Approve, Cancel with the document stamp. The preparer is told another person must approve.
+  - **Opening balances** (`/finance/opening-balances`): batch with year, period, opening date and lines (GL, customer/vendor open items, advances, bank/cash; only opening-eligible accounts offered); live debit/credit check; Edit (returns the batch to Draft), Submit only when balanced, Approve (SoD hint), Cancel.
+  - **Customer and vendor refunds**: prepare from an advance/security deposit or a credit balance, capped by what is left; bank account filtered by currency; Approve and Cancel. Customer refund approve has no server SoD, so the dialog warns the preparer (API-ISS-020 item 5).
+  - **Vendor bank accounts**: list per vendor (inactive optional), add, change (material changes clear verification), Verify with evidence and optional default (maker-checker hint), Deactivate with a reason.
+  - **Bank statements** (import with the opening + lines = closing check; paged statement lines) and **Bank reconciliation** sessions: start, find suggestions, match (suggested or manual against journal lines of the bank's GL account), undo a match with a reason, Approve (SoD), Close, Reopen with a reason. The stamp is always sent. Sessions opened on the device are remembered (ids only) because there is no session list (API-ISS-020 item 1).
+  - **Received cheques, issued cheques, customer advances, vendor advances**: read-only registers and details with history.
+- Not offered (FIN-001 or no contract): `/post`, `/reverse` (other than undoing a bank match, which is reconciliation metadata), bank adjustments, advance allocation and restriction transfer, prior-tax consumption, cheque actions, customer credit notes (API-ISS-020 item 4). e2e asserts none of these are called.
+- Backend issues raised: **API-ISS-020** (16 items).
+- Traceability: FE-INT-05-D row added → API WIRED.
+- Checks (this package): `pnpm format:check` clean; `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` 205/205; `pnpm build` OK. New e2e `tests/e2e/production-accounts-d.spec.ts` (9 tests, listed by Playwright) and its mock were written but **not run** here, as instructed; the lead must run `pnpm test:e2e`.
+- Next gate: run the full e2e suite and fix any locator drift; accountant review of the refund, opening-balance and reconciliation screens; then documents, notifications, dashboards, portals. Ask Antigravity for the ledger entry for FE-INT-05-D and responses to API-ISS-020 (credit-note document-type check first).

@@ -3440,6 +3440,538 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       bump();
       return json(route, 200, out(x));
     }
+    // FE-INT-05-D accounts part 4: contra, opening balances, refunds, vendor bank accounts, bank reconciliation,
+    // cheques and advances (read). Served only when a test seeds `state.masters.accd` (production-accounts-d).
+    const ad = state.masters.accd
+      ? path.match(
+          /^\/api\/v1\/accounts\/(contra-vouchers|opening-balances|refunds|vendor-refunds|vendor-bank-accounts|advances|vendor-advances|customer-credits|supplier-credits|received-cheques|issued-cheques|bank-reconciliation)(?:\/(.+))?$/,
+        )
+      : null;
+    if (ad) {
+      const [, res, rest = ''] = ad;
+      const ME = '9a1b2c3d-0000-0000-0000-000000000001';
+      const parts = rest ? rest.split('/') : [];
+      const id = parts[0];
+      const act = parts[1];
+      const T = (k: string) => (state.masters[`accd-${k}`] ??= []);
+      const body = method === 'GET' ? {} : ((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      if (method === 'GET' && !id) state.listQueries.push(`${res}${url.search}`);
+      const notFound = () => route.fulfill({ status: 404, headers: cors, body: '' });
+      const problem = (status: number, title: string, detail: string) =>
+        json(route, status, { type: 'about:blank', title, status, detail });
+      const stale = () => problem(409, 'Concurrency Conflict', 'The record was changed by someone else.');
+      if (
+        parts.some((p) =>
+          ['post', 'reverse', 'adjustments', 'allocate', 'consume', 'transfer-restriction'].includes(p),
+        ) &&
+        !(res === 'bank-reconciliation' && /^sessions\/[^/]+\/matches\/[^/]+\/reverse$/.test(rest))
+      )
+        return problem(500, 'Must never be called (FIN-001)', 'FIN-001');
+      const bump = (o: Record<string, unknown>) => (o.concurrencyStamp = `${String(o.concurrencyStamp)}+`);
+      // Plain read registers and lookups.
+      if (
+        ['advances', 'vendor-advances', 'customer-credits', 'supplier-credits', 'received-cheques'].includes(
+          res,
+        )
+      ) {
+        const rows = T(res);
+        const pk =
+          res === 'advances' || res === 'customer-credits' || res === 'received-cheques'
+            ? 'customerId'
+            : 'vendorId';
+        const pid = url.searchParams.get(pk);
+        if (!id)
+          return json(
+            route,
+            200,
+            rows.filter((r) => !pid || r[pk] === pid || r.partyId === pid),
+          );
+        const x = rows.find((r) => r.id === id);
+        if (!x) return notFound();
+        if (res === 'received-cheques') return json(route, 200, { instrument: x, events: x.events ?? [] });
+        return json(route, 200, { advance: x, allocations: [], restrictions: [] });
+      }
+      if (res === 'issued-cheques') {
+        const rows = T(res);
+        if (!id) return json(route, 200, { items: rows, totalCount: rows.length, page: 1, pageSize: 25 });
+        const x = rows.find((r) => r.id === id);
+        return x ? json(route, 200, { instrument: x, events: x.events ?? [] }) : notFound();
+      }
+      // Contra vouchers: {document, transfer}; the document stamp guards every action.
+      if (res === 'contra-vouchers') {
+        const rows = T(res) as { document: Record<string, unknown>; transfer: Record<string, unknown> }[];
+        if (method === 'GET' && !id) {
+          const st = url.searchParams.get('status');
+          const items = rows.filter((r) => !st || r.transfer.status === st);
+          return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+        }
+        if (method === 'GET') {
+          const x = rows.find((r) => r.document.id === id);
+          return x ? json(route, 200, x) : notFound();
+        }
+        if (!id) {
+          if (body.sourceCompanyBankAccountId === body.destinationCompanyBankAccountId)
+            return problem(
+              400,
+              'Validation Error',
+              'SameFundingAccount: source and destination must differ.',
+            );
+          const n = rows.length + 1;
+          const rec = {
+            document: {
+              id: `cv-${n}`,
+              documentType: 'ContraVoucher',
+              draftReference: `CNT-DFT-${String(n).padStart(4, '0')}`,
+              internalDocumentNumber: null,
+              accountingDate: body.transferDate,
+              transactionCurrencyCode: 'AED',
+              documentStatus: 'Draft',
+              approvalStatus: 'Pending',
+              postingStatus: 'NotPosted',
+              concurrencyStamp: 'cv-s1',
+              createdByUserId: ME,
+              createdAtUtc: '2027-01-10T08:00:00Z',
+            },
+            transfer: {
+              id: `ct-${n}`,
+              financialDocumentId: `cv-${n}`,
+              transferType: 'BankToBank',
+              sourceCompanyBankAccountId: body.sourceCompanyBankAccountId,
+              destinationCompanyBankAccountId: body.destinationCompanyBankAccountId,
+              paymentMethodId: body.paymentMethodId ?? null,
+              transferDate: body.transferDate,
+              sourceCurrencyCode: 'AED',
+              destinationCurrencyCode: 'AED',
+              sourceAmount: body.sourceAmount,
+              destinationAmount: body.destinationAmount ?? body.sourceAmount,
+              exchangeRate: 1,
+              sourceAedAmount: body.sourceAmount,
+              destinationAedAmount: body.sourceAmount,
+              feeAmount: body.feeAmount ?? 0,
+              feeGlAccountId: body.feeGlAccountId ?? null,
+              referenceNumber: body.referenceNumber ?? null,
+              evidenceReference: body.evidenceReference ?? null,
+              status: 'Draft',
+              createdByUserId: ME,
+            },
+          };
+          rows.push(rec);
+          return json(route, 201, rec);
+        }
+        const x = rows.find((r) => r.document.id === id);
+        if (!x) return notFound();
+        if (body.concurrencyStamp !== x.document.concurrencyStamp) return stale();
+        if (act === 'approve' && x.document.createdByUserId === ME)
+          return problem(409, 'Conflict', 'SegregationOfDuties: the preparer cannot approve.');
+        const to = act === 'submit' ? 'Submitted' : act === 'approve' ? 'Approved' : 'Cancelled';
+        x.document.documentStatus = to;
+        x.transfer.status = to;
+        bump(x.document);
+        return json(route, 200, x);
+      }
+      // Opening balances: {batch, lines}; AED lines at rate 1.
+      if (res === 'opening-balances') {
+        const rows = T(res) as { batch: Record<string, unknown>; lines: Record<string, unknown>[] }[];
+        const linesOf = (b: Record<string, unknown>) =>
+          ((b.lines as Record<string, unknown>[] | undefined) ?? []).map((l, i) => ({
+            ...l,
+            id: `obl-${i + 1}`,
+            lineNumber: i + 1,
+            exchangeRate: 1,
+            debitAed: l.direction === 'Debit' ? l.originalAmount : 0,
+            creditAed: l.direction === 'Credit' ? l.originalAmount : 0,
+          }));
+        const totals = (ls: Record<string, unknown>[]) => ({
+          totalDebitAed: ls.reduce((s, l) => s + Number(l.debitAed), 0),
+          totalCreditAed: ls.reduce((s, l) => s + Number(l.creditAed), 0),
+        });
+        if (method === 'GET' && !id) {
+          const st = url.searchParams.get('status');
+          return json(
+            route,
+            200,
+            rows.map((r) => r.batch).filter((b) => !st || b.status === st),
+          );
+        }
+        if (method === 'GET') {
+          const x = rows.find((r) => r.batch.id === id);
+          return x ? json(route, 200, x) : notFound();
+        }
+        if (!id) {
+          const n = rows.length + 1;
+          const ls = linesOf(body);
+          const rec = {
+            batch: {
+              id: `ob-${n}`,
+              batchNumber: null,
+              draftReference: `OPB-DFT-${String(n).padStart(4, '0')}`,
+              commencementDate: body.commencementDate,
+              financialYearId: body.financialYearId,
+              financialPeriodId: body.financialPeriodId,
+              offsetGlAccountId: body.offsetGlAccountId ?? null,
+              status: 'Draft',
+              ...totals(ls),
+              evidenceReference: body.evidenceReference ?? null,
+              notes: body.notes ?? null,
+              concurrencyStamp: 'ob-s1',
+              createdByUserId: ME,
+              createdAtUtc: '2027-01-10T08:00:00Z',
+            },
+            lines: ls,
+          };
+          rows.push(rec);
+          return json(route, 201, rec);
+        }
+        const x = rows.find((r) => r.batch.id === id);
+        if (!x) return notFound();
+        if (body.concurrencyStamp !== x.batch.concurrencyStamp) return stale();
+        if (method === 'PUT') {
+          x.lines = linesOf(body);
+          Object.assign(x.batch, {
+            commencementDate: body.commencementDate,
+            status: 'Draft',
+            approvedAtUtc: null,
+            ...totals(x.lines),
+          });
+          bump(x.batch);
+          return json(route, 200, x);
+        }
+        const balanced =
+          Number(x.batch.totalDebitAed) === Number(x.batch.totalCreditAed) &&
+          Number(x.batch.totalDebitAed) > 0;
+        if ((act === 'submit' || act === 'approve') && !balanced)
+          return problem(400, 'Validation Error', 'UnbalancedOpeningBatch: debits must equal credits.');
+        if (act === 'approve' && x.batch.createdByUserId === ME)
+          return problem(409, 'Conflict', 'SegregationOfDuties: the preparer cannot approve.');
+        x.batch.status = act === 'submit' ? 'Submitted' : act === 'approve' ? 'Approved' : 'Cancelled';
+        bump(x.batch);
+        return json(route, 200, x);
+      }
+      // Refunds: list = allocation rows; detail/actions by refund document id; document stamp.
+      if (res === 'refunds' || res === 'vendor-refunds') {
+        const cust = res === 'refunds';
+        const rows = T(res) as {
+          document: Record<string, unknown>;
+          allocation: Record<string, unknown>;
+          approvals: Record<string, unknown>[];
+        }[];
+        const out = (x: (typeof rows)[number]) =>
+          cust ? x : { document: x.document, refundAllocation: x.allocation };
+        if (method === 'GET' && !id) {
+          const pid = url.searchParams.get(cust ? 'customerId' : 'vendorId');
+          return json(
+            route,
+            200,
+            rows.map((r) => r.allocation).filter((a) => !pid || a[cust ? 'customerId' : 'vendorId'] === pid),
+          );
+        }
+        if (method === 'GET') {
+          const x = rows.find((r) => r.document.id === id);
+          return x ? json(route, 200, out(x)) : notFound();
+        }
+        if (!id) {
+          const src = [
+            ...T(cust ? 'advances' : 'vendor-advances'),
+            ...T(cust ? 'customer-credits' : 'supplier-credits'),
+          ].find((s) => s.id === body.sourceRecordId);
+          if (!src) return notFound();
+          const left = Number(src.remainingAmount ?? src.remainingCreditAmount);
+          if (Number(body.requestedAmount) > left)
+            return problem(409, 'Conflict', `InsufficientRefundableBalance: only ${left} left.`);
+          const n = rows.length + 1;
+          const docId = `${cust ? 'cr' : 'vr'}-${n}`;
+          const rec = {
+            document: {
+              id: docId,
+              documentType: cust ? 'CustomerRefund' : 'VendorRefund',
+              draftReference: `${cust ? 'CRF' : 'VRF'}-DFT-${String(n).padStart(4, '0')}`,
+              internalDocumentNumber: null,
+              accountingDate: body.accountingDate,
+              transactionCurrencyCode: 'AED',
+              documentStatus: 'Draft',
+              approvalStatus: cust ? 'Pending' : 'Draft',
+              postingStatus: cust ? 'NotPosted' : 'Unposted',
+              concurrencyStamp: 'rf-s1',
+              createdByUserId: ME,
+              createdAtUtc: '2027-01-10T08:00:00Z',
+            },
+            allocation: {
+              id: `alloc-${n}`,
+              refundDocumentId: docId,
+              sourceType: body.sourceType,
+              sourceRecordId: body.sourceRecordId,
+              ...(cust
+                ? {
+                    customerId: body.customerId,
+                    beneficiaryName: body.beneficiaryName,
+                    beneficiaryAccountMasked: body.beneficiaryAccountMasked,
+                  }
+                : {
+                    vendorId: body.vendorId,
+                    payerName: body.payerName,
+                    payerAccountMasked: body.payerAccountMasked,
+                  }),
+              companyBankAccountId: body.companyBankAccountId,
+              paymentMethodId: body.paymentMethodId,
+              currencyCode: 'AED',
+              refundNetAmount: body.requestedAmount,
+              refundVatAmount: 0,
+              refundGrossAmount: body.requestedAmount,
+              refundAedAmount: body.requestedAmount,
+              status: 'Draft',
+              concurrencyStamp: 'alloc-stamp',
+              createdByUserId: ME,
+              createdAtUtc: '2027-01-10T08:00:00Z',
+            },
+            approvals: [] as Record<string, unknown>[],
+          };
+          rows.push(rec);
+          return json(route, cust ? 200 : 201, out(rec));
+        }
+        const x = rows.find((r) => r.document.id === id);
+        if (!x) return notFound();
+        if (body.concurrencyStamp !== x.document.concurrencyStamp) return stale();
+        if (act === 'approve' && !cust && x.document.createdByUserId === ME)
+          return problem(409, 'Conflict', 'SegregationOfDuties: the preparer cannot approve.');
+        const to = act === 'approve' ? 'Approved' : 'Cancelled';
+        x.document.documentStatus = to;
+        x.allocation.status = to;
+        x.approvals.push({
+          id: `rap-${x.approvals.length + 1}`,
+          approvalStage: 'Finance',
+          action: act,
+          reason: body.reason ?? null,
+          createdAtUtc: '2027-01-10T09:00:00Z',
+        });
+        bump(x.document);
+        return json(route, 200, out(x));
+      }
+      // Vendor bank accounts: bare rows; maker-checker on verify.
+      if (res === 'vendor-bank-accounts') {
+        const rows = T(res);
+        if (method === 'GET') {
+          const vid = url.searchParams.get('vendorId');
+          const activeOnly = url.searchParams.get('activeOnly') !== 'false';
+          return json(
+            route,
+            200,
+            rows.filter((r) => (!vid || r.vendorId === vid) && (!activeOnly || r.isActive)),
+          );
+        }
+        if (!id) {
+          if (body.isDefault) return problem(409, 'Conflict', 'UnverifiedDefaultBankAccountDenied');
+          const created = {
+            ...body,
+            id: `vba-${rows.length + 1}`,
+            companyId: 'c',
+            swiftBic: body.swiftBic ? String(body.swiftBic).toUpperCase() : null,
+            isVerified: false,
+            isDefault: false,
+            isActive: true,
+            concurrencyStamp: 'vb-s1',
+            createdByUserId: ME,
+            updatedByUserId: null,
+          };
+          rows.push(created);
+          return json(route, 201, created);
+        }
+        const x = rows.find((r) => r.id === id);
+        if (!x) return notFound();
+        if (body.concurrencyStamp !== x.concurrencyStamp) return stale();
+        if (!x.isActive) return problem(409, 'Conflict', 'Bank account is inactive.');
+        if (method === 'PUT') {
+          const material = ['bankName', 'accountHolderName', 'maskedAccountNumber', 'currencyCode'].some(
+            (k) => body[k] !== x[k],
+          );
+          const { concurrencyStamp: _v, ...restBody } = body;
+          void _v;
+          Object.assign(x, restBody, { updatedByUserId: ME });
+          if (material) Object.assign(x, { isVerified: false, isDefault: false });
+        } else if (act === 'verify') {
+          if (x.createdByUserId === ME || x.updatedByUserId === ME)
+            return problem(
+              409,
+              'Conflict',
+              'MakerCheckerViolation: the creator or last editor cannot verify.',
+            );
+          if (body.isVerified !== false && !String(body.evidenceReference ?? '').trim())
+            return problem(400, 'Validation Error', 'Evidence is required.');
+          Object.assign(x, {
+            isVerified: body.isVerified !== false,
+            isDefault: body.isVerified !== false && !!body.setAsDefault,
+            verificationEvidenceRef: body.evidenceReference,
+            verifiedAtUtc: '2027-01-10T09:00:00Z',
+          });
+        } else if (act === 'deactivate') {
+          if (!String(body.reason ?? '').trim())
+            return problem(400, 'Validation Error', 'Reason is required.');
+          Object.assign(x, { isActive: false, isDefault: false });
+        }
+        bump(x);
+        return json(route, 200, x);
+      }
+      // Bank reconciliation.
+      const lines = T('bank-lines');
+      const sessions = T('bank-sessions');
+      const matches = T('bank-matches');
+      const suggestions = T('bank-suggestions');
+      if (rest === 'statements/import') {
+        const ls = (body.lines as Record<string, unknown>[] | null) ?? [];
+        const net = ls.reduce((s, l) => s + (l.direction === 'Credit' ? 1 : -1) * Number(l.amount), 0);
+        if (
+          Math.round((Number(body.openingBalance) + net) * 100) !==
+          Math.round(Number(body.closingBalance) * 100)
+        )
+          return problem(400, 'Validation Error', 'Statement equation failed.');
+        if (lines.some((l) => l.statementNumber === body.statementNumber))
+          return problem(409, 'Conflict', 'DuplicateStatementImport');
+        const created = ls.map((l, i) => ({
+          ...l,
+          id: `bl-${lines.length + i + 1}`,
+          statementImportId: 'imp-1',
+          statementNumber: body.statementNumber,
+          companyBankAccountId: body.companyBankAccountId,
+          rowNumber: i + 1,
+          currencyCode: body.currencyCode,
+          matchedAmount: 0,
+          remainingAmount: l.amount,
+          matchStatus: 'Unmatched',
+        }));
+        lines.push(...created);
+        return json(route, 201, { import: { id: 'imp-1', rowCount: created.length }, lines: created });
+      }
+      if (rest === 'statement-lines') {
+        const b = url.searchParams.get('companyBankAccountId');
+        const m = url.searchParams.get('matchStatus');
+        const items = lines.filter(
+          (l) => (!b || l.companyBankAccountId === b) && (!m || l.matchStatus === m),
+        );
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
+      }
+      if (rest === 'sessions' && method === 'POST') {
+        const s = {
+          ...body,
+          id: `bs-${sessions.length + 1}`,
+          sessionNumber: `BR-${String(sessions.length + 1).padStart(4, '0')}`,
+          status: 'Draft',
+          ledgerOpeningBalance: body.statementOpeningBalance,
+          ledgerClosingBalance: body.statementClosingBalance,
+          matchedAmount: 0,
+          outstandingDeposits: 0,
+          outstandingCheques: 0,
+          unexplainedDifference: 0,
+          concurrencyStamp: 'bs-s1',
+          createdByUserId: ME,
+          createdAtUtc: '2027-01-10T08:00:00Z',
+        };
+        sessions.push(s);
+        return json(route, 201, s);
+      }
+      const sm = rest.match(/^sessions\/([^/]+)(?:\/(.+))?$/);
+      if (sm) {
+        const [, sid, sub = ''] = sm;
+        const s = sessions.find((x) => x.id === sid);
+        if (!s) return problem(404, 'Not Found', 'Session not found.');
+        if (method === 'GET')
+          return json(route, 200, {
+            session: s,
+            unmatchedStatementLines: lines.filter(
+              (l) => l.companyBankAccountId === s.companyBankAccountId && Number(l.remainingAmount) > 0,
+            ),
+            activeMatches: matches.filter((m) => m.sessionId === sid && !m.isReversed),
+            suggestions: suggestions.filter((x) => x.sessionId === sid),
+          });
+        const openSession = ['Draft', 'InProgress', 'Review', 'Reopened'].includes(String(s.status));
+        if (sub === 'suggestions') {
+          const made = lines
+            .filter((l) => l.companyBankAccountId === s.companyBankAccountId && l.matchStatus === 'Unmatched')
+            .slice(0, 1)
+            .map((l) => ({
+              id: `sg-${suggestions.length + 1}`,
+              sessionId: sid,
+              bankStatementLineId: l.id,
+              journalLineId: 'jl-1',
+              suggestedAmount: l.remainingAmount,
+              confidenceScore: 95,
+              matchReason: 'Same amount, date within tolerance',
+              status: 'Pending',
+            }));
+          suggestions.push(...made);
+          return json(route, 200, made);
+        }
+        if (sub === 'matches') {
+          if (!openSession) return problem(409, 'Conflict', 'Session is approved or closed.');
+          const l = lines.find((x) => x.id === body.bankStatementLineId);
+          if (!l) return problem(404, 'Not Found', 'Statement line not found.');
+          if (Number(body.amountToMatch) > Number(l.remainingAmount))
+            return problem(409, 'Conflict', 'OverMatch');
+          const m = {
+            id: `bm-${matches.length + 1}`,
+            sessionId: sid,
+            bankStatementLineId: l.id,
+            journalId: 'j-1',
+            journalLineId: body.journalLineId,
+            matchType: 'Manual',
+            matchedAmount: body.amountToMatch,
+            effectiveDate: body.effectiveDate,
+            evidenceRef: body.evidenceRef ?? null,
+            reason: body.reason ?? null,
+            isReversed: false,
+          };
+          matches.push(m);
+          l.matchedAmount = Number(l.matchedAmount) + Number(body.amountToMatch);
+          l.remainingAmount = Number(l.amount) - Number(l.matchedAmount);
+          l.matchStatus = Number(l.remainingAmount) === 0 ? 'Matched' : 'PartiallyMatched';
+          suggestions.forEach((x) => {
+            if (x.bankStatementLineId === l.id) x.status = 'Accepted';
+          });
+          Object.assign(s, {
+            status: 'InProgress',
+            matchedAmount: Number(s.matchedAmount) + Number(body.amountToMatch),
+          });
+          bump(s);
+          return json(route, 200, m);
+        }
+        const rm = sub.match(/^matches\/([^/]+)\/reverse$/);
+        if (rm) {
+          if (!String(body.reason ?? '').trim())
+            return problem(400, 'Validation Error', 'Reason is required.');
+          const m = matches.find((x) => x.id === rm[1]);
+          if (!m) return problem(404, 'Not Found', 'Match not found.');
+          m.isReversed = true;
+          const l = lines.find((x) => x.id === m.bankStatementLineId);
+          if (l) {
+            l.matchedAmount = Number(l.matchedAmount) - Number(m.matchedAmount);
+            l.remainingAmount = Number(l.amount) - Number(l.matchedAmount);
+            l.matchStatus = Number(l.matchedAmount) === 0 ? 'Unmatched' : 'PartiallyMatched';
+          }
+          s.matchedAmount = Number(s.matchedAmount) - Number(m.matchedAmount);
+          bump(s);
+          return json(route, 200, m);
+        }
+        // BRS:599/629/665 call .Trim() on the stamp: a missing one is a 500 on the real server.
+        if (body.concurrencyStamp == null)
+          return problem(500, 'Internal Server Error', 'An unexpected error occurred.');
+        if (body.concurrencyStamp !== s.concurrencyStamp) return stale();
+        if (sub === 'approve') {
+          if (s.createdByUserId === ME)
+            return problem(409, 'Conflict', 'MakerChecker: the preparer cannot approve.');
+          if (!openSession) return problem(409, 'Conflict', 'Invalid state.');
+          s.status = 'Approved';
+        } else if (sub === 'close') {
+          if (s.status !== 'Approved') return problem(409, 'Conflict', 'Invalid state.');
+          s.status = 'Closed';
+        } else if (sub === 'reopen') {
+          if (!String(body.reason ?? '').trim())
+            return problem(400, 'Validation Error', 'Reason is required.');
+          Object.assign(s, { status: 'Reopened', reopenReason: body.reason });
+        }
+        bump(s);
+        return json(route, 200, s);
+      }
+      return problem(404, 'Not Found', 'Unknown bank reconciliation route.');
+    }
     // FE-INT-05-B accounts read views: reports, receivables, payables, VAT (fixed sample answers).
     if (path.startsWith('/api/v1/accounts/') && method === 'GET') {
       const rp = path.slice('/api/v1/accounts/'.length);
