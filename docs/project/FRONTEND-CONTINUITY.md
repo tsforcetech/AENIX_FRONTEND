@@ -479,5 +479,5 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - rename; remove with a fresh code, optional reason and a warning that other sessions are signed out; the last active app cannot be removed;
   - new recovery codes, shown once, Done only after "I have saved my recovery codes".
 - MFA secrets are never cached or stored (`gcTime: 0`, no retry).
-- Checks: new spec 2/2; full gate in the PR.
+- Checks: format, lint, typecheck clean; unit 205/205; build OK; e2e 205 passed, 2 skipped.
 - Next gate: live acceptance with an operator account; ledger entry for FE-INT-01-C from Antigravity.
