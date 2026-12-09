@@ -321,6 +321,22 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-05-A: accounts part 1 — set-up, years & periods, journal register (branch `feature/fe-int-05a-accounts-setup`)
+
+- FE-INT-04-C (contracts and projects, PR #23) merged as `045d2ac`; the live bundle was checked for `/crm/contracts`.
+- AENIX `main` moved to `f43148c` (API glossary v1.5, documentation only); `contracts/openapi/openapi-v1.json` is unchanged from `6b001de`.
+- New live menu: Accounts → **Finance workbench** (`/finance`), Accounting management → **General ledger** (journal register), **Chart of accounts**, **Cost centres**; Banking → **Bank & cash accounts**, **Payment methods**; Tax & closing → **Month-end closing** (years & periods). Every item is gated by its finance permission.
+  - **Workbench:** FIN-001 banner from setup-readiness, payables summary (`/accounts/dashboard`), links to ledger screens and every accounts set-up master the user may see.
+  - **Set-up masters (generic engine, group "Accounts"):** account groups, chart of accounts, cost centres (create, edit as full replace, deactivate with a required reason); document numbering, accounts exchange rates, payment methods, company bank & cash accounts (create only; the server has no update).
+  - **Financial years & periods:** years (create with suggested dates, edit, close with a reason); periods per year (create with the next number, code, month name and dates suggested), **Closing check** (preview + readiness side by side), **Change status** offering only Open→Soft/Hard close, Soft closed→Hard close/Reopen (reopen needs `finance.period.reopen` and a reason), Reopened→Soft/Hard close.
+  - **Journal register:** filters for year, dates, source event, account, cost centre, currency; journal detail with lines (account and cost-centre names resolved).
+- Fix: the master **Exchange rates** screen no longer offers "New". The contract's create schema does not match the master handler (500), so rates are entered under Accounts → Exchange rates (API-ISS-017 item 1).
+- The engine now enforces a reason on deactivation where the server requires one (`reasonRequired`).
+- Backend issues raised: API-ISS-017.
+- Traceability: M007, M061, M062, M066, M067, M069, M070, M081 → API WIRED; M060 note updated.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 191 passed, 2 skipped (5 new accounts tests).
+- Next gate: accounts part 2 (financial reports, receivables/payables read views, VAT register), then documents up to approval with posting kept behind FIN-001. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-04-A/B/C and FE-INT-05-A, responses to API-ISS-010…017, and default role grants so finance and commercial menus appear for the System Administrator.
+
 ### 2026-12-09 — FE-INT-04-C: commercial part 3 — contracts and customer projects (branch `feature/fe-int-04c-contracts-projects`)
 
 - FE-INT-04-B (sales orders, PR #22) merged as `8e73f05`; the live bundle was checked for `/crm/sales-orders`.

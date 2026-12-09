@@ -2903,6 +2903,162 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const { components, ...p } = cur!;
       return json(route, 200, { package: p, components });
     }
+    // FE-INT-05-A accounts: set-up masters (plain arrays), financial years/periods, dashboard, journals.
+    const am = path.match(
+      /^\/api\/v1\/accounts\/(account-groups|chart-of-accounts|cost-centres|numbering-series|exchange-rates|payment-methods|company-bank-accounts)(?:\/([^/]+))?(?:\/(deactivate))?$/,
+    );
+    if (am) {
+      const [, res, id, action] = am;
+      const table = (state.masters[`acc-${res}`] ??= []);
+      if (method === 'GET' && !id) return json(route, 200, table);
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `${res}-${table.length + 1}`,
+          isActive: true,
+          concurrencyStamp: 'a-1',
+        };
+        table.push(created);
+        return json(route, res === 'exchange-rates' ? 201 : 200, created);
+      }
+      const cur = table.find((r) => r.id === id);
+      if (!cur) return route.fulfill({ status: 404, headers: cors, body: '' });
+      if (body.concurrencyStamp !== cur.concurrencyStamp)
+        return json(route, 409, {
+          title: 'Concurrency Conflict',
+          status: 409,
+          detail: 'Modified concurrently.',
+        });
+      if (action) {
+        if (!String(body.reason ?? '').trim())
+          return json(route, 400, { title: 'Validation Error', status: 400, detail: 'Reason is required.' });
+        Object.assign(cur, { isActive: false, concurrencyStamp: `${String(cur.concurrencyStamp)}+` });
+        return json(route, 200, cur);
+      }
+      const { concurrencyStamp: _a, ...rest } = body;
+      void _a;
+      Object.assign(cur, rest, { concurrencyStamp: `${String(cur.concurrencyStamp)}+` });
+      return json(route, 200, cur);
+    }
+    if (path === '/api/v1/accounts/dashboard' && method === 'GET')
+      return json(route, 200, {
+        draftInvoicesCount: 3,
+        submittedAwaitingApprovalCount: 2,
+        approvedAwaitingPostingCount: 1,
+        pendingVarianceCount: 4,
+        openPayableItemsCount: 5,
+        totalOpenPayableAed: 12500.5,
+        totalRemainingAccruedVendorCostAed: 800,
+        financialExceptionsCount: 4,
+      });
+    const fy = path.match(
+      /^\/api\/v1\/accounts\/financial-(years|periods)(?:\/([^/]+))?(?:\/(close|status|closing-preview|readiness))?$/,
+    );
+    if (fy) {
+      const [, kind, id, sub] = fy;
+      const table = (state.masters[`acc-${kind}`] ??= []);
+      if (method === 'GET' && !id) {
+        const yid = url.searchParams.get('financialYearId');
+        return json(
+          route,
+          200,
+          table.filter((r) => !yid || r.financialYearId === yid),
+        );
+      }
+      if (method === 'GET' && sub === 'closing-preview')
+        return json(route, 200, {
+          periodCode: 'P',
+          currentStatus: 'Open',
+          canClose: false,
+          periodDebitAed: 100,
+          periodCreditAed: 100,
+          isTrialBalanceBalanced: true,
+          isControlReconciled: true,
+          exceptions: [
+            {
+              category: 'Documents',
+              severity: 'Blocker',
+              code: 'UNPOSTED_FINANCIAL_DOCS',
+              message: '2 unposted financial documents.',
+              count: 2,
+            },
+          ],
+        });
+      if (method === 'GET' && sub === 'readiness')
+        return json(route, 200, {
+          canClose: true,
+          blockerCount: 0,
+          warningCount: 1,
+          findings: [
+            {
+              code: 'OPEN_BANK_REC',
+              severity: 'Warning',
+              area: 'Bank',
+              message: 'Open bank reconciliation.',
+              count: 1,
+            },
+          ],
+        });
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      if (method === 'POST' && !id) {
+        const created = {
+          ...body,
+          id: `${kind}-${table.length + 1}`,
+          ...(kind === 'years'
+            ? { yearCode: String(body.yearCode).toUpperCase() }
+            : {
+                periodNumber: Number(body.periodNumber),
+                apControlStatus: 'Open',
+                arControlStatus: 'Open',
+                glControlStatus: 'Open',
+              }),
+          status: 'Open',
+          concurrencyStamp: 'f-1',
+        };
+        table.push(created);
+        return json(route, 200, created);
+      }
+      const cur = table.find((r) => r.id === id);
+      if (!cur) return route.fulfill({ status: 404, headers: cors, body: '' });
+      if (body.concurrencyStamp !== cur.concurrencyStamp)
+        return json(route, 409, {
+          title: 'Concurrency Conflict',
+          status: 409,
+          detail: 'Modified concurrently.',
+        });
+      const stamp = `${String(cur.concurrencyStamp)}+`;
+      if (sub === 'close') Object.assign(cur, { status: 'HardClosed', closedAtUtc: '2026-12-09T10:00:00Z' });
+      else if (sub === 'status') {
+        const closing = body.status === 'SoftClosed' || body.status === 'HardClosed';
+        const ctl = (v: unknown) => (v ? String(v) : closing ? 'Closed' : 'Open');
+        Object.assign(cur, {
+          status: body.status,
+          apControlStatus: ctl(body.apControlStatus),
+          arControlStatus: ctl(body.arControlStatus),
+          glControlStatus: ctl(body.glControlStatus),
+        });
+      } else {
+        const { concurrencyStamp: _f, ...rest } = body;
+        void _f;
+        Object.assign(cur, rest);
+      }
+      cur.concurrencyStamp = stamp;
+      return json(route, 200, cur);
+    }
+    if (path === '/api/v1/accounts/journals/register' && method === 'GET') {
+      state.listQueries.push(`journals${url.search}`);
+      const items = state.masters['acc-journals'] ?? [];
+      return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
+    }
+    const jr = path.match(/^\/api\/v1\/accounts\/journals\/([^/]+)$/);
+    if (jr && method === 'GET') {
+      const j = (state.masters['acc-journals'] ?? []).find((r) => r.id === jr[1]);
+      if (!j) return route.fulfill({ status: 404, headers: cors, body: '' });
+      return json(route, 200, { journal: j, lines: j.lines ?? [] });
+    }
     const gm = path.match(
       /^\/api\/v1\/master\/(branches|designations|employees|divisions|departments)(?:\/([^/]+))?(?:\/(deactivate|activate))?$/,
     );
