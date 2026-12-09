@@ -143,6 +143,18 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
   {
+    path: '/crm/contracts',
+    actors: ['staff'],
+    permission: 'commercial.contract.view',
+    ids: ['OP004.01', 'OP004.02', 'OP004.03', 'OP004.04', 'OP004.05', 'OP004.06', 'OP004.07', 'OP004.09'],
+  },
+  {
+    path: '/crm/projects',
+    actors: ['staff'],
+    permission: 'commercial.project.view',
+    ids: ['OP005.01', 'OP005.02', 'OP005.03', 'OP005.04', 'OP005.05'],
+  },
+  {
     path: '/crm/sales-orders',
     actors: ['staff'],
     permission: 'commercial.sales_order.view',
@@ -190,6 +202,8 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/home': { to: '/home' },
   '/enquiries': { to: '/crm/enquiries', permission: 'commercial.enquiry.view' },
   '/quotations': { to: '/crm/quotations', permission: 'commercial.quotation.view' },
+  '/contracts': { to: '/crm/contracts', permission: 'commercial.contract.view' },
+  '/projects': { to: '/crm/projects', permission: 'commercial.project.view' },
   '/sales-orders': { to: '/crm/sales-orders', permission: 'commercial.sales_order.view' },
   '/work-orders': { to: '/ops/jobs', permission: 'operations.job.view' },
   '/purchase-orders': { to: '/ops/purchase-orders', permission: 'operations.procurement.po_view' },

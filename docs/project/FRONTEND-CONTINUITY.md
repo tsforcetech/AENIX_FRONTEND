@@ -321,6 +321,18 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 176 passed, 2 skipped (4 new pricing tests).
 - Next gate: commercial (enquiries, quotations, contracts, projects, sales orders), accounts (within FIN-001), documents/reports/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-03-D/E and FE-INT-02-B, responses to API-ISS-010…015, and the RATE-001 decision.
 
+### 2026-12-09 — FE-INT-04-C: commercial part 3 — contracts and customer projects (branch `feature/fe-int-04c-contracts-projects`)
+
+- FE-INT-04-B (sales orders, PR #22) merged as `8e73f05`; the live bundle was checked for `/crm/sales-orders`.
+- New live menu: Sales → **Customer contracts** (`/crm/contracts`) and **Customer projects** (`/crm/projects`).
+  - **Contracts:** list by customer/status and a **Renewals due** view; **New contract** or **From quotation** (approved/accepted). Detail: add services priced from the agreed rate or by hand with a reason (no "price later"), add package, edit, commercial setup, **Change status** (activate needs a service; permission per target), **amendments** (price or terms) with submit → approve/reject (fingerprint) → activate and edit, **renewals** (new period, optional new prices per service, new terms/payment days) with the same flow, **documents** (add, verify/reject), overview (counts, linked projects, server note), versions, status history.
+  - **Projects:** list with search/customer/status; **New project** (contract optional, checked to be the same customer; estimated cost only with `cost_manage`, otherwise sent as null; margin only with `cost_view`); detail with milestones (add, update with completion date and status), **Change status** following the server's lifecycle (closing is not offered), edit, status history.
+- Not offered (backend not ready): contract and project billing history (FIN-001), enhanced contract lines, legacy contract amend.
+- Backend issues raised: API-ISS-016 item 11.
+- Traceability: OP004.01–.07, OP004.09, OP005.01–.05 → API WIRED; OP004.08, OP005.06 blocked by FIN-001.
+- Checks: format, lint, typecheck clean; unit 201/201; build OK; e2e 186 passed, 2 skipped (4 new contract/project tests).
+- Next gate: accounts (FE-INT-05, within FIN-001), then documents/reports/dashboards/notifications/portals. Ask Antigravity for the AENIX ledger/continuity entries for FE-INT-04-A/B/C and responses to API-ISS-010…016.
+
 ### 2026-12-09 — FE-INT-04-B: commercial part 2 — sales orders (branch `feature/fe-int-04b-sales-orders`)
 
 - FE-INT-04-A (commercial part 1, PR #21) merged as `ba2a5d5`; the live bundle was checked for `/crm/enquiries`.

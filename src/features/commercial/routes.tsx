@@ -1,14 +1,18 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { ContractPage } from './ContractPage';
+import { ContractsPage } from './ContractsPage';
 import { EnquiriesPage } from './EnquiriesPage';
 import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
+import { ProjectPage } from './ProjectPage';
+import { ProjectsPage } from './ProjectsPage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
 import { SalesOrderPage } from './SalesOrderPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
 
-/** Live (API) commercial: enquiries, quotations, enquiry pipelines (FE-INT-04-A). */
+/** Live (API) commercial: enquiries, quotations, enquiry pipelines (FE-INT-04-A); sales orders (04-B); contracts, projects (04-C). */
 export function commercialRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries', component: EnquiriesPage }),
@@ -18,5 +22,9 @@ export function commercialRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders/$id', component: SalesOrderPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/contracts', component: ContractsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/contracts/$id', component: ContractPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/projects', component: ProjectsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/projects/$id', component: ProjectPage }),
   ];
 }
