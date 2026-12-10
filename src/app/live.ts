@@ -28,6 +28,8 @@ import {
   ListOrdered,
   SearchCheck,
   Workflow,
+  FileUp,
+  Columns3,
 } from 'lucide-react';
 import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
@@ -140,6 +142,20 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     actors: ['staff'],
     permission: 'operations.billing.view',
     ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
+  },
+  // Data imports (FE-INT-07-D): shared import centre — history, wizard, batch check/confirm, mapping profiles.
+  {
+    path: '/imports',
+    actors: ['staff'],
+    permission: 'operations.imports.view',
+    ids: ['FE-INT-07-D', 'M085'],
+  },
+  { path: '/imports/new', actors: ['staff'], permission: 'operations.imports.stage', ids: ['FE-INT-07-D'] },
+  {
+    path: '/imports/mappings',
+    actors: ['staff'],
+    permission: 'master.import_mappings.view',
+    ids: ['FE-INT-07-D', 'M085'],
   },
   // Pricing (FE-INT-02-B): rate cards, price lists, rate lookup and override requests (D8, D9).
   { path: '/pricing/selling', actors: ['staff'], permission: 'pricing.selling_rate.view', ids: ['M031'] },
@@ -362,6 +378,7 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       phase: 4,
       permission: 'operations.procurement.invoice_match_prepare',
     },
+    { label: 'Data imports', to: '/imports', icon: FileUp, phase: 5, permission: 'operations.imports.view' },
   ],
   'Accounting management': [
     {
@@ -458,6 +475,13 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       icon: Tags,
       phase: 2,
       permission: 'master.reference.view',
+    },
+    {
+      label: 'Import mapping profiles',
+      to: '/imports/mappings',
+      icon: Columns3,
+      phase: 5,
+      permission: 'master.import_mappings.view',
     },
   ],
 };

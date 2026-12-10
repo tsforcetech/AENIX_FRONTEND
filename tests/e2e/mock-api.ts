@@ -52,6 +52,15 @@ export interface MockState {
   reporting?: ReportingMock;
   /** Documents output, settings and attachments (FE-INT-07-B); served only when seeded. */
   documents?: DocsMock;
+  /** Shared operational imports (FE-INT-07-D); served only when seeded. */
+  imports?: {
+    seq: number;
+    batches: Record<string, unknown>[];
+    rows: Record<string, Record<string, unknown>[]>;
+    mappings: Record<string, unknown>[];
+    versions: Record<string, unknown>[];
+    candidates: Record<string, Record<string, unknown>[]>;
+  };
 }
 
 type Rec = Record<string, unknown>;
@@ -521,6 +530,456 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       if (method === 'PUT') {
         dev.deviceName = body!.deviceName;
         return json(route, 200, dev);
+      }
+    }
+    // FE-INT-07-D: shared operational imports (OperationalImportEndpoints.cs); served only when seeded.
+    const imp = path.match(
+      /^\/api\/v1\/imports\/(capabilities|inspect|mappings|batches)(?:\/([^/]+))?(\/.*)?$/,
+    );
+    if (imp && state.imports) {
+      const S = state.imports;
+      const [, area, id, sub = ''] = imp;
+      const P = (p: string) => user.permissions.includes(p);
+      const forbid = () => json(route, 403, { title: 'Forbidden', status: 403, detail: 'Access denied.' });
+      const problem = (status: number, detail: string) =>
+        json(route, status, { title: status === 409 ? 'Conflict' : 'Validation Error', status, detail });
+      const body =
+        method === 'GET'
+          ? null
+          : ((req.postData() ? req.postDataJSON() : null) as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const stamp = () => `st-${++S.seq}`;
+      const csvRows = (csv: string) => {
+        const lines = csv
+          .trim()
+          .split(/\r?\n/)
+          .map((l) => l.split(','));
+        const headers = lines[0] ?? [];
+        return {
+          headers,
+          rows: lines.slice(1).map((l) => Object.fromEntries(headers.map((h, i) => [h, l[i] ?? '']))),
+        };
+      };
+      if (area === 'capabilities')
+        return json(route, 200, {
+          supportedDocumentTypes: ['GRN', 'OutboundRequest', 'POD', 'ProductList'],
+          supportedFileFormats: ['XLSX', 'CSV', 'Grid', 'Manual'],
+          limits: { maxFileBytes: 5242880, maxRows: 5000, maxColumns: 100, maxSheets: 20 },
+          transformationWhitelist: ['ParseDecimal', 'Trim', 'UpperCase'],
+          requiredFieldsByDocumentType: {
+            GRN: ['SKU', 'Quantity', 'UOM'],
+            OutboundRequest: ['SKU', 'Quantity', 'UOM'],
+            POD: ['SKU', 'Quantity', 'UOM'],
+            ProductList: ['SKU', 'Quantity', 'UOM'],
+          },
+          supportedColumnsByDocumentType: {
+            GRN: [
+              'SKU',
+              'Description',
+              'Quantity',
+              'GoodQuantity',
+              'DamagedQuantity',
+              'UOM',
+              'BatchLot',
+              'ExpiryDate',
+            ],
+            OutboundRequest: ['SKU', 'Description', 'Quantity', 'UOM', 'BatchLot'],
+            POD: ['SKU', 'Quantity', 'UOM', 'RejectedQuantity', 'DamagedQuantity'],
+            ProductList: ['SKU', 'Description', 'Quantity', 'UOM', 'BatchLot', 'ExpiryDate'],
+          },
+        });
+      if (area === 'inspect') {
+        if (!P('operations.imports.stage')) return forbid();
+        const { headers, rows } = csvRows(String(body?.csvContent ?? 'SKU'));
+        return json(route, 200, {
+          actualFileFormat: 'CSV',
+          sizeBytes: 100,
+          sha256Hash: 'abc',
+          uses1904DateSystem: false,
+          sheets: [
+            {
+              sheetIndex: 0,
+              sheetName: 'Sheet1',
+              isHidden: false,
+              totalRows: rows.length,
+              totalColumns: headers.length,
+              candidateHeaderRows: [1],
+              headers,
+              duplicateHeaders: [],
+              emptyHeaderColumns: [],
+              sampleRows: rows.slice(0, 5),
+            },
+          ],
+        });
+      }
+      if (area === 'mappings') {
+        const detail = (p: Record<string, unknown>) => {
+          const versions = S.versions.filter((v) => v.mappingProfileId === p.id);
+          return { profile: p, activeVersion: versions.find((v) => v.status === 'Active') ?? null, versions };
+        };
+        const toJson = (rules: unknown) =>
+          JSON.stringify(
+            (rules as Record<string, unknown>[]).map((r) => ({
+              TargetField: r.targetField,
+              SourceHeader: r.sourceHeader,
+              Transformation: r.transformation,
+            })),
+          );
+        if (method === 'GET' && !id) {
+          if (!P('master.import_mappings.view')) return forbid();
+          const dt = url.searchParams.get('documentType');
+          const st = url.searchParams.get('status');
+          return json(
+            route,
+            200,
+            S.mappings.filter((m) => (!dt || m.documentType === dt) && (!st || m.status === st)),
+          );
+        }
+        if (method === 'POST' && !id) {
+          if (!P('master.import_mappings.manage')) return forbid();
+          if (body!.activateImmediately && !P('master.import_mappings.activate')) return forbid();
+          const pid = `map-${++S.seq}`;
+          const active = !!body!.activateImmediately;
+          const vid = `ver-${++S.seq}`;
+          const prof = {
+            id: pid,
+            code: body!.code,
+            name: body!.name,
+            documentType: body!.documentType,
+            partyType: body!.partyType,
+            partyId: body!.partyId,
+            warehouseId: body!.warehouseId,
+            description: body!.description,
+            fileFormat: 'XLSX',
+            headerRowIndex: 1,
+            columnMappingsJson: '[]',
+            version: 1,
+            isActive: true,
+            concurrencyStamp: stamp(),
+            createdAtUtc: '2026-12-10T08:00:00Z',
+            updatedAtUtc: '2026-12-10T08:00:00Z',
+            activeVersionId: active ? vid : null,
+            status: active ? 'Active' : 'Draft',
+            deactivatedAtUtc: null,
+          };
+          S.mappings.push(prof);
+          S.versions.push({
+            id: vid,
+            mappingProfileId: pid,
+            versionNumber: 1,
+            status: active ? 'Active' : 'Draft',
+            columnMappingsJson: toJson(body!.columnMappings),
+            concurrencyStamp: stamp(),
+            createdAtUtc: '2026-12-10T08:00:00Z',
+            activatedAtUtc: active ? '2026-12-10T08:00:00Z' : null,
+            updatedAtUtc: '2026-12-10T08:00:00Z',
+          });
+          return json(route, 200, detail(prof));
+        }
+        const prof = S.mappings.find((m) => m.id === id);
+        if (!prof) return route.fulfill({ status: 404, headers: cors, body: '' });
+        if (method === 'GET') {
+          if (!P('master.import_mappings.view')) return forbid();
+          return json(route, 200, detail(prof));
+        }
+        const qStamp = url.searchParams.get('concurrencyStamp');
+        if (sub === '/deactivate') {
+          if (!P('master.import_mappings.manage')) return forbid();
+          if (qStamp !== prof.concurrencyStamp)
+            return problem(409, 'Mapping profile was modified concurrently.');
+          Object.assign(prof, { status: 'Deactivated', isActive: false, concurrencyStamp: stamp() });
+          for (const v of S.versions)
+            if (v.mappingProfileId === id && v.status === 'Active') v.status = 'Deactivated';
+          return json(route, 200, detail(prof));
+        }
+        const vm = sub.match(/^\/versions\/([^/]+)(?:\/(validate|activate|clone))?$/);
+        const ver = vm ? S.versions.find((v) => v.id === vm[1]) : undefined;
+        if (!vm || !ver) return route.fulfill({ status: 404, headers: cors, body: '' });
+        const check = (v: Record<string, unknown>) => {
+          const mapped = new Set(
+            (JSON.parse(String(v.columnMappingsJson)) as { TargetField: string }[]).map((r) => r.TargetField),
+          );
+          const errors = ['SKU', 'Quantity', 'UOM']
+            .filter((f) => !mapped.has(f))
+            .map((f) => `Required field '${f}' for '${String(prof.documentType)}' is not mapped.`);
+          return { isValid: errors.length === 0, errors, warnings: [] as string[] };
+        };
+        if (method === 'PUT') {
+          if (!P('master.import_mappings.manage')) return forbid();
+          if (body!.concurrencyStamp !== ver.concurrencyStamp)
+            return problem(409, 'Mapping version was modified concurrently.');
+          ver.columnMappingsJson = toJson(body!.columnMappings);
+          ver.concurrencyStamp = stamp();
+          return json(route, 200, detail(prof));
+        }
+        if (vm[2] === 'validate') return json(route, 200, check(ver));
+        if (vm[2] === 'activate') {
+          if (!P('master.import_mappings.activate')) return forbid();
+          if (qStamp !== ver.concurrencyStamp)
+            return problem(409, 'Mapping version was modified concurrently.');
+          const c = check(ver);
+          if (!c.isValid)
+            return problem(400, `Cannot activate invalid mapping version: ${c.errors.join('; ')}`);
+          for (const v of S.versions)
+            if (v.mappingProfileId === id && v.status === 'Active') v.status = 'Superseded';
+          Object.assign(ver, {
+            status: 'Active',
+            concurrencyStamp: stamp(),
+            activatedAtUtc: '2026-12-10T09:00:00Z',
+          });
+          Object.assign(prof, { status: 'Active', activeVersionId: ver.id, version: ver.versionNumber });
+          return json(route, 200, detail(prof));
+        }
+        if (vm[2] === 'clone') {
+          if (!P('master.import_mappings.manage')) return forbid();
+          if (qStamp !== ver.concurrencyStamp)
+            return problem(409, 'Mapping version was modified concurrently.');
+          const n = Math.max(
+            ...S.versions.filter((v) => v.mappingProfileId === id).map((v) => Number(v.versionNumber)),
+          );
+          S.versions.push({
+            ...ver,
+            id: `ver-${++S.seq}`,
+            versionNumber: n + 1,
+            status: 'Draft',
+            concurrencyStamp: stamp(),
+            activatedAtUtc: null,
+          });
+          return json(route, 200, detail(prof));
+        }
+      }
+      if (area === 'batches') {
+        const preview = (b: Record<string, unknown>, page = 1, pageSize = 50, errorsOnly = false) => {
+          const all = (S.rows[String(b.id)] ?? []).filter((r) => !errorsOnly || !r.isValid);
+          return {
+            batch: b,
+            summary: {
+              batchId: b.id,
+              documentType: b.documentType,
+              validationStatus: b.validationStatus,
+              confirmationStatus: b.confirmationStatus,
+              totalRows: b.totalRows,
+              recognizedDataRows: b.totalRows,
+              validRows: b.validRows,
+              errorRows: b.errorRows,
+              warningRows: b.warningRows ?? 0,
+              duplicateRows: 0,
+              existingSkuCount: b.validRows,
+              newSkuCount: b.newSkuCount ?? 0,
+              ambiguousRows: b.ambiguousRows ?? 0,
+              validationRevision: b.validationRevision ?? 0,
+              validationFingerprint: b.validationFingerprint ?? null,
+              canConfirmAtomic:
+                b.errorRows === 0 &&
+                !b.ambiguousRows &&
+                b.validationStatus === 'Validated' &&
+                b.confirmationStatus === 'Pending',
+              canConfirmPartial:
+                b.documentType === 'OutboundRequest' &&
+                Number(b.validRows) > 0 &&
+                b.confirmationStatus === 'Pending',
+            },
+            rows: all.slice((page - 1) * pageSize, page * pageSize),
+            page,
+            pageSize,
+            totalRowCount: all.length,
+          };
+        };
+        if (!id) {
+          if (method === 'GET') {
+            if (!P('operations.imports.view')) return forbid();
+            const st = url.searchParams.get('confirmationStatus');
+            const fn = url.searchParams.get('filename');
+            const items = S.batches.filter(
+              (b) =>
+                (!st || b.confirmationStatus === st) &&
+                (!fn || String(b.sourceFileName).toLowerCase().includes(fn.toLowerCase())),
+            );
+            return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 25 });
+          }
+          if (!P('operations.imports.stage')) return forbid();
+          const { rows } = csvRows(String(body!.csvContent ?? ''));
+          const bid = `batch-${++S.seq}`;
+          const b = {
+            id: bid,
+            customerId: body!.customerId,
+            warehouseId: body!.warehouseId,
+            vendorId: body!.vendorId,
+            documentType: body!.documentType,
+            sourceFileName: body!.sourceFileName,
+            sourceDocumentRef: body!.sourceDocumentRef,
+            mappingProfileVersion: null,
+            validationStatus: 'Staged',
+            confirmationStatus: 'Pending',
+            totalRows: rows.length,
+            validRows: 0,
+            errorRows: 0,
+            acceptedRows: 0,
+            rejectedRows: 0,
+            validationRevision: 0,
+            validationFingerprint: null,
+            concurrencyStamp: stamp(),
+            createdAtUtc: '2026-12-10T08:30:00Z',
+            confirmedAtUtc: null,
+            cancelledAtUtc: null,
+            cancelReason: null,
+          };
+          S.batches.unshift(b);
+          S.rows[bid] = rows.map((r, i) => ({
+            id: `${bid}-r${i + 1}`,
+            rowNumber: i + 2,
+            rawValuesJson: JSON.stringify({ Values: r, Meta: {} }),
+            normalizedSku: null,
+            rawSku: null,
+            quantity: null,
+            sourceUomCode: null,
+            isValid: false,
+            isNewSku: false,
+            structuredErrorsJson: null,
+            errorsJson: null,
+            sourceMatchStatus: 'NotApplicable',
+            acceptedStatus: 'Pending',
+          }));
+          return json(route, 200, preview(b));
+        }
+        const b = S.batches.find((x) => x.id === id);
+        if (!b) return route.fulfill({ status: 404, headers: cors, body: '' });
+        const rows = S.rows[String(id)] ?? [];
+        if (method === 'GET' && !sub) {
+          if (!P('operations.imports.view')) return forbid();
+          return json(
+            route,
+            200,
+            preview(
+              b,
+              Number(url.searchParams.get('page') ?? 1),
+              Number(url.searchParams.get('pageSize') ?? 50),
+              url.searchParams.get('errorsOnly') === 'true',
+            ),
+          );
+        }
+        if (sub === '/validate') {
+          if (!P('operations.imports.validate')) return forbid();
+          const map = (body?.columnMappings ?? {}) as Record<string, string>;
+          let valid = 0;
+          for (const r of rows) {
+            const raw = (JSON.parse(String(r.rawValuesJson)) as { Values: Record<string, string> }).Values;
+            const get = (f: string) => raw[map[f] ?? f] ?? '';
+            r.normalizedSku ??= get('SKU') || null;
+            r.quantity ??= get('Quantity') === '' ? null : Number(get('Quantity'));
+            r.sourceUomCode ??= get('UOM') || null;
+            const errs: Record<string, string>[] = [];
+            if (!(Number(r.quantity) > 0))
+              errs.push({
+                Code: 'InvalidQuantity',
+                Severity: 'Error',
+                Message: 'Quantity must be greater than zero.',
+                Field: 'Quantity',
+              });
+            if (!['CTN', 'PCS'].includes(String(r.sourceUomCode)))
+              errs.push({
+                Code: 'InvalidUom',
+                Severity: 'Error',
+                Message: `Unit '${String(r.sourceUomCode)}' is not known.`,
+                Field: 'UOM',
+              });
+            r.isValid = errs.length === 0;
+            r.structuredErrorsJson = errs.length ? JSON.stringify(errs) : null;
+            if (r.isValid) valid++;
+          }
+          Object.assign(b, {
+            validRows: valid,
+            errorRows: rows.length - valid,
+            validationStatus: valid === rows.length ? 'Validated' : 'ValidationFailed',
+            validationRevision: Number(b.validationRevision) + 1,
+            validationFingerprint: `fp-${++S.seq}`,
+            concurrencyStamp: stamp(),
+          });
+          return json(route, 200, preview(b));
+        }
+        const rm = sub.match(/^\/rows\/([^/]+)\/(candidates|resolve-source|correct)$/);
+        if (rm) {
+          const row = rows.find((r) => r.id === rm[1]);
+          if (!row) return route.fulfill({ status: 404, headers: cors, body: '' });
+          if (rm[2] === 'candidates') return json(route, 200, S.candidates[String(row.id)] ?? []);
+          if (body!.concurrencyStamp !== b.concurrencyStamp)
+            return problem(409, 'Import batch was modified concurrently.');
+          if (rm[2] === 'correct') {
+            if (!P('operations.imports.validate')) return forbid();
+            for (const k of ['normalizedSku', 'quantity', 'sourceUomCode', 'batchLotNumber', 'description'])
+              if (body![k] != null) row[k] = body![k];
+          } else {
+            if (!P('operations.imports.resolve')) return forbid();
+            Object.assign(row, {
+              sourceMatchStatus: 'Matched',
+              resolvedSourceLineId: body!.selectedSourceLineId,
+              isValid: true,
+              structuredErrorsJson: null,
+            });
+            b.ambiguousRows = 0;
+          }
+          Object.assign(b, {
+            validationStatus: 'RevalidationRequired',
+            validationFingerprint: null,
+            concurrencyStamp: stamp(),
+          });
+          return json(route, 200, preview(b));
+        }
+        if (sub === '/confirm') {
+          if (!P('operations.imports.confirm')) return forbid();
+          if (body!.concurrencyStamp !== b.concurrencyStamp)
+            return problem(409, 'Import batch was modified concurrently.');
+          if (body!.expectedValidationFingerprint !== b.validationFingerprint)
+            return problem(
+              409,
+              'StaleValidation: Validation fingerprint has changed; revalidate before confirming.',
+            );
+          Object.assign(b, {
+            confirmationStatus: 'Confirmed',
+            acceptedRows: b.validRows,
+            createdEntityId: 'grn-77',
+            confirmedAtUtc: '2026-12-10T09:30:00Z',
+            concurrencyStamp: stamp(),
+          });
+          return json(route, 200, {
+            batchId: b.id,
+            documentType: b.documentType,
+            status: 'Confirmed',
+            createdDocumentId: 'grn-77',
+            createdDocumentNumber: 'GRN-000077',
+            acceptedRowCount: b.validRows,
+            rejectedRowCount: 0,
+            createdProductCount: 0,
+            confirmationFingerprint: 'cf',
+          });
+        }
+        if (sub === '/cancel') {
+          if (!P('operations.imports.cancel')) return forbid();
+          if (url.searchParams.get('concurrencyStamp') !== b.concurrencyStamp)
+            return problem(409, 'Import batch was modified concurrently.');
+          if (!url.searchParams.get('reason')) return problem(400, 'Cancellation Reason is required.');
+          Object.assign(b, {
+            confirmationStatus: 'Cancelled',
+            cancelReason: url.searchParams.get('reason'),
+            cancelledAtUtc: '2026-12-10T09:45:00Z',
+          });
+          return json(route, 200, b);
+        }
+        if (sub === '/errors/export' || sub === '/evidence') {
+          const ev = sub === '/evidence';
+          if (!P(ev ? 'operations.imports.evidence_download' : 'operations.imports.error_export'))
+            return forbid();
+          return route.fulfill({
+            status: 200,
+            contentType: 'text/csv',
+            headers: {
+              ...cors,
+              'Access-Control-Expose-Headers': 'Content-Disposition',
+              'Content-Disposition': `attachment; filename="${ev ? String(b.sourceFileName) : 'import-errors.csv'}"`,
+            },
+            body: ev ? 'SKU,Qty,Unit\n' : 'RowNumber,Errors\n3,Quantity must be greater than zero.\n',
+          });
+        }
       }
     }
     // FE-INT-02-C: identity administration (users, roles, permissions, approvals, bindings, audit).

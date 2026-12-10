@@ -244,3 +244,15 @@ export async function apiFile(path: string, options: ApiRequestOptions = {}): Pr
     correlationId: serverCorrelation,
   };
 }
+
+/**
+ * Binary GET for file downloads (imports: error exports, original evidence). Thin wrapper over `apiFile`;
+ * callers must sanitise the file name and supply a fallback.
+ */
+export async function getBlob(
+  path: string,
+  o: Omit<ApiRequestOptions, 'method' | 'body'> = {},
+): Promise<{ blob: Blob; fileName: string | undefined; contentType: string }> {
+  const f = await apiFile(path, { ...o, method: 'GET' });
+  return { blob: f.blob, fileName: f.fileName, contentType: f.contentType };
+}

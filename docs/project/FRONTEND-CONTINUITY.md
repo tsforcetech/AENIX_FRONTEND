@@ -550,3 +550,18 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Shared files touched: `src/shared/api/http.ts` (append only), `src/app/router.tsx` (1 import, 1 spread), `src/app/live.ts` (2 LIVE_ROUTES, Overview extra item, Administration item, 2 icon imports), `tests/e2e/mock-api.ts` (1 import, 1 optional state field, 1 gated block calling `tests/e2e/mock-documents.ts`).
 - Checks (PW_PORT_BASE=4310): format, lint, typecheck clean; unit 253/253 (new `files.test.ts` 16); build OK; e2e `production-documents production.spec production-mfa-devices` 22 passed (new `production-documents.spec.ts` 9/9). Full e2e suite not run in this package (lead runs it).
 - Next gate: owner review; live verification with a printing-enabled account; wire `GenerateDocumentDialog` / `AttachmentsPanel` into job, order and invoice screens; ask Antigravity for the ledger entry for FE-INT-07-B and responses to API-ISS-022 (attachment list and new template version first).
+
+### 2026-12-09 — FE-INT-07-D: data imports (branch `feature/fe-int-07-d-imports`)
+
+- Based on `45cd71b` (e2e port base). Backend reference: AENIX `main` `Common/Imports` (read only).
+- New live screens under **Operations → Data imports** (`operations.imports.view`) and **Masters → Import mapping profiles** (`master.import_mappings.view`):
+  - **Import wizard** (`/imports/new`, needs `operations.imports.stage`): pick the kind of import (product list, goods receipt, outbound request, proof of delivery), customer, warehouse (vendor for GRN, recent dispatch for POD), upload a CSV/Excel file (sent as JSON with base64, as the API expects), see the detected sheet, header row, columns and sample rows; then match columns with dropdowns (auto-matched, required fields flagged, no JSON typing) or pick a saved profile; optionally save the matching as a profile; upload and check rows.
+  - **Batch page** (`/imports/batches/$batchId`): totals, row table with problems shown in the right cell, only-problem filter, fix a row inline (reason required, only changed fields sent), match a POD row to a dispatch line (one line or a split that must add up), errors as CSV/Excel, original file download (blob, sanitised names, URL revoked), check again, confirm with a summary dialog, cancel with a reason.
+  - **History** (`/imports`): status tabs, file search, kind filter.
+  - **Mapping profiles** (`/imports/mappings*`): list, create from a sample file or column names with clean-up options, versions (save draft, check, activate, new draft from a version, deactivate profile).
+- FIN-001: the four registered import kinds only create operational documents; confirm is offered only for those four and any other kind is blocked (API-ISS-024 item 9). Nothing calls `/post` or `/reverse` (e2e asserts this).
+- Shared files: `src/shared/api/http.ts` (new `getBlob`), `src/app/router.tsx`, `src/app/live.ts` (routes and two menu entries), `tests/e2e/mock-api.ts` (one block gated on `MockState.imports`).
+- Backend issues raised: **API-ISS-024** (11 items).
+- Traceability: FE-INT-07-D row added → API WIRED.
+- Checks (run 2026-12-10): format, lint, typecheck clean; unit 249/249; build OK; e2e `production-imports`, `production.spec`, `production-warehouse` 21/21 passed (`production-smoke` and `production-live` specs do not exist in this checkout). Full e2e suite not run in this package.
+- Next gate: owner review of the import flow; Antigravity responses to API-ISS-024 (stamps in bodies, remap on revalidation, dispatch list). Ask for the matching AENIX ledger entry for FE-INT-07-D.

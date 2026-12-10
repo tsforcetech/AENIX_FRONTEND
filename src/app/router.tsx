@@ -46,6 +46,7 @@ import { accountsRoutes } from '@/features/accounts/routes';
 import { notificationsRoutes } from '@/features/notifications/routes';
 import { automationRoutes } from '@/features/automation/routes';
 import { documentsRoutes } from '@/features/documents/routes';
+import { importsRoutes } from '@/features/imports/routes';
 import { appLayoutRoute, rootRoute } from './routes-base';
 
 const indexRoute = createRoute({
@@ -123,6 +124,7 @@ const routeTree = rootRoute.addChildren([
     ...notificationsRoutes(p),
     ...automationRoutes(p),
     ...documentsRoutes(p),
+    ...importsRoutes(p),
   ]),
 ]);
 
