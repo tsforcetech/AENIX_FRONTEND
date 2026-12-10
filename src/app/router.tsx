@@ -18,6 +18,7 @@ import { customersRoutes } from '@/features/customers/routes';
 import { vendorsRoutes } from '@/features/vendors/routes';
 import { servicesRoutes } from '@/features/services/routes';
 import { reportsRoutes } from '@/features/reports/routes';
+import { insightsRoutes } from '@/features/insights/routes';
 import { settingsRoutes } from '@/features/settings/routes';
 import { portalRoutes } from '@/features/portal/routes';
 import { fleetRoutes } from '@/features/fleet/routes';
@@ -93,6 +94,7 @@ const routeTree = rootRoute.addChildren([
     ...vendorsRoutes(p),
     ...servicesRoutes(p),
     ...reportsRoutes(p),
+    ...insightsRoutes(p),
     ...settingsRoutes(p),
     ...portalRoutes(p),
     ...fleetRoutes(p),

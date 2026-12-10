@@ -47,6 +47,24 @@ export interface MockState {
     /** Query strings seen on GET list endpoints. */
     queries: string[];
   };
+  /** Reports and dashboards (FE-INT-07-C); served only when seeded. */
+  reporting?: ReportingMock;
+}
+
+type Rec = Record<string, unknown>;
+export interface ReportingMock {
+  catalogue: Rec[];
+  kpis: Rec[];
+  columns: Rec[];
+  rows: Rec[];
+  applied: Rec;
+  exceptions: Rec;
+  savedFilters: Rec[];
+  schedules: Rec[];
+  runs: Record<string, Rec[]>;
+  dashboard: Rec;
+  dashboardRequests: Rec[];
+  preferences: Record<string, Rec>;
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
@@ -242,6 +260,171 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
+    const rp = state.reporting;
+    if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {
+      const can = (p: string) => user.permissions.includes(p);
+      const deny = (detail: string, title = 'Forbidden') => json(route, 403, { title, status: 403, detail });
+      const body =
+        method === 'GET' || method === 'DELETE' ? null : (req.postDataJSON() as Record<string, unknown>);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const def = (code: string) => rp.catalogue.find((r) => r.reportCode === code);
+      if (path === '/api/v1/reports/catalogue' || path === '/api/v1/reports/kpis') {
+        if (!can('reports.catalogue.view'))
+          return deny("Missing required permission 'reports.catalogue.view'.");
+        return json(route, 200, path.endsWith('kpis') ? rp.kpis : rp.catalogue);
+      }
+      if (path === '/api/v1/reports/exceptions') {
+        if (!can('reports.exceptions.view'))
+          return deny("Missing required permission 'reports.exceptions.view'.");
+        return json(route, 200, rp.exceptions);
+      }
+      if (path === '/api/v1/reports/saved-filters') {
+        if (method === 'GET')
+          return json(
+            route,
+            200,
+            rp.savedFilters.filter((f) => f.reportCode === url.searchParams.get('reportCode')),
+          );
+        const b = body as { reportCode: string; filterName: string; isDefault?: boolean };
+        if (b.isDefault)
+          for (const x of rp.savedFilters) if (x.reportCode === b.reportCode) x.isDefault = false;
+        let f = rp.savedFilters.find((x) => x.reportCode === b.reportCode && x.filterName === b.filterName);
+        if (f) Object.assign(f, body);
+        else {
+          f = { ...body, id: `sf-${rp.savedFilters.length + 1}`, updatedAtUtc: '2026-12-10T08:00:00Z' };
+          rp.savedFilters.push(f);
+        }
+        return json(route, 200, f);
+      }
+      const sfd = path.match(/^\/api\/v1\/reports\/saved-filters\/([^/]+)$/);
+      if (sfd && method === 'DELETE') {
+        rp.savedFilters = rp.savedFilters.filter((x) => x.id !== sfd[1]);
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      if (path === '/api/v1/reports/schedules') {
+        if (method === 'GET') {
+          if (!can('reports.schedules.view'))
+            return deny("Missing required permission 'reports.schedules.view'.");
+          return json(route, 200, rp.schedules);
+        }
+        if (!can('reports.schedules.manage'))
+          return deny("Missing required permission 'reports.schedules.manage'.");
+        const created = {
+          ...body,
+          id: `sch-${rp.schedules.length + 1}`,
+          filtersJson: JSON.stringify(body?.filters ?? {}),
+          status: 'Active',
+          lastError: null,
+          nextExecutionUtc: '2027-01-01T03:00:00Z',
+          lastExecutedAtUtc: null,
+          createdAtUtc: '2026-12-10T08:00:00Z',
+        };
+        rp.schedules.push(created);
+        return json(route, 201, created);
+      }
+      const runs = path.match(/^\/api\/v1\/reports\/schedules\/([^/]+)\/runs$/);
+      if (runs) return json(route, 200, rp.runs[runs[1]!] ?? []);
+      if (path === '/api/v1/reports/export-jobs') {
+        if (!can('reports.export_jobs.create'))
+          return deny("Missing required permission 'reports.export_jobs.create'.");
+        return json(route, 202, {
+          id: 'job-1',
+          jobCode: 'reports.export_async',
+          status: 'Queued',
+          availableAtUtc: '2026-12-10T08:00:00Z',
+        });
+      }
+      const rr = path.match(/^\/api\/v1\/reports\/([^/]+)\/(execute|drilldown|export)$/);
+      if (rr) {
+        const d = def(rr[1]!);
+        if (!d) return json(route, 404, { title: 'Not Found', status: 404, detail: 'Report not found.' });
+        if (d.isRestricted) return deny(String(d.restrictionReason), 'Restricted Functionality');
+        if (!can(String(d.requiredPermission)))
+          return deny(`Missing required permission '${String(d.requiredPermission)}'.`);
+        const f = (body ?? {}) as Record<string, string>;
+        if (f.fromDate && f.toDate && f.fromDate > f.toDate)
+          return json(route, 400, {
+            title: 'Validation Failed',
+            status: 400,
+            detail: 'InvalidDateRange: FromDate cannot be after ToDate.',
+          });
+        const rows = rp.rows.filter((r) => !f.customerId || r.CustomerId === f.customerId);
+        if (rr[2] === 'export') {
+          const fmt = url.searchParams.get('format');
+          if (!can('reports.export'))
+            return deny("Missing export permission ('reports.export' or 'documents.export.csv').");
+          return route.fulfill({
+            status: 200,
+            headers: {
+              ...cors,
+              'Content-Type': fmt === 'CSV' ? 'text/csv; charset=utf-8' : 'application/pdf',
+              'Content-Disposition': `attachment; filename="${String(d.reportCode)}-20261210.${fmt === 'CSV' ? 'csv' : 'pdf'}"`,
+              'Access-Control-Expose-Headers': 'Content-Disposition',
+            },
+            body: 'Job No,Customer\nJOB-1,Acme\n',
+          });
+        }
+        if (rr[2] === 'drilldown')
+          return json(route, 200, {
+            kpiOrReportCode: d.reportCode,
+            appliedFilters: rp.applied,
+            drillDownRoute: `/reports/${String(d.reportCode)}`,
+            expectedTotalBasis: 'Operational',
+            expectedTotal: rows.length * 100,
+            actualDrillDownTotal: rows.length * 100,
+            columns: rp.columns,
+            records: rows,
+            totalCount: rows.length,
+            page: 1,
+            pageSize: 50,
+            reconciliationDifference: 0,
+            reconciliationStatus: 'Reconciled',
+          });
+        return json(route, 200, {
+          reportCode: d.reportCode,
+          reportName: d.displayName,
+          module: d.module,
+          reportingBasis: d.basis,
+          appliedFilters: {
+            ...rp.applied,
+            fromDate: f.fromDate ?? '2026-12-01',
+            toDate: f.toDate ?? '2026-12-10',
+          },
+          columns: rp.columns,
+          rows,
+          currencyTotals: { AED: '12345.50' },
+          grandTotals: { TotalAed: 12345.5 },
+          comparisonTotals: null,
+          totalCount: rows.length,
+          page: 1,
+          pageSize: 50,
+          reconciliationDifference: null,
+          restrictedOrUnavailableFields: [],
+          generatedAtUtc: '2026-12-10T08:00:00Z',
+          supportedExportFormats: d.supportedFormats,
+        });
+      }
+      const pref = path.match(/^\/api\/v1\/dashboards\/preferences(?:\/([^/]+))?$/);
+      if (pref) {
+        if (method === 'GET') {
+          const p = rp.preferences[pref[1]!];
+          return p ? json(route, 200, p) : route.fulfill({ status: 404, headers: cors, body: '' });
+        }
+        const saved = { ...body, updatedAtUtc: '2026-12-10T08:00:00Z' };
+        rp.preferences[String(body?.dashboardCode)] = saved;
+        return json(route, 200, saved);
+      }
+      const db = path.match(/^\/api\/v1\/dashboards\/([^/]+)$/);
+      if (db && method === 'POST') {
+        const code = db[1]!.toLowerCase();
+        if (!can(`dashboards.${code}.view`))
+          return deny(`Missing required permission 'dashboards.${code}.view'.`);
+        rp.dashboardRequests.push(body ?? {});
+        return json(route, 200, { ...rp.dashboard, dashboardCode: code.toUpperCase() });
+      }
+      return json(route, 404, { title: 'Not Found', status: 404 });
+    }
     // FE-INT-01-C: multiple MFA authenticator devices + recovery codes (BACKEND-MFA-MULTIDEVICE-001/002).
     const md = path.match(
       /^\/api\/v1\/identity\/auth\/mfa\/(devices|recovery-codes\/regenerate)(?:\/([^/]+))?(?:\/(verify|cancel|revoke))?$/,

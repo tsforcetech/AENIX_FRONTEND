@@ -162,3 +162,79 @@ export const api = {
   delete: <T>(path: string, o?: Omit<ApiRequestOptions, 'method' | 'body'>) =>
     send<T>(path, { ...o, method: 'DELETE' }).then((r) => r.data),
 };
+
+/** A binary response (report export): the bytes, the server's content type and, when readable, its file name. */
+export interface ApiFile {
+  blob: Blob;
+  contentType: string;
+  /** From Content-Disposition — only readable cross-origin if the server exposes that header. */
+  fileName: string | undefined;
+  correlationId: string | undefined;
+}
+
+/** File name from a Content-Disposition header (RFC 6266 `filename*` first). */
+export function fileNameFromDisposition(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      /* fall through to the plain form */
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  return plain?.[1]?.trim() || undefined;
+}
+
+/**
+ * Same transport rules as `send` (cookie, CSRF on writes, correlation id, ProblemDetails errors),
+ * but the success body is returned as a Blob — for exports. Nothing is cached or stored.
+ */
+export async function apiFile(path: string, options: ApiRequestOptions = {}): Promise<ApiFile> {
+  const method = options.method ?? 'GET';
+  const headers = new Headers({ Accept: '*/*' });
+  const correlationId = newCorrelationId();
+  headers.set(CORRELATION_HEADER, correlationId);
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (UNSAFE.has(method)) {
+    const token = await ensureCsrf(options.signal);
+    headers.set(token.headerName, token.requestToken);
+  }
+  let res: Response;
+  try {
+    res = await fetchImpl(resolveApiUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: 'include',
+      signal: options.signal,
+      cache: 'no-store',
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new NetworkError(correlationId);
+  }
+  const serverCorrelation = res.headers.get(CORRELATION_HEADER) ?? correlationId;
+  if (!res.ok) {
+    const text = await res.text();
+    let body: unknown;
+    try {
+      body = text ? JSON.parse(text) : undefined;
+    } catch {
+      body = undefined;
+    }
+    const problem = toProblemDetails(res.status, body);
+    if (res.status === 400 && /antiforgery/i.test(`${problem.title ?? ''} ${problem.detail ?? ''}`))
+      clearCsrf();
+    if (res.status === 401 && !options.suppressSessionExpiry) expiryListeners.forEach((l) => l());
+    throw new ProblemDetailsError(problem, serverCorrelation);
+  }
+  const blob = await res.blob();
+  return {
+    blob,
+    contentType: res.headers.get('Content-Type') ?? blob.type ?? 'application/octet-stream',
+    fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')),
+    correlationId: serverCorrelation,
+  };
+}

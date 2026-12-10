@@ -4,6 +4,9 @@ import {
   Send,
   BarChart3,
   BookOpenText,
+  CalendarClock,
+  LayoutDashboard,
+  TriangleAlert,
   CreditCard,
   Landmark,
   Network,
@@ -27,6 +30,7 @@ import {
 import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
+import { DASHBOARDS, dashboardPermission, PERM as RPT } from '@/features/insights/reporting-api';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
 
@@ -240,6 +244,21 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: r.view,
     ids: r.ids,
   })),
+  // Reports and dashboards (FE-INT-07-C): catalogue, runner, exceptions, KPIs, schedules; dashboards gate per code.
+  {
+    path: '/reports',
+    actors: ['staff'],
+    permission: RPT.catalogue,
+    ids: ['FE-INT-07-C', 'D1', 'D33', 'D34'],
+  },
+  {
+    path: '/reports/exceptions',
+    actors: ['staff'],
+    permission: RPT.exceptions,
+    ids: ['FE-INT-07-C', 'OP012'],
+  },
+  { path: '/reports/schedules', actors: ['staff'], permission: RPT.schedulesView, ids: ['FE-INT-07-C'] },
+  { path: '/dashboards', actors: ['staff'], ids: ['FE-INT-07-C', 'D4', 'D5'] },
 ];
 
 /** Exact path or a child of it (e.g. /masters/customer-categories/abc). */
@@ -298,10 +317,27 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
   '/services': { to: '/data/services', permission: 'master.service.view' },
+  '/reports': { to: '/reports', permission: RPT.catalogue },
 };
 
 /** Extra live-only entries appended to a prototype group. */
 const LIVE_EXTRA: Record<string, NavItem[]> = {
+  Insights: [
+    {
+      label: 'Management exceptions',
+      to: '/reports/exceptions',
+      icon: TriangleAlert,
+      phase: 10,
+      permission: RPT.exceptions,
+    },
+    {
+      label: 'Scheduled reports',
+      to: '/reports/schedules',
+      icon: CalendarClock,
+      phase: 10,
+      permission: RPT.schedulesView,
+    },
+  ],
   Operations: [
     {
       label: 'Purchase variances',
@@ -475,6 +511,18 @@ const ADMIN_GROUP: NavGroup = {
   ],
 };
 
+/** Live-only dashboards group (FE-INT-07-C); each dashboard needs its own `dashboards.<code>.view`. */
+const DASHBOARD_GROUP: NavGroup = {
+  label: 'Dashboards',
+  items: DASHBOARDS.map((d) => ({
+    label: `${d.label} dashboard`,
+    to: `/dashboards/${d.code}`,
+    icon: LayoutDashboard,
+    phase: 10,
+    permission: dashboardPermission(d.code),
+  })),
+};
+
 const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
   ...g,
   items: [
@@ -492,7 +540,7 @@ const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
  * "only completed points"). Unbuilt items are dropped instead of shown as "Soon", and a group
  * with nothing left disappears. The prototype build still shows the full planned menu.
  */
-export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, ADMIN_GROUP]
+export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, DASHBOARD_GROUP, ADMIN_GROUP]
   .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
   .filter((g) => g.items.length > 0);
 
