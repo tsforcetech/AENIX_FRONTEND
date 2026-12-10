@@ -163,33 +163,35 @@ export const api = {
     send<T>(path, { ...o, method: 'DELETE' }).then((r) => r.data),
 };
 
-/** A binary response (report export): the bytes, the server's content type and, when readable, its file name. */
+// ---------- file responses (FE-INT-07-B) ----------
 export interface ApiFile {
   blob: Blob;
+  /** Content type sent by the server (lower-case, without parameters); '' when absent. */
   contentType: string;
-  /** From Content-Disposition — only readable cross-origin if the server exposes that header. */
+  /** File name from Content-Disposition when the server exposes it (never used as a path). */
   fileName: string | undefined;
   correlationId: string | undefined;
 }
 
-/** File name from a Content-Disposition header (RFC 6266 `filename*` first). */
+/** File name from a Content-Disposition header (RFC 6266 `filename*` preferred). */
 export function fileNameFromDisposition(header: string | null): string | undefined {
   if (!header) return undefined;
   const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
   if (star?.[1]) {
     try {
-      return decodeURIComponent(star[1].trim());
+      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''));
     } catch {
-      /* fall through to the plain form */
+      /* fall back to the plain parameter */
     }
   }
-  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
-  return plain?.[1]?.trim() || undefined;
+  const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/.exec(header);
+  const v = (plain?.[2] ?? plain?.[1])?.trim();
+  return v || undefined;
 }
 
 /**
- * Same transport rules as `send` (cookie, CSRF on writes, correlation id, ProblemDetails errors),
- * but the success body is returned as a Blob — for exports. Nothing is cached or stored.
+ * A file response (PDF, XLSX, CSV, image) read as a Blob with the server's content type. Same cookie,
+ * antiforgery and correlation handling as JSON calls; error bodies are normalised as ProblemDetails.
  */
 export async function apiFile(path: string, options: ApiRequestOptions = {}): Promise<ApiFile> {
   const method = options.method ?? 'GET';
@@ -231,9 +233,13 @@ export async function apiFile(path: string, options: ApiRequestOptions = {}): Pr
     throw new ProblemDetailsError(problem, serverCorrelation);
   }
   const blob = await res.blob();
+  const contentType = (res.headers.get('Content-Type') ?? blob.type ?? '')
+    .split(';')[0]!
+    .trim()
+    .toLowerCase();
   return {
     blob,
-    contentType: res.headers.get('Content-Type') ?? blob.type ?? 'application/octet-stream',
+    contentType,
     fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')),
     correlationId: serverCorrelation,
   };

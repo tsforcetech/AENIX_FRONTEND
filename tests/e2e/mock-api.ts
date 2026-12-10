@@ -1,4 +1,5 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
+import { handleDocuments, type DocsMock } from './mock-documents';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -49,6 +50,8 @@ export interface MockState {
   };
   /** Reports and dashboards (FE-INT-07-C); served only when seeded. */
   reporting?: ReportingMock;
+  /** Documents output, settings and attachments (FE-INT-07-B); served only when seeded. */
+  documents?: DocsMock;
 }
 
 type Rec = Record<string, unknown>;
@@ -425,6 +428,14 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       }
       return json(route, 404, { title: 'Not Found', status: 404 });
     }
+    // FE-INT-07-B: documents (and the job/customer pickers its screens use), see mock-documents.ts.
+    if (
+      state.documents &&
+      (await handleDocuments(route, req, state.documents, user.permissions, json, cors, (u, b) =>
+        state.posts.push({ url: u, body: b, csrf }),
+      ))
+    )
+      return;
     // FE-INT-01-C: multiple MFA authenticator devices + recovery codes (BACKEND-MFA-MULTIDEVICE-001/002).
     const md = path.match(
       /^\/api\/v1\/identity\/auth\/mfa\/(devices|recovery-codes\/regenerate)(?:\/([^/]+))?(?:\/(verify|cancel|revoke))?$/,

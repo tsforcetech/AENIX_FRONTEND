@@ -1,0 +1,383 @@
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import type { ApiFile } from '@/shared/api/http';
+import { Button } from '@/shared/ui/Button';
+import { Dialog } from '@/shared/ui/Dialog';
+import { SelectField } from '@/shared/ui/Field';
+import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { useToast } from '@/shared/ui/Toast';
+import {
+  AUDIENCE_LABEL,
+  AUDIENCES,
+  LANGUAGES,
+  PERM,
+  docPaths,
+  fetchFile,
+  newKey,
+  useDocCan,
+  useDocWrite,
+  useDocumentTypes,
+  useTemplates,
+  words,
+  type DocumentArtifact,
+  type GenerateRequest,
+} from './documents-api';
+import { DocError, Hint, PreviewFrame, RecordPicker, useFileDownload } from './docs-ui';
+import { recordSourceFor } from './source-records';
+
+/**
+ * Reusable "Print / generate" dialog (FE-INT-07-B). Other screens open it with the record they show:
+ *
+ *   <GenerateDocumentDialog open={open} onClose={…} documentTypeCode="JOB_CARD"
+ *     sourceResourceId={job.id} sourceLabel={job.jobNumber} />
+ *
+ * Without a record it lets the user search one (only for document types with a searchable list).
+ * Preview → POST /documents/preview (PDF shown in the app); Generate → POST /documents/generate
+ * (stored, numbered output with an idempotency key); "Prepare in background" → POST /generation-jobs.
+ */
+export function GenerateDocumentDialog({
+  open,
+  onClose,
+  documentTypeCode,
+  sourceResourceId,
+  sourceLabel,
+  onGenerated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  documentTypeCode?: string;
+  sourceResourceId?: string;
+  sourceLabel?: string;
+  onGenerated?: (artifact: DocumentArtifact) => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Print or generate a document"
+      description="Choose what to print, preview it, then generate the final copy."
+      size="xl"
+    >
+      {open ? (
+        <GenerateForm
+          onClose={onClose}
+          fixedType={documentTypeCode}
+          fixedSource={sourceResourceId}
+          fixedSourceLabel={sourceLabel}
+          onGenerated={onGenerated}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function GenerateForm({
+  onClose,
+  fixedType,
+  fixedSource,
+  fixedSourceLabel,
+  onGenerated,
+}: {
+  onClose: () => void;
+  fixedType?: string;
+  fixedSource?: string;
+  fixedSourceLabel?: string;
+  onGenerated?: (artifact: DocumentArtifact) => void;
+}) {
+  const can = useDocCan();
+  const toast = useToast();
+  const types = useDocumentTypes(can(PERM.typeView));
+  const [typeCode, setTypeCode] = useState(fixedType ?? '');
+  const [audience, setAudience] = useState<string>('Internal');
+  const [language, setLanguage] = useState('en');
+  const [templateId, setTemplateId] = useState('');
+  const [sourceId, setSourceId] = useState(fixedSource ?? '');
+  const [sourceName, setSourceName] = useState(fixedSourceLabel ?? '');
+  const [key] = useState(newKey);
+  const [preview, setPreview] = useState<ApiFile>();
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState<unknown>();
+  const [done, setDone] = useState<DocumentArtifact>();
+  const [problem, setProblem] = useState<string>();
+  const write = useDocWrite<DocumentArtifact>();
+  const queue = useDocWrite<{ id: string; status: string }>();
+  const download = useFileDownload();
+
+  const activeTypes = (types.data ?? []).filter((t) => t.isActive);
+  const type = activeTypes.find((t) => t.code === typeCode);
+  const audiences = type?.supportedAudiences.length
+    ? AUDIENCES.filter((a) => type.supportedAudiences.includes(a))
+    : AUDIENCES;
+  const source = recordSourceFor(typeCode);
+  const templates = useTemplates(
+    { documentTypeCode: typeCode, audience, status: 'Active', page: 1, pageSize: 100 },
+    !!typeCode && can(PERM.templateView),
+  );
+  const templateOptions = useMemo(
+    () =>
+      (templates.data?.items ?? [])
+        .filter((t) => t.language === language)
+        .map((t) => ({ value: t.id, label: `${t.name}${t.isDefault ? ' (default)' : ''}` })),
+    [templates.data, language],
+  );
+
+  const reset = () => {
+    setPreview(undefined);
+    setPreviewError(undefined);
+    setDone(undefined);
+    setProblem(undefined);
+    write.reset();
+  };
+
+  const body = (draft: boolean): GenerateRequest | undefined => {
+    const missing = !typeCode
+      ? 'Choose what to print.'
+      : !sourceId
+        ? 'Choose the record to print.'
+        : undefined;
+    setProblem(missing);
+    if (missing) return undefined;
+    return {
+      documentTypeCode: typeCode,
+      sourceResourceId: sourceId,
+      audience,
+      outputFormat: 'PDF',
+      language,
+      templateId: templateId || null,
+      isDraftPreview: draft,
+      idempotencyKey: draft ? null : key,
+    };
+  };
+
+  const runPreview = async () => {
+    const b = body(true);
+    if (!b || previewBusy) return;
+    setPreviewBusy(true);
+    setPreviewError(undefined);
+    try {
+      setPreview(await fetchFile.preview(b));
+    } catch (e) {
+      setPreview(undefined);
+      setPreviewError(e);
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
+
+  const generate = () => {
+    const b = body(false);
+    if (!b) return;
+    write.mutate(
+      { method: 'post', path: docPaths.generate, body: b },
+      {
+        onSuccess: (art) => {
+          setDone(art);
+          toast({ title: 'Document generated' });
+          if (art) onGenerated?.(art);
+        },
+      },
+    );
+  };
+
+  const queueJob = () => {
+    const b = body(false);
+    if (!b) return;
+    queue.mutate(
+      {
+        method: 'post',
+        path: docPaths.generationJobs,
+        body: {
+          documentTypeCode: b.documentTypeCode,
+          sourceResourceId: b.sourceResourceId,
+          audience: b.audience,
+          language: b.language,
+          templateId: b.templateId,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: 'Document is being prepared',
+            body: 'It will appear in Generated documents when it is ready.',
+          });
+          onClose();
+        },
+      },
+    );
+  };
+
+  if (done)
+    return (
+      <div className="space-y-4">
+        <StatusMessage
+          kind="empty"
+          title={`${done.fileName} is ready`}
+          description={`${words(done.documentTypeCode)} for ${done.sourceDocumentNumber ?? sourceName ?? 'the record'}${
+            done.isDraft ? ' — marked as a draft because the record is not final yet.' : '.'
+          }`}
+        />
+        {download.error ? <DocError error={download.error} /> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link
+            to="/documents/$artifactId"
+            params={{ artifactId: done.id }}
+            className="inline-flex h-10 items-center rounded-lg px-4 text-body-s font-medium text-brand hover:underline"
+          >
+            Open details
+          </Link>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          {can(PERM.download) ? (
+            <Button
+              busy={download.busy === 'gen'}
+              onClick={() => void download.run('gen', () => fetchFile.artifact(done.id), done.fileName)}
+            >
+              Download
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+
+  const canTypes = can(PERM.typeView);
+  return (
+    <form
+      noValidate
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!write.isPending) generate();
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {fixedType ? (
+          <div>
+            <p className="text-body-s font-medium">Document</p>
+            <p className="mt-2 text-body-s">{type?.name ?? words(fixedType)}</p>
+          </div>
+        ) : !canTypes ? (
+          <StatusMessage
+            kind="denied"
+            title="You cannot see the list of documents"
+            description="Open the record and print it from there."
+          />
+        ) : (
+          <SelectField
+            label="Document"
+            required
+            placeholder={types.isPending ? 'Loading…' : 'Choose…'}
+            value={typeCode}
+            onChange={(e) => {
+              reset();
+              setTypeCode(e.target.value);
+              setTemplateId('');
+              if (!fixedSource) {
+                setSourceId('');
+                setSourceName('');
+              }
+              const t = activeTypes.find((x) => x.code === e.target.value);
+              if (t?.supportedAudiences.length && !t.supportedAudiences.includes(audience))
+                setAudience(t.supportedAudiences[0]!);
+            }}
+            options={activeTypes.map((t) => ({ value: t.code, label: t.name }))}
+          />
+        )}
+        <SelectField
+          label="Copy for"
+          value={audience}
+          onChange={(e) => {
+            reset();
+            setAudience(e.target.value);
+            setTemplateId('');
+          }}
+          options={audiences.map((a) => ({ value: a, label: AUDIENCE_LABEL[a] ?? a }))}
+        />
+        <SelectField
+          label="Language"
+          value={language}
+          onChange={(e) => {
+            reset();
+            setLanguage(e.target.value);
+            setTemplateId('');
+          }}
+          options={LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
+        />
+        {can(PERM.templateView) && typeCode ? (
+          <SelectField
+            label="Layout"
+            hint="Leave as default to use the company's default layout."
+            value={templateId}
+            onChange={(e) => {
+              reset();
+              setTemplateId(e.target.value);
+            }}
+            options={[{ value: '', label: 'Default layout' }, ...templateOptions]}
+          />
+        ) : null}
+      </div>
+      {types.error && !fixedType ? <DocError error={types.error} /> : null}
+
+      {fixedSource ? (
+        <div>
+          <p className="text-body-s font-medium">Record</p>
+          <p className="mt-1 text-body-s">{fixedSourceLabel ?? 'This record'}</p>
+        </div>
+      ) : typeCode && source ? (
+        <RecordPicker
+          source={source}
+          legend={`Which ${source.noun}?`}
+          required
+          value={sourceId}
+          onChange={(id, label) => {
+            reset();
+            setSourceId(id);
+            setSourceName(label);
+          }}
+        />
+      ) : typeCode ? (
+        <StatusMessage
+          kind="empty"
+          title="Print this document from its own screen"
+          description="Records of this kind cannot be searched here yet. Open the record and use Print there."
+        />
+      ) : (
+        <Hint>Choose a document first, then the record to print it from.</Hint>
+      )}
+
+      {problem ? (
+        <p role="alert" className="text-body-s text-danger">
+          {problem}
+        </p>
+      ) : null}
+      {previewError ? <DocError error={previewError} /> : null}
+      {preview ? <PreviewFrame file={preview} title="Document preview" /> : null}
+      {write.error ? <DocError error={write.error} /> : null}
+      {queue.error ? <DocError error={queue.error} /> : null}
+
+      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border-subtle bg-surface pt-4">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        {can(PERM.preview) ? (
+          <Button type="button" variant="secondary" busy={previewBusy} onClick={() => void runPreview()}>
+            Preview
+          </Button>
+        ) : null}
+        {can(PERM.generateAsync) && can(PERM.generate) ? (
+          <Button type="button" variant="secondary" busy={queue.isPending} onClick={queueJob}>
+            Prepare in background
+          </Button>
+        ) : null}
+        {can(PERM.generate) ? (
+          <Button type="submit" busy={write.isPending}>
+            Generate
+          </Button>
+        ) : null}
+      </div>
+      {!can(PERM.generate) && !can(PERM.preview) ? (
+        <StatusMessage kind="denied" title="You do not have permission to print documents" />
+      ) : null}
+    </form>
+  );
+}

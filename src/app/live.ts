@@ -12,6 +12,8 @@ import {
   Network,
   Database,
   FileCheck2,
+  Files,
+  FileCog,
   Home,
   KeyRound,
   Link2,
@@ -236,6 +238,10 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'automation.dashboard.view',
     ids: ['FE-INT-07-A'],
   },
+  // Documents (FE-INT-07-B): generated output, exports, attachments; settings for types, letterhead, layouts.
+  // The library opens with any of history/attachment rights; settings tabs gate themselves.
+  { path: '/documents', actors: ['staff'], ids: ['FE-INT-07-B'] },
+  { path: '/admin/documents', actors: ['staff'], ids: ['FE-INT-07-B'] },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -337,6 +343,9 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       phase: 10,
       permission: RPT.schedulesView,
     },
+  ],
+  Overview: [
+    { label: 'Documents', to: '/documents', icon: Files, phase: 6, permission: 'documents.history.view' },
   ],
   Operations: [
     {
@@ -478,6 +487,13 @@ const ADMIN_GROUP: NavGroup = {
       icon: Link2,
       phase: 1,
       permission: 'identity.users.view',
+    },
+    {
+      label: 'Document settings',
+      to: '/admin/documents',
+      icon: FileCog,
+      phase: 6,
+      permission: 'documents.template.view',
     },
     {
       label: 'Security audit',
