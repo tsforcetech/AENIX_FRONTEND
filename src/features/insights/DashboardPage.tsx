@@ -381,7 +381,10 @@ export function HomeDashboardKpis() {
             ))}
           </ul>
         ) : (
-          <p className="text-body-s text-fg-muted">No key figures are available for your access.</p>
+          <p className="text-body-s text-fg-muted">
+            No key figures are available for your access yet. They appear once your role includes the matching
+            report permissions — ask your administrator.
+          </p>
         )}
       </CardBody>
     </Card>

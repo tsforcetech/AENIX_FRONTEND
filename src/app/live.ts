@@ -296,6 +296,16 @@ export function liveRouteFor(pathname: string): LiveRoute | undefined {
 }
 
 /**
+ * Live address for an older or prototype-style address (e.g. /customers → /data/customers), so typed
+ * or bookmarked links land on the connected screen instead of "Not connected yet". Exact match only.
+ */
+export function liveAliasFor(pathname: string): string | undefined {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const hit = LIVE_PATH[clean];
+  return hit && hit.to !== clean ? hit.to : undefined;
+}
+
+/**
  * Prototype path → live (API-wired) path. The live menu keeps the prototype's structure, order
  * and icons; an item without a live path is shown as "Soon" (not clickable) until its slice lands.
  */
