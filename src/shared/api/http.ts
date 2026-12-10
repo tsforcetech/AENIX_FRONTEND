@@ -162,3 +162,85 @@ export const api = {
   delete: <T>(path: string, o?: Omit<ApiRequestOptions, 'method' | 'body'>) =>
     send<T>(path, { ...o, method: 'DELETE' }).then((r) => r.data),
 };
+
+// ---------- file responses (FE-INT-07-B) ----------
+export interface ApiFile {
+  blob: Blob;
+  /** Content type sent by the server (lower-case, without parameters); '' when absent. */
+  contentType: string;
+  /** File name from Content-Disposition when the server exposes it (never used as a path). */
+  fileName: string | undefined;
+  correlationId: string | undefined;
+}
+
+/** File name from a Content-Disposition header (RFC 6266 `filename*` preferred). */
+export function fileNameFromDisposition(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      /* fall back to the plain parameter */
+    }
+  }
+  const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/.exec(header);
+  const v = (plain?.[2] ?? plain?.[1])?.trim();
+  return v || undefined;
+}
+
+/**
+ * A file response (PDF, XLSX, CSV, image) read as a Blob with the server's content type. Same cookie,
+ * antiforgery and correlation handling as JSON calls; error bodies are normalised as ProblemDetails.
+ */
+export async function apiFile(path: string, options: ApiRequestOptions = {}): Promise<ApiFile> {
+  const method = options.method ?? 'GET';
+  const headers = new Headers({ Accept: '*/*' });
+  const correlationId = newCorrelationId();
+  headers.set(CORRELATION_HEADER, correlationId);
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (UNSAFE.has(method)) {
+    const token = await ensureCsrf(options.signal);
+    headers.set(token.headerName, token.requestToken);
+  }
+  let res: Response;
+  try {
+    res = await fetchImpl(resolveApiUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: 'include',
+      signal: options.signal,
+      cache: 'no-store',
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new NetworkError(correlationId);
+  }
+  const serverCorrelation = res.headers.get(CORRELATION_HEADER) ?? correlationId;
+  if (!res.ok) {
+    const text = await res.text();
+    let body: unknown;
+    try {
+      body = text ? JSON.parse(text) : undefined;
+    } catch {
+      body = undefined;
+    }
+    const problem = toProblemDetails(res.status, body);
+    if (res.status === 400 && /antiforgery/i.test(`${problem.title ?? ''} ${problem.detail ?? ''}`))
+      clearCsrf();
+    if (res.status === 401 && !options.suppressSessionExpiry) expiryListeners.forEach((l) => l());
+    throw new ProblemDetailsError(problem, serverCorrelation);
+  }
+  const blob = await res.blob();
+  const contentType = (res.headers.get('Content-Type') ?? blob.type ?? '')
+    .split(';')[0]!
+    .trim()
+    .toLowerCase();
+  return {
+    blob,
+    contentType,
+    fileName: fileNameFromDisposition(res.headers.get('Content-Disposition')),
+    correlationId: serverCorrelation,
+  };
+}

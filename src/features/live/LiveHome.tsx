@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { liveCustomerNavigation, liveStaffNavigation, liveVendorNavigation } from '@/app/live';
+import { HomeDashboardKpis } from '@/features/insights/DashboardPage';
 import { api } from '@/shared/api/http';
 import type { SessionPrincipal } from '@/shared/auth/session';
 import { getRuntimeConfig } from '@/shared/config/runtime';
@@ -48,6 +49,7 @@ export function LiveHome({ principal }: { principal: SessionPrincipal }) {
         description={`${principal.roles?.join(', ') || principal.role} · ${principal.email}`}
       />
       <div className="space-y-4">
+        {principal.actorType === 'staff' ? <HomeDashboardKpis /> : null}
         <Card>
           <CardBody>
             <h2 className="text-[15px] font-semibold">Your screens</h2>

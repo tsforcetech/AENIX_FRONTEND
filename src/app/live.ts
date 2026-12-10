@@ -1,11 +1,19 @@
 import {
+  Activity,
+  BellRing,
+  Send,
   BarChart3,
   BookOpenText,
+  CalendarClock,
+  LayoutDashboard,
+  TriangleAlert,
   CreditCard,
   Landmark,
   Network,
   Database,
   FileCheck2,
+  Files,
+  FileCog,
   Home,
   KeyRound,
   Link2,
@@ -24,6 +32,7 @@ import {
 import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
+import { DASHBOARDS, dashboardPermission, PERM as RPT } from '@/features/insights/reporting-api';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
 
@@ -209,6 +218,30 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'identity.audit.view',
     ids: ['FE-INT-02-C'],
   },
+  // Notifications and automation (FE-INT-07-A): own inbox + preferences, notification admin, automation monitor.
+  { path: '/notifications', actors: ['staff'], permission: 'notifications.view', ids: ['FE-INT-07-A'] },
+  {
+    path: '/admin/notification-setup',
+    actors: ['staff'],
+    permission: 'notifications.templates.view',
+    ids: ['M083', 'M084', 'FE-INT-07-A'],
+  },
+  {
+    path: '/admin/notification-deliveries',
+    actors: ['staff'],
+    permission: 'notifications.deliveries.view',
+    ids: ['FE-INT-07-A'],
+  },
+  {
+    path: '/admin/automation',
+    actors: ['staff'],
+    permission: 'automation.dashboard.view',
+    ids: ['FE-INT-07-A'],
+  },
+  // Documents (FE-INT-07-B): generated output, exports, attachments; settings for types, letterhead, layouts.
+  // The library opens with any of history/attachment rights; settings tabs gate themselves.
+  { path: '/documents', actors: ['staff'], ids: ['FE-INT-07-B'] },
+  { path: '/admin/documents', actors: ['staff'], ids: ['FE-INT-07-B'] },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
@@ -217,6 +250,21 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: r.view,
     ids: r.ids,
   })),
+  // Reports and dashboards (FE-INT-07-C): catalogue, runner, exceptions, KPIs, schedules; dashboards gate per code.
+  {
+    path: '/reports',
+    actors: ['staff'],
+    permission: RPT.catalogue,
+    ids: ['FE-INT-07-C', 'D1', 'D33', 'D34'],
+  },
+  {
+    path: '/reports/exceptions',
+    actors: ['staff'],
+    permission: RPT.exceptions,
+    ids: ['FE-INT-07-C', 'OP012'],
+  },
+  { path: '/reports/schedules', actors: ['staff'], permission: RPT.schedulesView, ids: ['FE-INT-07-C'] },
+  { path: '/dashboards', actors: ['staff'], ids: ['FE-INT-07-C', 'D4', 'D5'] },
 ];
 
 /** Exact path or a child of it (e.g. /masters/customer-categories/abc). */
@@ -275,10 +323,30 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
   '/services': { to: '/data/services', permission: 'master.service.view' },
+  '/reports': { to: '/reports', permission: RPT.catalogue },
 };
 
 /** Extra live-only entries appended to a prototype group. */
 const LIVE_EXTRA: Record<string, NavItem[]> = {
+  Insights: [
+    {
+      label: 'Management exceptions',
+      to: '/reports/exceptions',
+      icon: TriangleAlert,
+      phase: 10,
+      permission: RPT.exceptions,
+    },
+    {
+      label: 'Scheduled reports',
+      to: '/reports/schedules',
+      icon: CalendarClock,
+      phase: 10,
+      permission: RPT.schedulesView,
+    },
+  ],
+  Overview: [
+    { label: 'Documents', to: '/documents', icon: Files, phase: 6, permission: 'documents.history.view' },
+  ],
   Operations: [
     {
       label: 'Purchase variances',
@@ -421,13 +489,54 @@ const ADMIN_GROUP: NavGroup = {
       permission: 'identity.users.view',
     },
     {
+      label: 'Document settings',
+      to: '/admin/documents',
+      icon: FileCog,
+      phase: 6,
+      permission: 'documents.template.view',
+    },
+    {
       label: 'Security audit',
       to: '/admin/security-audit',
       icon: ShieldCheck,
       phase: 1,
       permission: 'identity.audit.view',
     },
+    // FE-INT-07-A: notification administration and the automation monitor.
+    {
+      label: 'Notification set-up',
+      to: '/admin/notification-setup',
+      icon: BellRing,
+      phase: 1,
+      permission: 'notifications.templates.view',
+    },
+    {
+      label: 'Notification deliveries',
+      to: '/admin/notification-deliveries',
+      icon: Send,
+      phase: 1,
+      permission: 'notifications.deliveries.view',
+    },
+    {
+      label: 'Automation monitor',
+      to: '/admin/automation',
+      icon: Activity,
+      phase: 1,
+      permission: 'automation.dashboard.view',
+    },
   ],
+};
+
+/** Live-only dashboards group (FE-INT-07-C); each dashboard needs its own `dashboards.<code>.view`. */
+const DASHBOARD_GROUP: NavGroup = {
+  label: 'Dashboards',
+  items: DASHBOARDS.map((d) => ({
+    label: `${d.label} dashboard`,
+    to: `/dashboards/${d.code}`,
+    icon: LayoutDashboard,
+    phase: 10,
+    permission: dashboardPermission(d.code),
+  })),
 };
 
 const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
@@ -447,7 +556,7 @@ const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
  * "only completed points"). Unbuilt items are dropped instead of shown as "Soon", and a group
  * with nothing left disappears. The prototype build still shows the full planned menu.
  */
-export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, ADMIN_GROUP]
+export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, DASHBOARD_GROUP, ADMIN_GROUP]
   .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
   .filter((g) => g.items.length > 0);
 

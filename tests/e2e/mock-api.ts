@@ -1,4 +1,5 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
+import { handleDocuments, type DocsMock } from './mock-documents';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -29,6 +30,44 @@ export interface MockState {
   eligibleApprovers?: number;
   /** Own MFA authenticator devices (FE-INT-01-C); served only when seeded. */
   mfaDevices?: Record<string, unknown>[];
+  /** FE-INT-07-A: notifications + automation; served only when seeded. */
+  notifAuto?: {
+    notifications: Record<string, unknown>[];
+    preferences: Record<string, unknown>[];
+    templates: Record<string, unknown>[];
+    rules: Record<string, unknown>[];
+    deliveries: Record<string, unknown>[];
+    jobs: Record<string, unknown>[];
+    schedules: Record<string, unknown>[];
+    executions: Record<string, unknown>[];
+    attempts: Record<string, unknown>[];
+    misfires: Record<string, unknown>[];
+    deadLetters: Record<string, unknown>[];
+    workers: Record<string, unknown>[];
+    health: Record<string, unknown>;
+    /** Query strings seen on GET list endpoints. */
+    queries: string[];
+  };
+  /** Reports and dashboards (FE-INT-07-C); served only when seeded. */
+  reporting?: ReportingMock;
+  /** Documents output, settings and attachments (FE-INT-07-B); served only when seeded. */
+  documents?: DocsMock;
+}
+
+type Rec = Record<string, unknown>;
+export interface ReportingMock {
+  catalogue: Rec[];
+  kpis: Rec[];
+  columns: Rec[];
+  rows: Rec[];
+  applied: Rec;
+  exceptions: Rec;
+  savedFilters: Rec[];
+  schedules: Rec[];
+  runs: Record<string, Rec[]>;
+  dashboard: Rec;
+  dashboardRequests: Rec[];
+  preferences: Record<string, Rec>;
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
@@ -224,6 +263,179 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
+    const rp = state.reporting;
+    if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {
+      const can = (p: string) => user.permissions.includes(p);
+      const deny = (detail: string, title = 'Forbidden') => json(route, 403, { title, status: 403, detail });
+      const body =
+        method === 'GET' || method === 'DELETE' ? null : (req.postDataJSON() as Record<string, unknown>);
+      if (method !== 'GET') state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const def = (code: string) => rp.catalogue.find((r) => r.reportCode === code);
+      if (path === '/api/v1/reports/catalogue' || path === '/api/v1/reports/kpis') {
+        if (!can('reports.catalogue.view'))
+          return deny("Missing required permission 'reports.catalogue.view'.");
+        return json(route, 200, path.endsWith('kpis') ? rp.kpis : rp.catalogue);
+      }
+      if (path === '/api/v1/reports/exceptions') {
+        if (!can('reports.exceptions.view'))
+          return deny("Missing required permission 'reports.exceptions.view'.");
+        return json(route, 200, rp.exceptions);
+      }
+      if (path === '/api/v1/reports/saved-filters') {
+        if (method === 'GET')
+          return json(
+            route,
+            200,
+            rp.savedFilters.filter((f) => f.reportCode === url.searchParams.get('reportCode')),
+          );
+        const b = body as { reportCode: string; filterName: string; isDefault?: boolean };
+        if (b.isDefault)
+          for (const x of rp.savedFilters) if (x.reportCode === b.reportCode) x.isDefault = false;
+        let f = rp.savedFilters.find((x) => x.reportCode === b.reportCode && x.filterName === b.filterName);
+        if (f) Object.assign(f, body);
+        else {
+          f = { ...body, id: `sf-${rp.savedFilters.length + 1}`, updatedAtUtc: '2026-12-10T08:00:00Z' };
+          rp.savedFilters.push(f);
+        }
+        return json(route, 200, f);
+      }
+      const sfd = path.match(/^\/api\/v1\/reports\/saved-filters\/([^/]+)$/);
+      if (sfd && method === 'DELETE') {
+        rp.savedFilters = rp.savedFilters.filter((x) => x.id !== sfd[1]);
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      if (path === '/api/v1/reports/schedules') {
+        if (method === 'GET') {
+          if (!can('reports.schedules.view'))
+            return deny("Missing required permission 'reports.schedules.view'.");
+          return json(route, 200, rp.schedules);
+        }
+        if (!can('reports.schedules.manage'))
+          return deny("Missing required permission 'reports.schedules.manage'.");
+        const created = {
+          ...body,
+          id: `sch-${rp.schedules.length + 1}`,
+          filtersJson: JSON.stringify(body?.filters ?? {}),
+          status: 'Active',
+          lastError: null,
+          nextExecutionUtc: '2027-01-01T03:00:00Z',
+          lastExecutedAtUtc: null,
+          createdAtUtc: '2026-12-10T08:00:00Z',
+        };
+        rp.schedules.push(created);
+        return json(route, 201, created);
+      }
+      const runs = path.match(/^\/api\/v1\/reports\/schedules\/([^/]+)\/runs$/);
+      if (runs) return json(route, 200, rp.runs[runs[1]!] ?? []);
+      if (path === '/api/v1/reports/export-jobs') {
+        if (!can('reports.export_jobs.create'))
+          return deny("Missing required permission 'reports.export_jobs.create'.");
+        return json(route, 202, {
+          id: 'job-1',
+          jobCode: 'reports.export_async',
+          status: 'Queued',
+          availableAtUtc: '2026-12-10T08:00:00Z',
+        });
+      }
+      const rr = path.match(/^\/api\/v1\/reports\/([^/]+)\/(execute|drilldown|export)$/);
+      if (rr) {
+        const d = def(rr[1]!);
+        if (!d) return json(route, 404, { title: 'Not Found', status: 404, detail: 'Report not found.' });
+        if (d.isRestricted) return deny(String(d.restrictionReason), 'Restricted Functionality');
+        if (!can(String(d.requiredPermission)))
+          return deny(`Missing required permission '${String(d.requiredPermission)}'.`);
+        const f = (body ?? {}) as Record<string, string>;
+        if (f.fromDate && f.toDate && f.fromDate > f.toDate)
+          return json(route, 400, {
+            title: 'Validation Failed',
+            status: 400,
+            detail: 'InvalidDateRange: FromDate cannot be after ToDate.',
+          });
+        const rows = rp.rows.filter((r) => !f.customerId || r.CustomerId === f.customerId);
+        if (rr[2] === 'export') {
+          const fmt = url.searchParams.get('format');
+          if (!can('reports.export'))
+            return deny("Missing export permission ('reports.export' or 'documents.export.csv').");
+          return route.fulfill({
+            status: 200,
+            headers: {
+              ...cors,
+              'Content-Type': fmt === 'CSV' ? 'text/csv; charset=utf-8' : 'application/pdf',
+              'Content-Disposition': `attachment; filename="${String(d.reportCode)}-20261210.${fmt === 'CSV' ? 'csv' : 'pdf'}"`,
+              'Access-Control-Expose-Headers': 'Content-Disposition',
+            },
+            body: 'Job No,Customer\nJOB-1,Acme\n',
+          });
+        }
+        if (rr[2] === 'drilldown')
+          return json(route, 200, {
+            kpiOrReportCode: d.reportCode,
+            appliedFilters: rp.applied,
+            drillDownRoute: `/reports/${String(d.reportCode)}`,
+            expectedTotalBasis: 'Operational',
+            expectedTotal: rows.length * 100,
+            actualDrillDownTotal: rows.length * 100,
+            columns: rp.columns,
+            records: rows,
+            totalCount: rows.length,
+            page: 1,
+            pageSize: 50,
+            reconciliationDifference: 0,
+            reconciliationStatus: 'Reconciled',
+          });
+        return json(route, 200, {
+          reportCode: d.reportCode,
+          reportName: d.displayName,
+          module: d.module,
+          reportingBasis: d.basis,
+          appliedFilters: {
+            ...rp.applied,
+            fromDate: f.fromDate ?? '2026-12-01',
+            toDate: f.toDate ?? '2026-12-10',
+          },
+          columns: rp.columns,
+          rows,
+          currencyTotals: { AED: '12345.50' },
+          grandTotals: { TotalAed: 12345.5 },
+          comparisonTotals: null,
+          totalCount: rows.length,
+          page: 1,
+          pageSize: 50,
+          reconciliationDifference: null,
+          restrictedOrUnavailableFields: [],
+          generatedAtUtc: '2026-12-10T08:00:00Z',
+          supportedExportFormats: d.supportedFormats,
+        });
+      }
+      const pref = path.match(/^\/api\/v1\/dashboards\/preferences(?:\/([^/]+))?$/);
+      if (pref) {
+        if (method === 'GET') {
+          const p = rp.preferences[pref[1]!];
+          return p ? json(route, 200, p) : route.fulfill({ status: 404, headers: cors, body: '' });
+        }
+        const saved = { ...body, updatedAtUtc: '2026-12-10T08:00:00Z' };
+        rp.preferences[String(body?.dashboardCode)] = saved;
+        return json(route, 200, saved);
+      }
+      const db = path.match(/^\/api\/v1\/dashboards\/([^/]+)$/);
+      if (db && method === 'POST') {
+        const code = db[1]!.toLowerCase();
+        if (!can(`dashboards.${code}.view`))
+          return deny(`Missing required permission 'dashboards.${code}.view'.`);
+        rp.dashboardRequests.push(body ?? {});
+        return json(route, 200, { ...rp.dashboard, dashboardCode: code.toUpperCase() });
+      }
+      return json(route, 404, { title: 'Not Found', status: 404 });
+    }
+    // FE-INT-07-B: documents (and the job/customer pickers its screens use), see mock-documents.ts.
+    if (
+      state.documents &&
+      (await handleDocuments(route, req, state.documents, user.permissions, json, cors, (u, b) =>
+        state.posts.push({ url: u, body: b, csrf }),
+      ))
+    )
+      return;
     // FE-INT-01-C: multiple MFA authenticator devices + recovery codes (BACKEND-MFA-MULTIDEVICE-001/002).
     const md = path.match(
       /^\/api\/v1\/identity\/auth\/mfa\/(devices|recovery-codes\/regenerate)(?:\/([^/]+))?(?:\/(verify|cancel|revoke))?$/,
@@ -4343,6 +4555,259 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         });
       state.categories = state.categories.map((c) => (c.id === deact[1] ? { ...c, isActive: false } : c));
       return json(route, 200, { id: deact[1], status: 'Inactive' });
+    }
+    // FE-INT-07-A: notifications (NotificationEndpoints.cs) and automation (AutomationEndpoints.cs).
+    const na = state.notifAuto;
+    if (na && (path.startsWith('/api/v1/notifications') || path.startsWith('/api/v1/automation'))) {
+      const has = (p: string) => user.permissions.includes(p);
+      const deny = (p: string) =>
+        json(route, 403, { title: 'Forbidden', status: 403, detail: `Missing required permission '${p}'.` });
+      const body = method === 'GET' ? null : ((req.postDataJSON() ?? null) as Record<string, unknown> | null);
+      if (method !== 'GET') state.posts.push({ url: path, body, csrf });
+      else na.queries.push(`${path}?${url.searchParams.toString()}`);
+      const q = (k: string) => url.searchParams.get(k);
+      const paged = (rows: Record<string, unknown>[]) => {
+        const page = Number(q('page') ?? 1);
+        const size = Number(q('pageSize') ?? 50);
+        return rows.slice((page - 1) * size, page * size);
+      };
+      const N = '/api/v1/notifications';
+      const A = '/api/v1/automation';
+      const need = (p: string) => (has(p) ? null : deny(p));
+      if (path === `${N}/unread-count`)
+        return (
+          need('notifications.view') ??
+          json(route, 200, { unreadCount: na.notifications.filter((n) => !n.isRead).length })
+        );
+      if (path === N && method === 'GET')
+        return (
+          need('notifications.view') ??
+          json(route, 200, paged(na.notifications.filter((n) => q('unreadOnly') !== 'true' || !n.isRead)))
+        );
+      const read = path.match(/^\/api\/v1\/notifications\/([^/]+)\/read$/);
+      if (read) {
+        if (!has('notifications.view')) return deny('notifications.view');
+        const n = na.notifications.find((x) => x.id === read[1]);
+        if (!n) return json(route, 404, { title: 'Not Found', status: 404 });
+        Object.assign(n, { isRead: true, readAtUtc: '2026-12-10T08:00:00Z' });
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      if (path === `${N}/read-all`) {
+        if (!has('notifications.view')) return deny('notifications.view');
+        const unread = na.notifications.filter((n) => !n.isRead);
+        unread.forEach((n) => Object.assign(n, { isRead: true }));
+        return json(route, 200, { markedCount: unread.length });
+      }
+      if (path === `${N}/preferences`) {
+        if (method === 'GET') return need('notifications.view') ?? json(route, 200, na.preferences);
+        if (!has('notifications.manage')) return deny('notifications.manage');
+        const b = body as { category: string; channel: string; isEnabled: boolean };
+        if (['Security', 'MandatorySystem', 'LegalNotice'].includes(b.category) && !b.isEnabled)
+          return json(route, 400, { title: 'Validation Error', status: 400, detail: 'MandatoryCategory' });
+        let row = na.preferences.find((x) => x.category === b.category && x.channel === b.channel);
+        if (!row) {
+          row = { id: `pref-${na.preferences.length + 1}`, isMandatory: false, ...b };
+          na.preferences.push(row);
+        } else Object.assign(row, b);
+        return json(route, 200, row);
+      }
+      if (path === `${N}/templates`) {
+        if (method === 'GET')
+          return (
+            need('notifications.templates.view') ??
+            json(
+              route,
+              200,
+              na.templates.filter((t) => !q('category') || t.category === q('category')),
+            )
+          );
+        if (!has('notifications.templates.manage')) return deny('notifications.templates.manage');
+        const b = body as Record<string, unknown>;
+        const prev = na.templates.filter((t) => t.templateCode === b.templateCode && t.isActive);
+        prev.forEach((t) => (t.isActive = false));
+        const t = {
+          ...b,
+          id: `tpl-${na.templates.length + 1}`,
+          allowedVariablesJson: JSON.stringify(b.allowedVariables),
+          versionNumber: prev.length ? Number(prev[0]!.versionNumber) + 1 : 1,
+          isActive: true,
+          createdAtUtc: '2026-12-10T08:00:00Z',
+          updatedAtUtc: '2026-12-10T08:00:00Z',
+        };
+        na.templates.push(t);
+        return json(route, 201, t);
+      }
+      if (path === `${N}/templates/preview`) {
+        if (!has('notifications.templates.view')) return deny('notifications.templates.view');
+        const b = body as { templateCode: string; variables: Record<string, string> };
+        const t = na.templates.find((x) => x.templateCode === b.templateCode && x.isActive);
+        if (!t) return json(route, 404, { title: 'Not Found', status: 404 });
+        const fill = (s: unknown) =>
+          String(s).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => b.variables[k] ?? '');
+        return json(route, 200, {
+          subject: fill(t.subjectTemplate),
+          body: fill(t.bodyTemplate),
+          versionNumber: t.versionNumber,
+        });
+      }
+      if (path === `${N}/rules`) {
+        if (method === 'GET') return need('notifications.templates.view') ?? json(route, 200, na.rules);
+        if (!has('notifications.manage')) return deny('notifications.manage');
+        const b = body as Record<string, unknown>;
+        const cur = na.rules.find((r) => r.ruleCode === b.ruleCode);
+        if (cur) Object.assign(cur, b);
+        else na.rules.push({ id: `rule-${na.rules.length + 1}`, ...b, updatedAtUtc: '2026-12-10T08:00:00Z' });
+        return json(route, 200, cur ?? na.rules.at(-1));
+      }
+      if (path === `${N}/deliveries`)
+        return (
+          need('notifications.deliveries.view') ??
+          json(
+            route,
+            200,
+            paged(na.deliveries.filter((d) => !q('status') || d.deliveryStatus === q('status'))),
+          )
+        );
+      const rec = path.match(/^\/api\/v1\/notifications\/deliveries\/([^/]+)\/reconcile$/);
+      if (rec) {
+        if (!has('notifications.deliveries.reconcile')) return deny('notifications.deliveries.reconcile');
+        const d = na.deliveries.find((x) => x.id === rec[1]);
+        if (!d || d.deliveryStatus !== 'Ambiguous')
+          return json(route, 409, { title: 'Conflict', status: 409 });
+        Object.assign(d, { deliveryStatus: body!.resolvedStatus, reconciliationNotes: body!.notes ?? null });
+        return json(route, 200, d);
+      }
+      // Automation
+      if (path === `${A}/health`) return need('automation.health.view') ?? json(route, 200, na.health);
+      if (path === `${A}/workers`) return need('automation.dashboard.view') ?? json(route, 200, na.workers);
+      if (path === `${A}/jobs`) {
+        if (method === 'GET') return need('automation.jobs.view') ?? json(route, 200, na.jobs);
+        if (!has('automation.jobs.manage')) return deny('automation.jobs.manage');
+        const j = {
+          id: `job-${na.jobs.length + 1}`,
+          isActive: true,
+          updatedAtUtc: '2026-12-10T08:00:00Z',
+          ...body,
+        };
+        na.jobs.push(j);
+        return json(route, 200, j);
+      }
+      const run = path.match(/^\/api\/v1\/automation\/jobs\/([^/]+)\/run$/);
+      if (run) {
+        if (!has('automation.jobs.run')) return deny('automation.jobs.run');
+        const j = na.jobs.find((x) => x.jobCode === decodeURIComponent(run[1]!));
+        if (!j) return json(route, 404, { title: 'Not Found', status: 404 });
+        const w = {
+          id: `exe-${na.executions.length + 1}`,
+          jobCode: j.jobCode,
+          handlerKey: j.handlerKey,
+          status: 'Queued',
+          attemptCount: 0,
+          maxAttempts: 5,
+          executionIdentityType: 'UserInitiated',
+          resultSummary: null,
+          failureCategory: null,
+          lastError: null,
+          availableAtUtc: '2026-12-10T08:00:00Z',
+          createdAtUtc: '2026-12-10T08:00:00Z',
+          startedAtUtc: null,
+          completedAtUtc: null,
+        };
+        na.executions.unshift(w);
+        return json(route, 202, w);
+      }
+      if (path === `${A}/schedules`) {
+        if (method === 'GET') return need('automation.schedules.view') ?? json(route, 200, na.schedules);
+        if (!has('automation.schedules.manage')) return deny('automation.schedules.manage');
+        const sch = {
+          id: `sch-${na.schedules.length + 1}`,
+          ...body,
+          status: 'Active',
+          nextExecutionUtc: '2026-12-11T02:00:00Z',
+          lastExecutedAtUtc: null,
+        };
+        na.schedules.push(sch);
+        return json(route, 201, sch);
+      }
+      const ps = path.match(/^\/api\/v1\/automation\/schedules\/([^/]+)\/(pause|resume)$/);
+      if (ps) {
+        if (!has('automation.schedules.manage')) return deny('automation.schedules.manage');
+        const sch = na.schedules.find((x) => x.id === ps[1]);
+        if (!sch) return json(route, 404, { title: 'Not Found', status: 404 });
+        sch.status = ps[2] === 'pause' ? 'Paused' : 'Active';
+        return json(route, 200, sch);
+      }
+      if (path === `${A}/misfires`)
+        return (
+          need('automation.schedules.view') ??
+          json(
+            route,
+            200,
+            na.misfires.filter((m) => !q('status') || m.status === q('status')),
+          )
+        );
+      const mf = path.match(/^\/api\/v1\/automation\/misfires\/([^/]+)\/resolve$/);
+      if (mf) {
+        if (!has('automation.schedules.resolve_misfire')) return deny('automation.schedules.resolve_misfire');
+        const m = na.misfires.find((x) => x.id === mf[1]);
+        if (!m) return json(route, 404, { title: 'Not Found', status: 404 });
+        Object.assign(m, {
+          status: body!.action === 'RunOnce' ? 'RunOnceApproved' : 'SkippedByOperator',
+          resolvedAtUtc: '2026-12-10T08:00:00Z',
+          resolutionNotes: body!.resolutionNotes ?? null,
+        });
+        return json(route, 200, m);
+      }
+      if (path === `${A}/executions`)
+        return (
+          need('automation.executions.view') ??
+          json(
+            route,
+            200,
+            paged(
+              na.executions.filter(
+                (e) =>
+                  (!q('status') || e.status === q('status')) && (!q('jobCode') || e.jobCode === q('jobCode')),
+              ),
+            ),
+          )
+        );
+      const ex = path.match(/^\/api\/v1\/automation\/executions\/([^/]+)\/(attempts|retry|cancel)$/);
+      if (ex) {
+        const e = na.executions.find((x) => x.id === ex[1]);
+        if (ex[2] === 'attempts')
+          return (
+            need('automation.executions.view') ??
+            json(
+              route,
+              200,
+              na.attempts.filter((a) => a.workItemId === ex[1]),
+            )
+          );
+        if (!e) return json(route, 404, { title: 'Not Found', status: 404 });
+        if (ex[2] === 'retry') {
+          if (!has('automation.executions.retry')) return deny('automation.executions.retry');
+          e.status = 'Queued';
+        } else {
+          if (!has('automation.executions.cancel')) return deny('automation.executions.cancel');
+          e.status = e.status === 'Running' ? 'CancelRequested' : 'Cancelled';
+        }
+        return json(route, 200, e);
+      }
+      if (path === `${A}/dead-letters`)
+        return (
+          need('automation.dead_letters.view') ??
+          json(route, 200, paged(na.deadLetters.filter((d) => !q('status') || d.status === q('status'))))
+        );
+      const dl = path.match(/^\/api\/v1\/automation\/dead-letters\/([^/]+)\/retry$/);
+      if (dl) {
+        if (!has('automation.executions.retry')) return deny('automation.executions.retry');
+        const d = na.deadLetters.find((x) => x.id === dl[1]);
+        if (!d) return json(route, 404, { title: 'Not Found', status: 404 });
+        Object.assign(d, { status: 'Retried', resolutionNotes: body?.resolutionNotes ?? null });
+        return json(route, 200, { id: 'exe-requeued', status: 'Queued' });
+      }
+      return json(route, 404, { title: 'NotFound', status: 404 });
     }
     return json(route, 404, { title: 'NotFound', status: 404 });
   });

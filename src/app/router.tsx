@@ -18,6 +18,7 @@ import { customersRoutes } from '@/features/customers/routes';
 import { vendorsRoutes } from '@/features/vendors/routes';
 import { servicesRoutes } from '@/features/services/routes';
 import { reportsRoutes } from '@/features/reports/routes';
+import { insightsRoutes } from '@/features/insights/routes';
 import { settingsRoutes } from '@/features/settings/routes';
 import { portalRoutes } from '@/features/portal/routes';
 import { fleetRoutes } from '@/features/fleet/routes';
@@ -42,6 +43,9 @@ import { myWorkRoutes } from '@/features/my-work/routes';
 import { projectsRoutes } from '@/features/projects/routes';
 import { billingRoutes } from '@/features/billing/routes';
 import { accountsRoutes } from '@/features/accounts/routes';
+import { notificationsRoutes } from '@/features/notifications/routes';
+import { automationRoutes } from '@/features/automation/routes';
+import { documentsRoutes } from '@/features/documents/routes';
 import { appLayoutRoute, rootRoute } from './routes-base';
 
 const indexRoute = createRoute({
@@ -91,6 +95,7 @@ const routeTree = rootRoute.addChildren([
     ...vendorsRoutes(p),
     ...servicesRoutes(p),
     ...reportsRoutes(p),
+    ...insightsRoutes(p),
     ...settingsRoutes(p),
     ...portalRoutes(p),
     ...fleetRoutes(p),
@@ -115,6 +120,9 @@ const routeTree = rootRoute.addChildren([
     ...projectsRoutes(p),
     ...billingRoutes(p),
     ...accountsRoutes(p),
+    ...notificationsRoutes(p),
+    ...automationRoutes(p),
+    ...documentsRoutes(p),
   ]),
 ]);
 
