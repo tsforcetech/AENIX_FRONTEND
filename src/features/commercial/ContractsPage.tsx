@@ -25,6 +25,7 @@ import {
 import { emptyText } from './commercial-ui';
 import { CONTRACTS, CONTRACT_STATUSES, type Contract } from './contract-api';
 import { ContractHeaderDialog, type ContractDialogMode } from './ContractHeaderDialog';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE = 25;
 
@@ -51,6 +52,11 @@ export function ContractsPage() {
   const due = useComGet<Contract[]>(
     withQuery(`${CONTRACTS}/renewals-due`, { daysAhead: String(Number(days) || 30) }),
     allowed && view === 'due',
+  );
+  const printCol = usePrintColumn<Contract>(
+    'CONTRACT',
+    (r) => r.id,
+    (r) => r.contractNumber,
   );
   if (!allowed)
     return (
@@ -141,6 +147,7 @@ export function ContractsPage() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption={view === 'due' ? 'Renewals due' : 'Contracts'}
+        exportName={view === 'due' ? 'Contract renewals due' : 'Contracts'}
         rows={rows}
         loading={q.isPending}
         rowKey={(r) => r.id}
@@ -186,6 +193,7 @@ export function ContractsPage() {
           { key: 'l', header: 'Services', hideOnMobile: true, cell: (r) => String(r.lines?.length ?? 0) },
           { key: 'v', header: 'Version', hideOnMobile: true, cell: (r) => String(r.currentVersionNumber) },
           { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
+          ...printCol,
         ]}
         footer={
           view === 'all' && list.data ? (

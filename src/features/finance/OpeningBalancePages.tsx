@@ -52,6 +52,7 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 /**
  * Opening balances (GLE:141-234, OBS): batches of balances brought in from the previous system. Create, edit
@@ -75,6 +76,11 @@ export function OpeningListPage() {
   const [status, setStatus] = useState('');
   const [creating, setCreating] = useState(false);
   const q = useFinGet<OpeningBatch[]>(`${P.opening}?${qs({ status })}`, allowed);
+  const printCol = usePrintColumn<OpeningBatch>(
+    'OPENING_BALANCE',
+    (b) => b.id,
+    (b) => ref(b),
+  );
   if (!allowed) return <Denied title="Opening balances" />;
   const open = (id: string) => void navigate({ to: '/finance/opening-balances/$id', params: { id } });
   return (
@@ -103,6 +109,7 @@ export function OpeningListPage() {
       <Card>
         <DataTable
           caption="Opening balance batches"
+          exportName="Opening balances"
           rows={q.data}
           loading={q.isPending}
           error={q.error}
@@ -136,6 +143,7 @@ export function OpeningListPage() {
               hideOnMobile: true,
             },
             { key: 'st', header: 'Status', cell: (b) => <StatusBadge s={b.status} /> },
+            ...printCol,
           ]}
         />
       </Card>
@@ -447,6 +455,11 @@ export function OpeningPage() {
                 meta={<StatusBadge s={st} />}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PrintExportActions
+                      documents={[{ code: 'OPENING_BALANCE', label: 'Opening balance' }]}
+                      sourceResourceId={b.id}
+                      sourceLabel={ref(b)}
+                    />
                     {canEdit ? (
                       <Button variant="secondary" onClick={() => setEditing(true)}>
                         Edit

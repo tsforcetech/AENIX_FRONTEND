@@ -45,6 +45,7 @@ import { NextStep } from './commercial-ui';
 import { ContractHeaderDialog } from './ContractHeaderDialog';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 type Can = (p: string) => boolean;
 
@@ -175,6 +176,11 @@ export function ContractPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <PrintExportActions
+              documents={[{ code: 'CONTRACT', label: 'Contract' }]}
+              sourceResourceId={c.id}
+              sourceLabel={c.contractNumber}
+            />
             {manage ? (
               <Button variant={c.lines.length ? 'secondary' : 'primary'} onClick={() => setDialog('line')}>
                 Add line

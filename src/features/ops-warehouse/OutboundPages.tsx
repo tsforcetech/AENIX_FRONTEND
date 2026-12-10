@@ -64,6 +64,7 @@ import {
   whPath,
   type Detail,
 } from './wh-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const num = (r: GridValue, k: string) => Number(r[k] || 0);
 
@@ -286,6 +287,7 @@ export function OutboundRequestPage() {
               }
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.requestNumber ?? 'Outbound')} />
                   {st === 'Draft' && can('outbound_manage') ? (
                     <Button
                       onClick={() =>
@@ -834,6 +836,14 @@ export function ReleaseOrderPage() {
               meta={<StatusBadge s={st} />}
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions
+                    documents={[
+                      { code: 'RELEASE_ORDER', label: 'Release order' },
+                      { code: 'POD', label: 'Proof of delivery' },
+                    ]}
+                    sourceResourceId={String(h.id)}
+                    sourceLabel={String(h.releaseNumber ?? 'Release order')}
+                  />
                   {st === 'Draft' && can('release_manage') ? (
                     <Button
                       onClick={() =>
@@ -1214,6 +1224,7 @@ export function DispatchPage() {
               }
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.dispatchNumber ?? 'Dispatch')} />
                   {open && can('pod_manage') ? (
                     <Button onClick={() => setDialog('pod')}>Record delivery (POD)</Button>
                   ) : null}
@@ -1594,6 +1605,11 @@ export function PodPage() {
               meta={<StatusBadge s={h.verificationStatus} />}
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions
+                    documents={[{ code: 'POD', label: 'Proof of delivery' }]}
+                    sourceResourceId={h.releaseOrderId ? String(h.releaseOrderId) : null}
+                    sourceLabel={String(h.podNumber ?? 'POD')}
+                  />
                   {!verified && can('pod_manage') ? (
                     <Button
                       onClick={() =>

@@ -31,6 +31,7 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 /**
  * Contra vouchers (GLE:348-431, CVS): transfers between the company's own bank and cash accounts. Create,
@@ -53,6 +54,11 @@ export function ContraListPage() {
   const q = useFinGet<{ items: ContraDetail[]; totalCount: number }>(
     `${P.contra}?${qs({ ...f, page, pageSize: PAGE })}`,
     allowed && !badDates,
+  );
+  const printCol = usePrintColumn<ContraDetail>(
+    'CONTRA_VOUCHER',
+    (x) => x.transfer.id,
+    (x) => docNo(x.document),
   );
   if (!allowed) return <Denied title="Contra vouchers" />;
   const set = (k: keyof typeof f) => (v: string) => {
@@ -106,6 +112,7 @@ export function ContraListPage() {
       <Card>
         <DataTable
           caption="Contra vouchers"
+          exportName="Contra vouchers"
           rows={badDates ? [] : q.data?.items}
           loading={q.isPending && !badDates}
           error={q.error}
@@ -136,6 +143,7 @@ export function ContraListPage() {
               cell: (x) => <Money v={x.transfer.sourceAmount} cur={x.transfer.sourceCurrencyCode} />,
             },
             { key: 'st', header: 'Status', cell: (x) => <StatusBadge s={x.document.documentStatus} /> },
+            ...printCol,
           ]}
           footer={
             q.data && q.data.totalCount > PAGE ? (
@@ -367,6 +375,11 @@ export function ContraPage() {
                 meta={<StatusBadge s={st} />}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PrintExportActions
+                      documents={[{ code: 'CONTRA_VOUCHER', label: 'Contra voucher' }]}
+                      sourceResourceId={t.id}
+                      sourceLabel={docNo(doc)}
+                    />
                     {canSubmit ? (
                       <Button
                         onClick={() =>

@@ -43,6 +43,7 @@ import {
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /** Activities this browser scheduled (ids only): the activity list does not say which are open (API-ISS-016). */
 const SCHEDULED = 'aenix.commercial.scheduled-activities';
@@ -115,6 +116,7 @@ export function EnquiryPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <PrintExportActions sourceLabel={e.enquiryNumber} />
             {can('quotation.manage') && e.customerId ? (
               <Button
                 onClick={() =>

@@ -55,6 +55,7 @@ import {
   type FleetOverview,
   type TripListItem,
 } from './fleet-api';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
@@ -269,6 +270,11 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const list = useTrips({ search, status, page, pageSize: PAGE_SIZE });
+  const printCol = usePrintColumn<TripListItem>(
+    'FLEET_TRIP_SHEET',
+    (r) => r.id,
+    (r) => r.tripNumber,
+  );
   return (
     <>
       <ListToolbar
@@ -292,7 +298,8 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <DataTable
           caption="Trips"
-          columns={tripColumns}
+          exportName="Trips"
+          columns={[...tripColumns, ...printCol]}
           rows={list.data?.items}
           loading={list.isPending}
           rowKey={(r) => r.id}

@@ -12,6 +12,7 @@ import type { NavGroup } from '@/app/navigation';
 import { LiveGate } from '@/features/live/LiveGate';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import type { SessionPrincipal } from '@/shared/auth/session';
+import { PrintHeader } from '@/shared/export/print';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { PrototypeBanner } from './PrototypeBanner';
@@ -122,6 +123,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
             tabIndex={-1}
             className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 outline-none lg:px-8 lg:py-8"
           >
+            <PrintHeader />
             <LiveGate principal={principal} />
           </main>
         </div>

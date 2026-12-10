@@ -203,6 +203,7 @@ export function EnquiriesPage() {
       ) : (
         <DataTable
           caption="Enquiries"
+          exportName="Enquiries"
           rows={items}
           loading={q.isPending}
           rowKey={(e) => e.id}

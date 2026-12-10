@@ -386,6 +386,7 @@ export function CustomerQuotationPage() {
     <PortalPage
       kind={K}
       title={quote ? `Quotation ${quote.quotationNumber}` : 'Quotation'}
+      printable={!!quote}
       perm={PP.c.quotationView}
       what="this quotation"
       crumbs={[
@@ -1425,6 +1426,7 @@ export function CustomerStatementPage() {
     <PortalPage
       kind={K}
       title="Statement and receipts"
+      printable
       description="Your account movements and the payments we received."
       perm={PP.c.statement}
       what="your statement"

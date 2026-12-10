@@ -28,6 +28,7 @@ import {
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
 
@@ -83,6 +84,11 @@ export function QuotationPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <PrintExportActions
+              documents={[{ code: 'QUOTATION', label: 'Quotation' }]}
+              sourceResourceId={x.id}
+              sourceLabel={x.quotationNumber}
+            />
             {draft && can('quotation.manage') ? (
               <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
                 Add line

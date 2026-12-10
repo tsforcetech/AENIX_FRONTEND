@@ -33,6 +33,7 @@ import { ConfirmDialog, NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -133,6 +134,11 @@ export function SalesOrderPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <PrintExportActions
+              documents={[{ code: 'SALES_ORDER', label: 'Sales order' }]}
+              sourceResourceId={so.id}
+              sourceLabel={so.orderNumber}
+            />
             {manage ? (
               <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
                 Add line

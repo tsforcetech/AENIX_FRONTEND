@@ -13,6 +13,7 @@ import { Loadable, Section, d } from '@/features/ops-shared/ops-ui';
 import { today } from '@/features/commercial/commercial-api';
 import { FIN, aed, useFinCan, useFinGet, words } from './finance-api';
 import { Amt, NeedInput, Totals, firstOfYear, right, useNames } from './finance-ui';
+import { PrintButton, PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * Receivables and payables (FE-INT-05-B), read only. Source FinanceEndpoints.cs (FE:465-491, 836-872),
@@ -230,6 +231,7 @@ function ArAgingTab({ names }: { names: (id: unknown) => string }) {
       ) : (
         <DataTable
           caption="Receivables ageing (AED)"
+          exportName="Receivables ageing (AED)"
           rows={r.data}
           loading={r.isPending}
           error={r.error}
@@ -275,6 +277,7 @@ function ArOpenItemsTab({ names }: { names: (id: unknown) => string }) {
       </Card>
       <DataTable
         caption="Customer open items"
+        exportName="Customer open items"
         rows={r.data}
         loading={r.isPending}
         error={r.error}
@@ -308,6 +311,16 @@ function CustomerStatementTab() {
           onChange={(e) => setAsOf(e.target.value)}
         />
       </Card>
+      {cust ? (
+        <div className="flex justify-end">
+          <PrintButton
+            documentTypeCode="CUSTOMER_STATEMENT"
+            sourceResourceId={cust}
+            sourceLabel="Customer statement"
+            label="Print customer statement"
+          />
+        </div>
+      ) : null}
       {!cust || !asOf ? (
         <NeedInput text="Choose a customer and a date." />
       ) : (
@@ -418,6 +431,7 @@ function ApAgingTab({ names }: { names: (id: unknown) => string }) {
       ) : (
         <DataTable
           caption="Payables ageing"
+          exportName="Payables ageing"
           rows={r.data?.vendors}
           loading={r.isPending}
           error={r.error}
@@ -479,6 +493,7 @@ function ApOpenItemsTab({ names }: { names: (id: unknown) => string }) {
       </Card>
       <DataTable
         caption="Vendor open items"
+        exportName="Vendor open items"
         rows={r.data?.items}
         loading={r.isPending}
         error={r.error}
@@ -511,6 +526,16 @@ function VendorStatementTab() {
         <TextField label="From" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label="To" type="date" required value={to} onChange={(e) => setTo(e.target.value)} />
       </Card>
+      {v ? (
+        <div className="flex justify-end">
+          <PrintButton
+            documentTypeCode="VENDOR_STATEMENT"
+            sourceResourceId={v}
+            sourceLabel="Vendor statement"
+            label="Print vendor statement"
+          />
+        </div>
+      ) : null}
       {!ready ? (
         <NeedInput text="Choose a vendor and a valid date range." />
       ) : (
@@ -581,6 +606,7 @@ function UninvoicedTab({ names }: { names: (id: unknown) => string }) {
       </Card>
       <DataTable
         caption="Completed work not yet invoiced by vendors"
+        exportName="Completed work not yet invoiced by vendors"
         rows={r.data}
         loading={r.isPending}
         error={r.error}
@@ -627,6 +653,7 @@ function Ledger({
         title={title}
         crumbs={[{ label: 'Finance workbench', to: '/finance' }]}
         description={description}
+        actions={cur ? <PrintExportActions sourceLabel={cur.label} /> : null}
       />
       {!cur ? (
         <StatusMessage kind="denied" title={`You do not have permission to view ${title.toLowerCase()}`} />

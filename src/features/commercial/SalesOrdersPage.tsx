@@ -32,6 +32,7 @@ import {
 } from './commercial-api';
 import { emptyText } from './commercial-ui';
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE = 25;
 
@@ -60,6 +61,11 @@ export function SalesOrdersPage() {
       pageSize: String(PAGE),
     }),
     allowed,
+  );
+  const printCol = usePrintColumn<SoListItem>(
+    'SALES_ORDER',
+    (r) => r.id,
+    (r) => r.orderNumber,
   );
   if (!allowed)
     return (
@@ -147,6 +153,7 @@ export function SalesOrdersPage() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Sales orders"
+        exportName="Sales orders"
         rows={q.data?.items ?? []}
         loading={q.isPending}
         rowKey={(r) => r.id}
@@ -223,6 +230,7 @@ export function SalesOrdersPage() {
             hideOnMobile: true,
             cell: (r) => <SoBadge s={r.executionStatus} />,
           },
+          ...printCol,
         ]}
         footer={
           q.data ? (

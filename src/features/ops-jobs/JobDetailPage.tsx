@@ -34,6 +34,7 @@ import {
   type Paged,
   type Row,
 } from './jobs-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * OP007.02–OP007.12 Job detail (live). Every action sends the stamp the server checks:
@@ -84,6 +85,17 @@ export function JobDetailPage() {
 
   const headerActions = (
     <div className="flex flex-wrap gap-2">
+      <PrintExportActions
+        documents={[
+          { code: 'JOB_CARD', label: 'Job card' },
+          ...(j.operationalStatus === 'Completed'
+            ? [{ code: 'JOB_COMPLETION_CERTIFICATE', label: 'Completion certificate' }]
+            : []),
+          { code: 'RESOURCE_ASSIGNMENT', label: 'Resource assignment' },
+        ]}
+        sourceResourceId={j.id}
+        sourceLabel={j.jobNumber}
+      />
       {draft && can('manage') ? (
         <Button
           variant="secondary"

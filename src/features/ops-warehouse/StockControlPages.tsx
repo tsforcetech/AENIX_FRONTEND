@@ -50,6 +50,7 @@ import {
   type AvailableStock,
   type Detail,
 } from './wh-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const num = (r: GridValue, k: string) => Number(r[k] || 0);
 const stockOptions = (rows: AvailableStock[] | undefined) =>
@@ -241,53 +242,56 @@ export function TransferPage() {
               ]}
               meta={<StatusBadge s={st} />}
               actions={
-                can('transfer_manage') ? (
-                  <div className="flex flex-wrap gap-2">
-                    {['Draft', 'Reserved'].includes(st) ? (
-                      <Button
-                        onClick={() =>
-                          setAction({
-                            title: 'Dispatch transfer',
-                            description: 'The stock leaves the source warehouse and is in transit.',
-                            schema: 'DispatchTransferRequest',
-                            include: ['actualDispatchUtc'],
-                            extra: {
-                              concurrencyStamp: h.concurrencyStamp,
-                              idempotencyKey: newIdempotencyKey(),
-                            },
-                            path: whPath('transfers', id, '/dispatch'),
-                            submitLabel: 'Dispatch',
-                            done: 'Transfer dispatched',
-                          })
-                        }
-                      >
-                        Dispatch
-                      </Button>
-                    ) : null}
-                    {['Dispatched', 'PartiallyReceived'].includes(st) ? (
-                      <Button onClick={() => setReceiving(true)}>Receive</Button>
-                    ) : null}
-                    {['Draft', 'Reserved'].includes(st) ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setQa({
-                            title: 'Cancel transfer',
-                            description: 'Releases the reserved stock.',
-                            path: whPath('transfers', id, '/cancel'),
-                            query: { concurrencyStamp: h.concurrencyStamp },
-                            reason: true,
-                            danger: true,
-                            confirmLabel: 'Cancel transfer',
-                            done: 'Transfer cancelled',
-                          })
-                        }
-                      >
-                        Cancel
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null
+                <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.transferNumber ?? 'Transfer')} />
+                  {can('transfer_manage') ? (
+                    <div className="flex flex-wrap gap-2">
+                      {['Draft', 'Reserved'].includes(st) ? (
+                        <Button
+                          onClick={() =>
+                            setAction({
+                              title: 'Dispatch transfer',
+                              description: 'The stock leaves the source warehouse and is in transit.',
+                              schema: 'DispatchTransferRequest',
+                              include: ['actualDispatchUtc'],
+                              extra: {
+                                concurrencyStamp: h.concurrencyStamp,
+                                idempotencyKey: newIdempotencyKey(),
+                              },
+                              path: whPath('transfers', id, '/dispatch'),
+                              submitLabel: 'Dispatch',
+                              done: 'Transfer dispatched',
+                            })
+                          }
+                        >
+                          Dispatch
+                        </Button>
+                      ) : null}
+                      {['Dispatched', 'PartiallyReceived'].includes(st) ? (
+                        <Button onClick={() => setReceiving(true)}>Receive</Button>
+                      ) : null}
+                      {['Draft', 'Reserved'].includes(st) ? (
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            setQa({
+                              title: 'Cancel transfer',
+                              description: 'Releases the reserved stock.',
+                              path: whPath('transfers', id, '/cancel'),
+                              query: { concurrencyStamp: h.concurrencyStamp },
+                              reason: true,
+                              danger: true,
+                              confirmLabel: 'Cancel transfer',
+                              done: 'Transfer cancelled',
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               }
             />
             <Panel title="Details">
@@ -430,31 +434,34 @@ export function StockCountPage() {
               ]}
               meta={<StatusBadge s={st} />}
               actions={
-                can('count_manage') ? (
-                  <div className="flex flex-wrap gap-2">
-                    {st !== 'Reviewed' ? (
-                      <Button onClick={() => setRecording(true)}>Enter counts</Button>
-                    ) : null}
-                    {st === 'Counted' ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setQa({
-                            title: 'Review count',
-                            description:
-                              'Locks the count. Variances can then be adjusted (by someone else approving).',
-                            path: whPath('stock-counts', id, '/review'),
-                            query: { concurrencyStamp: h.concurrencyStamp },
-                            confirmLabel: 'Mark reviewed',
-                            done: 'Count reviewed',
-                          })
-                        }
-                      >
-                        Review
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null
+                <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.countNumber ?? 'Count')} />
+                  {can('count_manage') ? (
+                    <div className="flex flex-wrap gap-2">
+                      {st !== 'Reviewed' ? (
+                        <Button onClick={() => setRecording(true)}>Enter counts</Button>
+                      ) : null}
+                      {st === 'Counted' ? (
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            setQa({
+                              title: 'Review count',
+                              description:
+                                'Locks the count. Variances can then be adjusted (by someone else approving).',
+                              path: whPath('stock-counts', id, '/review'),
+                              query: { concurrencyStamp: h.concurrencyStamp },
+                              confirmLabel: 'Mark reviewed',
+                              done: 'Count reviewed',
+                            })
+                          }
+                        >
+                          Review
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               }
             />
             <Panel title="Details">
@@ -615,26 +622,29 @@ export function AdjustmentPage() {
             ]}
             meta={<StatusBadge s={a.status} />}
             actions={
-              a.status !== 'Posted' && can('adjustment_approve') ? (
-                <Button
-                  onClick={() =>
-                    setAction({
-                      title: 'Approve and post adjustment',
-                      description:
-                        'Changes book stock. You cannot approve an adjustment you prepared, and stock can never go below zero.',
-                      schema: 'ApprovePostAdjustmentRequest',
-                      include: ['postImmediately'],
-                      initial: { postImmediately: true },
-                      extra: { concurrencyStamp: a.concurrencyStamp },
-                      path: whPath('stock-adjustments', id, '/approve-and-post'),
-                      submitLabel: 'Approve',
-                      done: 'Adjustment approved',
-                    })
-                  }
-                >
-                  Approve &amp; post
-                </Button>
-              ) : null
+              <div className="flex flex-wrap gap-2">
+                <PrintExportActions sourceLabel={String(a.adjustmentNumber ?? 'Adjustment')} />
+                {a.status !== 'Posted' && can('adjustment_approve') ? (
+                  <Button
+                    onClick={() =>
+                      setAction({
+                        title: 'Approve and post adjustment',
+                        description:
+                          'Changes book stock. You cannot approve an adjustment you prepared, and stock can never go below zero.',
+                        schema: 'ApprovePostAdjustmentRequest',
+                        include: ['postImmediately'],
+                        initial: { postImmediately: true },
+                        extra: { concurrencyStamp: a.concurrencyStamp },
+                        path: whPath('stock-adjustments', id, '/approve-and-post'),
+                        submitLabel: 'Approve',
+                        done: 'Adjustment approved',
+                      })
+                    }
+                  >
+                    Approve &amp; post
+                  </Button>
+                ) : null}
+              </div>
             }
           />
           <Panel title="Details">
@@ -804,9 +814,12 @@ export function ReturnPage() {
               ]}
               meta={<StatusBadge s={h.verificationStatus} />}
               actions={
-                h.verificationStatus !== 'VerifiedPosted' && can('return_manage') ? (
-                  <Button onClick={() => setVerifying(true)}>Verify &amp; post</Button>
-                ) : null
+                <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.returnNumber ?? 'Return')} />
+                  {h.verificationStatus !== 'VerifiedPosted' && can('return_manage') ? (
+                    <Button onClick={() => setVerifying(true)}>Verify &amp; post</Button>
+                  ) : null}
+                </div>
               }
             />
             <Panel title="Details">
