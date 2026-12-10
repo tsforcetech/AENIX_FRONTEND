@@ -179,7 +179,7 @@ test('view-only users get no create/deactivate actions; unconnected screens say 
   await expect(page.getByRole('button', { name: 'New category' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Deactivate/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
-  await page.goto('/enquiries');
+  await page.goto('/collections/new');
   await expect(page.getByRole('heading', { level: 1, name: 'Not connected yet' })).toBeVisible();
 });
 
