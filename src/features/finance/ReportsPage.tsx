@@ -11,6 +11,7 @@ import { Loadable, d } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, words } from './finance-api';
 import { Amt, NeedInput, Totals, firstOfYear, right } from './finance-ui';
 import { today } from '@/features/commercial/commercial-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * Financial reports (FE-INT-05-B), read only. Source GeneralLedgerEndpoints.cs (GLE:446-490), AdvancedFinanceEndpoints.cs
@@ -708,6 +709,7 @@ export function ReportsPage() {
         title="Financial reports"
         crumbs={[{ label: 'Finance workbench', to: '/finance' }]}
         description="Built from posted journals only. All amounts are in AED."
+        actions={cur ? <PrintExportActions sourceLabel={cur.label} /> : null}
       />
       {!cur ? (
         <StatusMessage kind="denied" title="You do not have permission to view financial reports" />

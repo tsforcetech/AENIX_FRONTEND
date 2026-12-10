@@ -20,6 +20,7 @@ import {
   type ChequeEvent,
 } from './accounts-d-api';
 import { Denied, Money, RowLink, StatusBadge, crumbs, useCompanyBanks } from './accounts-d-ui';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 /**
  * Read-only registers (FE-INT-05-D): received cheques (CSE:320-337), issued cheques (VSE:318-336), customer
@@ -99,6 +100,7 @@ export function ReceivedChequesPage() {
       <Card>
         <DataTable
           caption="Cheques received"
+          exportName="Cheques received"
           rows={q.data}
           loading={q.isPending}
           error={q.error}
@@ -146,6 +148,7 @@ export function ReceivedChequePage() {
               crumbs={[...crumbs, { label: 'Cheques received', to: '/finance/received-cheques' }]}
               meta={<StatusBadge s={c.status} />}
               description={READ_ONLY}
+              actions={<PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />}
             />
             <Card className="p-5">
               <DescriptionList
@@ -262,6 +265,7 @@ export function IssuedChequesPage() {
       <Card>
         <DataTable
           caption="Cheques issued"
+          exportName="Cheques issued"
           rows={q.data?.items}
           loading={q.isPending}
           error={q.error}
@@ -320,6 +324,7 @@ export function IssuedChequePage() {
               crumbs={[...crumbs, { label: 'Cheques issued', to: '/finance/issued-cheques' }]}
               meta={<StatusBadge s={c.status} />}
               description={READ_ONLY}
+              actions={<PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />}
             />
             <Card className="p-5">
               <DescriptionList
@@ -398,6 +403,11 @@ function AdvancesPage({ side }: { side: AdvSide }) {
     `${k.path}?${qs({ [k.partyKey]: f.party, [k.scopeParam]: f.scope })}`,
     allowed,
   );
+  const printCol = usePrintColumn<AdvanceRow>(
+    side === 'customer' ? 'CUSTOMER_ADVANCE_VOUCHER' : 'VENDOR_ADVANCE_VOUCHER',
+    (a) => a.id,
+    (a) => `${k.one.toLowerCase()} ${party(side === 'customer' ? a.customerId : a.vendorId)}`,
+  );
   if (!allowed) return <Denied title={k.title} />;
   const open = (id: string) =>
     side === 'customer'
@@ -427,6 +437,7 @@ function AdvancesPage({ side }: { side: AdvSide }) {
       <Card>
         <DataTable
           caption={k.title}
+          exportName={k.title}
           rows={q.data}
           loading={q.isPending}
           error={q.error}
@@ -465,6 +476,7 @@ function AdvancesPage({ side }: { side: AdvSide }) {
               cell: (a) => <Money v={a.remainingAmount} cur={a.currencyCode} />,
             },
             { key: 's', header: 'Status', cell: (a) => <StatusBadge s={a.status} /> },
+            ...printCol,
           ]}
         />
       </Card>
@@ -503,6 +515,17 @@ function AdvancePage({ side }: { side: AdvSide }) {
               crumbs={[...crumbs, { label: k.title, to: k.route }]}
               meta={<StatusBadge s={a.status} />}
               description={ADV_READ_ONLY}
+              actions={
+                <PrintExportActions
+                  documents={[
+                    side === 'customer'
+                      ? { code: 'CUSTOMER_ADVANCE_VOUCHER', label: 'Advance voucher' }
+                      : { code: 'VENDOR_ADVANCE_VOUCHER', label: 'Advance voucher' },
+                  ]}
+                  sourceResourceId={a.id}
+                  sourceLabel={k.one}
+                />
+              }
             />
             <Card className="p-5">
               <DescriptionList

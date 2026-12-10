@@ -44,6 +44,7 @@ import {
   type Register,
   type InboundRow,
 } from './wh-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /** OP010.02 product list — GET /product-lists/{id}; confirm, amend, close, receive (GRN). */
 export function ProductListPage() {
@@ -73,6 +74,7 @@ export function ProductListPage() {
               meta={<StatusBadge s={st} />}
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.plNumber ?? 'Product list')} />
                   {['Draft', 'Imported'].includes(st) && can('pl_manage') ? (
                     <Button
                       onClick={() =>
@@ -292,6 +294,7 @@ export function GrnPage() {
               }
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(h.grnNumber ?? 'GRN')} />
                   {!fullyPosted && can('verify') ? (
                     <Button onClick={() => setDialog('verify')}>Verify &amp; post</Button>
                   ) : null}

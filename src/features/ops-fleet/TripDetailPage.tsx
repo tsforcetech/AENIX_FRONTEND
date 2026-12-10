@@ -40,6 +40,7 @@ import {
   useFleetWrite,
   type TripDetail,
 } from './fleet-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * OP009.03–.05, .10 trip workspace — GET /fleet/trips/{id} (FleetTripDetailDto) and every trip
@@ -96,6 +97,11 @@ export function TripDetailPage() {
 
   const actions = (
     <div className="flex flex-wrap gap-2">
+      <PrintExportActions
+        documents={[{ code: 'FLEET_TRIP_SHEET', label: 'Trip sheet' }]}
+        sourceResourceId={trip.id}
+        sourceLabel={trip.tripNumber}
+      />
       {btn('Edit', EDITABLE.includes(st) && can('trip_manage'), () => ({
         title: `Edit trip ${trip.tripNumber}`,
         schema: 'UpdateFleetTripRequest',

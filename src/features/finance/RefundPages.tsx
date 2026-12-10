@@ -39,6 +39,7 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * Customer refunds (CSE:258-316, CRS) and vendor refunds (VSE:252-313, VRS): prepare, approve, cancel. The
@@ -166,6 +167,7 @@ function RefundListPage({ side }: { side: Side }) {
       <Card>
         <DataTable
           caption={k.title}
+          exportName={k.title}
           rows={q.data}
           loading={q.isPending}
           error={q.error}
@@ -555,6 +557,7 @@ function RefundPage({ side }: { side: Side }) {
                 meta={<StatusBadge s={st} />}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PrintExportActions sourceLabel={no} />
                     {canApprove && !(k.sod && mine) ? (
                       <Button
                         onClick={() =>

@@ -279,3 +279,30 @@ export const KINDS: Record<DocKind, KindSpec> = {
 export const isKind = (k: unknown): k is DocKind => typeof k === 'string' && k in KINDS;
 
 export const docNo = (d: FinDoc) => d.internalDocumentNumber || d.draftReference;
+
+/**
+ * Server documents for a finance document (FE-INT-07-F, DocumentSourceResolver.cs). Invoices resolve by the
+ * document id; a journal voucher prints its posted journal (AccountingJournals id). Receipts and vendor
+ * payments are not printable by id yet (resolver reads other tables — API-ISS-026).
+ */
+export function finDocPrint(
+  kind: DocKind | undefined,
+  doc: FinDoc,
+): { documents: { code: string; label: string }[]; sourceId: string | null } {
+  if (kind === 'sales-invoices') {
+    if (doc.documentType === 'CreditNote')
+      return { documents: [{ code: 'CREDIT_NOTE', label: 'Credit note' }], sourceId: doc.id };
+    return {
+      documents: [
+        { code: 'SALES_INVOICE', label: 'Sales invoice' },
+        ...(Number(doc.taxAmount) > 0 ? [{ code: 'TAX_INVOICE', label: 'Tax invoice' }] : []),
+      ],
+      sourceId: doc.id,
+    };
+  }
+  if (kind === 'purchase-invoices')
+    return { documents: [{ code: 'PURCHASE_INVOICE', label: 'Purchase invoice' }], sourceId: doc.id };
+  if (kind === 'journal-vouchers' && typeof doc.journalId === 'string' && doc.journalId)
+    return { documents: [{ code: 'JOURNAL_VOUCHER', label: 'Journal voucher' }], sourceId: doc.journalId };
+  return { documents: [], sourceId: null };
+}

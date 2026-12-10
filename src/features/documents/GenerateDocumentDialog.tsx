@@ -90,7 +90,8 @@ function GenerateForm({
   const [typeCode, setTypeCode] = useState(fixedType ?? '');
   const [audience, setAudience] = useState<string>('Internal');
   const [language, setLanguage] = useState('en');
-  const [templateId, setTemplateId] = useState('');
+  // undefined = not chosen yet: the only active layout is then preselected.
+  const [templateChoice, setTemplateId] = useState<string>();
   const [sourceId, setSourceId] = useState(fixedSource ?? '');
   const [sourceName, setSourceName] = useState(fixedSourceLabel ?? '');
   const [key] = useState(newKey);
@@ -120,6 +121,7 @@ function GenerateForm({
         .map((t) => ({ value: t.id, label: `${t.name}${t.isDefault ? ' (default)' : ''}` })),
     [templates.data, language],
   );
+  const templateId = templateChoice ?? (templateOptions.length === 1 ? templateOptions[0]!.value : '');
 
   const reset = () => {
     setPreview(undefined);
@@ -271,7 +273,7 @@ function GenerateForm({
             onChange={(e) => {
               reset();
               setTypeCode(e.target.value);
-              setTemplateId('');
+              setTemplateId(undefined);
               if (!fixedSource) {
                 setSourceId('');
                 setSourceName('');
@@ -289,7 +291,7 @@ function GenerateForm({
           onChange={(e) => {
             reset();
             setAudience(e.target.value);
-            setTemplateId('');
+            setTemplateId(undefined);
           }}
           options={audiences.map((a) => ({ value: a, label: AUDIENCE_LABEL[a] ?? a }))}
         />
@@ -299,7 +301,7 @@ function GenerateForm({
           onChange={(e) => {
             reset();
             setLanguage(e.target.value);
-            setTemplateId('');
+            setTemplateId(undefined);
           }}
           options={LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
         />

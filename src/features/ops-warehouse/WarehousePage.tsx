@@ -55,6 +55,7 @@ import {
   type OutboundRow,
   type Register,
 } from './wh-api';
+import { PrintButton } from '@/features/documents/PrintButton';
 
 type Tab = 'inbound' | 'outbound' | 'stock' | 'movements' | 'discrepancies' | 'documents' | 'setup' | 'usage';
 const PAGE = 25;
@@ -269,6 +270,7 @@ function InboundTab({ ctx }: { ctx: Ctx }) {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Inbound register"
+        exportName="Inbound register"
         rows={q.data?.items}
         loading={q.isPending}
         rowKey={(r) => String(r.productListId)}
@@ -367,6 +369,7 @@ function OutboundTab({ ctx }: { ctx: Ctx }) {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Outbound register"
+        exportName="Outbound register"
         rows={q.data?.items}
         loading={q.isPending}
         rowKey={(r) => r.outboundRequestId}
@@ -458,6 +461,14 @@ function StockTab({ ctx }: { ctx: Ctx }) {
         <Button size="sm" variant="ghost" onClick={() => setCheck(true)}>
           Check stock integrity
         </Button>
+        {ctx.customerId ? (
+          <PrintButton
+            documentTypeCode="STOCK_STATEMENT"
+            label="Print stock statement"
+            sourceResourceId={ctx.customerId}
+            sourceLabel={`stock statement for ${customers[ctx.customerId] ?? 'this customer'}`}
+          />
+        ) : null}
       </div>
       {check && diag.data ? (
         <p role="status" className="mx-5 mt-3 rounded-lg border border-border-subtle p-3 text-body-s">
@@ -472,6 +483,7 @@ function StockTab({ ctx }: { ctx: Ctx }) {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Stock on hand"
+        exportName="Stock on hand"
         rows={rows}
         loading={q.isPending}
         rowKey={(r) => r.stockIdentityId}
@@ -592,6 +604,7 @@ function MovementsTab({ ctx }: { ctx: Ctx }) {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Stock movements"
+        exportName="Stock movements"
         rows={rows}
         loading={q.isPending}
         rowKey={(r) => String(r.id)}
