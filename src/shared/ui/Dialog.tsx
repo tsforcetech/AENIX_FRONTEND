@@ -40,7 +40,7 @@ export function Dialog({
       }}
       aria-labelledby={titleId}
       aria-describedby={open && description ? descId : undefined}
-      className={`m-auto w-[calc(100%-2rem)] ${size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : size === 'sm' ? 'max-w-md' : 'max-w-lg'} rounded-2xl border border-border-subtle bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]`}
+      className={`m-auto w-[calc(100%-2rem)] ${size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : size === 'sm' ? 'max-w-md' : 'max-w-lg'} rounded-2xl border border-border-subtle bg-surface p-0 text-left text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]`}
     >
       {open ? (
         <div className="flex max-h-[85dvh] flex-col">

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { FileText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ApiFile } from '@/shared/api/http';
 import { Button } from '@/shared/ui/Button';
@@ -54,9 +55,13 @@ export function GenerateDocumentDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Print or generate a document"
-      description="Choose what to print, preview it, then generate the final copy."
-      size="xl"
+      title={sourceLabel ? `Print ${sourceLabel}` : 'Print or generate a document'}
+      description={
+        sourceLabel
+          ? 'Check the options, preview it, then generate the PDF to download or print.'
+          : 'Choose what to print, preview it, then generate the PDF.'
+      }
+      size={sourceResourceId ? 'lg' : 'xl'}
     >
       {open ? (
         <GenerateForm
@@ -252,8 +257,17 @@ function GenerateForm({
         if (!write.isPending) generate();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {fixedType ? (
+      {fixedType && fixedSource ? (
+        <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-muted px-4 py-3">
+          <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+          <div className="min-w-0">
+            <p className="text-body-s font-semibold">{type?.name ?? words(fixedType)}</p>
+            <p className="truncate text-caption text-fg-muted">{fixedSourceLabel ?? 'This record'}</p>
+          </div>
+        </div>
+      ) : null}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {fixedType && fixedSource ? null : fixedType ? (
           <div>
             <p className="text-body-s font-medium">Document</p>
             <p className="mt-2 text-body-s">{type?.name ?? words(fixedType)}</p>
@@ -308,7 +322,7 @@ function GenerateForm({
         {can(PERM.templateView) && typeCode ? (
           <SelectField
             label="Layout"
-            hint="Leave as default to use the company's default layout."
+            hint="Company default if left unchanged."
             value={templateId}
             onChange={(e) => {
               reset();
@@ -321,10 +335,12 @@ function GenerateForm({
       {types.error && !fixedType ? <DocError error={types.error} /> : null}
 
       {fixedSource ? (
-        <div>
-          <p className="text-body-s font-medium">Record</p>
-          <p className="mt-1 text-body-s">{fixedSourceLabel ?? 'This record'}</p>
-        </div>
+        fixedType ? null : (
+          <div>
+            <p className="text-body-s font-medium">Record</p>
+            <p className="mt-1 text-body-s">{fixedSourceLabel ?? 'This record'}</p>
+          </div>
+        )
       ) : typeCode && source ? (
         <RecordPicker
           source={source}
@@ -357,25 +373,34 @@ function GenerateForm({
       {write.error ? <DocError error={write.error} /> : null}
       {queue.error ? <DocError error={queue.error} /> : null}
 
-      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border-subtle bg-surface pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        {can(PERM.preview) ? (
-          <Button type="button" variant="secondary" busy={previewBusy} onClick={() => void runPreview()}>
-            Preview
-          </Button>
-        ) : null}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border-subtle bg-surface pt-4">
         {can(PERM.generateAsync) && can(PERM.generate) ? (
-          <Button type="button" variant="secondary" busy={queue.isPending} onClick={queueJob}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            busy={queue.isPending}
+            onClick={queueJob}
+            title="For large documents: it is prepared while you keep working and appears in Documents."
+          >
             Prepare in background
           </Button>
         ) : null}
-        {can(PERM.generate) ? (
-          <Button type="submit" busy={write.isPending}>
-            Generate
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
           </Button>
-        ) : null}
+          {can(PERM.preview) ? (
+            <Button type="button" variant="secondary" busy={previewBusy} onClick={() => void runPreview()}>
+              Preview
+            </Button>
+          ) : null}
+          {can(PERM.generate) ? (
+            <Button type="submit" busy={write.isPending}>
+              Generate PDF
+            </Button>
+          ) : null}
+        </div>
       </div>
       {!can(PERM.generate) && !can(PERM.preview) ? (
         <StatusMessage kind="denied" title="You do not have permission to print documents" />
