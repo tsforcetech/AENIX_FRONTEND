@@ -22,6 +22,8 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
   /** Identity endpoints handle 401 themselves (wrong password, pending MFA): don't treat as expiry. */
   suppressSessionExpiry?: boolean;
+  /** Extra request headers the source binds (e.g. portal party context). Never credentials. */
+  headers?: Record<string, string>;
 }
 
 export interface ApiResponse<T> {
@@ -98,7 +100,7 @@ export function resolveApiUrl(path: string, query?: ApiRequestOptions['query']):
 
 async function send<T>(path: string, options: ApiRequestOptions = {}): Promise<ApiResponse<T>> {
   const method = options.method ?? 'GET';
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({ ...options.headers, Accept: 'application/json' });
   const correlationId = newCorrelationId();
   headers.set(CORRELATION_HEADER, correlationId);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -195,7 +197,7 @@ export function fileNameFromDisposition(header: string | null): string | undefin
  */
 export async function apiFile(path: string, options: ApiRequestOptions = {}): Promise<ApiFile> {
   const method = options.method ?? 'GET';
-  const headers = new Headers({ Accept: '*/*' });
+  const headers = new Headers({ ...options.headers, Accept: '*/*' });
   const correlationId = newCorrelationId();
   headers.set(CORRELATION_HEADER, correlationId);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -255,4 +257,12 @@ export async function getBlob(
 ): Promise<{ blob: Blob; fileName: string | undefined; contentType: string }> {
   const f = await apiFile(path, { ...o, method: 'GET' });
   return { blob: f.blob, fileName: f.fileName, contentType: f.contentType };
+}
+
+/** GET a file (portal download, CSV export) with optional source-bound headers. Thin wrapper over `apiFile`. */
+export function apiDownload(
+  path: string,
+  options: Pick<ApiRequestOptions, 'query' | 'signal' | 'headers'> = {},
+): Promise<ApiFile> {
+  return apiFile(path, { ...options, method: 'GET' });
 }

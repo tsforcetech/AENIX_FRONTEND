@@ -1,5 +1,6 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
+import { handlePortal, type PortalMockState } from './mock-portal';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -61,6 +62,8 @@ export interface MockState {
     versions: Record<string, unknown>[];
     candidates: Record<string, Record<string, unknown>[]>;
   };
+  /** Portal API (FE-INT-07-E); served only when seeded. */
+  portal?: PortalMockState;
 }
 
 type Rec = Record<string, unknown>;
@@ -269,6 +272,23 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     if (path === '/api/v1/identity/auth/logout') {
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
+    }
+    // FE-INT-07-E: customer/vendor portals + portal admin (served only when seeded; see mock-portal.ts).
+    if (state.portal) {
+      const handled = handlePortal(state.portal, {
+        route,
+        req,
+        path,
+        url,
+        method,
+        csrf,
+        authenticated: state.authenticated,
+        userCategory: user.userCategory,
+        posts: state.posts,
+        json,
+        cors,
+      });
+      if (handled) return handled;
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
