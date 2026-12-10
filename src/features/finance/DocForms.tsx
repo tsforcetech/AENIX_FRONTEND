@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/Button';
 import type { ComboOption } from '@/shared/ui/Combobox';
 import { Dialog } from '@/shared/ui/Dialog';
+import { RemoveLineDialog } from '@/shared/ui/LineItems';
+import { editLineLabel, errorsForLine, removeAt, replaceAt } from '@/shared/ui/line-items';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { useLookup } from '@/features/master-data/master-api';
 import { ErrorNote } from '@/features/master-data/master-ui';
@@ -148,6 +150,97 @@ export interface FormProps {
   /** Edit an existing draft; omitted for a new document. */
   edit?: DocDetail;
   onDone: (id: string) => void;
+  /** Change one line of the draft (pencil / bin on the detail page); the full line set is sent. */
+  line?: LineChange;
+}
+
+export interface LineChange {
+  mode: 'edit' | 'remove';
+  /** 0-based index into the draft's lines. */
+  index: number;
+}
+
+/**
+ * One-line editor (edit) or confirmation (remove) on top of a draft's full-line-set update
+ * (UpdateSalesInvoiceDraftRequest / UpdatePurchaseInvoiceDraftRequest / UpdateJournalVoucherRequest).
+ * The header fields are sent unchanged; only PUT on the draft is used — never post or reverse.
+ */
+function LineChangeShell({
+  change,
+  noun,
+  name,
+  rows,
+  setRows,
+  cols,
+  errors,
+  problem,
+  busy,
+  error,
+  onClose,
+  submit,
+}: {
+  change: LineChange;
+  noun: string;
+  name: (r: GridValue) => string;
+  rows: GridValue[];
+  setRows: (r: GridValue[]) => void;
+  cols: GridCol[];
+  errors: Record<number, string>;
+  problem?: string;
+  busy: boolean;
+  error: unknown;
+  onClose: () => void;
+  submit: (rows: GridValue[]) => void;
+}) {
+  const i = change.index;
+  const row = rows[i];
+  if (!row) return null;
+  if (change.mode === 'remove') {
+    // Errors are keyed by the remaining lines; report them by the line number the user sees.
+    const first = Object.entries(errors)[0];
+    const other = first ? Number(first[0]) + (Number(first[0]) >= i ? 1 : 0) + 1 : 0;
+    return (
+      <RemoveLineDialog
+        name={name(row)}
+        noun={noun}
+        detail="The draft is saved without this line and its totals are worked out again."
+        pending={busy}
+        error={error}
+        problem={
+          first
+            ? `Line ${other} needs fixing first: ${first[1]} Edit that line, then remove this one.`
+            : problem
+        }
+        onClose={onClose}
+        onConfirm={() => submit(removeAt(rows, i))}
+      />
+    );
+  }
+  const elsewhere = Object.entries(errors).find(([k]) => Number(k) !== i);
+  return (
+    <Shell
+      open
+      onClose={onClose}
+      title={editLineLabel(i + 1, name(row))}
+      description="Change this line and save. The other lines and the document details stay as they are."
+      error={error}
+      busy={busy}
+      submit="Save line"
+      onSubmit={() => submit(rows)}
+    >
+      <LineGrid
+        caption={`Line ${i + 1}`}
+        cols={cols}
+        rows={[row]}
+        fixed
+        errors={errorsForLine(errors, i)}
+        onChange={(r) => setRows(replaceAt(rows, i, r[0] ?? row))}
+      />
+      <Problem
+        text={elsewhere ? `Line ${Number(elsewhere[0]) + 1} also needs fixing: ${elsewhere[1]}` : problem}
+      />
+    </Shell>
+  );
 }
 
 function useSave(kind: DocKind, edit: DocDetail | undefined, onDone: (id: string) => void) {
@@ -171,7 +264,7 @@ function useSave(kind: DocKind, edit: DocDetail | undefined, onDone: (id: string
 
 const SI_MODES = ['Direct', 'AdvanceDeferred'] as const;
 
-export function SalesInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
+export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
   const { save, w } = useSave('sales-invoices', edit, onDone);
   const vat = useVatOpts();
@@ -225,8 +318,8 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
-  const submit = () => {
-    const errs = checkLines(rows, cols, ['quantity']);
+  const submit = (rs: GridValue[] = rows) => {
+    const errs = checkLines(rs, cols, ['quantity']);
     setErrors(errs);
     const p =
       !edit && !h.customerId
@@ -237,22 +330,22 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
             ? 'Give the evidence reference (contract, order, job or signed document).'
             : !h.transactionCurrencyCode
               ? 'Choose the currency.'
-              : rows.some((r) => Number(r.unitRate) < 0)
+              : rs.some((r) => Number(r.unitRate) < 0)
                 ? 'Rates cannot be negative.'
                 : undefined;
     setProblem(p);
     if (p || Object.keys(errs).length) return;
     const lines = toLines(
-      rows,
+      rs,
       cols.filter((c) => c.key !== 'vat'),
     ).map((l, i) => ({
       ...l,
       discountAmount: l.discountAmount ?? 0,
-      ...vatPair(rows[i]?.vat),
-      ...(rows[i]?.billingChargeId
+      ...vatPair(rs[i]?.vat),
+      ...(rs[i]?.billingChargeId
         ? {
-            billingChargeId: rows[i]?.billingChargeId,
-            billingReservationId: rows[i]?.billingReservationId || null,
+            billingChargeId: rs[i]?.billingChargeId,
+            billingReservationId: rs[i]?.billingReservationId || null,
           }
         : {}),
     }));
@@ -292,6 +385,23 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
       `${FIN}/sales-invoices/direct-or-milestone`,
     );
   };
+  if (line && edit)
+    return (
+      <LineChangeShell
+        change={line}
+        noun="draft sales invoice"
+        name={(r) => r.description ?? ''}
+        rows={rows}
+        setRows={setRows}
+        cols={cols}
+        errors={errors}
+        problem={problem}
+        busy={w.isPending}
+        error={w.error}
+        onClose={onClose}
+        submit={(rs) => void submit(rs)}
+      />
+    );
   return (
     <Shell
       open={open}
@@ -414,7 +524,7 @@ const readFile = (f: File) =>
     r.readAsDataURL(f);
   });
 
-export function PurchaseInvoiceForm({ open, onClose, edit, onDone }: FormProps) {
+export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
   const can = useFinCan();
   const { save, w } = useSave('purchase-invoices', edit, onDone);
@@ -487,8 +597,8 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone }: FormProps) 
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
   const nonPo = h.nonPo === 'yes';
-  const submit = async () => {
-    const errs = checkLines(rows, cols, ['quantity']);
+  const submit = async (rs: GridValue[] = rows) => {
+    const errs = checkLines(rs, cols, ['quantity']);
     setErrors(errs);
     const p =
       !edit && !h.vendorId
@@ -501,26 +611,26 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone }: FormProps) 
               ? 'Give the reason for an invoice without a purchase order.'
               : !edit && nonPo && !can('finance.invoice.non_po')
                 ? 'You do not have permission to enter invoices without a purchase order.'
-                : rows.some((r) => Number(r.unitRate) < 0)
+                : rs.some((r) => Number(r.unitRate) < 0)
                   ? 'Rates cannot be negative.'
                   : undefined;
     setProblem(p);
     if (p || Object.keys(errs).length) return;
     const lines = toLines(
-      rows,
+      rs,
       cols.filter((c) => c.key !== 'vat'),
     ).map((l, i) => ({
-      externalSupplierLineRef: nul(rows[i]?.externalSupplierLineRef ?? ''),
+      externalSupplierLineRef: nul(rs[i]?.externalSupplierLineRef ?? ''),
       ...l,
       discountAmount: l.discountAmount ?? 0,
-      ...vatPair(rows[i]?.vat),
-      ...(rows[i]?.purchaseOrderId
+      ...vatPair(rs[i]?.vat),
+      ...(rs[i]?.purchaseOrderId
         ? {
-            purchaseOrderId: rows[i]?.purchaseOrderId,
-            purchaseOrderLineId: nul(rows[i]?.purchaseOrderLineId ?? ''),
+            purchaseOrderId: rs[i]?.purchaseOrderId,
+            purchaseOrderLineId: nul(rs[i]?.purchaseOrderLineId ?? ''),
           }
         : {}),
-      ...(rows[i]?.jobId ? { jobId: rows[i]?.jobId } : {}),
+      ...(rs[i]?.jobId ? { jobId: rs[i]?.jobId } : {}),
     }));
     const flags = {
       isTaxInclusive: h.isTaxInclusive === 'yes',
@@ -561,6 +671,23 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone }: FormProps) 
       `${FIN}/purchase-invoices/intake`,
     );
   };
+  if (line && edit)
+    return (
+      <LineChangeShell
+        change={line}
+        noun="draft purchase invoice"
+        name={(r) => r.description ?? ''}
+        rows={rows}
+        setRows={setRows}
+        cols={cols}
+        errors={errors}
+        problem={problem}
+        busy={w.isPending}
+        error={w.error}
+        onClose={onClose}
+        submit={(rs) => void submit(rs)}
+      />
+    );
   return (
     <Shell
       open={open}
@@ -983,7 +1110,7 @@ export function SettlementForm({
 
 /* ---------------- Journal voucher ---------------- */
 
-export function JournalVoucherForm({ open, onClose, edit, onDone }: FormProps) {
+export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
   const { save, w } = useSave('journal-vouchers', edit, onDone);
   const accounts = useFinGet<
@@ -1066,12 +1193,12 @@ export function JournalVoucherForm({ open, onClose, edit, onDone }: FormProps) {
   const cr = rows
     .filter((r) => r.direction === 'Credit')
     .reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
-  const submit = () => {
-    const errs = checkLines(rows, cols, ['originalAmount']);
+  const submit = (rs: GridValue[] = rows) => {
+    const errs = checkLines(rs, cols, ['originalAmount']);
     setErrors(errs);
     const p = !h.narration.trim()
       ? 'Write the narration.'
-      : rows.length < 2
+      : rs.length < 2
         ? 'A journal needs at least two lines.'
         : undefined;
     setProblem(p);
@@ -1083,9 +1210,26 @@ export function JournalVoucherForm({ open, onClose, edit, onDone }: FormProps) {
       referenceNumber: nul(h.referenceNumber),
       evidenceReference: nul(h.evidenceReference),
       reasonCode: null,
-      lines: toLines(rows, cols),
+      lines: toLines(rs, cols),
     });
   };
+  if (line && edit)
+    return (
+      <LineChangeShell
+        change={line}
+        noun="draft journal voucher"
+        name={(r) => r.description || accOpts.find((o) => o.value === r.glAccountId)?.label || 'journal line'}
+        rows={rows}
+        setRows={setRows}
+        cols={cols}
+        errors={errors}
+        problem={problem}
+        busy={w.isPending}
+        error={w.error}
+        onClose={onClose}
+        submit={(rs) => void submit(rs)}
+      />
+    );
   return (
     <Shell
       open={open}
@@ -1147,7 +1291,7 @@ export function JournalVoucherForm({ open, onClose, edit, onDone }: FormProps) {
 
 export function DocForm(props: FormProps & { kind: DocKind }) {
   const { kind, ...p } = props;
-  const key = `${kind}-${props.edit?.document.id ?? 'new'}`;
+  const key = `${kind}-${props.edit?.document.id ?? 'new'}-${props.line ? `${props.line.mode}${props.line.index}` : 'all'}`;
   if (kind === 'sales-invoices') return <SalesInvoiceForm key={key} {...p} />;
   if (kind === 'purchase-invoices') return <PurchaseInvoiceForm key={key} {...p} />;
   if (kind === 'journal-vouchers') return <JournalVoucherForm key={key} {...p} />;

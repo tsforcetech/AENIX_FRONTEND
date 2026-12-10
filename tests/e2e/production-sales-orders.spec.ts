@@ -222,9 +222,15 @@ test('sales orders: order part of an accepted quotation', async ({ page }) => {
   expect(String(body.idempotencyKey)).toMatch(/.{8,}/);
   await expect(page.getByRole('link', { name: 'Quotation QT-9' })).toBeVisible();
   await expect(page.getByText('AED 200.00').first()).toBeVisible();
-  // Lines from a quotation keep their quotation price: no edit, only remove.
-  await expect(page.getByRole('button', { name: 'Edit Pallet storage' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Remove Pallet storage' })).toBeVisible();
+  // Lines from a quotation keep their quotation price: edit is offered disabled with the reason, remove works.
+  await expect(page.getByRole('button', { name: 'Edit line 1 – Pallet storage' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Edit line 1 – Pallet storage' }),
+  ).toHaveAccessibleDescription(/comes from the quotation/);
+  await expect(page.getByRole('button', { name: 'Remove line 1 – Pallet storage' })).toBeEnabled();
 });
 
 test('sales orders: hidden and denied without permission', async ({ page }) => {

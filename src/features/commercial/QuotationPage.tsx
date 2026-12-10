@@ -24,13 +24,20 @@ import {
   withQuery,
   words,
   type Quotation,
+  type QuoteLine,
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { LinesNote, lineActionsColumn } from '@/shared/ui/LineItems';
+import { lineGate } from '@/shared/ui/line-items';
+import { Copy } from 'lucide-react';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
+
+export const QUOTE_LINES_NOTE =
+  "Changing or removing a line on a quotation isn't available yet. To correct it, cancel this draft and create a new quotation.";
 
 /** OP003.02–.05 — quotation detail: lines, pricing, submit/approve/accept/cancel, revisions, preview. */
 export function QuotationPage() {
@@ -68,6 +75,12 @@ export function QuotationPage() {
   const draft = x.status === 'Draft';
   const unpriced = x.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
   const ready = x.lines.length > 0 && unpriced === 0;
+  const quoteGate = lineGate({
+    permitted: can('quotation.manage'),
+    statusAllows: draft,
+    supported: false,
+    unsupportedReason: QUOTE_LINES_NOTE,
+  });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
   return (
     <div className="space-y-5">
@@ -282,11 +295,10 @@ export function QuotationPage() {
           />
         </CardBody>
       </Card>
-      {unpriced && draft ? (
+      {draft && unpriced && !can('quotation.manage') ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
-          {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. Lines cannot be changed once added
-          here, so add the service again with its price (Add line); the quotation can be submitted once every
-          line has a price.
+          {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. The quotation can be submitted once
+          every line has a price.
         </p>
       ) : null}
       {draft && ready ? (
@@ -329,6 +341,30 @@ export function QuotationPage() {
         ]}
       />
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
+      {tab === 'lines' && draft && can('quotation.manage') && x.lines.length ? (
+        <LinesNote
+          action={
+            <ButtonLink
+              to="/crm/quotations/new"
+              search={{ copyFrom: x.id }}
+              size="sm"
+              variant="secondary"
+              icon={<Copy aria-hidden="true" />}
+            >
+              Copy to new quotation
+            </ButtonLink>
+          }
+        >
+          {unpriced ? (
+            <strong className="block font-semibold">
+              {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be submitted
+              once every line has a price.
+            </strong>
+          ) : null}
+          {QUOTE_LINES_NOTE} “Copy to new quotation” starts a new draft with these lines for you to correct
+          and save.
+        </LinesNote>
+      ) : null}
       {tab === 'lines' ? (
         <DataTable
           caption="Lines"
@@ -361,6 +397,13 @@ export function QuotationPage() {
                 </Badge>
               ),
             },
+            // No line update/delete endpoint for quotations (API-ISS-027): offered disabled with the reason.
+            lineActionsColumn<QuoteLine>({
+              n: (l) => x.lines.indexOf(l) + 1,
+              name: (l) => l.description,
+              edit: () => quoteGate,
+              remove: () => quoteGate,
+            }),
           ]}
         />
       ) : null}

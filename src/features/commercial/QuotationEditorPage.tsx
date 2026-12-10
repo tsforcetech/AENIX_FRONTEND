@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
 import { Button, ButtonLink } from '@/shared/ui/Button';
@@ -19,6 +19,7 @@ import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
+import { LinesNote } from '@/shared/ui/LineItems';
 import {
   COM,
   CURRENCY,
@@ -33,12 +34,14 @@ import {
   withQuery,
   type Enquiry,
   type Paged,
+  type Quotation,
 } from './commercial-api';
 import {
   CustomerCard,
   LinesTotals,
   PricedLinesTable,
   blankLine,
+  copyLine,
   linePricing,
   linesProblem,
   summarise,
@@ -80,6 +83,35 @@ export function QuotationEditorPage() {
   const [submitAfter, setSubmitAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+
+  // "Copy to new quotation" (FE-INT-07-G): prefill from an existing quotation; the user reviews and
+  // saves, and the new draft gets its own number. Nothing is cancelled automatically.
+  const search = useSearch({ strict: false }) as { copyFrom?: unknown };
+  const copyFrom = typeof search.copyFrom === 'string' ? search.copyFrom : '';
+  const source = useComGet<Quotation>(
+    `${COM}/quotations/${encodeURIComponent(copyFrom)}`,
+    allowed && !!copyFrom,
+  );
+  const [copied, setCopied] = useState('');
+  const src = source.data;
+  if (src && src.id === copyFrom && copied !== src.id) {
+    setCopied(src.id);
+    setFilledFor(src.customerId);
+    setH((o) => ({
+      ...o,
+      customerId: src.customerId,
+      enquiryId: src.enquiryId ?? '',
+      contactId: '',
+      contactPerson: src.contactPerson ?? '',
+      contactEmail: src.contactEmail ?? '',
+      contactPhone: src.contactPhone ?? '',
+      currency: src.currency,
+      paymentTermsDays: String(src.paymentTermsDays ?? o.paymentTermsDays),
+      commercialTerms: src.commercialTerms ?? o.commercialTerms,
+      remarks: src.remarks ?? '',
+    }));
+    setLines(src.lines.length ? src.lines.map(copyLine) : [blankLine()]);
+  }
 
   const customer = useCustomerDetail(h.customerId, allowed);
   const enquiries = useComGet<Paged<Enquiry>>(
@@ -197,6 +229,19 @@ export function QuotationEditorPage() {
         crumbs={[{ label: 'Quotations', to: '/crm/quotations' }]}
         description="Who it is for, the services and prices, validity and terms — as the customer will receive it."
       />
+      {copyFrom ? (
+        source.error ? (
+          <ErrorNote error={source.error} />
+        ) : src ? (
+          <LinesNote>
+            Copied from quotation {src.quotationNumber}. Change, add or remove lines here, then save — the new
+            quotation gets its own number. {src.quotationNumber} stays as it is; cancel it yourself if it is
+            no longer needed. Agreed rates are looked up again for today.
+          </LinesNote>
+        ) : (
+          <StatusMessage kind="loading" title="Copying the quotation…" />
+        )
+      ) : null}
       <form
         noValidate
         className="space-y-6"

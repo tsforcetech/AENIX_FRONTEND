@@ -29,11 +29,13 @@ import {
   withQuery,
   words,
 } from './commercial-api';
-import { ConfirmDialog, NextStep } from './commercial-ui';
+import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
+import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -88,7 +90,7 @@ export function SalesOrderPage() {
   const unpriced = so.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
   const ready = so.lines.length > 0 && unpriced === 0;
   const editLine = (l: SoLine): ActionSpec => ({
-    title: `Edit ${l.description}`,
+    title: editLineLabel(so.lines.indexOf(l) + 1, l.description),
     schema: 'UpdateSalesOrderLineRequest',
     method: 'put',
     include: [
@@ -379,34 +381,21 @@ export function SalesOrderPage() {
                 </Badge>
               ),
             },
-            {
-              key: 'x',
-              header: 'Actions',
-              cell: (l) =>
-                manage ? (
-                  <div className="flex gap-1">
-                    {!l.sourceQuotationLineId ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Edit ${l.description}`}
-                        onClick={() => setAction(editLine(l))}
-                      >
-                        Edit
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove ${l.description}`}
-                      disabled={write.isPending}
-                      onClick={() => setRemoving(l)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ) : null,
-            },
+            lineActionsColumn<SoLine>({
+              n: (l) => so.lines.indexOf(l) + 1,
+              name: (l) => l.description,
+              edit: (l) =>
+                lineGate({
+                  permitted: can('sales_order.manage'),
+                  statusAllows: draft,
+                  lockedReason: l.sourceQuotationLineId
+                    ? 'This line comes from the quotation, so its price and quantity stay as quoted. Remove it and add the service again if it needs to change.'
+                    : undefined,
+                }),
+              remove: () => lineGate({ permitted: can('sales_order.manage'), statusAllows: draft }),
+              onEdit: (l) => setAction(editLine(l)),
+              onRemove: (l) => setRemoving(l),
+            }),
           ]}
         />
       ) : null}
@@ -480,23 +469,17 @@ export function SalesOrderPage() {
         />
       ) : null}
       {removing ? (
-        <ConfirmDialog
-          open
-          title="Remove this line?"
-          message={
-            removing
-              ? `${removing.description} (${removing.orderedQuantity} ${removing.unitOfMeasure}) will be removed from the order.`
-              : ''
-          }
-          confirmLabel="Remove line"
+        <RemoveLineDialog
+          name={removing.description}
+          noun="sales order"
+          detail={`${removing.orderedQuantity} ${removing.unitOfMeasure} will be removed and the order total worked out again.`}
           pending={write.isPending}
-          error={removing ? write.error : undefined}
+          error={write.error}
           onClose={() => {
             write.reset();
             setRemoving(undefined);
           }}
-          onConfirm={() => {
-            if (!removing) return;
+          onConfirm={() =>
             write.mutate(
               {
                 method: 'delete',
@@ -506,12 +489,12 @@ export function SalesOrderPage() {
               },
               {
                 onSuccess: () => {
-                  toast({ title: 'Line removed' });
+                  toast({ title: `${removing.description} removed` });
                   setRemoving(undefined);
                 },
               },
-            );
-          }}
+            )
+          }
         />
       ) : null}
       {amending ? <AmendmentDialog so={so} onClose={() => setAmending(false)} /> : null}

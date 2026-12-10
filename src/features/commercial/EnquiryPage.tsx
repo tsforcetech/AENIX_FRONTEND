@@ -44,6 +44,8 @@ import {
 import { NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { lineActionsColumn } from '@/shared/ui/LineItems';
+import { lineGate } from '@/shared/ui/line-items';
 
 /** Activities this browser scheduled (ids only): the activity list does not say which are open (API-ISS-016). */
 const SCHEDULED = 'aenix.commercial.scheduled-activities';
@@ -98,6 +100,14 @@ export function EnquiryPage() {
   const e = q.data;
   if (!e) return <StatusMessage kind="loading" title="Loading enquiry…" />;
   const manage = can('enquiry.manage');
+  const reqs = e.requirements ?? [];
+  const reqGate = lineGate({
+    permitted: manage,
+    statusAllows: true,
+    supported: false,
+    unsupportedReason:
+      "Changing or removing a requested service isn't available yet. Add the correct service and note the change in an activity.",
+  });
   const stamp = e.concurrencyStamp;
   const pipe = pipelines.data?.find((p) => p.pipeline.id === e.pipelineId);
   const party = e.customerName ?? e.prospectName ?? e.companyName ?? '—';
@@ -317,6 +327,13 @@ export function EnquiryPage() {
             { key: 'w', header: 'What is needed', cell: (r) => d(r.requirementDescription) },
             { key: 'q', header: 'Quantity', cell: (r) => `${r.estimatedQuantity} ${r.unitOfMeasure}` },
             { key: 'e', header: 'Needed on', hideOnMobile: true, cell: (r) => day(r.expectedDate) },
+            // No requirement update/delete endpoint (API-ISS-027): offered disabled with the reason.
+            lineActionsColumn<(typeof reqs)[number]>({
+              n: (r) => reqs.indexOf(r) + 1,
+              name: (r) => String(r.serviceName ?? r.serviceCode ?? 'service'),
+              edit: () => reqGate,
+              remove: () => reqGate,
+            }),
           ]}
         />
       </Section>

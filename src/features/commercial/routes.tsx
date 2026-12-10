@@ -22,7 +22,14 @@ export function commercialRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/new', component: NewEnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/$id', component: EnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/quotations/new', component: QuotationEditorPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotations/new',
+      component: QuotationEditorPage,
+      // "Copy to new quotation" (FE-INT-07-G) passes the source quotation id.
+      validateSearch: (s: Record<string, unknown>): { copyFrom?: string } =>
+        typeof s.copyFrom === 'string' && s.copyFrom ? { copyFrom: s.copyFrom } : {},
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations/$id', component: QuotationPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),

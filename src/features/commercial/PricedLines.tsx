@@ -124,6 +124,37 @@ export const blankLine = (): PricedLine => ({
   remarks: '',
 });
 
+/**
+ * A saved quotation line as an editable line for "Copy to new quotation": agreed-rate lines are
+ * looked up again, manual prices keep the price (the reason must be given again unless the server
+ * returned it), unpriced lines stay "price later".
+ */
+export const copyLine = (l: {
+  serviceId: string;
+  description: string;
+  quantity: number;
+  unitOfMeasure: string;
+  unitSellingPrice: number;
+  rateSourceType: string;
+  isUnpriced: boolean;
+  remarks?: unknown;
+  manualPriceReason?: unknown;
+}): PricedLine => {
+  const later = l.isUnpriced || l.rateSourceType === 'UnpricedDraft';
+  const manual = !later && l.rateSourceType === 'Manual';
+  return {
+    ...blankLine(),
+    serviceId: l.serviceId,
+    description: l.description,
+    quantity: String(l.quantity),
+    uom: l.unitOfMeasure,
+    mode: later ? 'later' : manual ? 'manual' : 'rate',
+    manualPrice: manual ? String(l.unitSellingPrice) : '',
+    reason: manual && typeof l.manualPriceReason === 'string' ? l.manualPriceReason : '',
+    remarks: typeof l.remarks === 'string' ? l.remarks : '',
+  };
+};
+
 /** The agreed rate (or the user's chosen candidate) for a line. */
 const chosenRate = (l: PricedLine): Row | undefined =>
   l.pick ??
@@ -532,7 +563,13 @@ export function LinesTotals({
         <dt>Total (excl. VAT)</dt>
         <dd className="tabular-nums">{money(subtotal, currency)}</dd>
       </div>
-      {unpriced ? <p className="text-caption text-warning">{unpriced} line(s) not priced yet.</p> : null}
+      {unpriced ? (
+        <div>
+          <p className="text-caption text-warning">
+            {unpriced} {unpriced === 1 ? 'line is' : 'lines are'} not priced yet.
+          </p>
+        </div>
+      ) : null}
     </dl>
   );
 }

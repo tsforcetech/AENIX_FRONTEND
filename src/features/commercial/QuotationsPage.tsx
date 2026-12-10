@@ -25,11 +25,32 @@ import {
 } from './commercial-api';
 import { emptyText } from './commercial-ui';
 import { usePrintColumn } from '@/features/documents/PrintButton';
+import { priceState } from '@/shared/ui/line-items';
 
 const PAGE = 25;
 
 export const QuoteStatus = ({ s }: { s: unknown }) =>
   s ? <Badge tone={comTone(s)}>{words(s)}</Badge> : null;
+
+/**
+ * The list total is shown only when every line is priced (FE-06): an unpriced line counts as 0 in the
+ * server subtotal, so a total over unpriced lines would mislead. The list items carry their lines.
+ */
+export function QuoteAmount({ q }: { q: Pick<Quotation, 'lines' | 'subtotalAmount' | 'currency'> }) {
+  const s = priceState(q.lines);
+  if (s.kind === 'none') return <Badge tone="warning">Not priced yet</Badge>;
+  if (s.kind === 'empty') return <span className="text-fg-muted">No lines yet</span>;
+  if (s.kind === 'partly')
+    return (
+      <span className="inline-flex flex-col items-end gap-0.5">
+        <Badge tone="warning">Partly priced</Badge>
+        <span className="text-caption text-fg-muted">
+          {s.priced} of {s.count} lines priced
+        </span>
+      </span>
+    );
+  return <>{money(q.subtotalAmount, q.currency)}</>;
+}
 
 /** OP003.01 — GET /quotations?customerId&status&page. */
 export function QuotationsPage() {
@@ -145,7 +166,7 @@ export function QuotationsPage() {
             key: 'a',
             header: 'Amount (before VAT)',
             align: 'right',
-            cell: (r) => money(r.subtotalAmount, r.currency),
+            cell: (r) => <QuoteAmount q={r} />,
           },
           { key: 's', header: 'Status', cell: (r) => <QuoteStatus s={r.status} /> },
           ...printCol,
