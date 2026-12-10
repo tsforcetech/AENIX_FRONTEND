@@ -1,5 +1,5 @@
-import { Outlet, useRouterState } from '@tanstack/react-router';
-import { liveRouteFor } from '@/app/live';
+import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
+import { liveAliasFor, liveRouteFor } from '@/app/live';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import type { SessionPrincipal } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -19,6 +19,8 @@ export function LiveGate({ principal }: { principal: SessionPrincipal }) {
   if (PROTOTYPE_MODE) return <Outlet />;
   const route = liveRouteFor(pathname);
   if (!route) {
+    const alias = liveAliasFor(pathname);
+    if (alias) return <Navigate to={alias} replace />;
     return (
       <div>
         <PageHeader title="Not connected yet" />
