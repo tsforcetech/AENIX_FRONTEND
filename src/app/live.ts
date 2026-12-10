@@ -1,4 +1,7 @@
 import {
+  Activity,
+  BellRing,
+  Send,
   BarChart3,
   BookOpenText,
   CreditCard,
@@ -208,6 +211,26 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     actors: ['staff'],
     permission: 'identity.audit.view',
     ids: ['FE-INT-02-C'],
+  },
+  // Notifications and automation (FE-INT-07-A): own inbox + preferences, notification admin, automation monitor.
+  { path: '/notifications', actors: ['staff'], permission: 'notifications.view', ids: ['FE-INT-07-A'] },
+  {
+    path: '/admin/notification-setup',
+    actors: ['staff'],
+    permission: 'notifications.templates.view',
+    ids: ['M083', 'M084', 'FE-INT-07-A'],
+  },
+  {
+    path: '/admin/notification-deliveries',
+    actors: ['staff'],
+    permission: 'notifications.deliveries.view',
+    ids: ['FE-INT-07-A'],
+  },
+  {
+    path: '/admin/automation',
+    actors: ['staff'],
+    permission: 'automation.dashboard.view',
+    ids: ['FE-INT-07-A'],
   },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
@@ -426,6 +449,28 @@ const ADMIN_GROUP: NavGroup = {
       icon: ShieldCheck,
       phase: 1,
       permission: 'identity.audit.view',
+    },
+    // FE-INT-07-A: notification administration and the automation monitor.
+    {
+      label: 'Notification set-up',
+      to: '/admin/notification-setup',
+      icon: BellRing,
+      phase: 1,
+      permission: 'notifications.templates.view',
+    },
+    {
+      label: 'Notification deliveries',
+      to: '/admin/notification-deliveries',
+      icon: Send,
+      phase: 1,
+      permission: 'notifications.deliveries.view',
+    },
+    {
+      label: 'Automation monitor',
+      to: '/admin/automation',
+      icon: Activity,
+      phase: 1,
+      permission: 'automation.dashboard.view',
     },
   ],
 };

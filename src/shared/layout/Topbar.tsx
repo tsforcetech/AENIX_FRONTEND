@@ -8,6 +8,7 @@ import { Avatar } from '@/shared/ui/Avatar';
 import { formatRelative } from '@/shared/utils/format';
 import { protoDb, useProtoDb } from '@/prototype/store';
 import { PROTO_TODAY } from '@/prototype/seed';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { usePopover } from './usePopover';
 
 export interface QuickCreate {
@@ -218,7 +219,11 @@ export function Topbar({
       </button>
       <div className="ml-auto flex items-center gap-1.5">
         <CreateMenu items={quickCreate} />
-        {PROTOTYPE_MODE ? <Notifications principal={principal} /> : null}
+        {PROTOTYPE_MODE ? (
+          <Notifications principal={principal} />
+        ) : (
+          <NotificationBell principal={principal} />
+        )}
         <UserMenu principal={principal} />
       </div>
     </div>
