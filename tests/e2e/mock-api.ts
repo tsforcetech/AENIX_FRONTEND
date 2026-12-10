@@ -32,7 +32,7 @@ export interface MockState {
 }
 
 // Simulates a backend whose Cors:AllowedOrigins lists the test origin exactly (credentials allowed).
-const ORIGIN = 'http://localhost:4173';
+const ORIGIN = `http://localhost:${Number(process.env.PW_PORT_BASE ?? 4173)}`;
 const cors = {
   'Access-Control-Allow-Origin': ORIGIN,
   'Access-Control-Allow-Credentials': 'true',
@@ -532,7 +532,7 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
           return route.fulfill({
             status: 204,
             headers: {
-              'Access-Control-Allow-Origin': 'http://localhost:4173',
+              'Access-Control-Allow-Origin': ORIGIN,
               'Access-Control-Allow-Credentials': 'true',
             },
           });

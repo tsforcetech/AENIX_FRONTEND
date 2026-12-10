@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const launchOptions = process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {};
+/** PW_PORT_BASE lets parallel checkouts run e2e side by side (defaults 4173 / 4174). */
+const base = Number(process.env.PW_PORT_BASE ?? 4173);
+const prodPort = base;
+const protoPort = base + 1;
 
 /**
  * Two builds are tested:
@@ -16,14 +20,14 @@ export default defineConfig({
   use: { trace: 'off', launchOptions },
   webServer: [
     {
-      command: 'pnpm build && pnpm preview --port 4173 --strictPort',
-      url: 'http://localhost:4173',
+      command: `pnpm build && pnpm preview --port ${prodPort} --strictPort`,
+      url: `http://localhost:${prodPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },
     {
-      command: 'pnpm build:prototype && pnpm preview:prototype --port 4174 --strictPort',
-      url: 'http://localhost:4174',
+      command: `pnpm build:prototype && pnpm preview:prototype --port ${protoPort} --strictPort`,
+      url: `http://localhost:${protoPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },
@@ -32,7 +36,7 @@ export default defineConfig({
     {
       name: 'production',
       testMatch: /production.*\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4173' },
+      use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${prodPort}` },
     },
     {
       name: 'prototype-desktop',
@@ -40,13 +44,13 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
-        baseURL: 'http://localhost:4174',
+        baseURL: `http://localhost:${protoPort}`,
       },
     },
     {
       name: 'prototype-mobile',
       testMatch: /prototype\.spec\.ts/,
-      use: { ...devices['Pixel 7'], baseURL: 'http://localhost:4174' },
+      use: { ...devices['Pixel 7'], baseURL: `http://localhost:${protoPort}` },
     },
   ],
 });
