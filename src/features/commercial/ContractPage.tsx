@@ -46,6 +46,8 @@ import { ContractHeaderDialog } from './ContractHeaderDialog';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { lineActionsColumn } from '@/shared/ui/LineItems';
+import { lineGate } from '@/shared/ui/line-items';
 
 type Can = (p: string) => boolean;
 
@@ -146,6 +148,13 @@ export function ContractPage() {
   const stamp = c.concurrencyStamp;
   const draft = c.status === 'Draft';
   const manage = draft && can('contract.manage');
+  const contractLineGate = lineGate({
+    permitted: can('contract.manage'),
+    statusAllows: draft,
+    supported: false,
+    unsupportedReason:
+      "Changing or removing a service on a contract isn't available yet. To correct it before activation, cancel this draft and create the contract again.",
+  });
   const moves = (CONTRACT_MOVES[c.status] ?? []).filter((t) => can(contractMovePerm(t)));
   const flow = (rows: Row[] | undefined, kind: 'amendment' | 'renewal', labelKey: string) =>
     (rows ?? []).map((r) => {
@@ -403,6 +412,13 @@ export function ContractPage() {
               cell: (l) => words(l.sourceRateType) || '—',
             },
             { key: 'v', header: 'Version', hideOnMobile: true, cell: (l) => String(l.versionNumber) },
+            // No contract line update/delete endpoint (API-ISS-027): offered disabled with the reason.
+            lineActionsColumn<(typeof c.lines)[number]>({
+              n: (l) => c.lines.indexOf(l) + 1,
+              name: (l) => l.description,
+              edit: () => contractLineGate,
+              remove: () => contractLineGate,
+            }),
           ]}
         />
       ) : null}

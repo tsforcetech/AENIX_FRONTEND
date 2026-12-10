@@ -64,6 +64,8 @@ export interface MockState {
   };
   /** Portal API (FE-INT-07-E); served only when seeded. */
   portal?: PortalMockState;
+  /** FE-INT-07-G line edit/remove; `rejectNext` makes the next line PUT/DELETE fail with that detail. */
+  lineEdit?: { rejectNext?: string };
 }
 
 type Rec = Record<string, unknown>;
@@ -1369,6 +1371,72 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     if (path === '/api/v1/master/vendors' && method === 'GET') {
       const items = state.masters.vendors ?? [];
       return json(route, 200, { items, totalCount: items.length, pageNumber: 1, pageSize: 100 });
+    }
+    // FE-INT-07-G line edit / remove: job service PUT, PO line PUT, and a one-shot server refusal for
+    // any line PUT/DELETE. Served only when state.lineEdit is seeded.
+    if (state.lineEdit && (method === 'PUT' || method === 'DELETE')) {
+      const le = state.lineEdit;
+      const lineRoute =
+        /^\/api\/v1\/(commercial\/sales-orders\/[^/]+\/lines|operations\/purchase-orders\/[^/]+\/lines|operations\/jobs\/[^/]+\/services)\/[^/]+$/.test(
+          path,
+        ) || /^\/api\/v1\/accounts\/(sales-invoices|purchase-invoices|journal-vouchers)\/[^/]+$/.test(path);
+      if (lineRoute && le.rejectNext) {
+        const detail = le.rejectNext;
+        le.rejectNext = undefined;
+        state.posts.push({
+          url: `${path}${url.search}`,
+          body: method === 'PUT' ? req.postDataJSON() : null,
+          csrf,
+        });
+        return json(route, 400, { title: 'BadRequest', status: 400, detail });
+      }
+      const js = path.match(/^\/api\/v1\/operations\/jobs\/([^/]+)\/services\/([^/]+)$/);
+      if (js && method === 'PUT') {
+        const body = req.postDataJSON() as Record<string, unknown>;
+        state.posts.push({ url: path, body, csrf });
+        const job = (state.masters.jobs ?? []).find((j) => j.id === js[1]);
+        const line = ((job?.services as Record<string, unknown>[] | undefined) ?? []).find(
+          (l) => l.id === js[2],
+        );
+        if (!job || !line) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (body.concurrencyStamp !== line.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409, detail: 'Modified concurrently.' });
+        if (['Completed', 'Cancelled'].includes(String(line.operationalStatus)))
+          return json(route, 400, {
+            title: 'BadRequest',
+            status: 400,
+            detail: `Cannot edit a ${String(line.operationalStatus)} service line.`,
+          });
+        const { concurrencyStamp: _c, ...rest } = body;
+        void _c;
+        Object.assign(line, rest, { concurrencyStamp: `${String(line.concurrencyStamp)}+` });
+        return json(route, 200, line);
+      }
+      const pl = path.match(/^\/api\/v1\/operations\/purchase-orders\/([^/]+)\/lines\/([^/]+)$/);
+      if (pl && method === 'PUT') {
+        const body = req.postDataJSON() as Record<string, unknown>;
+        state.posts.push({ url: path, body, csrf });
+        const po = (state.masters['purchase-orders'] ?? []).find((p) => p.id === pl[1]);
+        const line = ((po?.lines as Record<string, unknown>[] | undefined) ?? []).find((l) => l.id === pl[2]);
+        if (!po || !line) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (po.commercialStatus !== 'Draft')
+          return json(route, 400, {
+            title: 'BadRequest',
+            status: 400,
+            detail: 'Only draft lines can change.',
+          });
+        if (body.concurrencyStamp !== line.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409, detail: 'Modified concurrently.' });
+        const { concurrencyStamp: _c, ...rest } = body;
+        void _c;
+        const amount = Number(rest.orderedQuantity) * Number(rest.agreedUnitBuyingCost);
+        Object.assign(line, rest, {
+          agreedCommercialAmount: String(amount),
+          concurrencyStamp: `${String(line.concurrencyStamp)}+`,
+        });
+        po.concurrencyStamp = `${String(po.concurrencyStamp)}+`;
+        return json(route, 200, po);
+      }
     }
     // FE-INT-04-A commercial: config masters, pipelines, enquiries (enhanced), quotations.
     const cm = path.match(

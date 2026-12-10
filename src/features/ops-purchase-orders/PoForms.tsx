@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { contractFields, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
-import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { RemoveLineDialog } from '@/shared/ui/LineItems';
 import { useToast } from '@/shared/ui/Toast';
 import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
 import { OpsFieldInput, opsValidate, todayValue } from '@/features/ops-shared/fields';
@@ -364,42 +364,35 @@ export function DeleteLineConfirm({
 }) {
   const write = usePoWrite();
   const toast = useToast();
+  const name = line.description || line.serviceCode || 'this line';
   return (
-    <div className="space-y-4">
-      <StatusMessage
-        kind="error"
-        title={`Remove ${line.serviceCode ?? line.description} from this draft?`}
-        description="The line is removed from the draft purchase order. This is kept in the PO history."
-      />
-      <WriteError error={write.error} />
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={onDone}>
-          Keep line
-        </Button>
-        <Button
-          type="button"
-          busy={write.isPending}
-          onClick={() =>
-            write.mutate(
-              {
-                method: 'delete',
-                path: poPath(
-                  po.id,
-                  `/lines/${line.id}?concurrencyStamp=${encodeURIComponent(po.concurrencyStamp)}`,
-                ),
-              },
-              {
-                onSuccess: () => {
-                  toast({ title: 'Line removed' });
-                  onDone();
-                },
-              },
-            )
-          }
-        >
-          Remove line
-        </Button>
-      </div>
-    </div>
+    <RemoveLineDialog
+      name={name}
+      noun="purchase order"
+      detail="The line is removed from the draft and the order total is worked out again. The change is kept in the order history."
+      pending={write.isPending}
+      error={write.error}
+      onClose={() => {
+        write.reset();
+        onDone();
+      }}
+      onConfirm={() =>
+        write.mutate(
+          {
+            method: 'delete',
+            path: poPath(
+              po.id,
+              `/lines/${line.id}?concurrencyStamp=${encodeURIComponent(po.concurrencyStamp)}`,
+            ),
+          },
+          {
+            onSuccess: () => {
+              toast({ title: `${name} removed` });
+              onDone();
+            },
+          },
+        )
+      }
+    />
   );
 }

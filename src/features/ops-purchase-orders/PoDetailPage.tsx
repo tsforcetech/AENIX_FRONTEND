@@ -41,6 +41,8 @@ import {
   type PurchaseOrderLine,
 } from './po-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { lineActionsColumn } from '@/shared/ui/LineItems';
+import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
 /**
  * OP008 purchase-order detail (live). Stamps the server checks (ProcurementService*.cs):
@@ -358,27 +360,23 @@ export function PoDetailPage() {
 
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
       <Dialog
-        open={!!dialog}
+        open={!!dialog && dialog.kind !== 'delete-line'}
         onClose={() => setDialog(undefined)}
         size="lg"
         title={
           dialog?.kind === 'line'
             ? dialog.line
-              ? 'Edit line'
+              ? editLineLabel(po.lines.indexOf(dialog.line) + 1, dialog.line.description)
               : 'Add line'
-            : dialog?.kind === 'delete-line'
-              ? 'Remove line'
-              : dialog?.kind === 'response'
-                ? 'Record vendor response'
-                : dialog?.kind === 'amendment'
-                  ? 'Draft amendment'
-                  : 'Vendor copy'
+            : dialog?.kind === 'response'
+              ? 'Record vendor response'
+              : dialog?.kind === 'amendment'
+                ? 'Draft amendment'
+                : 'Vendor copy'
         }
       >
         {dialog?.kind === 'line' ? (
           <PoLineForm po={po} line={dialog.line} onDone={() => setDialog(undefined)} />
-        ) : dialog?.kind === 'delete-line' ? (
-          <DeleteLineConfirm po={po} line={dialog.line} onDone={() => setDialog(undefined)} />
         ) : dialog?.kind === 'response' ? (
           <VendorResponseForm po={po} onDone={() => setDialog(undefined)} />
         ) : dialog?.kind === 'amendment' ? (
@@ -387,6 +385,9 @@ export function PoDetailPage() {
           <VendorPreview id={id} />
         ) : null}
       </Dialog>
+      {dialog?.kind === 'delete-line' ? (
+        <DeleteLineConfirm po={po} line={dialog.line} onDone={() => setDialog(undefined)} />
+      ) : null}
     </div>
   );
 }
@@ -444,31 +445,14 @@ function LinesTab({ po, can, onDialog }: TabProps & { onDialog: (d: Dialogs) => 
       header: 'Status',
       cell: (l) => <Badge tone={poTone(l.lineStatus)}>{statusLabel(l.lineStatus)}</Badge>,
     },
-    {
-      key: 'act',
-      header: <span className="sr-only">Actions</span>,
-      cell: (l) =>
-        editable ? (
-          <div className="flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`Edit line ${l.serviceCode ?? l.description}`}
-              onClick={() => onDialog({ kind: 'line', line: l })}
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`Remove line ${l.serviceCode ?? l.description}`}
-              onClick={() => onDialog({ kind: 'delete-line', line: l })}
-            >
-              Remove
-            </Button>
-          </div>
-        ) : null,
-    },
+    lineActionsColumn<PurchaseOrderLine>({
+      n: (l) => po.lines.indexOf(l) + 1,
+      name: (l) => l.description || l.serviceCode || 'line',
+      edit: () => lineGate({ permitted: can('po_manage'), statusAllows: po.commercialStatus === 'Draft' }),
+      remove: () => lineGate({ permitted: can('po_manage'), statusAllows: po.commercialStatus === 'Draft' }),
+      onEdit: (l) => onDialog({ kind: 'line', line: l }),
+      onRemove: (l) => onDialog({ kind: 'delete-line', line: l }),
+    }),
   ];
   return (
     <Section

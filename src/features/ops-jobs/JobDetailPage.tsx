@@ -35,6 +35,8 @@ import {
   type Row,
 } from './jobs-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { LineActions } from '@/shared/ui/LineItems';
+import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
 /**
  * OP007.02–OP007.12 Job detail (live). Every action sends the stamp the server checks:
@@ -393,6 +395,36 @@ function ServicesTab({
 }: Omit<TabProps, 'lineOptions'> & { onAddLine: () => void }) {
   const [historyFor, setHistoryFor] = useState<JobServiceLine>();
   const open = OPEN(job.operationalStatus);
+  const editService = (l: JobServiceLine, n: number): ActionSpec => ({
+    title: editLineLabel(n, l.description || l.serviceCode || 'service'),
+    description:
+      'Change the description, schedule, locations and requirements. Quantity and price stay as ordered.',
+    schema: 'UpdateJobServiceLineRequest',
+    include: [
+      'description',
+      'scheduledStartUtc',
+      'scheduledEndUtc',
+      'pickupLocation',
+      'deliveryLocation',
+      'vehicleRequirement',
+      'driverRequirement',
+      'remarks',
+    ],
+    initial: l,
+    extra: {
+      concurrencyStamp: l.concurrencyStamp,
+      executionMethodCode: l.executionMethodCode ?? null,
+      serviceOwnerUserId: l.serviceOwnerUserId ?? null,
+      transportMode: l.transportMode ?? null,
+      warehouseId: l.warehouseId ?? null,
+      warehouseOperatorType: l.warehouseOperatorType ?? null,
+      warehouseInboundOutbound: l.warehouseInboundOutbound ?? null,
+    },
+    method: 'put',
+    path: jobPath(job.id, `/services/${l.id}`),
+    submitLabel: 'Save line',
+    done: 'Line saved',
+  });
   const cols: Column<JobServiceLine>[] = [
     {
       key: 'svc',
@@ -442,8 +474,27 @@ function ServicesTab({
         const label = l.serviceCode ?? l.description;
         const startable = ['Confirmed', 'Assigned'].includes(l.operationalStatus);
         const completable = ['InProgress', 'PartiallyCompleted'].includes(l.operationalStatus);
+        const n = (job.services ?? []).indexOf(l) + 1;
+        const done = ['Completed', 'Cancelled'].includes(l.operationalStatus);
         return (
-          <div className="flex flex-wrap justify-end gap-2">
+          <LineActions
+            n={n}
+            name={l.description || label}
+            edit={lineGate({
+              permitted: can('manage'),
+              statusAllows: open,
+              lockedReason: done
+                ? `A ${statusLabel(l.operationalStatus).toLowerCase()} service can't be changed. Use History to correct a recorded completion.`
+                : undefined,
+            })}
+            remove={lineGate({
+              permitted: can('manage'),
+              statusAllows: open,
+              supported: false,
+              unsupportedReason: "Removing a service from a job isn't available yet",
+            })}
+            onEdit={() => onAction(editService(l, n))}
+          >
             {startable && can('execute') ? (
               <Button
                 size="sm"
@@ -493,45 +544,6 @@ function ServicesTab({
                 Complete
               </Button>
             ) : null}
-            {open && can('manage') ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label={`Edit line ${label}`}
-                onClick={() =>
-                  onAction({
-                    title: `Edit line · ${label}`,
-                    schema: 'UpdateJobServiceLineRequest',
-                    include: [
-                      'description',
-                      'scheduledStartUtc',
-                      'scheduledEndUtc',
-                      'pickupLocation',
-                      'deliveryLocation',
-                      'vehicleRequirement',
-                      'driverRequirement',
-                      'remarks',
-                    ],
-                    initial: l,
-                    extra: {
-                      concurrencyStamp: l.concurrencyStamp,
-                      executionMethodCode: l.executionMethodCode ?? null,
-                      serviceOwnerUserId: l.serviceOwnerUserId ?? null,
-                      transportMode: l.transportMode ?? null,
-                      warehouseId: l.warehouseId ?? null,
-                      warehouseOperatorType: l.warehouseOperatorType ?? null,
-                      warehouseInboundOutbound: l.warehouseInboundOutbound ?? null,
-                    },
-                    method: 'put',
-                    path: jobPath(job.id, `/services/${l.id}`),
-                    submitLabel: 'Save line',
-                    done: 'Line saved',
-                  })
-                }
-              >
-                Edit
-              </Button>
-            ) : null}
             <Button
               size="sm"
               variant="secondary"
@@ -540,7 +552,7 @@ function ServicesTab({
             >
               History
             </Button>
-          </div>
+          </LineActions>
         );
       },
     },

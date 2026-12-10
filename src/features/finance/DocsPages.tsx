@@ -18,7 +18,9 @@ import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, useFinWrite, words } from './finance-api';
 import { right, useNames } from './finance-ui';
-import { DocForm } from './DocForms';
+import { DocForm, type LineChange } from './DocForms';
+import { lineActionsColumn } from '@/shared/ui/LineItems';
+import { lineGate, withMinimum } from '@/shared/ui/line-items';
 import {
   KINDS,
   docNo,
@@ -28,6 +30,7 @@ import {
   type DocDetail,
   type DocKind,
   type FinDoc,
+  type FinLine,
   type KindSpec,
   type Preview,
 } from './docs-api';
@@ -269,6 +272,7 @@ export function DocPage() {
   const [act, setAct] = useState<Act>();
   const [reason, setReason] = useState('');
   const [editing, setEditing] = useState(false);
+  const [lineChange, setLineChange] = useState<LineChange>();
   const [preview, setPreview] = useState<Preview>();
   const pv = useFinWrite();
   const party = useNames(k?.party === 'vendor' ? 'vendors' : 'customers', allowed && !!k?.party);
@@ -344,6 +348,29 @@ export function DocPage() {
             k.kind === 'receipts' ? l.classification === 'ReceiptAllocation' : l.description === 'AP_ALLOC',
           );
           const plainLines = settlement ? det.lines.filter((l) => !allocLines.includes(l)) : det.lines;
+          // Line pencil / bin on drafts: the change is sent as the full line set through the draft
+          // update (PUT) the Edit button uses. Never post or reverse (FIN-001).
+          const lineEditGate = lineGate({
+            permitted: can(k.perm.edit) && permitted('edit'),
+            statusAllows: st === 'Draft' && k.from.edit.includes(st),
+          });
+          const minLines = k.kind === 'journal-vouchers' ? 2 : 1;
+          const lineCol = lineActionsColumn<FinLine>({
+            n: (l) => det.lines.indexOf(l) + 1,
+            name: (l) => l.description || (k.kind === 'journal-vouchers' ? acc(l.glAccountId) : 'line'),
+            edit: () => lineEditGate,
+            remove: () =>
+              withMinimum(
+                lineEditGate,
+                det.lines.length,
+                minLines,
+                k.kind === 'journal-vouchers'
+                  ? 'A journal needs at least two lines. Add another line first, or edit this one.'
+                  : 'A draft needs at least one line. Add another line first, or edit this one.',
+              ),
+            onEdit: (l) => setLineChange({ mode: 'edit', index: det.lines.indexOf(l) }),
+            onRemove: (l) => setLineChange({ mode: 'remove', index: det.lines.indexOf(l) }),
+          });
           return (
             <>
               <PageHeader
@@ -479,6 +506,7 @@ export function DocPage() {
                         align: right,
                         cell: (l) => (Number(l.creditAmount) ? aed(l.creditAmount) : ''),
                       },
+                      ...(lineEditGate.show ? [lineCol] : []),
                     ]}
                   />
                 </Section>
@@ -568,6 +596,7 @@ export function DocPage() {
                           l.vatRateId ? `${aed(l.taxAmount)} (${l.taxRatePercentage ?? 0}%)` : 'Not set',
                       },
                       { key: 'g', header: 'Total', align: right, cell: (l) => aed(l.grossAmount) },
+                      ...(lineEditGate.show ? [lineCol] : []),
                     ]}
                   />
                 </Section>
@@ -652,6 +681,20 @@ export function DocPage() {
                   onDone={() => {
                     setEditing(false);
                     toast({ title: 'Changes saved' });
+                  }}
+                />
+              ) : null}
+              {lineChange && !settlement ? (
+                <DocForm
+                  kind={k.kind}
+                  open
+                  edit={det}
+                  line={lineChange}
+                  onClose={() => setLineChange(undefined)}
+                  onDone={() => {
+                    const removed = lineChange.mode === 'remove';
+                    setLineChange(undefined);
+                    toast({ title: removed ? 'Line removed' : 'Line saved' });
                   }}
                 />
               ) : null}
