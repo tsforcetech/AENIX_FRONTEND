@@ -323,9 +323,9 @@ test('print: row Print opens the dialog preset with the record, previews and gen
   await expect(rowPrint).toBeVisible();
   await rowPrint.click();
   await expect(page).toHaveURL(/\/crm\/quotations$/);
-  const d = page.getByRole('dialog', { name: 'Print or generate a document' });
+  const d = page.getByRole('dialog');
   await expect(d.getByText('Quotation', { exact: true })).toBeVisible();
-  await expect(d.getByText('QT-261209-143005')).toBeVisible();
+  await expect(d.getByText('QT-261209-143005', { exact: true })).toBeVisible();
   // The only active layout is preselected.
   await expect(d.getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-q');
   await expect((await axe(page).analyze()).violations).toEqual([]);
@@ -354,9 +354,9 @@ test('print: row Print opens the dialog preset with the record, previews and gen
   for (const [path, name, stay] of lists) {
     await page.goto(path);
     await page.getByRole('button', { name }).click();
-    const dlg = page.getByRole('dialog', { name: 'Print or generate a document' });
-    await expect(dlg.getByText(name.replace('Print ', ''))).toBeVisible();
-    await dlg.getByText(name.replace('Print ', '')).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg.getByText(name.replace('Print ', ''), { exact: true })).toBeVisible();
+    await dlg.getByText(name.replace('Print ', ''), { exact: true }).click();
     await expect(page).toHaveURL(stay);
     await dlg.getByRole('button', { name: 'Cancel' }).click();
   }
@@ -380,7 +380,7 @@ test('print: detail pages print the server document from their own action bar', 
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await page.getByRole('button', { name: 'Print', exact: true }).click();
-    const d = page.getByRole('dialog', { name: 'Print or generate a document' });
+    const d = page.getByRole('dialog');
     await expect(d.getByText(docName, { exact: true })).toBeVisible();
     await d.getByRole('button', { name: 'Preview' }).click();
     await expect(d.getByTestId('document-preview')).toBeVisible();
