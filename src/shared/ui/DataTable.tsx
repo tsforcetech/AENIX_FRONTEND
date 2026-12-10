@@ -1,8 +1,12 @@
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, FileDown, Inbox } from 'lucide-react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { downloadRows } from '@/shared/export/download';
+import { scrapeTable } from '@/shared/export/scrape';
 import { Button } from './Button';
+import { MenuButton } from './MenuButton';
 import { StatusMessage } from './StatusMessage';
+import { useToast } from './Toast';
 
 export interface Column<T> {
   key: string;
@@ -31,6 +35,8 @@ interface DataTableProps<T> {
   /** Accessible name of a clickable row (defaults to the text of its first cell). */
   rowLabel?: (row: T) => string;
   footer?: ReactNode;
+  /** Offers "Export list" (Excel / CSV of the rows shown) and names the file `<exportName>-<yyyymmdd>`. */
+  exportName?: string;
 }
 
 /** Clicks on a link, button or field inside a row act on that control, not on the row. */
@@ -52,7 +58,9 @@ export function DataTable<T>({
   onRetry,
   rowLabel,
   footer,
+  exportName,
 }: DataTableProps<T>) {
+  const tableRef = useRef<HTMLTableElement>(null);
   if (error) {
     return (
       <div className="p-5">
@@ -73,9 +81,10 @@ export function DataTable<T>({
   }
   return (
     <div>
+      {exportName && rows?.length ? <ListExport name={exportName} table={tableRef} /> : null}
       {/* Focusable so keyboard users can scroll wide tables (WCAG 2.1.1). */}
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
-        <table className="w-full border-collapse text-left text-body-s">
+        <table ref={tableRef} className="w-full border-collapse text-left text-body-s">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="border-b border-border-subtle bg-canvas/60">
@@ -170,6 +179,39 @@ export function DataTable<T>({
         </div>
       ) : null}
       {footer}
+    </div>
+  );
+}
+
+/** Excel / CSV of the rows currently shown in a list (what this user sees, nothing more). */
+function ListExport({ name, table }: { name: string; table: RefObject<HTMLTableElement | null> }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const run = async (format: 'csv' | 'xlsx') => {
+    if (!table.current) return;
+    setBusy(true);
+    try {
+      const t = scrapeTable(table.current);
+      await downloadRows([t.header, ...t.rows], format, name);
+    } catch {
+      toast({ title: 'Export failed', body: 'Try again. If it keeps happening, tell support.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex justify-end px-5 pt-3" data-print-hide="">
+      <MenuButton
+        label="Export list"
+        size="sm"
+        variant="ghost"
+        busy={busy}
+        icon={<FileDown aria-hidden="true" className="size-4" />}
+        items={[
+          { label: 'Excel (.xlsx)', onSelect: () => void run('xlsx') },
+          { label: 'CSV', onSelect: () => void run('csv') },
+        ]}
+      />
     </div>
   );
 }

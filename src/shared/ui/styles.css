@@ -79,6 +79,44 @@ html {
   }
 }
 
+/* FE-INT-07-F same-page print: the main area prints on its own (no sidebar, top bar, buttons or menus). */
+[data-print-only] {
+  display: none;
+}
+@media print {
+  body:not(:has([data-print-root])) aside,
+  body:not(:has([data-print-root])) [data-app-chrome],
+  body:not(:has([data-print-root])) main button,
+  body:not(:has([data-print-root])) main nav,
+  body:not(:has([data-print-root])) main [role='menu'],
+  body:not(:has([data-print-root])) main [data-print-hide],
+  body:not(:has([data-print-root])) dialog {
+    display: none !important;
+  }
+  body:not(:has([data-print-root])) main [data-print-only] {
+    display: block !important;
+  }
+  body:not(:has([data-print-root])) main {
+    max-width: none !important;
+    padding: 0 !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+  body:not(:has([data-print-root])) main [role='region'] {
+    overflow: visible !important;
+  }
+  body:not(:has([data-print-root])) main .sticky {
+    position: static !important;
+  }
+  body:not(:has([data-print-root])) main tr {
+    break-inside: avoid;
+  }
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}
+
 /* FLOW-003 X5: printing a document prints only the element marked data-print-root (no menus, banners or buttons). */
 @media print {
   body:has([data-print-root]) * {

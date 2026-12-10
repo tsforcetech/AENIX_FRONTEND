@@ -195,7 +195,10 @@ export function Topbar({
   quickCreate: QuickCreate[];
 }) {
   return (
-    <div className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/85 px-4 backdrop-blur-md lg:px-8">
+    <div
+      data-app-chrome=""
+      className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/85 px-4 backdrop-blur-md lg:px-8"
+    >
       <button
         type="button"
         onClick={onOpenMenu}

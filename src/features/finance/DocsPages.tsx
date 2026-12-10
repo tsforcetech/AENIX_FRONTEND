@@ -22,6 +22,7 @@ import { DocForm } from './DocForms';
 import {
   KINDS,
   docNo,
+  finDocPrint,
   isKind,
   normalise,
   type DocDetail,
@@ -30,6 +31,7 @@ import {
   type KindSpec,
   type Preview,
 } from './docs-api';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE = 25;
 const STATUSES = [
@@ -118,6 +120,11 @@ export function DocsListPage() {
     `${k?.path ?? FIN}?${qs(params)}`,
     allowed && !badDates,
   );
+  const printCol = usePrintColumn<FinDoc>(
+    (x) => finDocPrint(k?.kind, x).documents[0]?.code,
+    (x) => finDocPrint(k?.kind, x).sourceId ?? '',
+    (x) => docNo(x),
+  );
   if (!k) return <Denied title="Documents" />;
   if (!allowed) return <Denied title={k.title} />;
   const set = (key: keyof typeof f) => (v: string) => {
@@ -182,6 +189,7 @@ export function DocsListPage() {
       </Card>
       <DataTable
         caption={k.title}
+        exportName={k.title}
         rows={badDates ? [] : q.data?.items}
         loading={q.isPending && !badDates}
         error={q.error}
@@ -215,6 +223,7 @@ export function DocsListPage() {
           { key: 'gross', header: 'Amount', align: right, cell: (x) => aed(x.grossAmount) },
           { key: 'st', header: 'Status', cell: (x) => <Status s={x.documentStatus} /> },
           { key: 'post', header: 'Posting', cell: (x) => words(x.postingStatus), hideOnMobile: true },
+          ...printCol,
         ]}
         footer={
           q.data && q.data.totalCount > PAGE ? (
@@ -343,6 +352,11 @@ export function DocPage() {
                 meta={<Status s={st} />}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PrintExportActions
+                      documents={finDocPrint(k.kind, doc).documents}
+                      sourceResourceId={finDocPrint(k.kind, doc).sourceId}
+                      sourceLabel={docNo(doc)}
+                    />
                     {may('edit') ? (
                       <Button variant="secondary" onClick={() => setEditing(true)}>
                         Edit

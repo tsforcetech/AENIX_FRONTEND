@@ -24,6 +24,7 @@ import {
   type Quotation,
 } from './commercial-api';
 import { emptyText } from './commercial-ui';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE = 25;
 
@@ -41,6 +42,11 @@ export function QuotationsPage() {
   const q = useComGet<Paged<Quotation>>(
     withQuery(`${COM}/quotations`, { customerId, status, page: String(page), pageSize: String(PAGE) }),
     allowed,
+  );
+  const printCol = usePrintColumn<Quotation>(
+    'QUOTATION',
+    (r) => r.id,
+    (r) => r.quotationNumber,
   );
   if (!allowed)
     return (
@@ -95,6 +101,7 @@ export function QuotationsPage() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Quotations"
+        exportName="Quotations"
         rows={q.data?.items ?? []}
         loading={q.isPending}
         rowKey={(r) => r.id}
@@ -141,6 +148,7 @@ export function QuotationsPage() {
             cell: (r) => money(r.subtotalAmount, r.currency),
           },
           { key: 's', header: 'Status', cell: (r) => <QuoteStatus s={r.status} /> },
+          ...printCol,
         ]}
         footer={
           q.data ? (

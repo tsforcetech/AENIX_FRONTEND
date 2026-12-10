@@ -9,6 +9,7 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Section, d } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, words } from './finance-api';
 import { right } from './finance-ui';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 /**
  * VAT register and reporting periods (FE-INT-05-B), read only. Source AdvancedFinanceEndpoints.cs (AFE:18-56),
@@ -63,6 +64,11 @@ export function VatPage() {
     `${FIN}/vat/register?${q({ ...f, page: String(page), pageSize: String(PAGE) })}`,
     allowed && !(f.fromDate && f.toDate && f.toDate < f.fromDate),
   );
+  const printCol = usePrintColumn<VatPeriod>(
+    'VAT_REGISTER',
+    (p) => p.id,
+    (p) => `VAT register ${p.periodCode}`,
+  );
   if (!allowed)
     return (
       <div>
@@ -78,10 +84,12 @@ export function VatPage() {
         title="VAT"
         crumbs={[{ label: 'Finance workbench', to: '/finance' }]}
         description="Tax lines from posted documents and the VAT return periods. Returns are prepared and filed after accountant sign-off."
+        actions={<PrintExportActions sourceLabel="VAT" />}
       />
       <Section title="VAT return periods">
         <DataTable
           caption="VAT return periods"
+          exportName="VAT return periods"
           rows={periods.data}
           loading={periods.isPending}
           error={periods.error}
@@ -113,6 +121,7 @@ export function VatPage() {
                 </Badge>
               ),
             },
+            ...printCol,
           ]}
         />
       </Section>
@@ -153,6 +162,7 @@ export function VatPage() {
         </Card>
         <DataTable
           caption="VAT register (AED)"
+          exportName="VAT register"
           rows={reg.data?.items}
           loading={reg.isPending}
           error={reg.error}

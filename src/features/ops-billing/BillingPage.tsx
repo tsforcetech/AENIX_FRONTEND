@@ -320,6 +320,7 @@ function WorkbenchTab() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Unbilled charges"
+        exportName="Unbilled charges"
         rows={rows}
         loading={q.isPending}
         rowKey={(c) => c.id}
@@ -485,6 +486,7 @@ function ObligationsTab() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Billing obligations"
+        exportName="Billing obligations"
         rows={q.data ?? []}
         loading={q.isPending}
         rowKey={(r) => String(r.id)}
@@ -565,6 +567,7 @@ function PreparationsTab() {
       </CardBody>
       <DataTable
         caption="Recent preparations"
+        exportName="Recent preparations"
         rows={recent}
         rowKey={(r) => r.id}
         emptyTitle="No preparations on this device yet"
@@ -624,6 +627,7 @@ function HistoryTab() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Billing history"
+        exportName="Billing history"
         rows={rows}
         loading={q.isPending}
         rowKey={(r) => r.charge.id}
@@ -742,6 +746,7 @@ function ExceptionsTab() {
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Billing exceptions"
+        exportName="Billing exceptions"
         rows={q.data ?? []}
         loading={q.isPending}
         rowKey={(r) => String(r.id)}

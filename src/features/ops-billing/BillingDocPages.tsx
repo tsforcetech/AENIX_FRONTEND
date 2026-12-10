@@ -34,6 +34,7 @@ import {
   type Preparation,
 } from './billing-api';
 import { FinNote, StateBadge } from './BillingPage';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const CUSTOMER = { resource: 'customers', value: 'id' };
 const VENDOR = { resource: 'vendors', value: 'id' };
@@ -122,45 +123,48 @@ export function ChargePage() {
                 </div>
               }
               actions={
-                can('correct') && c.eligibilityState !== 'Superseded' ? (
-                  <Button
-                    variant="secondary"
-                    disabled={held}
-                    title={held ? 'Release its reservation first' : undefined}
-                    onClick={() =>
-                      setAction({
-                        title: 'Correct charge',
-                        description:
-                          'The amount is recalculated from the quantity at the charge’s rate. An unbilled charge is replaced by a corrected one; a billed charge records a correction for Accounts.',
-                        schema: 'CorrectBillableChargeRequest',
-                        include: [
-                          'correctedQuantity',
-                          'reason',
-                          'correctionSourceType',
-                          'evidenceReference',
-                          ...(can('override_apply') ? ['correctedAmount', 'manualOverrideApproved'] : []),
-                        ],
-                        required: ['correctedQuantity', 'reason', 'correctionSourceType'],
-                        initial: { correctedQuantity: c.eligibleQuantity },
-                        extra: {
-                          concurrencyStamp: c.concurrencyStamp,
-                          correctionEventKey: newIdempotencyKey(),
-                          correctionSourceId: null,
-                          ...(can('override_apply') ? {} : { correctedAmount: null }),
-                        },
-                        check: (b) =>
-                          b.manualOverrideApproved && !String(b.evidenceReference ?? '').trim()
-                            ? 'An amount override needs an evidence reference.'
-                            : undefined,
-                        path: `${BILL}/charges/${encodeURIComponent(id)}/correct`,
-                        submitLabel: 'Save correction',
-                        done: 'Charge corrected',
-                      })
-                    }
-                  >
-                    Correct
-                  </Button>
-                ) : null
+                <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={c.chargeNumber} />
+                  {can('correct') && c.eligibilityState !== 'Superseded' ? (
+                    <Button
+                      variant="secondary"
+                      disabled={held}
+                      title={held ? 'Release its reservation first' : undefined}
+                      onClick={() =>
+                        setAction({
+                          title: 'Correct charge',
+                          description:
+                            'The amount is recalculated from the quantity at the charge’s rate. An unbilled charge is replaced by a corrected one; a billed charge records a correction for Accounts.',
+                          schema: 'CorrectBillableChargeRequest',
+                          include: [
+                            'correctedQuantity',
+                            'reason',
+                            'correctionSourceType',
+                            'evidenceReference',
+                            ...(can('override_apply') ? ['correctedAmount', 'manualOverrideApproved'] : []),
+                          ],
+                          required: ['correctedQuantity', 'reason', 'correctionSourceType'],
+                          initial: { correctedQuantity: c.eligibleQuantity },
+                          extra: {
+                            concurrencyStamp: c.concurrencyStamp,
+                            correctionEventKey: newIdempotencyKey(),
+                            correctionSourceId: null,
+                            ...(can('override_apply') ? {} : { correctedAmount: null }),
+                          },
+                          check: (b) =>
+                            b.manualOverrideApproved && !String(b.evidenceReference ?? '').trim()
+                              ? 'An amount override needs an evidence reference.'
+                              : undefined,
+                          path: `${BILL}/charges/${encodeURIComponent(id)}/correct`,
+                          submitLabel: 'Save correction',
+                          done: 'Charge corrected',
+                        })
+                      }
+                    >
+                      Correct
+                    </Button>
+                  ) : null}
+                </div>
               }
             />
             <FinNote />
@@ -341,29 +345,32 @@ export function PreparationPage() {
               ]}
               meta={<StateBadge s={s.status} />}
               actions={
-                s.status === 'Reserved' && can('release') ? (
-                  <Button
-                    variant="danger"
-                    onClick={() =>
-                      setAction({
-                        title: 'Cancel preparation',
-                        description:
-                          'Releases every remaining reservation so the charges can be billed again.',
-                        schema: 'CancelPreparationRequest',
-                        include: ['reason'],
-                        required: ['reason'],
-                        extra: { concurrencyStamp: s.concurrencyStamp },
-                        path: `${BILL}/preparations/${encodeURIComponent(id)}/cancel`,
-                        submitLabel: 'Cancel preparation',
-                        tone: 'danger',
-                        cancelLabel: 'Keep preparation',
-                        done: 'Preparation cancelled',
-                      })
-                    }
-                  >
-                    Cancel preparation
-                  </Button>
-                ) : null
+                <div className="flex flex-wrap gap-2">
+                  <PrintExportActions sourceLabel={String(s.preparationNumber ?? 'Preparation')} />
+                  {s.status === 'Reserved' && can('release') ? (
+                    <Button
+                      variant="danger"
+                      onClick={() =>
+                        setAction({
+                          title: 'Cancel preparation',
+                          description:
+                            'Releases every remaining reservation so the charges can be billed again.',
+                          schema: 'CancelPreparationRequest',
+                          include: ['reason'],
+                          required: ['reason'],
+                          extra: { concurrencyStamp: s.concurrencyStamp },
+                          path: `${BILL}/preparations/${encodeURIComponent(id)}/cancel`,
+                          submitLabel: 'Cancel preparation',
+                          tone: 'danger',
+                          cancelLabel: 'Keep preparation',
+                          done: 'Preparation cancelled',
+                        })
+                      }
+                    >
+                      Cancel preparation
+                    </Button>
+                  ) : null}
+                </div>
               }
             />
             <FinNote />

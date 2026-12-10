@@ -22,6 +22,7 @@ import {
   type Journal,
   type JournalLine,
 } from './finance-api';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE = 50;
 const GL: LookupSpec = { resource: 'chart-of-accounts', value: 'id' };
@@ -64,6 +65,11 @@ export function JournalsPage() {
   const q = useFinGet<Register>(
     `${FIN}/journals/register?${qs({ ...f, page: String(page), pageSize: String(PAGE) })}`,
     allowed,
+  );
+  const printCol = usePrintColumn<Journal>(
+    'JOURNAL_VOUCHER',
+    (j) => j.id,
+    (j) => j.journalNumber,
   );
   if (!allowed)
     return (
@@ -139,6 +145,7 @@ export function JournalsPage() {
       </Card>
       <DataTable
         caption="Journals"
+        exportName="Journals"
         rows={badDates ? [] : q.data?.items}
         loading={q.isPending}
         error={q.error}
@@ -167,6 +174,7 @@ export function JournalsPage() {
                 <Badge tone="info">Reversal</Badge>
               ) : null,
           },
+          ...printCol,
         ]}
         footer={
           q.data && q.data.totalCount > PAGE ? (
@@ -229,6 +237,13 @@ export function JournalPage() {
                 ) : (
                   <Badge tone="success">Posted</Badge>
                 )
+              }
+              actions={
+                <PrintExportActions
+                  documents={[{ code: 'JOURNAL_VOUCHER', label: 'Journal voucher' }]}
+                  sourceResourceId={j.id}
+                  sourceLabel={j.journalNumber}
+                />
               }
             />
             <Card className="p-5">

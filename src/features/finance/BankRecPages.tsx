@@ -44,6 +44,7 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
+import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
 
 /**
  * Bank statements and reconciliation (AFE:171-355, BRS). Import statements, list statement lines, start a
@@ -114,6 +115,7 @@ export function BankStatementsPage() {
       <Card>
         <DataTable
           caption="Bank statement lines"
+          exportName="Bank statement lines"
           rows={q.data?.items}
           loading={q.isPending}
           error={q.error}
@@ -401,6 +403,11 @@ export function BankRecPage() {
   const banks = useCompanyBanks(allowed);
   const [creating, setCreating] = useState(false);
   const [list, setList] = useState<RememberedSession[]>(() => rememberedSessions());
+  const printCol = usePrintColumn<RememberedSession>(
+    'BANK_RECONCILIATION',
+    (s) => s.id,
+    (s) => s.sessionNumber,
+  );
   if (!allowed) return <Denied title="Bank reconciliation" />;
   const open = (id: string) => void navigate({ to: '/finance/bank-reconciliation/$id', params: { id } });
   return (
@@ -419,6 +426,7 @@ export function BankRecPage() {
         <Card>
           <DataTable
             caption="Reconciliations opened on this device"
+            exportName="Bank reconciliations"
             rows={list}
             rowKey={(s) => s.id}
             onRowClick={(s) => open(s.id)}
@@ -451,6 +459,7 @@ export function BankRecPage() {
                   </Button>
                 ),
               },
+              ...printCol,
             ]}
           />
         </Card>
@@ -625,6 +634,11 @@ export function BankRecSessionPage() {
                 meta={<StatusBadge s={st} />}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PrintExportActions
+                      documents={[{ code: 'BANK_RECONCILIATION', label: 'Bank reconciliation' }]}
+                      sourceResourceId={s.id}
+                      sourceLabel={s.sessionNumber}
+                    />
                     {canApprove && !mine ? (
                       <Button
                         onClick={() =>

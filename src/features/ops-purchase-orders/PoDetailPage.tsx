@@ -40,6 +40,7 @@ import {
   type PurchaseOrder,
   type PurchaseOrderLine,
 } from './po-api';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 /**
  * OP008 purchase-order detail (live). Stamps the server checks (ProcurementService*.cs):
@@ -112,6 +113,11 @@ export function PoDetailPage() {
 
   const headerActions = (
     <div className="flex flex-wrap gap-2">
+      <PrintExportActions
+        documents={[{ code: 'PURCHASE_ORDER', label: 'Purchase order' }]}
+        sourceResourceId={po.id}
+        sourceLabel={po.poNumber}
+      />
       {issued ? (
         <Button variant="secondary" onClick={() => setDialog({ kind: 'preview' })}>
           Vendor copy

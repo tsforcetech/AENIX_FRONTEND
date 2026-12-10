@@ -227,6 +227,7 @@ export function VendorPurchaseOrderPage() {
     <PortalPage
       kind={K}
       title={po ? `Purchase order ${po.poNumber}` : 'Purchase order'}
+      printable={!!po}
       perm={PP.v.poView}
       what="this purchase order"
       crumbs={[
@@ -875,6 +876,7 @@ export function VendorStatementPage() {
     <PortalPage
       kind={K}
       title="Statement"
+      printable
       description="Your account with us for a period."
       perm={PP.v.statement}
       what="your statement"

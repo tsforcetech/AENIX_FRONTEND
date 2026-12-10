@@ -16,6 +16,7 @@ import { formatDate } from '@/shared/utils/format';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { JobCreateForm } from './JobCreateForm';
 import { OPERATIONAL_STATUSES, statusLabel, statusTone, useJobs, type JobListItem } from './jobs-api';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
@@ -81,6 +82,11 @@ export function JobsListPage() {
   const [creating, setCreating] = useState(false);
   const list = useJobs({ search, status, page, pageSize: PAGE_SIZE });
   const canCreate = hasPermission(principal, 'operations.job.manage');
+  const printCol = usePrintColumn<JobListItem>(
+    'JOB_CARD',
+    (r) => r.id,
+    (r) => r.jobNumber,
+  );
   if (!hasPermission(principal, 'operations.job.view'))
     return (
       <div>
@@ -123,7 +129,8 @@ export function JobsListPage() {
         ) : (
           <DataTable
             caption="Jobs"
-            columns={columns}
+            exportName="Jobs"
+            columns={[...columns, ...printCol]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}

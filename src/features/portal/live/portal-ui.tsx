@@ -24,6 +24,7 @@ import {
   type PortalMembership,
 } from './portal-api';
 import { num, UPLOAD_ACCEPT, uploadProblem } from './portal-logic';
+import { PrintExportActions } from '@/features/documents/PrintButton';
 
 export type PortalKind = 'customer' | 'vendor';
 export const BASE: Record<PortalKind, string> = { customer: '/portal', vendor: '/vendor-portal' };
@@ -103,9 +104,12 @@ export function PortalPage({
   actions,
   crumbs,
   children,
+  printable,
 }: {
   kind: PortalKind;
   title: string;
+  /** Adds same-page Print and Export (portal users cannot call the document renderer). */
+  printable?: boolean;
   description?: ReactNode;
   perm?: string;
   what?: string;
@@ -116,7 +120,23 @@ export function PortalPage({
   const { principal } = useSession();
   const me = usePortalMe();
   const can = usePortalCan();
-  const header = <PageHeader title={title} description={description} crumbs={crumbs} actions={actions} />;
+  const header = (
+    <PageHeader
+      title={title}
+      description={description}
+      crumbs={crumbs}
+      actions={
+        printable ? (
+          <>
+            <PrintExportActions sourceLabel={title} />
+            {actions}
+          </>
+        ) : (
+          actions
+        )
+      }
+    />
+  );
   if (principal?.actorType !== kind)
     return (
       <div>
@@ -222,6 +242,7 @@ export function PagedTable<T>({
       ) : (
         <DataTable
           caption={caption}
+          exportName={caption}
           rows={q.data?.items}
           loading={q.isPending}
           rowKey={rowKey}

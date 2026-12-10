@@ -23,6 +23,7 @@ import {
   usePurchaseOrders,
   type PurchaseOrderListItem,
 } from './po-api';
+import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
@@ -97,6 +98,11 @@ export function PoListPage() {
   const list = usePurchaseOrders({ search, status, page, pageSize: PAGE_SIZE });
   const canDirect = hasPermission(principal, PO_PERM('po_manage'));
   const canConvert = hasPermission(principal, PO_PERM('po_convert'));
+  const printCol = usePrintColumn<PurchaseOrderListItem>(
+    'PURCHASE_ORDER',
+    (r) => r.id,
+    (r) => r.poNumber,
+  );
   if (!hasPermission(principal, PO_PERM('po_view')))
     return (
       <div>
@@ -139,7 +145,8 @@ export function PoListPage() {
         ) : (
           <DataTable
             caption="Purchase orders"
-            columns={columns}
+            exportName="Purchase orders"
+            columns={[...columns, ...printCol]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}
