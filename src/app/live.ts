@@ -10,11 +10,10 @@ import {
   CreditCard,
   Landmark,
   Network,
-  Database,
+  Globe,
   FileCheck2,
   Files,
   FileCog,
-  Home,
   KeyRound,
   Link2,
   Package,
@@ -28,11 +27,18 @@ import {
   ListOrdered,
   SearchCheck,
   Workflow,
+  FileUp,
+  Columns3,
 } from 'lucide-react';
 import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
 import { DASHBOARDS, dashboardPermission, PERM as RPT } from '@/features/insights/reporting-api';
+import {
+  CUSTOMER_PORTAL_NAV,
+  PORTAL_LIVE_ROUTES,
+  VENDOR_PORTAL_NAV,
+} from '@/features/portal/live/portal-nav';
 import type { ActorType } from '@/shared/auth/session';
 import { staffNavigation, type NavGroup, type NavItem } from './navigation';
 
@@ -54,8 +60,8 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/home', actors: ['staff'], ids: ['OP001 (shell)'] },
   // Own MFA devices and recovery codes (FE-INT-01-C); any signed-in staff user.
   { path: '/account/security', actors: ['staff'], ids: ['FE-INT-01-C', 'MFA-MULTIDEVICE'] },
-  { path: '/portal', actors: ['customer'], ids: ['Portal shell'] },
-  { path: '/vendor-portal', actors: ['vendor'], ids: ['Portal shell'] },
+  // Customer and vendor portals + internal portal administration (FE-INT-07-E).
+  ...PORTAL_LIVE_ROUTES,
   {
     path: '/masters/customer-categories',
     actors: ['staff'],
@@ -140,6 +146,20 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     actors: ['staff'],
     permission: 'operations.billing.view',
     ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
+  },
+  // Data imports (FE-INT-07-D): shared import centre — history, wizard, batch check/confirm, mapping profiles.
+  {
+    path: '/imports',
+    actors: ['staff'],
+    permission: 'operations.imports.view',
+    ids: ['FE-INT-07-D', 'M085'],
+  },
+  { path: '/imports/new', actors: ['staff'], permission: 'operations.imports.stage', ids: ['FE-INT-07-D'] },
+  {
+    path: '/imports/mappings',
+    actors: ['staff'],
+    permission: 'master.import_mappings.view',
+    ids: ['FE-INT-07-D', 'M085'],
   },
   // Pricing (FE-INT-02-B): rate cards, price lists, rate lookup and override requests (D8, D9).
   { path: '/pricing/selling', actors: ['staff'], permission: 'pricing.selling_rate.view', ids: ['M031'] },
@@ -362,6 +382,7 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       phase: 4,
       permission: 'operations.procurement.invoice_match_prepare',
     },
+    { label: 'Data imports', to: '/imports', icon: FileUp, phase: 5, permission: 'operations.imports.view' },
   ],
   'Accounting management': [
     {
@@ -459,6 +480,13 @@ const LIVE_EXTRA: Record<string, NavItem[]> = {
       phase: 2,
       permission: 'master.reference.view',
     },
+    {
+      label: 'Import mapping profiles',
+      to: '/imports/mappings',
+      icon: Columns3,
+      phase: 5,
+      permission: 'master.import_mappings.view',
+    },
   ],
 };
 
@@ -487,6 +515,14 @@ const ADMIN_GROUP: NavGroup = {
       icon: Link2,
       phase: 1,
       permission: 'identity.users.view',
+    },
+    // FE-INT-07-E: invitations, portal users, shared documents, submissions inbox.
+    {
+      label: 'Portal administration',
+      to: '/admin/portal',
+      icon: Globe,
+      phase: 9,
+      permission: 'portal.admin.view',
     },
     {
       label: 'Document settings',
@@ -560,10 +596,7 @@ export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, DASHBOARD_GR
   .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
   .filter((g) => g.items.length > 0);
 
-export const liveCustomerNavigation: NavGroup[] = [
-  { label: 'Customer portal', items: [{ label: 'Dashboard', to: '/portal', icon: Home, phase: 9 }] },
-];
+/** Portal menus (FE-INT-07-E): every item is an API-wired screen (src/features/portal/live/portal-nav.ts). */
+export const liveCustomerNavigation: NavGroup[] = CUSTOMER_PORTAL_NAV;
 
-export const liveVendorNavigation: NavGroup[] = [
-  { label: 'Vendor portal', items: [{ label: 'Dashboard', to: '/vendor-portal', icon: Database, phase: 9 }] },
-];
+export const liveVendorNavigation: NavGroup[] = VENDOR_PORTAL_NAV;

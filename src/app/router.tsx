@@ -20,7 +20,7 @@ import { servicesRoutes } from '@/features/services/routes';
 import { reportsRoutes } from '@/features/reports/routes';
 import { insightsRoutes } from '@/features/insights/routes';
 import { settingsRoutes } from '@/features/settings/routes';
-import { portalRoutes } from '@/features/portal/routes';
+import { portalPublicRoutes, portalRoutes } from '@/features/portal/routes';
 import { fleetRoutes } from '@/features/fleet/routes';
 import { approvalsRoutes } from '@/features/approvals/routes';
 import { auditRoutes } from '@/features/audit/routes';
@@ -46,6 +46,7 @@ import { accountsRoutes } from '@/features/accounts/routes';
 import { notificationsRoutes } from '@/features/notifications/routes';
 import { automationRoutes } from '@/features/automation/routes';
 import { documentsRoutes } from '@/features/documents/routes';
+import { importsRoutes } from '@/features/imports/routes';
 import { appLayoutRoute, rootRoute } from './routes-base';
 
 const indexRoute = createRoute({
@@ -76,6 +77,7 @@ const p = appLayoutRoute;
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  ...portalPublicRoutes(rootRoute),
   appLayoutRoute.addChildren([
     homeRoute,
     ...enquiriesRoutes(p),
@@ -123,6 +125,7 @@ const routeTree = rootRoute.addChildren([
     ...notificationsRoutes(p),
     ...automationRoutes(p),
     ...documentsRoutes(p),
+    ...importsRoutes(p),
   ]),
 ]);
 

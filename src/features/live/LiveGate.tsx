@@ -7,7 +7,8 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { LiveHome } from './LiveHome';
 
-const HOME_PATHS = new Set(['/home', '/portal', '/vendor-portal']);
+/** Portal dashboards are API-wired pages (FE-INT-07-E); only the staff home is the generic landing. */
+const HOME_PATHS = new Set(['/home']);
 
 /**
  * Real mode route gate: only API-wired screens render. A prototype screen is never shown on
