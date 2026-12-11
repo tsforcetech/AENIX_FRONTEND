@@ -482,14 +482,14 @@ test('print: Export downloads what each detail page shows as CSV, Excel and PDF'
     .toBe(1);
   // Lists export the rows shown.
   await page.goto('/crm/quotations');
-  await page.getByRole('button', { name: 'Export list' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   const [list] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'CSV' }).click(),
+    page.getByRole('menuitem', { name: 'Export list (CSV)' }).click(),
   ]);
   expect(list.suggestedFilename()).toBe('Quotations-20261210.csv');
   const rows = (await saved(list)).toString('utf8').slice(1).split('\r\n');
-  expect(rows[0]).toBe('Quotation,Customer,Date,Valid until,Amount (before VAT),Status');
+  expect(rows[0]).toBe('Date,Quotation,Reference,Customer,Status,Valid until,Amount (before VAT)');
   expect(rows[1]).toContain('QT-261209-143005');
 });
 
@@ -497,7 +497,9 @@ test('print: without document permissions only the page print and export remain'
   const state = await start(page, viewer);
   for (const path of ['/crm/quotations', '/crm/sales-orders', '/ops/jobs', '/finance/docs/sales-invoices']) {
     await page.goto(path);
-    await expect(page.getByRole('button', { name: 'Export list' })).toBeVisible();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Export list (CSV)' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /^Print / })).toHaveCount(0);
   }
   await page.goto('/crm/quotations/qt-1');

@@ -744,6 +744,9 @@ test('cheques and advances are read only', async ({ page }) => {
   await page.goto('/finance/issued-cheques');
   await expect(main(page).getByRole('link', { name: 'PDC-500' })).toBeVisible();
   await main(page)
+    .getByRole('button', { name: /^Search/ })
+    .click();
+  await main(page)
     .getByRole('searchbox', { name: /^Search/ })
     .fill('PDC');
   await expect

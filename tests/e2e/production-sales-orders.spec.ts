@@ -204,7 +204,8 @@ test('sales orders: order part of an accepted quotation', async ({ page }) => {
   ];
   await signInReal(page);
   await page.goto('/crm/sales-orders');
-  await page.getByRole('button', { name: 'From quotation' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'New sales order from a quotation' }).click();
   const fd = page.getByRole('dialog');
   await pick(fd.getByLabel('Accepted quotation'), 'qt-9');
   await expect(fd.getByText('20 of 20 PLT')).toBeVisible();

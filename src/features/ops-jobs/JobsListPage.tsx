@@ -1,15 +1,11 @@
-import { useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
-import { ListToolbar, statusTabs } from '@/shared/ui/ListToolbar';
-import { DocRef } from '@/shared/ui/Money';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { formatDate } from '@/shared/utils/format';
@@ -20,27 +16,53 @@ import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
+const party = (r: JobListItem) => r.customerName ?? r.customerCode ?? '—';
+const JobStatus = ({ r }: { r: JobListItem }) => (
+  <Badge tone={statusTone(r.operationalStatus)}>{statusLabel(r.operationalStatus)}</Badge>
+);
+
 const columns: Column<JobListItem>[] = [
+  {
+    key: 'date',
+    header: 'Date',
+    hideOnMobile: true,
+    cell: (r) => <span className="whitespace-nowrap">{formatDate(r.jobDate)}</span>,
+  },
   {
     key: 'number',
     header: 'Job',
     cell: (r) => (
       <div>
-        <DocRef>{r.jobNumber}</DocRef>
-        <p className="mt-1 text-caption text-fg-muted">
-          {r.sourceType === 'Direct'
-            ? 'Direct job'
-            : `From ${r.sourceType === 'SalesOrder' ? 'sales order' : 'contract'} ${r.salesOrderNumber ?? r.contractNumber ?? ''}`}
-        </p>
+        <Link
+          to="/ops/jobs/$jobId"
+          params={{ jobId: r.id }}
+          className={numberLinkClass}
+          aria-label={`Open ${r.jobNumber}`}
+        >
+          {r.jobNumber}
+        </Link>
+        <MobileMeta>
+          {party(r)} · {formatDate(r.jobDate)}
+        </MobileMeta>
       </div>
     ),
   },
   {
+    key: 'ref',
+    header: 'Reference',
+    hideOnMobile: true,
+    cell: (r) =>
+      r.sourceType === 'Direct'
+        ? 'Direct job'
+        : `${r.sourceType === 'SalesOrder' ? 'Sales order' : 'Contract'} ${r.salesOrderNumber ?? r.contractNumber ?? ''}`,
+  },
+  {
     key: 'customer',
     header: 'Customer / scope',
+    hideOnMobile: true,
     cell: (r) => (
       <div className="min-w-48">
-        <p className="font-medium">{r.customerName ?? r.customerCode ?? '—'}</p>
+        <p>{party(r)}</p>
         <p className="mt-0.5 text-caption text-fg-muted">
           {[r.primaryServiceName, ...(r.serviceCategories ?? [])].filter(Boolean).join(' · ') || '—'}
         </p>
@@ -48,10 +70,16 @@ const columns: Column<JobListItem>[] = [
     ),
   },
   {
-    key: 'date',
-    header: 'Job date',
-    hideOnMobile: true,
-    cell: (r) => <span className="whitespace-nowrap">{formatDate(r.jobDate)}</span>,
+    key: 'status',
+    header: 'Status',
+    cell: (r) => (
+      <div className="flex flex-col items-start gap-1">
+        <JobStatus r={r} />
+        <span className="hidden text-caption text-fg-muted md:inline">
+          Billing: {statusLabel(r.billingStatus)}
+        </span>
+      </div>
+    ),
   },
   {
     key: 'progress',
@@ -59,16 +87,6 @@ const columns: Column<JobListItem>[] = [
     hideOnMobile: true,
     align: 'right',
     cell: (r) => <span className="tabular-nums">{Number(r.completionProgressPercent ?? 0).toFixed(0)}%</span>,
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    cell: (r) => (
-      <div className="flex flex-col items-start gap-1">
-        <Badge tone={statusTone(r.operationalStatus)}>{statusLabel(r.operationalStatus)}</Badge>
-        <span className="text-caption text-fg-muted">Billing: {statusLabel(r.billingStatus)}</span>
-      </div>
-    ),
   },
 ];
 
@@ -95,48 +113,36 @@ export function JobsListPage() {
       </div>
     );
   return (
-    <div>
-      <PageHeader
+    <>
+      <ListPage
         title="Jobs"
         description="Every operational job (work order) — direct, from a sales order or from a contract."
-        actions={
-          canCreate ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-              New job
-            </Button>
-          ) : null
-        }
-      />
-      <Card>
-        <ListToolbar
-          tabs={statusTabs(OPERATIONAL_STATUSES).map((t) => ({ ...t, label: statusLabel(t.label) }))}
-          status={status}
-          onStatus={(s) => {
-            setStatus(s);
-            setPage(1);
-          }}
-          search={search}
-          onSearch={(q) => {
-            setSearch(q);
-            setPage(1);
-          }}
-          searchPlaceholder="Search jobs"
-        />
-        {list.error ? (
-          <div className="p-5">
-            <ErrorNote error={list.error} />
-          </div>
-        ) : (
+        views={statusViews('Jobs', OPERATIONAL_STATUSES, statusLabel, 'All')}
+        view={status}
+        onView={(s) => {
+          setStatus(s);
+          setPage(1);
+        }}
+        newLabel="New job"
+        onNew={canCreate ? () => setCreating(true) : undefined}
+        search={search}
+        onSearch={(q) => {
+          setSearch(q);
+          setPage(1);
+        }}
+        searchPlaceholder="Job number, customer…"
+      >
+        {list.error ? <ErrorNote error={list.error} /> : null}
+        {list.error ? null : (
           <DataTable
             caption="Jobs"
-            exportName="Jobs"
             columns={[...columns, ...printCol]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}
             onRowClick={(r) => void navigate({ to: '/ops/jobs/$jobId', params: { jobId: r.id } })}
             emptyTitle={search || status !== 'All' ? 'No jobs match' : 'No jobs yet'}
-            emptyDescription={canCreate && !search ? 'Use “New job” to create the first one.' : undefined}
+            emptyDescription="Jobs created directly, from a sales order or from a contract appear here."
             footer={
               list.data ? (
                 <Pagination
@@ -149,7 +155,7 @@ export function JobsListPage() {
             }
           />
         )}
-      </Card>
+      </ListPage>
       <Dialog open={creating} onClose={() => setCreating(false)} title="New job" size="lg">
         {creating ? (
           <JobCreateForm
@@ -160,6 +166,6 @@ export function JobsListPage() {
           />
         ) : null}
       </Dialog>
-    </div>
+    </>
   );
 }

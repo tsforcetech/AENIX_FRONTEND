@@ -1,14 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ImportDialog } from './ImportDialog';
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  Boxes,
-  ClipboardList,
-  FileUp,
-  Plus,
-  TriangleAlert,
-} from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -19,7 +11,7 @@ import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { TextField } from '@/shared/ui/Field';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { SearchInput } from '@/shared/ui/SearchInput';
+import { ListChromeReset, ListPage, statusViews } from '@/shared/ui/ListPage';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
@@ -91,98 +83,82 @@ export function WarehousePage() {
   ];
   const ctx = { warehouseId, customerId };
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Warehouse"
-        description="Receive, store and release customers' goods. Stock never goes below zero — the server refuses any movement that would."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {can('pl_manage') ? (
-              <Button variant="secondary" icon={<Plus aria-hidden="true" />} onClick={() => setForm('pl')}>
-                Product list
-              </Button>
-            ) : null}
-            {can('grn_manage') ? (
-              <Button
-                variant="secondary"
-                icon={<ArrowDownToLine aria-hidden="true" />}
-                onClick={() => setForm('grn')}
-              >
-                Goods receipt
-              </Button>
-            ) : null}
-            {can('pl_import') || can('grn_import') || can('outbound_import') ? (
-              <Button
-                variant="secondary"
-                icon={<FileUp aria-hidden="true" />}
-                onClick={() => setForm('import')}
-              >
-                Import file
-              </Button>
-            ) : null}
-            {can('outbound_manage') ? (
-              <Button icon={<ArrowUpFromLine aria-hidden="true" />} onClick={() => setForm('out')}>
-                Outbound request
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-      <Card>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <LookupPick
-              label="Warehouse"
-              spec={WAREHOUSE}
-              value={warehouseId}
-              onChange={setWarehouseId}
-              allLabel="All warehouses"
-            />
-            <LookupPick
-              label="Customer"
-              spec={CUSTOMER}
-              value={customerId}
-              onChange={setCustomerId}
-              allLabel="All customers"
-            />
-          </div>
-        </CardBody>
-      </Card>
-      <Kpis ctx={ctx} />
-      <Tabs
-        label="Warehouse areas"
-        items={tabs.filter((t) => t.show).map((t) => ({ value: t.value, label: t.label }))}
-        value={tab}
-        onChange={(v) => setTab(v as Tab)}
-      />
-      {tab === 'inbound' ? <InboundTab ctx={ctx} /> : null}
-      {tab === 'outbound' ? <OutboundTab ctx={ctx} /> : null}
-      {tab === 'stock' ? <StockTab ctx={ctx} /> : null}
-      {tab === 'movements' ? <MovementsTab ctx={ctx} /> : null}
-      {tab === 'discrepancies' ? <DiscrepanciesTab ctx={ctx} /> : null}
-      {tab === 'documents' ? <DocumentsTab ctx={ctx} onNew={setForm} /> : null}
-      {tab === 'setup' ? <SetupTab ctx={ctx} /> : null}
-      {tab === 'usage' ? <UsageTab ctx={ctx} /> : null}
-      {form === 'pl' ? <ProductListForm open onClose={() => setForm(undefined)} /> : null}
-      {form === 'grn' ? <GrnForm open onClose={() => setForm(undefined)} /> : null}
-      {form === 'out' ? <OutboundForm open onClose={() => setForm(undefined)} /> : null}
-      {form === 'import' ? (
-        <ImportDialog
-          open
-          kinds={['ProductList', 'GRN', 'OutboundRequest']}
-          onClose={() => setForm(undefined)}
+    <ListPage
+      title="Warehouse"
+      description="Receive, store and release customers' goods. Stock never goes below zero — the server refuses any movement that would."
+      newItems={[
+        ...(can('pl_manage') ? [{ label: 'Product list', onSelect: () => setForm('pl') }] : []),
+        ...(can('grn_manage') ? [{ label: 'Goods receipt', onSelect: () => setForm('grn') }] : []),
+        ...(can('outbound_manage') ? [{ label: 'Outbound request', onSelect: () => setForm('out') }] : []),
+      ]}
+      moreItems={
+        can('pl_import') || can('grn_import') || can('outbound_import')
+          ? [{ label: 'Import file', onSelect: () => setForm('import') }]
+          : []
+      }
+      filterCount={[warehouseId, customerId].filter(Boolean).length}
+      onClearFilters={() => {
+        setWarehouseId('');
+        setCustomerId('');
+      }}
+      filters={
+        <>
+          <LookupPick
+            label="Warehouse"
+            spec={WAREHOUSE}
+            value={warehouseId}
+            onChange={setWarehouseId}
+            allLabel="All warehouses"
+          />
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={setCustomerId}
+            allLabel="All customers"
+          />
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <Kpis ctx={ctx} />
+        <Tabs
+          label="Warehouse areas"
+          items={tabs.filter((t) => t.show).map((t) => ({ value: t.value, label: t.label }))}
+          value={tab}
+          onChange={(v) => setTab(v as Tab)}
         />
-      ) : null}
-      {form === 'transfer' ? <TransferForm open onClose={() => setForm(undefined)} /> : null}
-      {form === 'adjust' ? (
-        <AdjustmentForm
-          open
-          warehouseId={warehouseId}
-          customerId={customerId}
-          onClose={() => setForm(undefined)}
-        />
-      ) : null}
-    </div>
+        {tab === 'inbound' ? <InboundTab ctx={ctx} /> : null}
+        {tab === 'outbound' ? <OutboundTab ctx={ctx} /> : null}
+        {tab === 'stock' ? <StockTab ctx={ctx} /> : null}
+        {tab === 'movements' ? <MovementsTab ctx={ctx} /> : null}
+        {tab === 'discrepancies' ? <DiscrepanciesTab ctx={ctx} /> : null}
+        <ListChromeReset>
+          {tab === 'documents' ? <DocumentsTab ctx={ctx} onNew={setForm} /> : null}
+          {tab === 'setup' ? <SetupTab ctx={ctx} /> : null}
+          {tab === 'usage' ? <UsageTab ctx={ctx} /> : null}
+        </ListChromeReset>
+        {form === 'pl' ? <ProductListForm open onClose={() => setForm(undefined)} /> : null}
+        {form === 'grn' ? <GrnForm open onClose={() => setForm(undefined)} /> : null}
+        {form === 'out' ? <OutboundForm open onClose={() => setForm(undefined)} /> : null}
+        {form === 'import' ? (
+          <ImportDialog
+            open
+            kinds={['ProductList', 'GRN', 'OutboundRequest']}
+            onClose={() => setForm(undefined)}
+          />
+        ) : null}
+        {form === 'transfer' ? <TransferForm open onClose={() => setForm(undefined)} /> : null}
+        {form === 'adjust' ? (
+          <AdjustmentForm
+            open
+            warehouseId={warehouseId}
+            customerId={customerId}
+            onClose={() => setForm(undefined)}
+          />
+        ) : null}
+      </div>
+    </ListPage>
   );
 }
 
@@ -256,69 +232,71 @@ function InboundTab({ ctx }: { ctx: Ctx }) {
   );
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Product list number…"
-          className="w-full sm:max-w-xs"
-        />
-      </div>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Inbound register"
+      <ListPage
+        level={2}
+        framed={false}
+        title="Product lists"
+        search={search}
+        onSearch={(v) => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Product list number…"
         exportName="Inbound register"
-        rows={q.data?.items}
-        loading={q.isPending}
-        rowKey={(r) => String(r.productListId)}
-        onRowClick={(r) =>
-          r.productListId &&
-          void navigate({ to: '/ops/warehouse/product-lists/$id', params: { id: r.productListId } })
-        }
-        emptyTitle="No product lists"
-        emptyDescription="Create a product list for goods a customer is sending, or record a goods receipt."
-        columns={[
-          {
-            key: 'pl',
-            header: 'Product list',
-            cell: (r) => <span className="font-medium">{d(r.plNumber)}</span>,
-          },
-          { key: 'cu', header: 'Customer', cell: (r) => customers[String(r.customerId)] ?? '—' },
-          {
-            key: 'wh',
-            header: 'Warehouse',
-            hideOnMobile: true,
-            cell: (r) => warehouses[r.warehouseId] ?? '—',
-          },
-          { key: 'eta', header: 'Expected', hideOnMobile: true, cell: (r) => dt(r.expectedArrivalUtc) },
-          {
-            key: 'q',
-            header: 'Expected · received · verified',
-            cell: (r) =>
-              `${qty(r.totalExpectedBaseQty)} · ${qty(r.totalReportedBaseQty)} · ${qty(r.totalVerifiedBaseQty)}`,
-          },
-          {
-            key: 's',
-            header: 'Status',
-            cell: (r) => (
-              <div className="flex flex-wrap gap-1">
-                <StatusBadge s={r.receiptStatus} />
-                {r.openDiscrepancyCount ? (
-                  <Badge tone="danger">{r.openDiscrepancyCount} issue(s)</Badge>
-                ) : null}
-              </div>
-            ),
-          },
-        ]}
-        footer={
-          q.data ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
-        }
-      />
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Inbound register"
+          exportName="Inbound register"
+          rows={q.data?.items}
+          loading={q.isPending}
+          rowKey={(r) => String(r.productListId)}
+          onRowClick={(r) =>
+            r.productListId &&
+            void navigate({ to: '/ops/warehouse/product-lists/$id', params: { id: r.productListId } })
+          }
+          emptyTitle="No product lists"
+          emptyDescription="Create a product list for goods a customer is sending, or record a goods receipt."
+          columns={[
+            {
+              key: 'pl',
+              header: 'Product list',
+              cell: (r) => <span className="font-medium">{d(r.plNumber)}</span>,
+            },
+            { key: 'cu', header: 'Customer', cell: (r) => customers[String(r.customerId)] ?? '—' },
+            {
+              key: 'wh',
+              header: 'Warehouse',
+              hideOnMobile: true,
+              cell: (r) => warehouses[r.warehouseId] ?? '—',
+            },
+            { key: 'eta', header: 'Expected', hideOnMobile: true, cell: (r) => dt(r.expectedArrivalUtc) },
+            {
+              key: 'q',
+              header: 'Expected · received · verified',
+              cell: (r) =>
+                `${qty(r.totalExpectedBaseQty)} · ${qty(r.totalReportedBaseQty)} · ${qty(r.totalVerifiedBaseQty)}`,
+            },
+            {
+              key: 's',
+              header: 'Status',
+              cell: (r) => (
+                <div className="flex flex-wrap gap-1">
+                  <StatusBadge s={r.receiptStatus} />
+                  {r.openDiscrepancyCount ? (
+                    <Badge tone="danger">{r.openDiscrepancyCount} issue(s)</Badge>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
     </Card>
   );
 }
@@ -340,76 +318,76 @@ function OutboundTab({ ctx }: { ctx: Ctx }) {
   );
   return (
     <Card>
-      <div className="flex flex-wrap items-end gap-3 px-5 pt-4">
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Request number…"
-          className="w-full sm:max-w-xs"
-        />
-        <div className="w-56">
-          <PickField
-            label="Dispatch"
-            options={['Pending', 'PartiallyDispatched', 'Dispatched'].map((s) => ({
-              value: s,
-              label: words(s),
-            }))}
-            value={dispatch}
-            onChange={(v) => {
-              setDispatch(v);
-              setPage(1);
-            }}
-            placeholder="Any"
-          />
-        </div>
-      </div>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Outbound register"
-        exportName="Outbound register"
-        rows={q.data?.items}
-        loading={q.isPending}
-        rowKey={(r) => r.outboundRequestId}
-        onRowClick={(r) =>
-          void navigate({ to: '/ops/warehouse/outbound/$id', params: { id: r.outboundRequestId } })
-        }
-        emptyTitle="No outbound requests"
-        columns={[
-          {
-            key: 'n',
-            header: 'Request',
-            cell: (r) => <span className="font-medium">{r.requestNumber}</span>,
-          },
-          { key: 'cu', header: 'Customer', cell: (r) => customers[r.customerId] ?? '—' },
-          {
-            key: 'q',
-            header: 'Approved · dispatched · delivered',
-            cell: (r) =>
-              `${qty(r.totalApprovedBaseQty)} · ${qty(r.totalDispatchedBaseQty)} · ${qty(r.totalDeliveredBaseQty)}`,
-          },
-          { key: 'o', header: 'Outstanding', hideOnMobile: true, cell: (r) => qty(r.outstandingBaseQty) },
-          {
-            key: 's',
-            header: 'Status',
-            cell: (r) => (
-              <div className="flex flex-wrap gap-1">
-                <StatusBadge s={r.approvalStatus} />
-                <StatusBadge s={r.reservationStatus} />
-                <StatusBadge s={r.dispatchStatus} label="Dispatch" />
-              </div>
-            ),
-          },
-          { key: 't', header: 'Last activity', hideOnMobile: true, cell: (r) => dt(r.lastActivityAtUtc) },
+      <ListPage
+        level={2}
+        framed={false}
+        title="Outbound requests"
+        views={[
+          { value: '', label: 'All outbound requests' },
+          ...['Pending', 'PartiallyDispatched', 'Dispatched'].map((x) => ({
+            value: x,
+            label: `${words(x)} requests`,
+          })),
         ]}
-        footer={
-          q.data ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
-        }
-      />
+        view={dispatch}
+        viewLabel="Dispatch"
+        onView={(v) => {
+          setDispatch(v);
+          setPage(1);
+        }}
+        search={search}
+        onSearch={(v) => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Request number…"
+        exportName="Outbound register"
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Outbound register"
+          exportName="Outbound register"
+          rows={q.data?.items}
+          loading={q.isPending}
+          rowKey={(r) => r.outboundRequestId}
+          onRowClick={(r) =>
+            void navigate({ to: '/ops/warehouse/outbound/$id', params: { id: r.outboundRequestId } })
+          }
+          emptyTitle="No outbound requests"
+          columns={[
+            {
+              key: 'n',
+              header: 'Request',
+              cell: (r) => <span className="font-medium">{r.requestNumber}</span>,
+            },
+            { key: 'cu', header: 'Customer', cell: (r) => customers[r.customerId] ?? '—' },
+            {
+              key: 'q',
+              header: 'Approved · dispatched · delivered',
+              cell: (r) =>
+                `${qty(r.totalApprovedBaseQty)} · ${qty(r.totalDispatchedBaseQty)} · ${qty(r.totalDeliveredBaseQty)}`,
+            },
+            { key: 'o', header: 'Outstanding', hideOnMobile: true, cell: (r) => qty(r.outstandingBaseQty) },
+            {
+              key: 's',
+              header: 'Status',
+              cell: (r) => (
+                <div className="flex flex-wrap gap-1">
+                  <StatusBadge s={r.approvalStatus} />
+                  <StatusBadge s={r.reservationStatus} />
+                  <StatusBadge s={r.dispatchStatus} label="Dispatch" />
+                </div>
+              ),
+            },
+            { key: 't', header: 'Last activity', hideOnMobile: true, cell: (r) => dt(r.lastActivityAtUtc) },
+          ]}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
     </Card>
   );
 }
@@ -440,136 +418,153 @@ function StockTab({ ctx }: { ctx: Ctx }) {
   );
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="SKU, batch or serial…"
-          className="w-full sm:max-w-xs"
-        />
-        {can('restricted_stock_view') ? (
-          <label className="flex items-center gap-2 text-body-s">
-            <input
-              type="checkbox"
-              className="size-4"
-              checked={restricted}
-              onChange={(e) => setRestricted(e.target.checked)}
+      <ListPage
+        level={2}
+        framed={false}
+        title="Stock on hand"
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="SKU, batch or serial…"
+        actions={
+          ctx.customerId ? (
+            <PrintButton
+              documentTypeCode="STOCK_STATEMENT"
+              label="Print stock statement"
+              sourceResourceId={ctx.customerId}
+              sourceLabel={`stock statement for ${customers[ctx.customerId] ?? 'this customer'}`}
             />
-            Include damaged, held and quarantined
-          </label>
+          ) : null
+        }
+        moreItems={[{ label: 'Check stock integrity', onSelect: () => setCheck(true) }]}
+        filterCount={restricted ? 1 : 0}
+        onClearFilters={() => setRestricted(false)}
+        filters={
+          can('restricted_stock_view') ? (
+            <label className="flex items-center gap-2 text-body-s">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={restricted}
+                onChange={(e) => setRestricted(e.target.checked)}
+              />
+              Include damaged, held and quarantined
+            </label>
+          ) : undefined
+        }
+      >
+        {check && diag.data ? (
+          <p role="status" className="mx-5 mt-3 rounded-lg border border-border-subtle p-3 text-body-s">
+            {diag.data.filter((x) => !x.isConsistent).length === 0
+              ? `All ${diag.data.length} stock balances agree with their movements.`
+              : `${diag.data.filter((x) => !x.isConsistent).length} balance(s) disagree with their movements: ${diag.data
+                  .filter((x) => !x.isConsistent)
+                  .map((x) => d(x.mismatchDetails))
+                  .join('; ')}`}
+          </p>
         ) : null}
-        <Button size="sm" variant="ghost" onClick={() => setCheck(true)}>
-          Check stock integrity
-        </Button>
-        {ctx.customerId ? (
-          <PrintButton
-            documentTypeCode="STOCK_STATEMENT"
-            label="Print stock statement"
-            sourceResourceId={ctx.customerId}
-            sourceLabel={`stock statement for ${customers[ctx.customerId] ?? 'this customer'}`}
-          />
-        ) : null}
-      </div>
-      {check && diag.data ? (
-        <p role="status" className="mx-5 mt-3 rounded-lg border border-border-subtle p-3 text-body-s">
-          {diag.data.filter((x) => !x.isConsistent).length === 0
-            ? `All ${diag.data.length} stock balances agree with their movements.`
-            : `${diag.data.filter((x) => !x.isConsistent).length} balance(s) disagree with their movements: ${diag.data
-                .filter((x) => !x.isConsistent)
-                .map((x) => d(x.mismatchDetails))
-                .join('; ')}`}
-        </p>
-      ) : null}
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Stock on hand"
-        exportName="Stock on hand"
-        rows={rows}
-        loading={q.isPending}
-        rowKey={(r) => r.stockIdentityId}
-        emptyTitle="No stock"
-        columns={[
-          { key: 'sku', header: 'SKU', cell: (r) => <span className="font-medium">{r.customerSku}</span> },
-          {
-            key: 'cu',
-            header: 'Owner',
-            hideOnMobile: true,
-            cell: (r) => customers[r.stockOwnerCustomerId] ?? '—',
-          },
-          {
-            key: 'c',
-            header: 'Condition',
-            cell: (r) => (
-              <Badge tone={r.conditionCode === 'GOOD' ? 'success' : 'warning'}>
-                {words(r.conditionCode)}
-              </Badge>
-            ),
-          },
-          {
-            key: 'b',
-            header: 'Batch / expiry',
-            hideOnMobile: true,
-            cell: (r) => `${d(r.batchLot)} · ${d(r.expiryDate)}${r.isExpired ? ' (expired)' : ''}`,
-          },
-          {
-            key: 'oh',
-            header: 'On hand',
-            align: 'right',
-            cell: (r) => `${qty(r.physicalOnHand)} ${r.baseUomCode}`,
-          },
-          {
-            key: 'rs',
-            header: 'Reserved',
-            align: 'right',
-            hideOnMobile: true,
-            cell: (r) => qty(r.reservedQuantity),
-          },
-          {
-            key: 'av',
-            header: 'Free',
-            align: 'right',
-            cell: (r) => <span className="font-semibold">{qty(r.availableQuantity)}</span>,
-          },
-          {
-            key: 'x',
-            header: '',
-            cell: (r) =>
-              can('receipt_correct') ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setAction({
-                      title: `Change condition of ${r.customerSku}`,
-                      description:
-                        'Moves quantity between conditions (e.g. good → damaged). The total on hand does not change.',
-                      schema: 'ReclassifyStockConditionRequest',
-                      include: ['targetConditionCode', 'quantity', 'reason', 'evidenceReference'],
-                      required: ['targetConditionCode', 'quantity', 'reason'],
-                      options: {
-                        targetConditionCode: conditionOptions.filter((o) => o.value !== r.conditionCode),
-                      },
-                      extra: { stockIdentityId: r.stockIdentityId, idempotencyKey: newIdempotencyKey() },
-                      check: (b) =>
-                        Number(b.quantity) > r.physicalOnHand
-                          ? `Only ${qty(r.physicalOnHand)} on hand.`
-                          : undefined,
-                      path: `${WH}/stock/reclassify-condition`,
-                      submitLabel: 'Change condition',
-                      done: 'Condition changed',
-                    })
-                  }
-                >
-                  Condition
-                </Button>
-              ) : null,
-          },
-        ]}
-      />
-      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Stock on hand"
+          exportName="Stock on hand"
+          rows={rows}
+          loading={q.isPending}
+          rowKey={(r) => r.stockIdentityId}
+          emptyTitle="No stock"
+          columns={[
+            { key: 'sku', header: 'SKU', cell: (r) => <span className="font-medium">{r.customerSku}</span> },
+            {
+              key: 'cu',
+              header: 'Owner',
+              hideOnMobile: true,
+              cell: (r) => customers[r.stockOwnerCustomerId] ?? '—',
+            },
+            {
+              key: 'c',
+              header: 'Condition',
+              cell: (r) => (
+                <Badge tone={r.conditionCode === 'GOOD' ? 'success' : 'warning'}>
+                  {words(r.conditionCode)}
+                </Badge>
+              ),
+            },
+            {
+              key: 'b',
+              header: 'Batch / expiry',
+              hideOnMobile: true,
+              cell: (r) => `${d(r.batchLot)} · ${d(r.expiryDate)}${r.isExpired ? ' (expired)' : ''}`,
+            },
+            {
+              key: 'oh',
+              header: 'On hand',
+              align: 'right',
+              cell: (r) => `${qty(r.physicalOnHand)} ${r.baseUomCode}`,
+            },
+            {
+              key: 'rs',
+              header: 'Reserved',
+              align: 'right',
+              hideOnMobile: true,
+              cell: (r) => qty(r.reservedQuantity),
+            },
+            {
+              key: 'av',
+              header: 'Free',
+              align: 'right',
+              cell: (r) => <span className="font-semibold">{qty(r.availableQuantity)}</span>,
+            },
+            {
+              key: 'x',
+              header: '',
+              cell: (r) =>
+                can('receipt_correct') ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      setAction({
+                        title: `Change condition of ${r.customerSku}`,
+                        description:
+                          'Moves quantity between conditions (e.g. good → damaged). The total on hand does not change.',
+                        schema: 'ReclassifyStockConditionRequest',
+                        include: ['targetConditionCode', 'quantity', 'reason', 'evidenceReference'],
+                        required: ['targetConditionCode', 'quantity', 'reason'],
+                        options: {
+                          targetConditionCode: conditionOptions.filter((o) => o.value !== r.conditionCode),
+                        },
+                        extra: { stockIdentityId: r.stockIdentityId, idempotencyKey: newIdempotencyKey() },
+                        check: (b) =>
+                          Number(b.quantity) > r.physicalOnHand
+                            ? `Only ${qty(r.physicalOnHand)} on hand.`
+                            : undefined,
+                        path: `${WH}/stock/reclassify-condition`,
+                        submitLabel: 'Change condition',
+                        done: 'Condition changed',
+                      })
+                    }
+                  >
+                    Condition
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
+        <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      </ListPage>
     </Card>
   );
 }
+
+const MOVEMENT_TYPES = [
+  'VerifiedReceipt',
+  'PutawayMove',
+  'VerifiedDispatch',
+  'GoodsReturn',
+  'TransferDispatch',
+  'TransferReceipt',
+  'StockAdjustment',
+  'InboundCorrection',
+  'ConditionReclassification',
+];
 
 function MovementsTab({ ctx }: { ctx: Ctx }) {
   const [page, setPage] = useState(1);
@@ -580,77 +575,69 @@ function MovementsTab({ ctx }: { ctx: Ctx }) {
   const rows = (q.data ?? []).filter((m) => !type || m.movementType === type);
   return (
     <Card>
-      <div className="flex flex-wrap items-end gap-3 px-5 pt-4">
-        <div className="w-64">
-          <PickField
-            label="Movement type"
-            options={[
-              'VerifiedReceipt',
-              'PutawayMove',
-              'VerifiedDispatch',
-              'GoodsReturn',
-              'TransferDispatch',
-              'TransferReceipt',
-              'StockAdjustment',
-              'InboundCorrection',
-              'ConditionReclassification',
-            ].map((t) => ({ value: t, label: words(t) }))}
-            value={type}
-            onChange={setType}
-            placeholder="All movements"
-          />
-        </div>
-      </div>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Stock movements"
-        exportName="Stock movements"
-        rows={rows}
-        loading={q.isPending}
-        rowKey={(r) => String(r.id)}
-        emptyTitle="No movements"
-        columns={[
-          { key: 't', header: 'When', cell: (r) => dt(r.effectiveTimestampUtc) },
-          { key: 'k', header: 'Movement', cell: (r) => words(r.movementType) },
-          {
-            key: 'q',
-            header: 'Change',
-            align: 'right',
-            cell: (r) => (
-              <span
-                className={Number(r.baseQuantityDelta) < 0 ? 'text-danger' : 'text-success'}
-              >{`${Number(r.baseQuantityDelta) > 0 ? '+' : ''}${qty(r.baseQuantityDelta)} ${d(r.baseUomCode)}`}</span>
-            ),
-          },
-          { key: 'c', header: 'Condition', hideOnMobile: true, cell: (r) => words(r.conditionCode) },
-          { key: 'b', header: 'Batch', hideOnMobile: true, cell: (r) => d(r.batchLot) },
-          { key: 'doc', header: 'Document', hideOnMobile: true, cell: (r) => <MovementDoc m={r} /> },
-          { key: 'why', header: 'Reason', hideOnMobile: true, cell: (r) => d(r.reason) },
+      <ListPage
+        level={2}
+        framed={false}
+        title="Movements"
+        views={[
+          { value: '', label: 'All movements' },
+          ...MOVEMENT_TYPES.map((t) => ({ value: t, label: words(t) })),
         ]}
-        footer={
-          <div className="flex items-center justify-between px-5 py-3 text-body-s">
-            <span className="text-fg-muted">Page {page}</span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page === 1}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                Newer
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={(q.data?.length ?? 0) < 50}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Older
-              </Button>
+        view={type}
+        viewLabel="Movement type"
+        onView={setType}
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Stock movements"
+          exportName="Stock movements"
+          rows={rows}
+          loading={q.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No movements"
+          columns={[
+            { key: 't', header: 'When', cell: (r) => dt(r.effectiveTimestampUtc) },
+            { key: 'k', header: 'Movement', cell: (r) => words(r.movementType) },
+            {
+              key: 'q',
+              header: 'Change',
+              align: 'right',
+              cell: (r) => (
+                <span
+                  className={Number(r.baseQuantityDelta) < 0 ? 'text-danger' : 'text-success'}
+                >{`${Number(r.baseQuantityDelta) > 0 ? '+' : ''}${qty(r.baseQuantityDelta)} ${d(r.baseUomCode)}`}</span>
+              ),
+            },
+            { key: 'c', header: 'Condition', hideOnMobile: true, cell: (r) => words(r.conditionCode) },
+            { key: 'b', header: 'Batch', hideOnMobile: true, cell: (r) => d(r.batchLot) },
+            { key: 'doc', header: 'Document', hideOnMobile: true, cell: (r) => <MovementDoc m={r} /> },
+            { key: 'why', header: 'Reason', hideOnMobile: true, cell: (r) => d(r.reason) },
+          ]}
+          footer={
+            <div className="flex items-center justify-between px-5 py-3 text-body-s">
+              <span className="text-fg-muted">Page {page}</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page === 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Newer
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={(q.data?.length ?? 0) < 50}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Older
+                </Button>
+              </div>
             </div>
-          </div>
-        }
-      />
+          }
+        />
+      </ListPage>
     </Card>
   );
 }
@@ -694,102 +681,100 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
   const q = useWhGet<Row[]>(withQuery(`${WH}/discrepancies`, { ...scope(ctx), status: status || undefined }));
   return (
     <Card>
-      <div className="flex flex-wrap items-end gap-3 px-5 pt-4">
-        <div className="w-56">
-          <PickField
-            label="Status"
-            options={DISCREPANCY_STATUSES.map((s) => ({ value: s, label: words(s) }))}
-            value={status}
-            onChange={setStatus}
-            placeholder="All"
-          />
-        </div>
-      </div>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Receipt discrepancies"
-        rows={q.data}
-        loading={q.isPending}
-        rowKey={(r) => String(r.id)}
-        emptyTitle="No discrepancies"
-        columns={[
-          { key: 'w', header: 'Raised', cell: (r) => dt(r.createdAtUtc) },
-          {
-            key: 'c',
-            header: 'Issue',
-            cell: (r) => <span className="font-medium">{words(r.category)}</span>,
-          },
-          {
-            key: 'q',
-            header: 'Expected · actual',
-            cell: (r) => `${qty(r.expectedQuantity)} · ${qty(r.actualQuantity)} ${d(r.uomCode)}`,
-          },
-          {
-            key: 'sev',
-            header: 'Severity',
-            hideOnMobile: true,
-            cell: (r) => <Badge tone={r.severity === 'High' ? 'danger' : 'warning'}>{d(r.severity)}</Badge>,
-          },
-          {
-            key: 'doc',
-            header: 'Document',
-            hideOnMobile: true,
-            cell: (r) =>
-              r.grnId ? (
-                <Link
-                  to="/ops/warehouse/grns/$id"
-                  params={{ id: String(r.grnId) }}
-                  className="text-brand underline"
-                >
-                  GRN
-                </Link>
-              ) : r.productListId ? (
-                <Link
-                  to="/ops/warehouse/product-lists/$id"
-                  params={{ id: String(r.productListId) }}
-                  className="text-brand underline"
-                >
-                  Product list
-                </Link>
-              ) : (
-                '—'
-              ),
-          },
-          { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
-          {
-            key: 'x',
-            header: '',
-            cell: (r) =>
-              r.status !== 'Closed' && can('discrepancy_dispose') ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: `Resolve: ${words(r.category)}`,
-                      description: 'Record what was decided and by whom it was authorised.',
-                      schema: 'RecordDiscrepancyDispositionRequest',
-                      include: ['status', 'proposedResolution', 'authorizedDisposition'],
-                      required: ['status'],
-                      choices: { status: DISCREPANCY_STATUSES.filter((s) => s !== 'Open') },
-                      initial: {
-                        proposedResolution: r.proposedResolution,
-                        authorizedDisposition: r.authorizedDisposition,
-                      },
-                      extra: { concurrencyStamp: r.concurrencyStamp },
-                      path: whPath('discrepancies', String(r.id), '/disposition'),
-                      submitLabel: 'Save',
-                      done: 'Discrepancy updated',
-                    })
-                  }
-                >
-                  Resolve
-                </Button>
-              ) : null,
-          },
-        ]}
-      />
-      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      <ListPage
+        level={2}
+        framed={false}
+        title="Discrepancies"
+        views={statusViews('Discrepancies', DISCREPANCY_STATUSES, (x) => words(x))}
+        view={status}
+        onView={setStatus}
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Receipt discrepancies"
+          rows={q.data}
+          loading={q.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No discrepancies"
+          columns={[
+            { key: 'w', header: 'Raised', cell: (r) => dt(r.createdAtUtc) },
+            {
+              key: 'c',
+              header: 'Issue',
+              cell: (r) => <span className="font-medium">{words(r.category)}</span>,
+            },
+            {
+              key: 'q',
+              header: 'Expected · actual',
+              cell: (r) => `${qty(r.expectedQuantity)} · ${qty(r.actualQuantity)} ${d(r.uomCode)}`,
+            },
+            {
+              key: 'sev',
+              header: 'Severity',
+              hideOnMobile: true,
+              cell: (r) => <Badge tone={r.severity === 'High' ? 'danger' : 'warning'}>{d(r.severity)}</Badge>,
+            },
+            {
+              key: 'doc',
+              header: 'Document',
+              hideOnMobile: true,
+              cell: (r) =>
+                r.grnId ? (
+                  <Link
+                    to="/ops/warehouse/grns/$id"
+                    params={{ id: String(r.grnId) }}
+                    className="text-brand underline"
+                  >
+                    GRN
+                  </Link>
+                ) : r.productListId ? (
+                  <Link
+                    to="/ops/warehouse/product-lists/$id"
+                    params={{ id: String(r.productListId) }}
+                    className="text-brand underline"
+                  >
+                    Product list
+                  </Link>
+                ) : (
+                  '—'
+                ),
+            },
+            { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
+            {
+              key: 'x',
+              header: '',
+              cell: (r) =>
+                r.status !== 'Closed' && can('discrepancy_dispose') ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setAction({
+                        title: `Resolve: ${words(r.category)}`,
+                        description: 'Record what was decided and by whom it was authorised.',
+                        schema: 'RecordDiscrepancyDispositionRequest',
+                        include: ['status', 'proposedResolution', 'authorizedDisposition'],
+                        required: ['status'],
+                        choices: { status: DISCREPANCY_STATUSES.filter((s) => s !== 'Open') },
+                        initial: {
+                          proposedResolution: r.proposedResolution,
+                          authorizedDisposition: r.authorizedDisposition,
+                        },
+                        extra: { concurrencyStamp: r.concurrencyStamp },
+                        path: whPath('discrepancies', String(r.id), '/disposition'),
+                        submitLabel: 'Save',
+                        done: 'Discrepancy updated',
+                      })
+                    }
+                  >
+                    Resolve
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
+        <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      </ListPage>
     </Card>
   );
 }

@@ -1,17 +1,15 @@
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Card } from '@/shared/ui/Card';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
 import { SelectField, TextField } from '@/shared/ui/Field';
+import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import {
   formFromRow,
@@ -61,7 +59,11 @@ export function CustomerCategoriesPage() {
     id ? (terms.data?.find((t) => t.id === id)?.name ?? 'Payment terms record') : '—';
 
   const columns: Column<PartyCategoryMaster>[] = [
-    { key: 'code', header: 'Code', cell: (r) => <span className="font-mono text-[13px]">{r.code}</span> },
+    {
+      key: 'code',
+      header: 'Code',
+      cell: (r) => <span className="font-mono text-[13px] text-brand">{r.code}</span>,
+    },
     { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
     ...(canSeeTerms
       ? [
@@ -91,17 +93,12 @@ export function CustomerCategoriesPage() {
             header: <span className="sr-only">Actions</span>,
             cell: (r: PartyCategoryMaster) => (
               <div className="flex justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Edit ${r.code}`}
-                  onClick={() => setEditing(r)}
-                >
+                <Button size="sm" variant="ghost" aria-label={`Edit ${r.code}`} onClick={() => setEditing(r)}>
                   Edit
                 </Button>
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="ghost"
                   aria-label={`${r.isActive ? 'Deactivate' : 'Activate'} ${r.code}`}
                   onClick={() => setLifecycle({ row: r, action: r.isActive ? 'deactivate' : 'activate' })}
                 >
@@ -114,58 +111,45 @@ export function CustomerCategoriesPage() {
       : []),
   ];
 
-  return (
-    <div>
-      <PageHeader
-        title="Customer categories"
-        description="M012 · Groups customers for default payment terms, price list and posting profile. Connected to the AENIX server."
-        actions={
-          canManage ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-              New category
-            </Button>
-          ) : null
-        }
-      />
-      {!hasPermission(principal, VIEW) ? (
+  if (!hasPermission(principal, VIEW))
+    return (
+      <div>
+        <PageHeader title="Customer categories" />
         <StatusMessage kind="denied" title="You do not have permission to view customer categories" />
-      ) : (
-        <Card>
-          <div className="px-5 pt-3">
-            <Tabs
-              label="Status"
-              value={tab}
-              onChange={(v) => setTab(v as typeof tab)}
-              items={[
-                { value: 'active', label: 'Active', count: tab === 'active' ? list.data?.length : undefined },
-                {
-                  value: 'inactive',
-                  label: 'Inactive',
-                  count: tab === 'inactive' ? list.data?.length : undefined,
-                },
-                { value: 'all', label: 'All', count: tab === 'all' ? list.data?.length : undefined },
-              ]}
-            />
-          </div>
-          {list.error ? (
-            <div className="p-5">
-              <ErrorNote error={list.error} />
-            </div>
-          ) : (
-            <DataTable
-              caption="Customer categories"
-              columns={columns}
-              rows={list.data}
-              rowKey={(r) => r.id}
-              loading={list.isPending}
-              emptyTitle={tab === 'inactive' ? 'No inactive categories' : 'No customer categories yet'}
-              emptyDescription={
-                canManage && tab !== 'inactive' ? 'Use “New category” to add the first one.' : undefined
-              }
-            />
-          )}
-        </Card>
-      )}
+      </div>
+    );
+  return (
+    <>
+      <ListPage
+        title="Customer categories"
+        description="Groups customers for default payment terms, price list and posting profile."
+        views={[
+          { value: 'active', label: 'Active customer categories' },
+          { value: 'inactive', label: 'Inactive customer categories' },
+          { value: 'all', label: 'All customer categories' },
+        ]}
+        view={tab}
+        onView={(v) => setTab(v as typeof tab)}
+        newLabel="New category"
+        onNew={canManage ? () => setCreating(true) : undefined}
+      >
+        {list.error ? (
+          <ErrorNote error={list.error} />
+        ) : (
+          <DataTable
+            caption="Customer categories"
+            columns={columns}
+            rows={list.data}
+            rowKey={(r) => r.id}
+            loading={list.isPending}
+            onRowClick={canManage ? (r) => setEditing(r) : undefined}
+            emptyTitle={tab === 'inactive' ? 'No inactive categories' : 'No customer categories yet'}
+            emptyDescription={
+              canManage && tab !== 'inactive' ? 'Add the first category to group your customers.' : undefined
+            }
+          />
+        )}
+      </ListPage>
       <Dialog
         open={creating}
         onClose={() => setCreating(false)}
@@ -206,7 +190,7 @@ export function CustomerCategoriesPage() {
           />
         ) : null}
       </Dialog>
-    </div>
+    </>
   );
 }
 

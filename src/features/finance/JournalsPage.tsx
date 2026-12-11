@@ -1,11 +1,13 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { SelectField, TextField } from '@/shared/ui/Field';
+import { ListPage, MobileMeta, numberLinkClass } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { formatDate } from '@/shared/utils/format';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
@@ -80,69 +82,90 @@ export function JournalsPage() {
     );
   const badDates = f.fromDate && f.toDate && f.toDate < f.fromDate;
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Journal register"
-        crumbs={[{ label: 'Finance workbench', to: '/finance' }]}
-        description="Posted journals, newest accounting date first. Journals are created by posting documents; they are never edited here."
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
-        {can('finance.invoice.view') ? (
-          <SelectField
-            label="Financial year"
-            value={f.financialYearId}
-            onChange={(e) => set('financialYearId')(e.target.value)}
-            options={[
-              { value: '', label: 'All years' },
-              ...(years.data ?? []).map((y) => ({ value: y.id, label: `${y.yearCode} · ${y.name}` })),
-            ]}
+    <ListPage
+      title="Journal register"
+      crumbs={[{ label: 'Finance workbench', to: '/finance' }]}
+      description="Posted journals, newest accounting date first. Journals are created by posting documents; they are never edited here."
+      filterCount={Object.values(f).filter(Boolean).length}
+      onClearFilters={() => {
+        setPage(1);
+        setF({
+          financialYearId: '',
+          fromDate: '',
+          toDate: '',
+          glAccountId: '',
+          costCentreId: '',
+          sourceEventType: '',
+          currencyCode: '',
+        });
+      }}
+      filters={
+        <>
+          {can('finance.invoice.view') ? (
+            <SelectField
+              label="Financial year"
+              value={f.financialYearId}
+              onChange={(e) => set('financialYearId')(e.target.value)}
+              options={[
+                { value: '', label: 'All years' },
+                ...(years.data ?? []).map((y) => ({ value: y.id, label: `${y.yearCode} · ${y.name}` })),
+              ]}
+            />
+          ) : null}
+          <TextField
+            label="From"
+            type="date"
+            value={f.fromDate}
+            onChange={(e) => set('fromDate')(e.target.value)}
           />
-        ) : null}
-        <TextField
-          label="From"
-          type="date"
-          value={f.fromDate}
-          onChange={(e) => set('fromDate')(e.target.value)}
-        />
-        <TextField
-          label="To"
-          type="date"
-          value={f.toDate}
-          onChange={(e) => set('toDate')(e.target.value)}
-          error={badDates ? 'The end date is before the start date.' : undefined}
-        />
-        <TextField
-          label="Source event"
-          hint="For example PurchaseInvoice"
-          value={f.sourceEventType}
-          onChange={(e) => set('sourceEventType')(e.target.value)}
-        />
-        {can('finance.invoice.view') ? (
+          <TextField
+            label="To"
+            type="date"
+            value={f.toDate}
+            onChange={(e) => set('toDate')(e.target.value)}
+            error={badDates ? 'The end date is before the start date.' : undefined}
+          />
+          <TextField
+            label="Source event"
+            hint="For example PurchaseInvoice"
+            value={f.sourceEventType}
+            onChange={(e) => set('sourceEventType')(e.target.value)}
+          />
+          {can('finance.invoice.view') ? (
+            <LookupPick
+              label="Account"
+              spec={GL}
+              value={f.glAccountId}
+              onChange={set('glAccountId')}
+              allLabel="All accounts"
+            />
+          ) : null}
+          {can('finance.invoice.view') ? (
+            <LookupPick
+              label="Cost centre"
+              spec={COST_CENTRE}
+              value={f.costCentreId}
+              onChange={set('costCentreId')}
+              allLabel="All cost centres"
+            />
+          ) : null}
           <LookupPick
-            label="Account"
-            spec={GL}
-            value={f.glAccountId}
-            onChange={set('glAccountId')}
-            allLabel="All accounts"
+            label="Currency"
+            spec={CURRENCY}
+            value={f.currencyCode}
+            onChange={set('currencyCode')}
+            allLabel="All currencies"
           />
-        ) : null}
-        {can('finance.invoice.view') ? (
-          <LookupPick
-            label="Cost centre"
-            spec={COST_CENTRE}
-            value={f.costCentreId}
-            onChange={set('costCentreId')}
-            allLabel="All cost centres"
-          />
-        ) : null}
-        <LookupPick
-          label="Currency"
-          spec={CURRENCY}
-          value={f.currencyCode}
-          onChange={set('currencyCode')}
-          allLabel="All currencies"
+        </>
+      }
+    >
+      {badDates ? (
+        <StatusMessage
+          kind="error"
+          title="Check the dates"
+          description="The end date is before the start date."
         />
-      </Card>
+      ) : null}
       <DataTable
         caption="Journals"
         exportName="Journals"
@@ -155,15 +178,38 @@ export function JournalsPage() {
         emptyDescription="Nothing has been posted for these filters."
         columns={[
           {
+            key: 'date',
+            header: 'Date',
+            hideOnMobile: true,
+            cell: (j) => <span className="whitespace-nowrap">{formatDate(j.accountingDate)}</span>,
+          },
+          {
             key: 'no',
             header: 'Journal',
-            cell: (j) => <span className="font-medium">{j.journalNumber}</span>,
+            cell: (j) => (
+              <div>
+                <Link
+                  to="/finance/journals/$id"
+                  params={{ id: j.id }}
+                  className={numberLinkClass}
+                  aria-label={`Open ${j.journalNumber}`}
+                >
+                  {j.journalNumber}
+                </Link>
+                <MobileMeta>{formatDate(j.accountingDate)}</MobileMeta>
+              </div>
+            ),
           },
-          { key: 'date', header: 'Accounting date', cell: (j) => j.accountingDate },
-          { key: 'src', header: 'Source', cell: (j) => words(j.sourceEventType) },
+          { key: 'src', header: 'Reference', hideOnMobile: true, cell: (j) => words(j.sourceEventType) },
           { key: 'desc', header: 'Description', cell: (j) => d(j.description), hideOnMobile: true },
           { key: 'dr', header: 'Debit (AED)', align: 'right', cell: (j) => aed(j.totalDebitAed) },
-          { key: 'cr', header: 'Credit (AED)', align: 'right', cell: (j) => aed(j.totalCreditAed) },
+          {
+            key: 'cr',
+            header: 'Credit (AED)',
+            align: 'right',
+            hideOnMobile: true,
+            cell: (j) => aed(j.totalCreditAed),
+          },
           {
             key: 'rev',
             header: <span className="sr-only">Reversal</span>,
@@ -182,7 +228,7 @@ export function JournalsPage() {
           ) : null
         }
       />
-    </div>
+    </ListPage>
   );
 }
 

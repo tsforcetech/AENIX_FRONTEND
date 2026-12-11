@@ -1,11 +1,12 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarClock, FileText, Plus } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { TextField } from '@/shared/ui/Field';
+import { ListChromeReset, ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -75,25 +76,28 @@ export function BillingPage() {
     { value: 'exceptions', label: 'Exceptions', show: can('exception_manage') },
   ];
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Billing workbench"
-        description="Charges earned from jobs, storage, handling and recurring obligations, ready to be grouped for invoicing."
-      />
-      <FinNote />
-      <Tabs
-        label="Billing areas"
-        items={tabs.filter((t) => t.show).map((t) => ({ value: t.value, label: t.label }))}
-        value={tab}
-        onChange={(v) => setTab(v as Tab)}
-      />
-      {tab === 'workbench' ? <WorkbenchTab /> : null}
-      {tab === 'obligations' ? <ObligationsTab /> : null}
-      {tab === 'preparations' ? <PreparationsTab /> : null}
-      {tab === 'history' ? <HistoryTab /> : null}
-      {tab === 'contribution' ? <ContributionTab /> : null}
-      {tab === 'exceptions' ? <ExceptionsTab /> : null}
-    </div>
+    <ListPage
+      title="Billing workbench"
+      description="Charges earned from jobs, storage, handling and recurring obligations, ready to be grouped for invoicing."
+    >
+      <div className="space-y-5">
+        <FinNote />
+        <Tabs
+          label="Billing areas"
+          items={tabs.filter((t) => t.show).map((t) => ({ value: t.value, label: t.label }))}
+          value={tab}
+          onChange={(v) => setTab(v as Tab)}
+        />
+        {tab === 'workbench' ? <WorkbenchTab /> : null}
+        {tab === 'obligations' ? <ObligationsTab /> : null}
+        {tab === 'history' ? <HistoryTab /> : null}
+        <ListChromeReset>
+          {tab === 'preparations' ? <PreparationsTab /> : null}
+          {tab === 'contribution' ? <ContributionTab /> : null}
+          {tab === 'exceptions' ? <ExceptionsTab /> : null}
+        </ListChromeReset>
+      </div>
+    </ListPage>
   );
 }
 
@@ -175,7 +179,7 @@ function WorkbenchTab() {
       header: 'Charge',
       cell: (c) => (
         <div>
-          <Link to="/ops/billing/charges/$id" params={{ id: c.id }} className="font-medium text-link">
+          <Link to="/ops/billing/charges/$id" params={{ id: c.id }} className="font-medium text-brand">
             {c.chargeNumber}
           </Link>
           <span className="block text-caption text-fg-muted">
@@ -208,130 +212,152 @@ function WorkbenchTab() {
       ),
     },
   ];
+  const activeFilters =
+    [f.customerId, f.vendorId, f.warehouseId, f.jobId, f.chargeSourceModule, f.currencyCode].filter(Boolean)
+      .length + (f.direction !== 'CustomerCharge' ? 1 : 0);
   return (
     <Card>
-      <CardBody>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {can('vendor_cost_view') ? (
+      <ListPage
+        level={2}
+        framed={false}
+        title="Unbilled charges"
+        views={[
+          { value: '', label: 'Charges open for billing' },
+          ...ELIGIBILITY.map((x) => ({ value: x, label: `${words(x)} charges` })),
+        ]}
+        view={f.eligibilityState}
+        viewLabel="State"
+        onView={set('eligibilityState')}
+        filterCount={activeFilters}
+        onClearFilters={() => {
+          setPage(1);
+          setPicked({});
+          setF((x) => ({
+            ...x,
+            direction: 'CustomerCharge',
+            customerId: '',
+            vendorId: '',
+            warehouseId: '',
+            jobId: '',
+            chargeSourceModule: '',
+            currencyCode: '',
+          }));
+        }}
+        filters={
+          <>
+            {can('vendor_cost_view') ? (
+              <PickField
+                label="Direction"
+                required
+                options={DIRECTIONS.map((x) => ({
+                  value: x,
+                  label: x === 'CustomerCharge' ? 'Customer charges' : 'Vendor costs',
+                }))}
+                value={f.direction}
+                onChange={(v) => {
+                  setPicked({});
+                  set('direction')(v);
+                }}
+              />
+            ) : null}
+            {f.direction === 'VendorObligation' ? (
+              <LookupPick
+                label="Vendor"
+                spec={VENDOR}
+                value={f.vendorId}
+                onChange={set('vendorId')}
+                allLabel="All vendors"
+              />
+            ) : (
+              <LookupPick
+                label="Customer"
+                spec={CUSTOMER}
+                value={f.customerId}
+                onChange={set('customerId')}
+                allLabel="All customers"
+              />
+            )}
+            <LookupPick
+              label="Warehouse"
+              spec={WAREHOUSE}
+              value={f.warehouseId}
+              onChange={set('warehouseId')}
+              allLabel="All warehouses"
+            />
             <PickField
-              label="Direction"
-              required
-              options={DIRECTIONS.map((x) => ({
-                value: x,
-                label: x === 'CustomerCharge' ? 'Customer charges' : 'Vendor costs',
-              }))}
-              value={f.direction}
-              onChange={(v) => {
-                setPicked({});
-                set('direction')(v);
-              }}
+              label="Job"
+              searchable
+              options={[{ value: '', label: 'All jobs' }, ...jobOptions]}
+              value={f.jobId}
+              onChange={set('jobId')}
             />
-          ) : null}
-          {f.direction === 'VendorObligation' ? (
-            <LookupPick
-              label="Vendor"
-              spec={VENDOR}
-              value={f.vendorId}
-              onChange={set('vendorId')}
-              allLabel="All vendors"
+            <PickField
+              label="Source"
+              options={[
+                { value: '', label: 'All sources' },
+                { value: 'Storage', label: 'Storage' },
+                { value: 'Recurring', label: 'Recurring' },
+              ]}
+              value={f.chargeSourceModule}
+              onChange={set('chargeSourceModule')}
             />
-          ) : (
-            <LookupPick
-              label="Customer"
-              spec={CUSTOMER}
-              value={f.customerId}
-              onChange={set('customerId')}
-              allLabel="All customers"
+            <TextField
+              label="Currency"
+              value={f.currencyCode}
+              maxLength={3}
+              onChange={(e) => set('currencyCode')(e.target.value.toUpperCase())}
             />
-          )}
-          <LookupPick
-            label="Warehouse"
-            spec={WAREHOUSE}
-            value={f.warehouseId}
-            onChange={set('warehouseId')}
-            allLabel="All warehouses"
-          />
-          <PickField
-            label="Job"
-            searchable
-            options={[{ value: '', label: 'All jobs' }, ...jobOptions]}
-            value={f.jobId}
-            onChange={set('jobId')}
-          />
-          <PickField
-            label="State"
-            options={[
-              { value: '', label: 'Open for billing' },
-              ...ELIGIBILITY.map((x) => ({ value: x, label: words(x) })),
-            ]}
-            value={f.eligibilityState}
-            onChange={set('eligibilityState')}
-          />
-          <PickField
-            label="Source"
-            options={[
-              { value: '', label: 'All sources' },
-              { value: 'Storage', label: 'Storage' },
-              { value: 'Recurring', label: 'Recurring' },
-            ]}
-            value={f.chargeSourceModule}
-            onChange={set('chargeSourceModule')}
-          />
-          <TextField
-            label="Currency"
-            value={f.currencyCode}
-            maxLength={3}
-            onChange={(e) => set('currencyCode')(e.target.value.toUpperCase())}
-          />
-        </div>
-      </CardBody>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3">
-        <p className="text-body-s" role="status">
-          {chosen.length
-            ? `${chosen.length} selected · ${money(
-                chosen.reduce((t, c) => t + availableAmt(c), 0),
-                first?.currencyCode,
-              )}`
-            : 'Tick the charges to bill together (same customer and currency).'}
-        </p>
-        <div className="flex gap-2">
-          {chosen.length ? (
-            <Button variant="ghost" onClick={() => setPicked({})}>
-              Clear
-            </Button>
-          ) : null}
-          {can('prepare') ? (
-            <Button
-              icon={<FileText aria-hidden="true" />}
-              disabled={!chosen.length || !!mixed}
-              onClick={() => setPreparing(true)}
-            >
-              Prepare invoice
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      {mixed ? (
-        <p role="alert" className="px-5 pb-3 text-body-s text-danger">
-          Selected charges must share direction, customer or vendor, and currency — one invoice per party and
-          currency.
-        </p>
-      ) : null}
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Unbilled charges"
-        exportName="Unbilled charges"
-        rows={rows}
-        loading={q.isPending}
-        rowKey={(c) => c.id}
-        emptyTitle="No charges to bill"
-        columns={columns}
-        footer={
-          q.data ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
+          </>
         }
-      />
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3">
+          <p className="text-body-s" role="status">
+            {chosen.length
+              ? `${chosen.length} selected · ${money(
+                  chosen.reduce((t, c) => t + availableAmt(c), 0),
+                  first?.currencyCode,
+                )}`
+              : 'Tick the charges to bill together (same customer and currency).'}
+          </p>
+          <div className="flex gap-2">
+            {chosen.length ? (
+              <Button variant="ghost" onClick={() => setPicked({})}>
+                Clear
+              </Button>
+            ) : null}
+            {can('prepare') ? (
+              <Button
+                icon={<FileText aria-hidden="true" />}
+                disabled={!chosen.length || !!mixed}
+                onClick={() => setPreparing(true)}
+              >
+                Prepare invoice
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        {mixed ? (
+          <p role="alert" className="px-5 pb-3 text-body-s text-danger">
+            Selected charges must share direction, customer or vendor, and currency — one invoice per party
+            and currency.
+          </p>
+        ) : null}
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Unbilled charges"
+          exportName="Unbilled charges"
+          rows={rows}
+          loading={q.isPending}
+          rowKey={(c) => c.id}
+          emptyTitle="No charges to bill"
+          columns={columns}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
       {preparing ? (
         <PrepareDialog
           charges={chosen}
@@ -369,9 +395,87 @@ function ObligationsTab() {
   };
   return (
     <Card>
-      <CardBody>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid flex-1 gap-4 sm:grid-cols-3">
+      <ListPage
+        level={2}
+        framed={false}
+        title="Obligations"
+        newLabel="New obligation"
+        onNew={
+          can('confirm')
+            ? () =>
+                setAction({
+                  title: 'New billing obligation',
+                  description:
+                    'What is billed, to whom, how it is priced and how often. Saving the same key again returns the existing obligation.',
+                  schema: 'CreateBillingObligationRequest',
+                  include: [
+                    'obligationKey',
+                    'direction',
+                    'customerId',
+                    'vendorId',
+                    'warehouseId',
+                    'serviceId',
+                    'chargeTypeId',
+                    'priceCalculationMethod',
+                    'currencyCode',
+                    'effectiveFrom',
+                    'effectiveTo',
+                    'billingFrequencyCode',
+                    'groupingDimension',
+                    'billingTrigger',
+                    'rateSourceType',
+                    'rateSourceId',
+                    'anchorDay',
+                    'customIntervalDays',
+                    'prorationPolicy',
+                  ],
+                  initial: {
+                    direction: 'CustomerCharge',
+                    groupingDimension: 'Contract',
+                    billingTrigger: 'ElapsedPeriod',
+                  },
+                  choices: { direction: DIRECTIONS },
+                  lookups,
+                  check: (b) =>
+                    b.direction === 'CustomerCharge' && !b.customerId
+                      ? 'A customer charge needs the customer.'
+                      : b.direction === 'VendorObligation' && !b.vendorId
+                        ? 'A vendor obligation needs the vendor.'
+                        : undefined,
+                  path: `${BILL}/obligations`,
+                  submitLabel: 'Save obligation',
+                  done: 'Obligation saved',
+                })
+            : undefined
+        }
+        moreItems={
+          can('confirm')
+            ? [
+                {
+                  label: 'Generate recurring charges',
+                  onSelect: () =>
+                    setAction({
+                      title: 'Generate recurring charges',
+                      description:
+                        'Creates one charge per fully elapsed period of each active fixed-price obligation up to the date. Periods already charged are skipped.',
+                      schema: 'GenerateRecurringChargesRequest',
+                      include: ['asOfDate', 'customerId', 'vendorId', 'direction'],
+                      choices: { direction: DIRECTIONS },
+                      lookups: { customerId: CUSTOMER, vendorId: VENDOR },
+                      path: `${BILL}/recurring/generate`,
+                      submitLabel: 'Generate',
+                      done: 'Recurring charges generated',
+                      onDone: (r) => setGenerated((Array.isArray(r) ? r : []) as Row[]),
+                    }),
+                },
+              ]
+            : []
+        }
+        exportName="Billing obligations"
+        filterCount={[f.direction, f.customerId, f.warehouseId].filter(Boolean).length}
+        onClearFilters={() => setF({ direction: '', customerId: '', warehouseId: '' })}
+        filters={
+          <>
             <PickField
               label="Direction"
               options={[
@@ -398,138 +502,64 @@ function ObligationsTab() {
               onChange={set('warehouseId')}
               allLabel="All warehouses"
             />
-          </div>
-          {can('confirm') ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                icon={<CalendarClock aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    title: 'Generate recurring charges',
-                    description:
-                      'Creates one charge per fully elapsed period of each active fixed-price obligation up to the date. Periods already charged are skipped.',
-                    schema: 'GenerateRecurringChargesRequest',
-                    include: ['asOfDate', 'customerId', 'vendorId', 'direction'],
-                    choices: { direction: DIRECTIONS },
-                    lookups: { customerId: CUSTOMER, vendorId: VENDOR },
-                    path: `${BILL}/recurring/generate`,
-                    submitLabel: 'Generate',
-                    done: 'Recurring charges generated',
-                    onDone: (r) => setGenerated((Array.isArray(r) ? r : []) as Row[]),
-                  })
-                }
-              >
-                Generate recurring
-              </Button>
-              <Button
-                icon={<Plus aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    title: 'New billing obligation',
-                    description:
-                      'What is billed, to whom, how it is priced and how often. Saving the same key again returns the existing obligation.',
-                    schema: 'CreateBillingObligationRequest',
-                    include: [
-                      'obligationKey',
-                      'direction',
-                      'customerId',
-                      'vendorId',
-                      'warehouseId',
-                      'serviceId',
-                      'chargeTypeId',
-                      'priceCalculationMethod',
-                      'currencyCode',
-                      'effectiveFrom',
-                      'effectiveTo',
-                      'billingFrequencyCode',
-                      'groupingDimension',
-                      'billingTrigger',
-                      'rateSourceType',
-                      'rateSourceId',
-                      'anchorDay',
-                      'customIntervalDays',
-                      'prorationPolicy',
-                    ],
-                    initial: {
-                      direction: 'CustomerCharge',
-                      groupingDimension: 'Contract',
-                      billingTrigger: 'ElapsedPeriod',
-                    },
-                    choices: { direction: DIRECTIONS },
-                    lookups,
-                    check: (b) =>
-                      b.direction === 'CustomerCharge' && !b.customerId
-                        ? 'A customer charge needs the customer.'
-                        : b.direction === 'VendorObligation' && !b.vendorId
-                          ? 'A vendor obligation needs the vendor.'
-                          : undefined,
-                    path: `${BILL}/obligations`,
-                    submitLabel: 'Save obligation',
-                    done: 'Obligation saved',
-                  })
-                }
-              >
-                Obligation
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </CardBody>
-      {generated ? (
-        <p role="status" className="mx-5 mb-3 rounded-lg border border-border-subtle p-3 text-body-s">
-          {generated.length
-            ? `${generated.length} recurring charge(s) generated — see Unbilled charges.`
-            : 'No new periods to charge.'}
-        </p>
-      ) : null}
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Billing obligations"
-        exportName="Billing obligations"
-        rows={q.data ?? []}
-        loading={q.isPending}
-        rowKey={(r) => String(r.id)}
-        emptyTitle="No obligations"
-        columns={[
-          {
-            key: 'k',
-            header: 'Key',
-            cell: (r) => (
-              <div>
-                <span className="font-medium">{d(r.obligationKey)}</span>
-                <span className="block text-caption text-fg-muted">{words(r.direction)}</span>
-              </div>
-            ),
-          },
-          {
-            key: 'p',
-            header: 'Party',
-            cell: (r) =>
-              r.direction === 'VendorObligation'
-                ? (vendors[String(r.vendorId)] ?? d(r.vendorId))
-                : (customers[String(r.customerId)] ?? d(r.customerId)),
-          },
-          {
-            key: 'm',
-            header: 'Pricing',
-            cell: (r) => `${words(r.priceCalculationMethod)} · ${d(r.currencyCode)}`,
-          },
-          {
-            key: 'f',
-            header: 'Frequency',
-            hideOnMobile: true,
-            cell: (r) => `${d(r.billingFrequencyCode)} · ${words(r.billingTrigger)}`,
-          },
-          {
-            key: 'e',
-            header: 'Effective',
-            hideOnMobile: true,
-            cell: (r) => `${d(r.effectiveFrom)} → ${d(r.effectiveTo)}`,
-          },
-          { key: 's', header: 'Status', cell: (r) => <StateBadge s={r.status} /> },
-        ]}
-      />
+          </>
+        }
+      >
+        {generated ? (
+          <p role="status" className="mx-5 mb-3 rounded-lg border border-border-subtle p-3 text-body-s">
+            {generated.length
+              ? `${generated.length} recurring charge(s) generated — see Unbilled charges.`
+              : 'No new periods to charge.'}
+          </p>
+        ) : null}
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Billing obligations"
+          exportName="Billing obligations"
+          rows={q.data ?? []}
+          loading={q.isPending}
+          rowKey={(r) => String(r.id)}
+          emptyTitle="No obligations"
+          columns={[
+            {
+              key: 'k',
+              header: 'Key',
+              cell: (r) => (
+                <div>
+                  <span className="font-medium">{d(r.obligationKey)}</span>
+                  <span className="block text-caption text-fg-muted">{words(r.direction)}</span>
+                </div>
+              ),
+            },
+            {
+              key: 'p',
+              header: 'Party',
+              cell: (r) =>
+                r.direction === 'VendorObligation'
+                  ? (vendors[String(r.vendorId)] ?? d(r.vendorId))
+                  : (customers[String(r.customerId)] ?? d(r.customerId)),
+            },
+            {
+              key: 'm',
+              header: 'Pricing',
+              cell: (r) => `${words(r.priceCalculationMethod)} · ${d(r.currencyCode)}`,
+            },
+            {
+              key: 'f',
+              header: 'Frequency',
+              hideOnMobile: true,
+              cell: (r) => `${d(r.billingFrequencyCode)} · ${words(r.billingTrigger)}`,
+            },
+            {
+              key: 'e',
+              header: 'Effective',
+              hideOnMobile: true,
+              cell: (r) => `${d(r.effectiveFrom)} → ${d(r.effectiveTo)}`,
+            },
+            { key: 's', header: 'Status', cell: (r) => <StateBadge s={r.status} /> },
+          ]}
+        />
+      </ListPage>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </Card>
   );
@@ -580,7 +610,7 @@ function PreparationsTab() {
               <Link
                 to="/ops/billing/preparations/$id"
                 params={{ id: r.id }}
-                className="font-medium text-link"
+                className="font-medium text-brand"
               >
                 {r.number}
               </Link>
@@ -603,60 +633,70 @@ function HistoryTab() {
   );
   return (
     <Card>
-      <CardBody>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <LookupPick
-            label="Customer"
-            spec={CUSTOMER}
-            value={f.customerId}
-            onChange={(v) => setF((x) => ({ ...x, customerId: v }))}
-            allLabel="All customers"
-          />
-          <PickField
-            label="Job"
-            searchable
-            options={[{ value: '', label: 'All jobs' }, ...jobOptions]}
-            value={f.jobId}
-            onChange={(v) => setF((x) => ({ ...x, jobId: v }))}
-          />
-        </div>
-        <p className="mt-2 text-caption text-fg-muted">
-          Shows up to 100 charges still open for billing, with their corrections and reservations.
-        </p>
-      </CardBody>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Billing history"
-        exportName="Billing history"
-        rows={rows}
-        loading={q.isPending}
-        rowKey={(r) => r.charge.id}
-        emptyTitle="No billing history"
-        columns={[
-          {
-            key: 'n',
-            header: 'Charge',
-            cell: (r) => (
-              <Link
-                to="/ops/billing/charges/$id"
-                params={{ id: r.charge.id }}
-                className="font-medium text-link"
-              >
-                {r.charge.chargeNumber}
-              </Link>
-            ),
-          },
-          { key: 'd', header: 'Direction', cell: (r) => words(r.charge.direction) },
-          { key: 'a', header: 'Amount', cell: (r) => money(r.charge.eligibleAmount, r.charge.currencyCode) },
-          { key: 's', header: 'State', cell: (r) => <StateBadge s={r.charge.eligibilityState} /> },
-          {
-            key: 'x',
-            header: 'Corrections · reservations',
-            hideOnMobile: true,
-            cell: (r) => `${r.adjustments.length} · ${r.reservations.length}`,
-          },
-        ]}
-      />
+      <ListPage
+        level={2}
+        framed={false}
+        title="Billing history"
+        description="Shows up to 100 charges still open for billing, with their corrections and reservations."
+        filterCount={[f.customerId, f.jobId].filter(Boolean).length}
+        onClearFilters={() => setF({ customerId: '', jobId: '' })}
+        filters={
+          <>
+            <LookupPick
+              label="Customer"
+              spec={CUSTOMER}
+              value={f.customerId}
+              onChange={(v) => setF((x) => ({ ...x, customerId: v }))}
+              allLabel="All customers"
+            />
+            <PickField
+              label="Job"
+              searchable
+              options={[{ value: '', label: 'All jobs' }, ...jobOptions]}
+              value={f.jobId}
+              onChange={(v) => setF((x) => ({ ...x, jobId: v }))}
+            />
+          </>
+        }
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Billing history"
+          exportName="Billing history"
+          rows={rows}
+          loading={q.isPending}
+          rowKey={(r) => r.charge.id}
+          emptyTitle="No billing history"
+          columns={[
+            {
+              key: 'n',
+              header: 'Charge',
+              cell: (r) => (
+                <Link
+                  to="/ops/billing/charges/$id"
+                  params={{ id: r.charge.id }}
+                  className="font-medium text-brand"
+                >
+                  {r.charge.chargeNumber}
+                </Link>
+              ),
+            },
+            { key: 'd', header: 'Direction', cell: (r) => words(r.charge.direction) },
+            {
+              key: 'a',
+              header: 'Amount',
+              cell: (r) => money(r.charge.eligibleAmount, r.charge.currencyCode),
+            },
+            { key: 's', header: 'State', cell: (r) => <StateBadge s={r.charge.eligibilityState} /> },
+            {
+              key: 'x',
+              header: 'Corrections · reservations',
+              hideOnMobile: true,
+              cell: (r) => `${r.adjustments.length} · ${r.reservations.length}`,
+            },
+          ]}
+        />
+      </ListPage>
     </Card>
   );
 }

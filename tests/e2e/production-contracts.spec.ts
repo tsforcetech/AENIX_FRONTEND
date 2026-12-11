@@ -202,7 +202,8 @@ test('contracts: from an accepted quotation, then renew with a new price', async
   ];
   await signInReal(page);
   await page.goto('/crm/contracts');
-  await page.getByRole('button', { name: 'From quotation' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'New contract from a quotation' }).click();
   const fd = page.getByRole('dialog');
   await pick(fd.getByLabel(/^Quotation/), 'qt-9');
   await fd.getByRole('textbox', { name: 'Contract name' }).fill('From QT-9');

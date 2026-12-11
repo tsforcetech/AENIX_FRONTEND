@@ -5,7 +5,8 @@ import { Card } from '@/shared/ui/Card';
 import { ComboboxField } from '@/shared/ui/Combobox';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
-import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { TextField, TextareaField } from '@/shared/ui/Field';
+import { ListPage, optionViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { today } from '@/features/commercial/commercial-api';
 import { Loadable, d, dt } from '@/features/ops-shared/ops-ui';
@@ -67,49 +68,51 @@ export function ContraListPage() {
   };
   const open = (id: string) => void navigate({ to: '/finance/contra-vouchers/$id', params: { id } });
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Contra vouchers"
         crumbs={crumbs}
         description="Transfers between your own bank and cash accounts. Prepare, submit and approve here; the transfer reaches the ledger only when it is posted after accountant sign-off."
-        actions={
-          can(PERM.contra.prepare) ? (
-            <Button onClick={() => setCreating(true)}>New contra voucher</Button>
-          ) : null
+        newLabel="New contra voucher"
+        onNew={can(PERM.contra.prepare) ? () => setCreating(true) : undefined}
+        views={optionViews('Contra vouchers', [
+          { value: '', label: 'All statuses' },
+          ...STATUSES.map((s) => ({ value: s, label: words(s) })),
+        ])}
+        view={f.status}
+        onView={(v) => set('status')(v)}
+        filterCount={[f.companyBankAccountId, f.fromDate, f.toDate].filter(Boolean).length}
+        onClearFilters={() => {
+          set('companyBankAccountId')('');
+          set('fromDate')('');
+          set('toDate')('');
+        }}
+        filters={
+          <>
+            <ComboboxField
+              label="Bank or cash account"
+              options={[{ value: '', label: 'All accounts' }, ...banks.options]}
+              value={f.companyBankAccountId}
+              onChange={set('companyBankAccountId')}
+              hint={banks.allowed ? undefined : 'List unavailable for your account.'}
+            />
+
+            <TextField
+              label="From"
+              type="date"
+              value={f.fromDate}
+              onChange={(e) => set('fromDate')(e.target.value)}
+            />
+            <TextField
+              label="To"
+              type="date"
+              value={f.toDate}
+              onChange={(e) => set('toDate')(e.target.value)}
+              error={badDates ? 'The end date is before the start date.' : undefined}
+            />
+          </>
         }
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ComboboxField
-          label="Bank or cash account"
-          options={[{ value: '', label: 'All accounts' }, ...banks.options]}
-          value={f.companyBankAccountId}
-          onChange={set('companyBankAccountId')}
-          hint={banks.allowed ? undefined : 'List unavailable for your account.'}
-        />
-        <SelectField
-          label="Status"
-          value={f.status}
-          onChange={(e) => set('status')(e.target.value)}
-          options={[
-            { value: '', label: 'All statuses' },
-            ...STATUSES.map((s) => ({ value: s, label: words(s) })),
-          ]}
-        />
-        <TextField
-          label="From"
-          type="date"
-          value={f.fromDate}
-          onChange={(e) => set('fromDate')(e.target.value)}
-        />
-        <TextField
-          label="To"
-          type="date"
-          value={f.toDate}
-          onChange={(e) => set('toDate')(e.target.value)}
-          error={badDates ? 'The end date is before the start date.' : undefined}
-        />
-      </Card>
-      <Card>
+      >
         <DataTable
           caption="Contra vouchers"
           exportName="Contra vouchers"
@@ -151,7 +154,7 @@ export function ContraListPage() {
             ) : null
           }
         />
-      </Card>
+      </ListPage>
       {creating ? (
         <ContraForm
           onClose={() => setCreating(false)}
@@ -161,7 +164,7 @@ export function ContraListPage() {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
@@ -10,10 +9,11 @@ import { Button } from '@/shared/ui/Button';
 import { Card as Box, CardBody, CardHeader } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
+import { ListPage, numberLinkClass } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import { QueryActionDialog, type QueryAction } from '@/features/ops-warehouse/WhCommon';
@@ -92,84 +92,80 @@ export function RateCardsPage() {
     );
   const canManage = hasPermission(principal, def.manage);
   const partyCol = def.party === 'customer' ? 'Customer' : def.party === 'vendor' ? 'Vendor' : null;
+  const plural = def.title.toLowerCase();
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title={def.title}
         description={
-          def.party === 'customer'
-            ? 'Negotiated selling rates per customer.'
-            : def.party === 'vendor'
-              ? 'Agreed buying rates per vendor (used on purchase orders).'
-              : 'Standard selling rates, optionally assigned to customers.'
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/pricing/lookup"
-              className="inline-flex items-center rounded-lg px-3 py-2 text-body-s text-link"
-            >
+          <>
+            {def.party === 'customer'
+              ? 'Negotiated selling rates per customer.'
+              : def.party === 'vendor'
+                ? 'Agreed buying rates per vendor (used on purchase orders).'
+                : 'Standard selling rates, optionally assigned to customers.'}{' '}
+            Rates feed quotations, jobs and billing; a change affects future charges only.{' '}
+            <Link to="/pricing/lookup" className="text-link hover:underline">
               Rate lookup
             </Link>
-            {canManage ? (
-              <Button
-                icon={<Plus aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    title: `New ${def.one.toLowerCase()}`,
-                    description: 'Rates are added on the next screen. A new card starts Active at version 1.',
-                    schema: def.create,
-                    exclude: ['lines'],
-                    required:
-                      def.party === 'customer' ? ['customerId'] : def.party === 'vendor' ? ['vendorId'] : [],
-                    lookups: { customerId: CUSTOMER, vendorId: VENDOR, currency: CURRENCY },
-                    extra: { lines: null },
-                    path: def.path,
-                    submitLabel: 'Create',
-                    done: `${def.one} created`,
-                    onDone: (r) => {
-                      if (r?.id)
-                        void navigate({
-                          to: '/pricing/$kind/$id',
-                          params: { kind: def.kind, id: String(r.id) },
-                        });
-                    },
-                  })
-                }
-              >
-                New
-              </Button>
-            ) : null}
-          </div>
+          </>
         }
-      />
-      <PricingNote />
-      <Box>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {def.party ? (
-              <LookupPick
-                label={partyCol!}
-                spec={def.party === 'customer' ? CUSTOMER : VENDOR}
-                value={party}
-                onChange={(v) => {
-                  setPage(1);
-                  setParty(v);
-                }}
-                allLabel={`All ${def.party}s`}
-              />
-            ) : null}
-            <PickField
-              label="Status"
-              options={[{ value: '', label: 'All' }, ...CARD_STATUSES.map((s) => ({ value: s, label: s }))]}
-              value={status}
+        views={[
+          { value: 'Active', label: `Active ${plural}` },
+          ...CARD_STATUSES.filter((x) => x !== 'Active').map((x) => ({ value: x, label: `${x} ${plural}` })),
+          { value: '', label: `All ${plural}` },
+        ]}
+        view={status}
+        onView={(v) => {
+          setPage(1);
+          setStatus(v);
+        }}
+        newLabel={`New ${def.one.toLowerCase()}`}
+        onNew={
+          canManage
+            ? () =>
+                setAction({
+                  title: `New ${def.one.toLowerCase()}`,
+                  description: 'Rates are added on the next screen. A new card starts Active at version 1.',
+                  schema: def.create,
+                  exclude: ['lines'],
+                  required:
+                    def.party === 'customer' ? ['customerId'] : def.party === 'vendor' ? ['vendorId'] : [],
+                  lookups: { customerId: CUSTOMER, vendorId: VENDOR, currency: CURRENCY },
+                  extra: { lines: null },
+                  path: def.path,
+                  submitLabel: 'Create',
+                  done: `${def.one} created`,
+                  onDone: (r) => {
+                    if (r?.id)
+                      void navigate({
+                        to: '/pricing/$kind/$id',
+                        params: { kind: def.kind, id: String(r.id) },
+                      });
+                  },
+                })
+            : undefined
+        }
+        filterCount={party ? 1 : 0}
+        onClearFilters={() => {
+          setPage(1);
+          setParty('');
+        }}
+        filters={
+          def.party ? (
+            <LookupPick
+              label={partyCol!}
+              spec={def.party === 'customer' ? CUSTOMER : VENDOR}
+              value={party}
               onChange={(v) => {
                 setPage(1);
-                setStatus(v);
+                setParty(v);
               }}
+              allLabel={`All ${def.party}s`}
             />
-          </div>
-        </CardBody>
+          ) : undefined
+        }
+      >
         {q.error ? <ErrorNote error={q.error} /> : null}
         <DataTable
           caption={def.title}
@@ -184,9 +180,7 @@ export function RateCardsPage() {
               ? `No ${def.title.toLowerCase()} match these filters`
               : `No ${def.title.toLowerCase()} yet`
           }
-          emptyDescription={
-            canManage && !party ? `Use “New” to create the first ${def.one.toLowerCase()}.` : undefined
-          }
+          emptyDescription={`Create a ${def.one.toLowerCase()}, then add its rates on the next screen.`}
           columns={[
             {
               key: 'c',
@@ -196,7 +190,7 @@ export function RateCardsPage() {
                   <Link
                     to="/pricing/$kind/$id"
                     params={{ kind: def.kind, id: c.id }}
-                    className="font-medium text-link"
+                    className={numberLinkClass}
                     aria-label={`Open ${c.code}`}
                   >
                     {c.code}
@@ -231,9 +225,9 @@ export function RateCardsPage() {
             ) : null
           }
         />
-      </Box>
+      </ListPage>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
-    </div>
+    </>
   );
 }
 

@@ -93,7 +93,8 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
   // Product list with a searchable customer/warehouse and an editable line grid.
-  await page.getByRole('button', { name: 'Product list' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Product list' }).click();
   const pl = page.getByRole('dialog');
   await pl.getByRole('button', { name: 'Save product list' }).click();
   await expect(pl.getByText('Choose the customer and the warehouse.')).toBeVisible();
@@ -155,7 +156,8 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   await expect(onHand.getByText('SKU-100')).toBeVisible();
 
   // Outbound: create (submitted), approve, reserve.
-  await page.getByRole('button', { name: 'Outbound request' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Outbound request' }).click();
   const out = page.getByRole('dialog');
   await pick(out.getByRole('combobox', { name: 'Customer (stock owner)' }), 'cust-1');
   await pick(out.getByRole('combobox', { name: 'Warehouse' }), 'wh-1');
@@ -245,7 +247,8 @@ test('warehouse: a product list imported from a CSV file is checked row by row b
   seed(state);
   await signInReal(page);
   await page.goto('/ops/warehouse');
-  await page.getByRole('button', { name: 'Import file' }).click();
+  await page.getByRole('button', { name: 'More actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Import file' }).click();
   const dlg = page.getByRole('dialog');
   await pick(dlg.getByRole('combobox', { name: 'Customer (stock owner)' }), 'cust-1');
   await pick(dlg.getByRole('combobox', { name: 'Warehouse' }), 'wh-1');

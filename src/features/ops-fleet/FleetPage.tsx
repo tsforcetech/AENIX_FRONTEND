@@ -1,24 +1,14 @@
-import { useNavigate } from '@tanstack/react-router';
-import {
-  AlertTriangle,
-  CarFront,
-  FileWarning,
-  Plus,
-  Route as RouteIcon,
-  UserCheck,
-  Wrench,
-} from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { AlertTriangle, CarFront, FileWarning, Route as RouteIcon, UserCheck, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
 import { KpiCard } from '@/shared/ui/KpiCard';
-import { ListToolbar, statusTabs } from '@/shared/ui/ListToolbar';
-import { DocRef } from '@/shared/ui/Money';
+import { ListChromeReset, ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -59,17 +49,37 @@ import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
+const TripStatus = ({ r }: { r: TripListItem }) => (
+  <Badge tone={fleetTone(r.operationalStatus)}>{statusLabel(r.operationalStatus)}</Badge>
+);
+
 const tripColumns: Column<TripListItem>[] = [
+  {
+    key: 'plan',
+    header: 'Planned',
+    hideOnMobile: true,
+    cell: (r) => <span className="whitespace-nowrap">{dt(r.plannedDepartureUtc)}</span>,
+  },
   {
     key: 'trip',
     header: 'Trip',
     cell: (r) => (
       <div>
-        <DocRef>{r.tripNumber}</DocRef>
-        <p className="mt-1 text-caption text-fg-muted">Job {r.jobNumber}</p>
+        <Link
+          to="/ops/fleet/trips/$tripId"
+          params={{ tripId: r.id }}
+          className={numberLinkClass}
+          aria-label={`Open ${r.tripNumber}`}
+        >
+          {r.tripNumber}
+        </Link>
+        <MobileMeta>
+          {r.customerName} · {dt(r.plannedDepartureUtc)}
+        </MobileMeta>
       </div>
     ),
   },
+  { key: 'job', header: 'Reference', hideOnMobile: true, cell: (r) => `Job ${r.jobNumber}` },
   { key: 'customer', header: 'Customer', hideOnMobile: true, cell: (r) => r.customerName },
   {
     key: 'resources',
@@ -78,17 +88,11 @@ const tripColumns: Column<TripListItem>[] = [
     cell: (r) => `${r.vehicleCode ?? '—'} · ${r.driverName ?? '—'}`,
   },
   {
-    key: 'plan',
-    header: 'Planned',
-    hideOnMobile: true,
-    cell: (r) => <span className="whitespace-nowrap">{dt(r.plannedDepartureUtc)}</span>,
-  },
-  {
     key: 'status',
     header: 'Status',
     cell: (r) => (
       <div className="flex flex-col items-start gap-1">
-        <Badge tone={fleetTone(r.operationalStatus)}>{statusLabel(r.operationalStatus)}</Badge>
+        <TripStatus r={r} />
         <span className="text-caption text-fg-muted">
           {String(r.deliveryProgressPercent)}% delivered · {statusLabel(r.evidenceStatus)}
         </span>
@@ -139,129 +143,119 @@ export function FleetPage() {
       : []),
   ];
 
+  const reserve = (): ActionSpec => ({
+    title: 'Dedicated vehicle reservation',
+    description:
+      'Reserves a vehicle (and optionally a driver) for one customer over a period. The reservation number is assigned automatically.',
+    schema: 'CreateDedicatedReservationRequest',
+    exclude: ['idempotencyKey', 'contractId', 'customerProjectId', 'reservationNumber'],
+    required: ['vehicleId', 'customerId', 'startUtc', 'endUtc'],
+    extra: {
+      reservationNumber: null,
+      contractId: null,
+      customerProjectId: null,
+      idempotencyKey: newIdempotencyKey(),
+    },
+    lookups: { vehicleId: VEHICLE, driverId: DRIVER, customerId: CUSTOMER },
+    path: `${FLEET}/dedicated-reservations`,
+    submitLabel: 'Reserve',
+    done: 'Vehicle reserved',
+    check: (b) => (String(b.endUtc) <= String(b.startUtc) ? 'End must be after start' : undefined),
+  });
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Fleet"
-        description="Trips, vehicles, drivers, maintenance and documents."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {can('trip_schedule') ? (
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: 'Dedicated vehicle reservation',
-                    description:
-                      'Reserves a vehicle (and optionally a driver) for one customer over a period. The reservation number is assigned automatically.',
-                    schema: 'CreateDedicatedReservationRequest',
-                    exclude: ['idempotencyKey', 'contractId', 'customerProjectId', 'reservationNumber'],
-                    required: ['vehicleId', 'customerId', 'startUtc', 'endUtc'],
-                    extra: {
-                      reservationNumber: null,
-                      contractId: null,
-                      customerProjectId: null,
-                      idempotencyKey: newIdempotencyKey(),
-                    },
-                    lookups: { vehicleId: VEHICLE, driverId: DRIVER, customerId: CUSTOMER },
-                    path: `${FLEET}/dedicated-reservations`,
-                    submitLabel: 'Reserve',
-                    done: 'Vehicle reserved',
-                    check: (b) =>
-                      String(b.endUtc) <= String(b.startUtc) ? 'End must be after start' : undefined,
-                  })
-                }
-              >
-                Reserve vehicle
-              </Button>
-            ) : null}
-            {can('trip_manage') ? (
-              <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-                New trip
-              </Button>
-            ) : null}
+    <ListPage
+      title="Fleet"
+      description="Trips, vehicles, drivers, maintenance and documents."
+      newLabel="New trip"
+      onNew={can('trip_manage') ? () => setCreating(true) : undefined}
+      moreItems={
+        can('trip_schedule') ? [{ label: 'Reserve vehicle', onSelect: () => setAction(reserve()) }] : []
+      }
+    >
+      <div className="space-y-5">
+        {canOverview ? (
+          overview.error ? (
+            <ErrorNote error={overview.error} />
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <KpiCard
+                  label="Vehicles available"
+                  value={o ? `${o.availableVehicles} / ${o.totalVehicles}` : '…'}
+                  icon={<CarFront />}
+                  footnote={
+                    o
+                      ? `${o.allocatedVehicles} allocated · ${o.vehiclesInMaintenance} in maintenance`
+                      : undefined
+                  }
+                />
+                <KpiCard
+                  label="Active trips"
+                  value={o?.activeTrips ?? '…'}
+                  icon={<RouteIcon />}
+                  footnote={o ? `${o.openExceptionsCount} open exceptions` : undefined}
+                />
+                <KpiCard label="Drivers available" value={o?.availableDrivers ?? '…'} icon={<UserCheck />} />
+                <KpiCard label="Maintenance due" value={o?.maintenanceDueCount ?? '…'} icon={<Wrench />} />
+                <KpiCard
+                  label="Documents expiring"
+                  value={o?.expiringDocumentsCount ?? '…'}
+                  icon={<FileWarning />}
+                  footnote={o ? `${o.expiredDocumentsCount} already expired` : undefined}
+                />
+                <KpiCard
+                  label="Open exceptions"
+                  value={o?.openExceptionsCount ?? '…'}
+                  icon={<AlertTriangle />}
+                />
+              </div>
+              {o?.availabilityMessage ? (
+                <p className="text-body-s text-fg-muted">
+                  {o.availabilityMessage}
+                  {o.gpsTelemetryAvailable
+                    ? ''
+                    : ' GPS telemetry is not connected; tracking is recorded by hand.'}
+                </p>
+              ) : null}
+            </>
+          )
+        ) : null}
+
+        <Card>
+          <div className="px-5 pt-3">
+            <Tabs label="Fleet sections" value={tab} onChange={setTab} items={tabs} />
           </div>
-        }
-      />
-
-      {canOverview ? (
-        overview.error ? (
-          <ErrorNote error={overview.error} />
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <KpiCard
-                label="Vehicles available"
-                value={o ? `${o.availableVehicles} / ${o.totalVehicles}` : '…'}
-                icon={<CarFront />}
-                footnote={
-                  o
-                    ? `${o.allocatedVehicles} allocated · ${o.vehiclesInMaintenance} in maintenance`
-                    : undefined
-                }
-              />
-              <KpiCard
-                label="Active trips"
-                value={o?.activeTrips ?? '…'}
-                icon={<RouteIcon />}
-                footnote={o ? `${o.openExceptionsCount} open exceptions` : undefined}
-              />
-              <KpiCard label="Drivers available" value={o?.availableDrivers ?? '…'} icon={<UserCheck />} />
-              <KpiCard label="Maintenance due" value={o?.maintenanceDueCount ?? '…'} icon={<Wrench />} />
-              <KpiCard
-                label="Documents expiring"
-                value={o?.expiringDocumentsCount ?? '…'}
-                icon={<FileWarning />}
-                footnote={o ? `${o.expiredDocumentsCount} already expired` : undefined}
-              />
-              <KpiCard
-                label="Open exceptions"
-                value={o?.openExceptionsCount ?? '…'}
-                icon={<AlertTriangle />}
-              />
+          {tab === 'trips' ? (
+            <TripsTab
+              onOpen={(id) => void navigate({ to: '/ops/fleet/trips/$tripId', params: { tripId: id } })}
+            />
+          ) : null}
+          <ListChromeReset>
+            <div className={tab === 'trips' ? 'hidden' : 'p-5'}>
+              {tab === 'availability' ? <AvailabilityTab q={availability} /> : null}
+              {tab === 'expenses' ? <ExpensesRegister can={can} open={setAction} names={names} /> : null}
+              {tab === 'odometer' ? <OdometerRegister can={can} open={setAction} names={names} /> : null}
+              {tab === 'maintenance' ? (
+                <MaintenanceRegister can={can} open={setAction} names={names} />
+              ) : null}
+              {tab === 'documents' ? <DocumentsRegister can={can} open={setAction} names={names} /> : null}
             </div>
-            {o?.availabilityMessage ? (
-              <p className="text-body-s text-fg-muted">
-                {o.availabilityMessage}
-                {o.gpsTelemetryAvailable
-                  ? ''
-                  : ' GPS telemetry is not connected; tracking is recorded by hand.'}
-              </p>
-            ) : null}
-          </>
-        )
-      ) : null}
+          </ListChromeReset>
+        </Card>
 
-      <Card>
-        <div className="px-5 pt-3">
-          <Tabs label="Fleet sections" value={tab} onChange={setTab} items={tabs} />
-        </div>
-        {tab === 'trips' ? (
-          <TripsTab
-            onOpen={(id) => void navigate({ to: '/ops/fleet/trips/$tripId', params: { tripId: id } })}
-          />
-        ) : null}
-        <div className={tab === 'trips' ? 'hidden' : 'p-5'}>
-          {tab === 'availability' ? <AvailabilityTab q={availability} /> : null}
-          {tab === 'expenses' ? <ExpensesRegister can={can} open={setAction} names={names} /> : null}
-          {tab === 'odometer' ? <OdometerRegister can={can} open={setAction} names={names} /> : null}
-          {tab === 'maintenance' ? <MaintenanceRegister can={can} open={setAction} names={names} /> : null}
-          {tab === 'documents' ? <DocumentsRegister can={can} open={setAction} names={names} /> : null}
-        </div>
-      </Card>
-
-      <Dialog open={creating} onClose={() => setCreating(false)} title="New trip" size="lg">
-        {creating ? (
-          <TripCreateForm
-            onDone={(id) => {
-              setCreating(false);
-              if (id) void navigate({ to: '/ops/fleet/trips/$tripId', params: { tripId: id } });
-            }}
-          />
-        ) : null}
-      </Dialog>
-      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
-    </div>
+        <Dialog open={creating} onClose={() => setCreating(false)} title="New trip" size="lg">
+          {creating ? (
+            <TripCreateForm
+              onDone={(id) => {
+                setCreating(false);
+                if (id) void navigate({ to: '/ops/fleet/trips/$tripId', params: { tripId: id } });
+              }}
+            />
+          ) : null}
+        </Dialog>
+        <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      </div>
+    </ListPage>
   );
 }
 
@@ -276,21 +270,23 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
     (r) => r.tripNumber,
   );
   return (
-    <>
-      <ListToolbar
-        tabs={statusTabs(TRIP_STATUSES).map((t) => ({ ...t, label: statusLabel(t.label) }))}
-        status={status}
-        onStatus={(s) => {
-          setStatus(s);
-          setPage(1);
-        }}
-        search={search}
-        onSearch={(s) => {
-          setSearch(s);
-          setPage(1);
-        }}
-        searchPlaceholder="Search trip or job number"
-      />
+    <ListPage
+      level={2}
+      framed={false}
+      title="Trips"
+      views={statusViews('Trips', TRIP_STATUSES, statusLabel, 'All')}
+      view={status}
+      onView={(s) => {
+        setStatus(s);
+        setPage(1);
+      }}
+      search={search}
+      onSearch={(s) => {
+        setSearch(s);
+        setPage(1);
+      }}
+      searchPlaceholder="Trip or job number"
+    >
       {list.error ? (
         <div className="p-5">
           <ErrorNote error={list.error} />
@@ -298,18 +294,13 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <DataTable
           caption="Trips"
-          exportName="Trips"
           columns={[...tripColumns, ...printCol]}
           rows={list.data?.items}
           loading={list.isPending}
           rowKey={(r) => r.id}
           onRowClick={(r) => onOpen(r.id)}
           emptyTitle={search || status !== 'All' ? 'No trips match' : 'No trips yet'}
-          emptyDescription={
-            search || status !== 'All'
-              ? 'Try another trip or job number, or choose “All”.'
-              : 'Use “New trip” to plan a trip for a confirmed job.'
-          }
+          emptyDescription="Use “New trip” to plan a trip for a confirmed job."
           footer={
             list.data ? (
               <Pagination
@@ -322,7 +313,7 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
           }
         />
       )}
-    </>
+    </ListPage>
   );
 }
 

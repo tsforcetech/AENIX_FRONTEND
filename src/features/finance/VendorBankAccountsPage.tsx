@@ -6,7 +6,7 @@ import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField } from '@/shared/ui/Field';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import { ListPage } from '@/shared/ui/ListPage';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
@@ -56,29 +56,32 @@ export function VendorBankAccountsPage() {
   if (!allowed) return <Denied title="Vendor bank accounts" />;
   const current = q.data?.find((b) => b.id === openId);
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Vendor bank accounts"
         crumbs={crumbs}
         description="Bank details used to pay vendors. A new or changed account must be verified by a second person before it can be the vendor's default."
         actions={
           can(PERM.vendorBank.manage) ? <Button onClick={() => setForm({})}>Add bank account</Button> : null
         }
-      />
-      <Card className="grid items-end gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <LookupPick
-          label="Vendor"
-          spec={{ resource: 'vendors', value: 'id' }}
-          value={vendorId}
-          onChange={setVendorId}
-          allLabel="All vendors"
-        />
-        <label className="flex h-10 items-center gap-2 text-body-s">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          Include inactive accounts
-        </label>
-      </Card>
-      <Card>
+      >
+        <Card className="grid items-end gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          <LookupPick
+            label="Vendor"
+            spec={{ resource: 'vendors', value: 'id' }}
+            value={vendorId}
+            onChange={setVendorId}
+            allLabel="All vendors"
+          />
+          <label className="flex h-10 items-center gap-2 text-body-s">
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={(e) => setShowInactive(e.target.checked)}
+            />
+            Include inactive accounts
+          </label>
+        </Card>
         <DataTable
           caption="Vendor bank accounts"
           rows={q.data}
@@ -126,7 +129,7 @@ export function VendorBankAccountsPage() {
             },
           ]}
         />
-      </Card>
+      </ListPage>
       {current ? (
         <AccountDialog
           b={current}
@@ -139,7 +142,7 @@ export function VendorBankAccountsPage() {
         />
       ) : null}
       {form ? <BankForm edit={form.edit} onClose={() => setForm(undefined)} /> : null}
-    </div>
+    </>
   );
 }
 

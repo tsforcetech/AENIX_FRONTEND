@@ -22,6 +22,7 @@ export function MenuButton({
   variant = 'secondary',
   size = 'md',
   busy,
+  chevron = true,
 }: {
   label: string;
   items: MenuItem[];
@@ -31,6 +32,8 @@ export function MenuButton({
   variant?: 'secondary' | 'ghost' | 'primary';
   size?: 'sm' | 'md';
   busy?: boolean;
+  /** Show the drop-down chevron (off for icon-only "More" buttons). */
+  chevron?: boolean;
 }) {
   const { open, setOpen, ref } = usePopover<HTMLDivElement>();
   const button = useRef<HTMLButtonElement>(null);
@@ -71,7 +74,7 @@ export function MenuButton({
       >
         {icon}
         {iconOnly ? null : label}
-        <ChevronDown aria-hidden="true" className="!size-3.5 opacity-70" />
+        {chevron ? <ChevronDown aria-hidden="true" className="!size-3.5 opacity-70" /> : null}
       </button>
       {open ? (
         <div

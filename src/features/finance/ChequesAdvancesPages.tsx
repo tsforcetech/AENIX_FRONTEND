@@ -5,6 +5,7 @@ import { ComboboxField } from '@/shared/ui/Combobox';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { SelectField, TextField } from '@/shared/ui/Field';
+import { ListPage, optionViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
@@ -71,33 +72,41 @@ export function ReceivedChequesPage() {
   if (!allowed) return <Denied title="Cheques received" />;
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
   return (
-    <div className="space-y-5">
-      <PageHeader title="Cheques received" crumbs={crumbs} description={READ_ONLY} />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <LookupPick
-          label="Customer"
-          spec={{ resource: 'customers', value: 'id' }}
-          value={f.customerId}
-          onChange={set('customerId')}
-          allLabel="All customers"
-        />
-        <SelectField
-          label="Status"
-          value={f.status}
-          onChange={(e) => set('status')(e.target.value)}
-          options={[
-            { value: '', label: 'All statuses' },
-            ...RECEIVED.map((s) => ({ value: s, label: words(s) })),
-          ]}
-        />
-        <TextField
-          label="Due on or before"
-          type="date"
-          value={f.maturityTo}
-          onChange={(e) => set('maturityTo')(e.target.value)}
-        />
-      </Card>
-      <Card>
+    <>
+      <ListPage
+        title="Cheques received"
+        crumbs={crumbs}
+        description={READ_ONLY}
+        views={optionViews('Cheques received', [
+          { value: '', label: 'All statuses' },
+          ...RECEIVED.map((s) => ({ value: s, label: words(s) })),
+        ])}
+        view={f.status}
+        onView={(v) => set('status')(v)}
+        filterCount={[f.customerId, f.maturityTo].filter(Boolean).length}
+        onClearFilters={() => {
+          set('customerId')('');
+          set('maturityTo')('');
+        }}
+        filters={
+          <>
+            <LookupPick
+              label="Customer"
+              spec={{ resource: 'customers', value: 'id' }}
+              value={f.customerId}
+              onChange={set('customerId')}
+              allLabel="All customers"
+            />
+
+            <TextField
+              label="Due on or before"
+              type="date"
+              value={f.maturityTo}
+              onChange={(e) => set('maturityTo')(e.target.value)}
+            />
+          </>
+        }
+      >
         <DataTable
           caption="Cheques received"
           exportName="Cheques received"
@@ -125,8 +134,8 @@ export function ReceivedChequesPage() {
             { key: 's', header: 'Status', cell: (c) => <StatusBadge s={c.status} /> },
           ]}
         />
-      </Card>
-    </div>
+      </ListPage>
+    </>
   );
 }
 
@@ -217,52 +226,60 @@ export function IssuedChequesPage() {
     setF((o) => ({ ...o, [k]: v }));
   };
   return (
-    <div className="space-y-5">
-      <PageHeader title="Cheques issued" crumbs={crumbs} description={READ_ONLY} />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <TextField
-          label="Search"
-          type="search"
-          value={f.search}
-          onChange={(e) => set('search')(e.target.value)}
-          hint="Cheque number or payee"
-        />
-        <LookupPick
-          label="Vendor"
-          spec={{ resource: 'vendors', value: 'id' }}
-          value={f.vendorId}
-          onChange={set('vendorId')}
-          allLabel="All vendors"
-        />
-        <ComboboxField
-          label="Bank account"
-          options={[{ value: '', label: 'All accounts' }, ...banks.options]}
-          value={f.companyBankAccountId}
-          onChange={set('companyBankAccountId')}
-        />
-        <SelectField
-          label="Status"
-          value={f.status}
-          onChange={(e) => set('status')(e.target.value)}
-          options={[
-            { value: '', label: 'All statuses' },
-            ...ISSUED.map((s) => ({ value: s, label: words(s) })),
-          ]}
-        />
-        <TextField
-          label="Due from"
-          type="date"
-          value={f.maturityFrom}
-          onChange={(e) => set('maturityFrom')(e.target.value)}
-        />
-        <TextField
-          label="Due to"
-          type="date"
-          value={f.maturityTo}
-          onChange={(e) => set('maturityTo')(e.target.value)}
-        />
-      </Card>
-      <Card>
+    <>
+      <ListPage
+        title="Cheques issued"
+        crumbs={crumbs}
+        description={READ_ONLY}
+        views={optionViews('Cheques issued', [
+          { value: '', label: 'All statuses' },
+          ...ISSUED.map((s) => ({ value: s, label: words(s) })),
+        ])}
+        view={f.status}
+        onView={(v) => set('status')(v)}
+        search={f.search}
+        onSearch={set('search')}
+        searchPlaceholder="Cheque number or payee"
+        filterCount={
+          [f.vendorId, f.companyBankAccountId, f.maturityFrom, f.maturityTo].filter(Boolean).length
+        }
+        onClearFilters={() => {
+          set('vendorId')('');
+          set('companyBankAccountId')('');
+          set('maturityFrom')('');
+          set('maturityTo')('');
+        }}
+        filters={
+          <>
+            <LookupPick
+              label="Vendor"
+              spec={{ resource: 'vendors', value: 'id' }}
+              value={f.vendorId}
+              onChange={set('vendorId')}
+              allLabel="All vendors"
+            />
+            <ComboboxField
+              label="Bank account"
+              options={[{ value: '', label: 'All accounts' }, ...banks.options]}
+              value={f.companyBankAccountId}
+              onChange={set('companyBankAccountId')}
+            />
+
+            <TextField
+              label="Due from"
+              type="date"
+              value={f.maturityFrom}
+              onChange={(e) => set('maturityFrom')(e.target.value)}
+            />
+            <TextField
+              label="Due to"
+              type="date"
+              value={f.maturityTo}
+              onChange={(e) => set('maturityTo')(e.target.value)}
+            />
+          </>
+        }
+      >
         <DataTable
           caption="Cheques issued"
           exportName="Cheques issued"
@@ -301,8 +318,8 @@ export function IssuedChequesPage() {
             ) : null
           }
         />
-      </Card>
-    </div>
+      </ListPage>
+    </>
   );
 }
 
@@ -414,27 +431,37 @@ function AdvancesPage({ side }: { side: AdvSide }) {
       ? void navigate({ to: '/finance/customer-advances/$id', params: { id } })
       : void navigate({ to: '/finance/vendor-advances/$id', params: { id } });
   return (
-    <div className="space-y-5">
-      <PageHeader title={k.title} crumbs={crumbs} description={ADV_READ_ONLY} />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <LookupPick
-          label={k.party}
-          spec={{ resource: side === 'customer' ? 'customers' : 'vendors', value: 'id' }}
-          value={f.party}
-          onChange={(v) => setF((o) => ({ ...o, party: v }))}
-          allLabel={`All ${k.party.toLowerCase()}s`}
-        />
-        <SelectField
-          label="Restricted to"
-          value={f.scope}
-          onChange={(e) => setF((o) => ({ ...o, scope: e.target.value }))}
-          options={[
-            { value: '', label: 'All' },
-            ...k.scopes.map((s) => ({ value: s, label: scopeLabel(s) })),
-          ]}
-        />
-      </Card>
-      <Card>
+    <>
+      <ListPage
+        title={k.title}
+        crumbs={crumbs}
+        description={ADV_READ_ONLY}
+        filterCount={[f.party, f.scope].filter(Boolean).length}
+        onClearFilters={() => {
+          setF((o) => ({ ...o, party: '' }));
+          setF((o) => ({ ...o, scope: '' }));
+        }}
+        filters={
+          <>
+            <LookupPick
+              label={k.party}
+              spec={{ resource: side === 'customer' ? 'customers' : 'vendors', value: 'id' }}
+              value={f.party}
+              onChange={(v) => setF((o) => ({ ...o, party: v }))}
+              allLabel={`All ${k.party.toLowerCase()}s`}
+            />
+            <SelectField
+              label="Restricted to"
+              value={f.scope}
+              onChange={(e) => setF((o) => ({ ...o, scope: e.target.value }))}
+              options={[
+                { value: '', label: 'All' },
+                ...k.scopes.map((s) => ({ value: s, label: scopeLabel(s) })),
+              ]}
+            />
+          </>
+        }
+      >
         <DataTable
           caption={k.title}
           exportName={k.title}
@@ -479,8 +506,8 @@ function AdvancesPage({ side }: { side: AdvSide }) {
             ...printCol,
           ]}
         />
-      </Card>
-    </div>
+      </ListPage>
+    </>
   );
 }
 

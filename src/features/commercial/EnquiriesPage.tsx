@@ -1,15 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Columns3, List } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { Tabs } from '@/shared/ui/Tabs';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ListPage, MobileMeta, ViewToggle, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { d } from '@/features/ops-shared/ops-ui';
 import {
@@ -27,7 +25,6 @@ import {
   type Paged,
   type Pipeline,
 } from './commercial-api';
-import { emptyText } from './commercial-ui';
 
 const PAGE = 25;
 
@@ -83,80 +80,63 @@ export function EnquiriesPage() {
   const items = q.data?.items ?? [];
   const create = can('enquiry.manage');
   const newEnquiry = () => void navigate({ to: '/crm/enquiries/new' });
-  const filtered = !!(search.trim() || customerId || pipelineId || status || dueBefore);
-  const clear = () => {
-    setSearch('');
-    setCustomerId('');
-    setPipelineId('');
-    setStatus('');
-    setDueBefore('');
-    setPage(1);
-  };
   const followUp = (e: Enquiry) =>
     e.nextFollowUpDate ? `${day(e.nextFollowUpDate)}${e.nextAction ? ` · ${e.nextAction}` : ''}` : '—';
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Enquiries"
-        description="Customer and prospect requests, from first contact to quotation."
-        actions={
-          create ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={newEnquiry}>
-              New enquiry
-            </Button>
-          ) : null
-        }
-      />
-      <Tabs
-        label="View"
-        value={view}
-        onChange={(v) => setView(v as 'list' | 'board')}
-        items={[
-          { value: 'list', label: 'List' },
-          { value: 'board', label: 'Stage board' },
-        ]}
-      />
-      <Card>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            <TextField
-              label="Search"
-              placeholder="Number, subject, customer…"
-              value={search}
-              onChange={(e) => reset(setSearch)(e.target.value)}
-            />
-            <LookupPick
-              label="Customer"
-              spec={CUSTOMER}
-              value={customerId}
-              onChange={reset(setCustomerId)}
-              allLabel="All customers"
-            />
-            <LookupPick
-              label="Pipeline"
-              spec={PIPELINE}
-              value={pipelineId}
-              onChange={reset(setPipelineId)}
-              allLabel="All pipelines"
-            />
-            <PickField
-              label="Status"
-              options={[
-                { value: '', label: 'All' },
-                ...ENQUIRY_STATUSES.map((s) => ({ value: s, label: words(s) })),
-              ]}
-              value={status}
-              onChange={reset(setStatus)}
-            />
-            <TextField
-              label="Follow-up due before"
-              type="date"
-              value={dueBefore}
-              onChange={(e) => reset(setDueBefore)(e.target.value)}
-            />
-          </div>
-        </CardBody>
-      </Card>
+    <ListPage
+      title="Enquiries"
+      description="Customer and prospect requests, from first contact to quotation."
+      views={statusViews('Enquiries', ENQUIRY_STATUSES, (s) => words(s))}
+      view={status}
+      onView={reset(setStatus)}
+      newLabel="New enquiry"
+      onNew={create ? newEnquiry : undefined}
+      actions={
+        <ViewToggle
+          label="View"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'list', label: 'List', icon: <List aria-hidden="true" /> },
+            { value: 'board', label: 'Stage board', icon: <Columns3 aria-hidden="true" /> },
+          ]}
+        />
+      }
+      search={search}
+      onSearch={reset(setSearch)}
+      searchPlaceholder="Number, subject, customer…"
+      filterCount={[customerId, pipelineId, dueBefore].filter(Boolean).length}
+      onClearFilters={() => {
+        setCustomerId('');
+        setPipelineId('');
+        setDueBefore('');
+        setPage(1);
+      }}
+      filters={
+        <>
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={reset(setCustomerId)}
+            allLabel="All customers"
+          />
+          <LookupPick
+            label="Pipeline"
+            spec={PIPELINE}
+            value={pipelineId}
+            onChange={reset(setPipelineId)}
+            allLabel="All pipelines"
+          />
+          <TextField
+            label="Follow-up due before"
+            type="date"
+            value={dueBefore}
+            onChange={(e) => reset(setDueBefore)(e.target.value)}
+          />
+        </>
+      }
+    >
       {q.error ? <ErrorNote error={q.error} /> : null}
       {board ? (
         !pipelineId ? (
@@ -183,7 +163,11 @@ export function EnquiriesPage() {
                         key={e.id}
                         className="rounded-md border border-border-subtle bg-surface p-2 text-body-s"
                       >
-                        <Link to="/crm/enquiries/$id" params={{ id: e.id }} className="font-medium text-link">
+                        <Link
+                          to="/crm/enquiries/$id"
+                          params={{ id: e.id }}
+                          className="font-medium text-brand"
+                        >
                           {e.enquiryNumber}
                         </Link>
                         <p>{e.subject}</p>
@@ -203,22 +187,19 @@ export function EnquiriesPage() {
       ) : (
         <DataTable
           caption="Enquiries"
-          exportName="Enquiries"
           rows={items}
           loading={q.isPending}
           rowKey={(e) => e.id}
+          onRowClick={(e) => void navigate({ to: '/crm/enquiries/$id', params: { id: e.id } })}
           emptyTitle="No enquiries"
-          emptyDescription={emptyText({
-            filtered,
-            onClear: clear,
-            hint: 'Log every customer or prospect request here, then convert it to a quotation.',
-            cta: create ? (
-              <Button size="sm" onClick={newEnquiry}>
-                New enquiry
-              </Button>
-            ) : undefined,
-          })}
+          emptyDescription="Log every customer or prospect request here, then convert it to a quotation."
           columns={[
+            {
+              key: 'd',
+              header: 'Date',
+              hideOnMobile: true,
+              cell: (e) => <span className="whitespace-nowrap">{day(e.enquiryDate)}</span>,
+            },
             {
               key: 'n',
               header: 'Enquiry',
@@ -227,17 +208,19 @@ export function EnquiriesPage() {
                   <Link
                     to="/crm/enquiries/$id"
                     params={{ id: e.id }}
-                    className="font-medium text-link"
+                    className={numberLinkClass}
                     aria-label={`Open ${e.enquiryNumber}`}
                   >
                     {e.enquiryNumber}
                   </Link>
                   <span className="block text-caption text-fg-muted">{e.subject}</span>
+                  <MobileMeta>
+                    {party(e)} · {day(e.enquiryDate)}
+                  </MobileMeta>
                 </div>
               ),
             },
-            { key: 'p', header: 'Customer', cell: party },
-            { key: 'd', header: 'Date', hideOnMobile: true, cell: (e) => day(e.enquiryDate) },
+            { key: 'p', header: 'Customer', hideOnMobile: true, cell: party },
             { key: 'st', header: 'Stage', hideOnMobile: true, cell: (e) => d(e.currentStageName) },
             {
               key: 'f',
@@ -260,6 +243,6 @@ export function EnquiriesPage() {
           rest.
         </p>
       ) : null}
-    </div>
+    </ListPage>
   );
 }

@@ -158,7 +158,7 @@ test('customer categories: server filter, edit with concurrency stamp, 409 confl
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   // Inactive tab uses the server filter and offers Activate.
-  await page.getByRole('tab', { name: /Inactive/ }).click();
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('inactive');
   await expect(page.getByRole('cell', { name: 'OLD', exact: true })).toBeVisible();
   expect(state.listQueries).toContain('?isActive=false');
   await page.getByRole('button', { name: 'Activate OLD' }).click();

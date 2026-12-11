@@ -7,6 +7,7 @@ import { ComboboxField } from '@/shared/ui/Combobox';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
@@ -84,35 +85,38 @@ export function BankStatementsPage() {
     setF((o) => ({ ...o, [k]: v }));
   };
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Bank statements"
         crumbs={crumbs}
         description="Lines imported from your bank statements and how much of each is matched to the ledger."
-        actions={
-          can(PERM.bankRec.import) ? (
-            <Button onClick={() => setImporting(true)}>Import statement</Button>
-          ) : null
+        newLabel="Import statement"
+        onNew={can(PERM.bankRec.import) ? () => setImporting(true) : undefined}
+        filterCount={[f.companyBankAccountId, f.matchStatus].filter(Boolean).length}
+        onClearFilters={() => {
+          set('companyBankAccountId')('');
+          set('matchStatus')('');
+        }}
+        filters={
+          <>
+            <ComboboxField
+              label="Bank account"
+              options={[{ value: '', label: 'All accounts' }, ...banks.options]}
+              value={f.companyBankAccountId}
+              onChange={set('companyBankAccountId')}
+            />
+            <SelectField
+              label="Matching"
+              value={f.matchStatus}
+              onChange={(e) => set('matchStatus')(e.target.value)}
+              options={[
+                { value: '', label: 'All lines' },
+                ...MATCH.map((s) => ({ value: s, label: MATCH_LABEL[s] ?? s })),
+              ]}
+            />
+          </>
         }
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <ComboboxField
-          label="Bank account"
-          options={[{ value: '', label: 'All accounts' }, ...banks.options]}
-          value={f.companyBankAccountId}
-          onChange={set('companyBankAccountId')}
-        />
-        <SelectField
-          label="Matching"
-          value={f.matchStatus}
-          onChange={(e) => set('matchStatus')(e.target.value)}
-          options={[
-            { value: '', label: 'All lines' },
-            ...MATCH.map((s) => ({ value: s, label: MATCH_LABEL[s] ?? s })),
-          ]}
-        />
-      </Card>
-      <Card>
+      >
         <DataTable
           caption="Bank statement lines"
           exportName="Bank statement lines"
@@ -148,9 +152,9 @@ export function BankStatementsPage() {
             ) : null
           }
         />
-      </Card>
+      </ListPage>
       {importing ? <ImportForm onClose={() => setImporting(false)} /> : null}
-    </div>
+    </>
   );
 }
 

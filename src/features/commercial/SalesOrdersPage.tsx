@@ -1,9 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardBody } from '@/shared/ui/Card';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField } from '@/shared/ui/Field';
@@ -30,7 +29,6 @@ import {
   type Paged,
   type Quotation,
 } from './commercial-api';
-import { emptyText } from './commercial-ui';
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
 import { usePrintColumn } from '@/features/documents/PrintButton';
 
@@ -84,35 +82,32 @@ export function SalesOrdersPage() {
   const create = can('sales_order.manage');
   const convert = can('sales_order.convert') && can('quotation.view');
   const newOrder = () => void navigate({ to: '/crm/sales-orders/new' });
+  const party = (r: SoListItem) => r.customerName ?? r.customerCode ?? '—';
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Sales orders"
         description="Confirmed customer orders. Jobs are created from them in Operations."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {convert ? (
-              <Button variant="secondary" onClick={() => setFromQuote(true)}>
-                From quotation
-              </Button>
-            ) : null}
-            {create ? (
-              <Button icon={<Plus aria-hidden="true" />} onClick={newOrder}>
-                New sales order
-              </Button>
-            ) : null}
-          </div>
+        views={statusViews('Sales orders', SO_STATUSES, (s) => words(s))}
+        view={status}
+        onView={reset(setStatus)}
+        newLabel="New sales order"
+        onNew={create ? newOrder : undefined}
+        moreItems={
+          convert ? [{ label: 'New sales order from a quotation', onSelect: () => setFromQuote(true) }] : []
         }
-      />
-      <Card>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            <TextField
-              label="Search"
-              placeholder="Order, customer PO, customer…"
-              value={search}
-              onChange={(e) => reset(setSearch)(e.target.value)}
-            />
+        search={search}
+        onSearch={reset(setSearch)}
+        searchPlaceholder="Order, customer PO, customer…"
+        filterCount={[customerId, sourceType, execution].filter(Boolean).length}
+        onClearFilters={() => {
+          setCustomerId('');
+          setSourceType('');
+          setExecution('');
+          setPage(1);
+        }}
+        filters={
+          <>
             <LookupPick
               label="Customer"
               spec={CUSTOMER}
@@ -130,15 +125,6 @@ export function SalesOrdersPage() {
               onChange={reset(setSourceType)}
             />
             <PickField
-              label="Status"
-              options={[
-                { value: '', label: 'All' },
-                ...SO_STATUSES.map((s) => ({ value: s, label: words(s) })),
-              ]}
-              value={status}
-              onChange={reset(setStatus)}
-            />
-            <PickField
               label="Execution"
               options={[
                 { value: '', label: 'All' },
@@ -147,99 +133,92 @@ export function SalesOrdersPage() {
               value={execution}
               onChange={reset(setExecution)}
             />
-          </div>
-        </CardBody>
-      </Card>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Sales orders"
-        exportName="Sales orders"
-        rows={q.data?.items ?? []}
-        loading={q.isPending}
-        rowKey={(r) => r.id}
-        emptyTitle="No sales orders"
-        emptyDescription={emptyText({
-          filtered: !!(search.trim() || customerId || sourceType || status || execution),
-          onClear: () => {
-            setSearch('');
-            setCustomerId('');
-            setSourceType('');
-            setStatus('');
-            setExecution('');
-            setPage(1);
-          },
-          hint: 'Create an order directly, or from a quotation the customer accepted.',
-          cta:
-            create || convert ? (
-              <span className="flex flex-wrap justify-center gap-2">
-                {convert ? (
-                  <Button size="sm" variant="secondary" onClick={() => setFromQuote(true)}>
-                    Order a quotation
-                  </Button>
-                ) : null}
-                {create ? (
-                  <Button size="sm" onClick={newOrder}>
-                    New sales order
-                  </Button>
-                ) : null}
-              </span>
-            ) : undefined,
-        })}
-        columns={[
-          {
-            key: 'n',
-            header: 'Order',
-            cell: (r) => (
-              <div>
-                <Link
-                  to="/crm/sales-orders/$id"
-                  params={{ id: r.id }}
-                  className="font-medium text-link"
-                  aria-label={`Open ${r.orderNumber}`}
-                >
-                  {r.orderNumber}
-                </Link>
-                <span className="block text-caption text-fg-muted">
-                  {r.sourceType === 'Quotation'
-                    ? `From ${d(r.quotationNumber)}`
-                    : r.sourceType === 'Contract'
-                      ? `Contract ${d(r.contractNumber)}`
-                      : 'Direct'}
-                </span>
-              </div>
-            ),
-          },
-          { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => day(r.orderDate) },
-          {
-            key: 'sc',
-            header: 'Services',
-            hideOnMobile: true,
-            cell: (r) => (r.serviceCategories ?? []).map(words).join(', ') || '—',
-          },
-          {
-            key: 'a',
-            header: 'Amount (before VAT)',
-            align: 'right',
-            cell: (r) => money(r.commercialAmount, r.currency),
-          },
-          { key: 's', header: 'Status', cell: (r) => <SoBadge s={r.commercialStatus} /> },
-          {
-            key: 'x',
-            header: 'Execution',
-            hideOnMobile: true,
-            cell: (r) => <SoBadge s={r.executionStatus} />,
-          },
-          ...printCol,
-        ]}
-        footer={
-          q.data ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
+          </>
         }
-      />
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Sales orders"
+          rows={q.data?.items ?? []}
+          loading={q.isPending}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => open(r)}
+          emptyTitle="No sales orders"
+          emptyDescription="Create an order directly, or from a quotation the customer accepted."
+          columns={[
+            {
+              key: 'd',
+              header: 'Date',
+              hideOnMobile: true,
+              cell: (r) => <span className="whitespace-nowrap">{day(r.orderDate)}</span>,
+            },
+            {
+              key: 'n',
+              header: 'Order',
+              cell: (r) => (
+                <div>
+                  <Link
+                    to="/crm/sales-orders/$id"
+                    params={{ id: r.id }}
+                    className={numberLinkClass}
+                    aria-label={`Open ${r.orderNumber}`}
+                  >
+                    {r.orderNumber}
+                  </Link>
+                  <MobileMeta>
+                    {party(r)} · {day(r.orderDate)}
+                  </MobileMeta>
+                </div>
+              ),
+            },
+            {
+              key: 'r',
+              header: 'Reference',
+              hideOnMobile: true,
+              cell: (r) =>
+                r.sourceType === 'Quotation'
+                  ? `Quotation ${d(r.quotationNumber)}`
+                  : r.sourceType === 'Contract'
+                    ? `Contract ${d(r.contractNumber)}`
+                    : 'Direct',
+            },
+            { key: 'c', header: 'Customer', hideOnMobile: true, cell: party },
+            {
+              key: 's',
+              header: 'Status',
+              hideOnMobile: true,
+              cell: (r) => <SoBadge s={r.commercialStatus} />,
+            },
+            {
+              key: 'x',
+              header: 'Execution',
+              hideOnMobile: true,
+              cell: (r) => <SoBadge s={r.executionStatus} />,
+            },
+            {
+              key: 'a',
+              header: 'Amount (before VAT)',
+              align: 'right',
+              cell: (r) => (
+                <>
+                  <span className="whitespace-nowrap">{money(r.commercialAmount, r.currency)}</span>
+                  <MobileMeta>
+                    <SoBadge s={r.commercialStatus} />
+                  </MobileMeta>
+                </>
+              ),
+            },
+            ...printCol,
+          ]}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
       {fromQuote ? <FromQuotationDialog onClose={() => setFromQuote(false)} onDone={open} /> : null}
-    </div>
+    </>
   );
 }
 
