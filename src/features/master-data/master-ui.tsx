@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
+import { isProblemDetailsError, isSodViolation, userMessageFor } from '@/shared/api/problem-details';
 import { useSession } from '@/shared/auth/session';
 import {
   contractFields,
@@ -100,7 +100,8 @@ export function ErrorNote({ error }: { error: unknown }) {
   );
 }
 
-export const isConflict = (e: unknown) => isProblemDetailsError(e) && e.status === 409;
+/** A stale-stamp conflict (409), not a segregation-of-duties refusal that also uses 409. */
+export const isConflict = (e: unknown) => isProblemDetailsError(e) && e.status === 409 && !isSodViolation(e);
 
 export function ConflictNote() {
   return (

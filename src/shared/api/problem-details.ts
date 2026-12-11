@@ -14,7 +14,10 @@ export interface ProblemDetails {
   correlationId?: string;
   /** Field validation errors keyed by field path (ASP.NET ValidationProblemDetails style). */
   errors?: Record<string, string[]>;
-  /** Machine code sent with legacy `{ error, code }` bodies (e.g. identity: HighRiskRoleRequiresApproval). */
+  /**
+   * Machine code: legacy `{ error, code }` bodies (e.g. identity: HighRiskRoleRequiresApproval) or the
+   * problem-details `errorCode` extension (e.g. SegregationOfDutiesViolation, handoff v1.7 §6.3).
+   */
   code?: string;
   /** True when the server sent its own explanation (`{ error }`, `{ message }` or `{ errors: [..] }`). */
   explained?: boolean;
@@ -57,7 +60,7 @@ export function toProblemDetails(status: number, body: unknown): ProblemDetails 
       traceId: typeof b.traceId === 'string' ? b.traceId : undefined,
       correlationId: typeof b.correlationId === 'string' ? b.correlationId : undefined,
       errors: isErrorMap(b.errors) ? b.errors : undefined,
-      code: typeof b.code === 'string' ? b.code : undefined,
+      code: typeof b.code === 'string' ? b.code : typeof b.errorCode === 'string' ? b.errorCode : undefined,
       explained: typeof b.detail !== 'string' && !!legacy,
       extra:
         'createdCount' in b || 'bootstrapRequired' in b
@@ -80,11 +83,21 @@ function isErrorMap(value: unknown): value is Record<string, string[]> {
   );
 }
 
+/** Segregation of duties (LIVE-011): quotation approval answers 422, PO / sales invoice / vendor bank 409. */
+export const SOD_CODE = 'SegregationOfDutiesViolation';
+export const SOD_MESSAGE = "You can't approve a document you created. Ask another approver.";
+
+export function isSodViolation(error: unknown): boolean {
+  return isProblemDetailsError(error) && error.problem.code === SOD_CODE;
+}
+
 /** User-safe message: never surfaces server stack traces or raw detail for 5xx. */
 export function userMessageFor(error: unknown): string {
   if (error instanceof NetworkError)
     return 'The AENIX server could not be reached. Check your connection and try again.';
   if (!isProblemDetailsError(error)) return 'Something went wrong. Please try again.';
+  // Not a retry or a conflict: another person has to approve (no reload loop).
+  if (isSodViolation(error)) return SOD_MESSAGE;
   switch (error.status) {
     case 401:
       return 'Your session has ended. Please sign in again.';
