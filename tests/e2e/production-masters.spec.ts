@@ -30,7 +30,7 @@ test('enterprise setup: readiness, company edit with stamp, masked TRN never sen
   await expect(page.getByRole('textbox', { name: 'TRN', exact: true })).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Legal name' }).fill('AENIX Logistics LLC');
   await page.getByRole('button', { name: 'Save company' }).click();
-  await expect(page.getByText('AENIX Logistics LLC')).toBeVisible();
+  await expect(page.locator('#main-content').getByText('AENIX Logistics LLC')).toBeVisible();
   const put = state.posts.find((p) => p.url === '/api/v1/master/company');
   expect(put).toMatchObject({
     csrf: 'tok',

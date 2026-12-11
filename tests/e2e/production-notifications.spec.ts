@@ -369,10 +369,8 @@ test('notification admin: templates with checks and preview, rules, delivery rec
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Notification set-up' })
-    .click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Notification set-up' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notification set-up' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Preview QUOTE_EXPIRING' }).click();
@@ -431,10 +429,8 @@ test('notification admin: templates with checks and preview, rules, delivery rec
   });
   await expect(page.getByRole('cell', { name: /QUOTE_3D/ }).first()).toBeVisible();
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Notification deliveries' })
-    .click();
+  await page.goto('/settings');
+  await page.getByRole('main').getByRole('link', { name: 'Notification deliveries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notification deliveries' })).toBeVisible();
   await expect(page.getByText('SECRET-CIPHERTEXT')).toHaveCount(0);
   await page.getByRole('button', { name: 'Record outcome' }).click();
@@ -457,10 +453,8 @@ test('automation monitor: health, jobs, schedules, runs, missed runs, failed wor
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Automation monitor' })
-    .click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Automation monitor' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Automation monitor' })).toBeVisible();
   await expect(page.getByText('Degraded')).toBeVisible();
   await expect(page.getByText('Backlog warning')).toBeVisible();
@@ -581,9 +575,11 @@ test('denied: no bell, no admin menu and access denied without permissions', asy
   await page.goto('/home');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Notifications/ })).toHaveCount(0);
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link', { name: 'Automation monitor' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Notification set-up' })).toHaveCount(0);
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  const hub = page.getByRole('main');
+  await expect(hub.getByRole('link', { name: 'Automation monitor' })).toHaveCount(0);
+  await expect(hub.getByRole('link', { name: 'Notification set-up' })).toHaveCount(0);
   for (const p of [
     '/admin/automation',
     '/admin/notification-setup',

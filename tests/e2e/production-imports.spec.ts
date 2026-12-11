@@ -144,7 +144,9 @@ test('import wizard: upload, match columns, fix a row inline, export errors, che
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data imports' }).click();
+  // Data imports are reached from Settings (UX-002-A).
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Data imports' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Data imports' })).toBeVisible();
   await expect(page.getByText('pod-acme.csv')).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
@@ -390,10 +392,9 @@ test('imports permissions: a user without import rights has no menu entry and is
   const state = await mockApi(page, outsider);
   seed(state);
   await signInReal(page);
-  await page.goto('/home');
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data imports' }),
-  ).toHaveCount(0);
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Data imports' })).toHaveCount(0);
   await page.goto('/imports');
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
 });

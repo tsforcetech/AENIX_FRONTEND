@@ -100,7 +100,9 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
+  // User administration is reached from Settings (UX-002-A).
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Users', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
   await expect(page.getByRole('cell', { name: /acme\.portal/ })).toBeVisible();
 
@@ -235,10 +237,8 @@ test('roles, approvals, portal link and audit: permission matrix, delete refusal
   await expect(page.getByText(/currently assigned to one or more active users/)).toBeVisible();
   await page.getByRole('button', { name: 'Keep role' }).click();
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Privilege approvals' })
-    .click();
+  await page.goto('/settings');
+  await page.getByRole('main').getByRole('link', { name: 'Privilege approvals' }).click();
   await expect(
     page.getByRole('cell', { name: /operations\.fleet\.trip_view on Customer cu-1/ }),
   ).toBeVisible();
@@ -289,6 +289,8 @@ test('admins cannot change their own scopes; without identity rights the menu an
   await signInReal(p2);
   await p2.goto('/admin/users');
   await expect(p2.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
-  await expect(p2.getByRole('navigation', { name: 'Main' }).getByText('Administration')).toHaveCount(0);
+  await p2.goto('/settings');
+  await expect(p2.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(p2.getByRole('main').getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
   expect(s2.listQueries.filter((q) => q.startsWith('users'))).toEqual([]);
 });

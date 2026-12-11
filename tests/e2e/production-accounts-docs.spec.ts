@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /**
  * FE-INT-05-C: financial documents up to approval (sales/purchase invoices, receipts, vendor payments,
@@ -89,6 +90,7 @@ const neverPosted = (state: MockState) =>
 
 async function openDocs(page: Page, title: string) {
   await page.goto('/home');
+  await openMenu(page, 'Accountant');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Finance workbench' })

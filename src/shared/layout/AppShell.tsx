@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouterState } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -8,31 +10,69 @@ import {
   vendorPortalNavigation,
 } from '@/app/navigation';
 import { liveCustomerNavigation, liveStaffNavigation, liveVendorNavigation } from '@/app/live';
+import { filterNav, quickCreateActions } from '@/app/live-menu';
+import { isSettingsPath, SETTINGS_SECTIONS } from '@/app/settings-catalog';
 import type { NavGroup } from '@/app/navigation';
 import { LiveGate } from '@/features/live/LiveGate';
 import { PROTOTYPE_MODE } from '@/prototype/config';
+import { api } from '@/shared/api/http';
 import type { SessionPrincipal } from '@/shared/auth/session';
 import { PrintHeader } from '@/shared/export/print';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { PrototypeBanner } from './PrototypeBanner';
-import { Sidebar } from './Sidebar';
+import { activeNavTarget, Sidebar } from './Sidebar';
 import { Topbar, type QuickCreate } from './Topbar';
 
 const staffQuickCreate: QuickCreate[] = [
-  { label: 'New enquiry', to: '/enquiries/new' },
-  { label: 'New quotation', to: '/quotations/new' },
-  { label: 'New sales order', to: '/sales-orders/new' },
-  { label: 'New job (work order)', to: '/work-orders/new' },
-  { label: 'New customer invoice', to: '/invoices/new' },
-  { label: 'New receipt', to: '/collections/new' },
-  { label: 'New payment', to: '/payments/new' },
+  { label: 'New enquiry', to: '/enquiries/new', group: 'Sales' },
+  { label: 'New quotation', to: '/quotations/new', group: 'Sales' },
+  { label: 'New sales order', to: '/sales-orders/new', group: 'Sales' },
+  { label: 'New customer invoice', to: '/invoices/new', group: 'Sales' },
+  { label: 'New receipt', to: '/collections/new', group: 'Sales' },
+  { label: 'New job (work order)', to: '/work-orders/new', group: 'Operations' },
+  { label: 'New payment', to: '/payments/new', group: 'Purchases' },
 ];
 
+/** UI preference only (sidebar collapsed or not). Guarded: storage may be unavailable. */
+const COLLAPSED_KEY = 'aenix.ui.sidebar-collapsed';
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeCollapsed(v: boolean) {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, v ? '1' : '0');
+  } catch {
+    /* not remembered */
+  }
+}
+
+/** Company trade/legal name for the top bar; only read when the user may see the company record. */
+function useCompanyName(principal: SessionPrincipal): string | undefined {
+  const allowed =
+    !PROTOTYPE_MODE && principal.actorType === 'staff' && hasPermission(principal, 'master.company.view');
+  const company = useQuery({
+    queryKey: ['master', 'company'],
+    enabled: allowed,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: ({ signal }) => api.get<Record<string, unknown>>('/api/v1/master/company', { signal }),
+  });
+  const c = allowed ? company.data : undefined;
+  const name = c ? String(c.tradeName || c.legalName || '') : '';
+  return name || undefined;
+}
+
 export function AppShell({ principal }: { principal: SessionPrincipal }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [palette, setPalette] = useState<{ open: boolean; query: string }>({ open: false, query: '' });
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const staff = principal.actorType === 'staff';
 
   const groups = visibleGroups(
     PROTOTYPE_MODE
@@ -48,24 +88,41 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
           : liveStaffNavigation,
     principal,
   );
-  const quickCreate = PROTOTYPE_MODE && principal.actorType === 'staff' ? staffQuickCreate : [];
-  const paletteActions: PaletteAction[] = quickCreate.map((q) => ({
-    label: q.label,
-    to: q.to,
-    group: 'Create',
-  }));
+  const quickCreate: QuickCreate[] = !staff
+    ? []
+    : PROTOTYPE_MODE
+      ? staffQuickCreate
+      : quickCreateActions(groups).map(({ group, label, to }) => ({ group, label, to }));
+  const settingsLinks: PaletteAction[] =
+    staff && !PROTOTYPE_MODE
+      ? SETTINGS_SECTIONS.flatMap((s) =>
+          s.links
+            .filter((l) => !l.permission || hasPermission(principal, l.permission))
+            .map((l) => ({ label: l.label, to: l.to, group: `Settings · ${s.title}` })),
+        )
+      : [];
+  const paletteActions: PaletteAction[] = [
+    ...quickCreate.map((q) => ({ label: q.label, to: q.to, group: 'Create' })),
+    ...settingsLinks,
+  ];
+  const activeTo = activeNavTarget(groups, path);
+  const scope =
+    groups.flatMap((g) => g.items).find((i) => i.to === activeTo && i.to !== '/home')?.label ??
+    (!PROTOTYPE_MODE && staff && path.replace(/\/+$/, '') === '/settings' ? 'Settings' : undefined);
+  const companyName = useCompanyName(principal);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setPaletteOpen(true);
+        setPalette({ open: true, query: '' });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const footerItems = PROTOTYPE_MODE && staff ? [settingsNav] : [];
   return (
     <div className="flex min-h-dvh flex-col">
       <PrototypeBanner />
@@ -73,15 +130,10 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
         <aside
           className={clsx(
             'sticky top-0 hidden h-dvh shrink-0 border-r border-border-subtle bg-surface transition-[width] duration-200 lg:block',
-            collapsed ? 'w-[72px]' : 'w-64',
+            collapsed ? 'w-[84px]' : 'w-60',
           )}
         >
-          <Sidebar
-            groups={groups}
-            footerItems={PROTOTYPE_MODE && principal.actorType === 'staff' ? [settingsNav] : []}
-            collapsed={collapsed}
-            onToggle={() => setCollapsed(!collapsed)}
-          />
+          <Sidebar groups={groups} footerItems={footerItems} collapsed={collapsed} />
         </aside>
 
         {mobileOpen ? (
@@ -103,7 +155,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
               </button>
               <Sidebar
                 groups={groups}
-                footerItems={PROTOTYPE_MODE && principal.actorType === 'staff' ? [settingsNav] : []}
+                footerItems={footerItems}
                 collapsed={false}
                 onNavigate={() => setMobileOpen(false)}
               />
@@ -114,9 +166,18 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar
             principal={principal}
+            collapsed={collapsed}
+            onToggleSidebar={() => {
+              writeCollapsed(!collapsed);
+              setCollapsed(!collapsed);
+            }}
             onOpenMenu={() => setMobileOpen(true)}
-            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenPalette={(query) => setPalette({ open: true, query: query ?? '' })}
             quickCreate={quickCreate}
+            scope={scope}
+            companyName={companyName}
+            showSettings={staff}
+            settingsActive={!PROTOTYPE_MODE && isSettingsPath(path) && !activeTo}
           />
           <main
             id="main-content"
@@ -129,8 +190,9 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
         </div>
       </div>
       <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
+        open={palette.open}
+        initialQuery={palette.query}
+        onClose={() => setPalette({ open: false, query: '' })}
         groups={groups}
         actions={paletteActions}
       />
@@ -138,13 +200,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
   );
 }
 
-/** Real mode: hide items the server-returned permissions don't grant; drop empty groups. */
+/** Real mode: hide items (and their "+" shortcuts) the server-returned permissions don't grant. */
 function visibleGroups(groups: NavGroup[], principal: SessionPrincipal): NavGroup[] {
-  if (PROTOTYPE_MODE) return groups;
-  return groups
-    .map((g) => ({
-      ...g,
-      items: g.items.filter((i) => !i.permission || hasPermission(principal, i.permission)),
-    }))
-    .filter((g) => g.items.length > 0);
+  return PROTOTYPE_MODE ? groups : filterNav(groups, (code) => hasPermission(principal, code));
 }

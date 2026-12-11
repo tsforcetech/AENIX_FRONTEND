@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-05-A: accounts set-up, financial years & periods, journal register against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -64,6 +65,7 @@ test('finance workbench: menu, payables summary and set-up links', async ({ page
   await signInReal(page);
   await page.goto('/home');
   const nav = page.getByRole('navigation', { name: 'Main' });
+  await openMenu(page, 'Accountant');
   await nav.getByRole('link', { name: 'Finance workbench' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Finance workbench' })).toBeVisible();
   await expect(page.getByText('Open payables (AED)')).toBeVisible();
@@ -114,6 +116,7 @@ test('years & periods: create a year and a month, check, soft-close, reopen with
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Accountant');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Finance workbench' })
@@ -210,11 +213,15 @@ test('journal register: filter, open a journal and read its lines', async ({ pag
   ];
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Accountant');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Finance workbench' })
     .click();
-  await page.getByRole('link', { name: /Journal register/ }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Journal register/ })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Journal register' })).toBeVisible();
   await page.getByLabel('From').fill('2027-01-01');
   await expect.poll(() => state.listQueries.at(-1)).toContain('fromDate=2027-01-01');

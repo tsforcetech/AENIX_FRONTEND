@@ -398,7 +398,8 @@ test('document settings: types, letterhead with logo, layout create, edit draft,
   page,
 }) => {
   const { state, docs } = await start(page);
-  await page.getByRole('navigation').getByRole('link', { name: 'Document settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.locator('#main-content').getByRole('link', { name: 'Document settings' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Document settings' })).toBeVisible();
 
   // Document type
@@ -534,7 +535,9 @@ test('read-only users get no print, reprint, share or settings; settings without
   await expect(
     page.getByRole('navigation').getByRole('link', { name: 'Documents', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Document settings' })).toHaveCount(0);
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.locator('#main-content').getByRole('link', { name: 'Document settings' })).toHaveCount(0);
   await page.goto('/documents');
   await expect(page.getByRole('table', { name: 'Generated documents' }).getByText('QT-0009')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Print / generate' })).toHaveCount(0);

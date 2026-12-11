@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-02-B: rate cards, price lists, rate lookup and override requests against a simulated API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -84,6 +85,7 @@ test('pricing: create a selling rate card, add a rate, edit and deactivate it', 
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Items & pricing');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Selling rate cards' })

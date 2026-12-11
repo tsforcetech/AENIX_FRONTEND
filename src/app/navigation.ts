@@ -69,12 +69,20 @@ export interface NavItem {
   pending?: boolean;
   /** Phase in DEVELOPMENT-STAGES that delivers the real (API-backed) module. */
   phase: number;
+  /** Quick-create: the screen has its own "new" form at `to` (shown as a "+" beside the item). */
+  create?: { label: string; to: string; permission?: string };
 }
 
 export interface NavGroup {
   label: string;
   /** Secondary group shown collapsed until opened (Accounts sub-groups). */
   collapsible?: boolean;
+  /**
+   * Live module (UX-002): shown with this icon at the top level. A module with `to` is a single link;
+   * otherwise it is an expandable group whose children are text-only.
+   */
+  icon?: LucideIcon;
+  to?: string;
   items: NavItem[];
 }
 

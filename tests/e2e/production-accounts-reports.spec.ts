@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-05-B: financial reports, receivables, payables and VAT (read only) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -55,11 +56,15 @@ test('reports: trial balance, P&L, balance sheet, account statement and reconcil
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Accountant');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Finance workbench' })
     .click();
-  await page.getByRole('link', { name: /Financial reports/ }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Financial reports/ })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Financial reports' })).toBeVisible();
   await expect(page.getByText('Balanced')).toBeVisible();
   await expect(page.getByRole('cell', { name: '2100 · Trade payables' })).toBeVisible();

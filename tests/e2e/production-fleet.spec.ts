@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState, pick } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-03-C: fleet (OP009) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -102,7 +103,8 @@ test('fleet: trip created from a job line, scheduled, allocated, dispatched, tra
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fleet' }).click();
+  await openMenu(page, 'Operations');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fleet & trips' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fleet' })).toBeVisible();
   await expect(page.getByText('2 / 2')).toBeVisible();
   await expect(page.getByText(/GPS telemetry is not connected/)).toBeVisible();
@@ -305,7 +307,7 @@ test('fleet: without fleet rights the page is denied and no trips are requested'
   await page.goto('/ops/fleet');
   await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
   await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fleet' }),
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fleet & trips' }),
   ).toHaveCount(0);
   expect(state.listQueries.filter((q) => q.startsWith('fleet'))).toEqual([]);
 });
