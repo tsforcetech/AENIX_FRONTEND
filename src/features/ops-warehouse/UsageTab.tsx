@@ -18,6 +18,7 @@ import {
 import { useNames } from '@/features/ops-shared/LineGrid';
 import { Panel, RowsTable, StatusBadge, col, useCan } from './WhCommon';
 import type { Ctx } from './WarehousePage';
+import { BILLING_DIRECTIONS, normalizeHandlingResult } from '@/features/ops-billing/charge-results';
 import { CUSTOMER, WH, qty, useWhGet, useWhWrite, withQuery, words } from './wh-api';
 
 const today = () => todayValue('date');
@@ -186,13 +187,19 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
                   description:
                     'The server measures usage, applies the contract or rate card and free days, and shows the result for review.',
                   schema: 'CalculateStorageBillingRequest',
-                  include: ['customerId', 'periodStart', 'periodEnd', 'contractId'],
-                  required: ['customerId', 'periodStart', 'periodEnd'],
+                  include: ['customerId', 'periodStart', 'periodEnd', 'contractId', 'direction'],
+                  required: ['customerId', 'periodStart', 'periodEnd', 'direction'],
                   lookups: { customerId: CUSTOMER },
-                  initial: { customerId: ctx.customerId, periodStart: from, periodEnd: to },
+                  // Only these two directions are accepted (LIVE-038; "Receivable" is rejected).
+                  choices: { direction: BILLING_DIRECTIONS },
+                  initial: {
+                    customerId: ctx.customerId,
+                    periodStart: from,
+                    periodEnd: to,
+                    direction: 'CustomerCharge',
+                  },
                   extra: {
                     warehouseId: wid,
-                    direction: 'CustomerCharge',
                     persistRun: true,
                     overrideApproved: false,
                   },
@@ -297,13 +304,7 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
       ) : null}
       {can('usage_view') ? (
         <Panel title="Handling activity">
-          {charge ? (
-            <p role="status" className="mb-3 rounded-lg border border-border-subtle p-3 text-body-s">
-              Charge {d(charge.chargeNumber)}: {qty(charge.eligibleQuantity)} {d(charge.uomCode)} ×{' '}
-              {qty(charge.unitRate)} = <Money amount={Number(charge.eligibleAmount ?? 0)} />{' '}
-              {d(charge.currencyCode)} · <StatusBadge s={charge.reviewState ?? charge.eligibilityState} />
-            </p>
-          ) : null}
+          {charge ? <HandlingResultNote result={charge} /> : null}
           {handling.error ? <ErrorNote error={handling.error} /> : null}
           <RowsTable
             caption="Verified handling events"
@@ -395,6 +396,33 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
         </Panel>
       ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+    </div>
+  );
+}
+
+/**
+ * Handling charge result: a single BillableCharge or, for mixed units, {charges[], totalAmount, currencyCode}
+ * (oneOf in the contract; handoff v1.7 §6.2). Both are shown as the server returned them.
+ */
+function HandlingResultNote({ result }: { result: Row }) {
+  const r = normalizeHandlingResult(result);
+  return (
+    <div role="status" className="mb-3 space-y-2 rounded-lg border border-border-subtle p-3 text-body-s">
+      {r.multiUom ? (
+        <p className="font-medium">
+          {r.charges.length} charge{r.charges.length === 1 ? '' : 's'}, one per unit of measure · total{' '}
+          <Money amount={Number(r.totalAmount ?? 0)} /> {d(r.currencyCode)}
+        </p>
+      ) : null}
+      <ul className="space-y-1">
+        {r.charges.map((c, i) => (
+          <li key={String(c.id ?? i)}>
+            Charge {d(c.chargeNumber)}: {qty(c.eligibleQuantity)} {d(c.uomCode)} × {qty(c.unitRate)} ={' '}
+            <Money amount={Number(c.eligibleAmount ?? 0)} /> {d(c.currencyCode)} ·{' '}
+            <StatusBadge s={c.reviewState ?? c.eligibilityState} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

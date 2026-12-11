@@ -4,6 +4,7 @@ import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import type { Tone } from '@/shared/ui/Badge';
 import { useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
+import { available } from './charge-results';
 
 /**
  * Billing workbench (OP011) — FE-INT-03-E. Source (backend 6b001de):
@@ -29,7 +30,7 @@ export const withQuery = (path: string, q: Record<string, string | undefined | n
   return s ? `${path}?${s}` : path;
 };
 
-export const DIRECTIONS = ['CustomerCharge', 'VendorObligation'] as const;
+export { BILLING_DIRECTIONS as DIRECTIONS } from './charge-results';
 /** Charge states (BillingModels.cs; selectable for preparation: the first three). */
 export const ELIGIBILITY = [
   'Eligible',
@@ -69,6 +70,9 @@ export interface Charge extends Row {
   allocatedAmount: number;
   taxReadinessStatus: string | null;
   eligibilityState: string;
+  reviewState?: string | null;
+  availableQuantity?: number | string | null;
+  availableAmount?: number | string | null;
   isHistoricallyUnresolved: boolean;
   concurrencyStamp: string;
   createdAtUtc: string;
@@ -99,14 +103,12 @@ export interface Preparation {
   canReserve: boolean;
 }
 
-/** available = eligible − allocated − reserved (the server's own rule; the stored column is not maintained). */
-export const availableQty = (c: Charge) =>
-  Math.max(
-    0,
-    Number(c.eligibleQuantity) - Number(c.allocatedQuantity ?? 0) - Number(c.reservedQuantity ?? 0),
-  );
-export const availableAmt = (c: Charge) =>
-  Math.max(0, Number(c.eligibleAmount) - Number(c.allocatedAmount ?? 0) - Number(c.reservedAmount ?? 0));
+/**
+ * Unbilled (available) quantity and amount: the server's availableQuantity/availableAmount when sent
+ * (handoff v1.7 §6.2 — preserve server values), else eligible − allocated − reserved (the server's rule).
+ */
+export const availableQty = (c: Charge) => available(c).quantity;
+export const availableAmt = (c: Charge) => available(c).amount;
 
 export const money = (v: unknown, cur?: unknown) =>
   v == null || v === ''
