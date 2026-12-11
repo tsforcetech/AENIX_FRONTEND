@@ -235,11 +235,6 @@ export function DocsListPage() {
                   >
                     {docNo(x)}
                   </Link>
-                  {k.kind === 'purchase-invoices' && x.supplierExternalInvoiceRef ? (
-                    <div className="text-body-s text-fg-muted">
-                      Vendor invoice {String(x.supplierExternalInvoiceRef)}
-                    </div>
-                  ) : null}
                   <MobileMeta>
                     {k.party ? `${partyOf(x)} · ` : ''}
                     {formatDate(x.accountingDate)}
@@ -411,6 +406,10 @@ export function DocPage() {
             permitted: can(k.perm.edit) && permitted('edit'),
             statusAllows: st === 'Draft' && k.from.edit.includes(st),
           });
+          const vendorRef =
+            k.kind === 'purchase-invoices' && doc.supplierExternalInvoiceRef
+              ? String(doc.supplierExternalInvoiceRef)
+              : undefined;
           const minLines = k.kind === 'journal-vouchers' ? 2 : 1;
           const lineCol = lineActionsColumn<FinLine>({
             n: (l) => det.lines.indexOf(l) + 1,
@@ -432,11 +431,12 @@ export function DocPage() {
             <>
               <DocumentHeader
                 back={{ to: `/finance/docs/${k.kind}`, label: k.title }}
-                title={`${k.one} ${docNo(doc)}`}
+                // FE-07: a bill is known by the vendor's own invoice number; ours stays in the subtitle.
+                title={`${k.one} ${vendorRef ?? docNo(doc)}`}
                 status={<Status s={st} />}
                 subtitle={
-                  k.kind === 'purchase-invoices' && doc.supplierExternalInvoiceRef
-                    ? `${party(doc.vendorId)} · Vendor invoice no. ${String(doc.supplierExternalInvoiceRef)}`
+                  vendorRef
+                    ? `${party(doc.vendorId)} · Our reference ${docNo(doc)}`
                     : k.party
                       ? party(k.party === 'customer' ? doc.customerId : doc.vendorId)
                       : undefined
