@@ -66,6 +66,8 @@ export interface MockState {
   portal?: PortalMockState;
   /** FE-INT-07-G line edit/remove; `rejectNext` makes the next line PUT/DELETE fail with that detail. */
   lineEdit?: { rejectNext?: string };
+  /** UX-002-A: setup-readiness report to serve instead of the default one. */
+  setupReadiness?: Record<string, unknown>;
 }
 
 type Rec = Record<string, unknown>;
@@ -1337,6 +1339,9 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       Object.assign(state.company, rest, trn ? { trn } : {}, { concurrencyStamp: 'cs-2' });
       return json(route, 200, state.company);
     }
+    // UX-002-A: a spec may seed its own readiness report (Home "Getting started").
+    if (path === '/api/v1/master/setup-readiness' && state.setupReadiness)
+      return json(route, 200, state.setupReadiness);
     if (path === '/api/v1/master/setup-readiness')
       return json(route, 200, {
         checkedAtUtc: '2026-12-08T10:00:00Z',

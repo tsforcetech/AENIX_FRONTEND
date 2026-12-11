@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-03-D: warehouse (OP010) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -86,6 +87,7 @@ test('warehouse: product list → goods receipt → verify & post → stock → 
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Operations');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Warehouse' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Warehouse' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);

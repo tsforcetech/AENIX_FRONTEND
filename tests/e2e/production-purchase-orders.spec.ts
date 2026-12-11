@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState, pick } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-03-B: purchase orders (OP008) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -118,6 +119,7 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Purchases');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Purchase orders' })).toBeVisible();
   await expect(page.getByText('No purchase orders yet')).toBeVisible();
@@ -334,6 +336,7 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
     matchingPreparationId: null,
   });
 
+  await openMenu(page, 'Purchases');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Purchase variances' })
@@ -352,6 +355,7 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
     reviewNotes: 'Not in the contract',
   });
 
+  await openMenu(page, 'Purchases');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Vendor invoice matching' })

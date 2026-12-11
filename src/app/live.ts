@@ -1,46 +1,15 @@
-import {
-  Activity,
-  BellRing,
-  Send,
-  BarChart3,
-  BookOpenText,
-  CalendarClock,
-  LayoutDashboard,
-  TriangleAlert,
-  CreditCard,
-  Landmark,
-  Network,
-  Globe,
-  FileCheck2,
-  Files,
-  FileCog,
-  KeyRound,
-  Link2,
-  Package,
-  Scale,
-  ShieldCheck,
-  ShieldQuestion,
-  Tags,
-  Users,
-  BadgeDollarSign,
-  HandCoins,
-  ListOrdered,
-  SearchCheck,
-  Workflow,
-  FileUp,
-  Columns3,
-} from 'lucide-react';
 import { ACCOUNTS_D_AREAS, PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { MASTER_RESOURCES } from '@/features/master-data/registry';
-import { DASHBOARDS, dashboardPermission, PERM as RPT } from '@/features/insights/reporting-api';
+import { PERM as RPT } from '@/features/insights/reporting-api';
 import {
   CUSTOMER_PORTAL_NAV,
   PORTAL_LIVE_ROUTES,
   VENDOR_PORTAL_NAV,
 } from '@/features/portal/live/portal-nav';
 import type { ActorType } from '@/shared/auth/session';
-import { staffNavigation, type NavGroup, type NavItem } from './navigation';
+import { LIVE_STAFF_MODULES } from './live-menu';
+import type { NavGroup } from './navigation';
 
 /**
  * Real-mode (API) route registry — FE-INT-01. A screen appears in a production build only when
@@ -57,7 +26,9 @@ export interface LiveRoute {
 }
 
 export const LIVE_ROUTES: readonly LiveRoute[] = [
-  { path: '/home', actors: ['staff'], ids: ['OP001 (shell)'] },
+  { path: '/home', actors: ['staff'], ids: ['OP001 (shell)', 'UX-002-A'] },
+  // Settings hub (UX-002-A): grouped links to every configuration screen; each link gates itself.
+  { path: '/settings', actors: ['staff'], ids: ['UX-002-A'] },
   // Own MFA devices and recovery codes (FE-INT-01-C); any signed-in staff user.
   { path: '/account/security', actors: ['staff'], ids: ['FE-INT-01-C', 'MFA-MULTIDEVICE'] },
   // Customer and vendor portals + internal portal administration (FE-INT-07-E).
@@ -306,8 +277,8 @@ export function liveAliasFor(pathname: string): string | undefined {
 }
 
 /**
- * Prototype path → live (API-wired) path. The live menu keeps the prototype's structure, order
- * and icons; an item without a live path is shown as "Soon" (not clickable) until its slice lands.
+ * Prototype path → live (API-wired) path, used only to redirect older or prototype-style addresses.
+ * The live menu itself is defined in `live-menu.ts`.
  */
 const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/home': { to: '/home' },
@@ -356,255 +327,12 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/reports': { to: '/reports', permission: RPT.catalogue },
 };
 
-/** Extra live-only entries appended to a prototype group. */
-const LIVE_EXTRA: Record<string, NavItem[]> = {
-  Insights: [
-    {
-      label: 'Management exceptions',
-      to: '/reports/exceptions',
-      icon: TriangleAlert,
-      phase: 10,
-      permission: RPT.exceptions,
-    },
-    {
-      label: 'Scheduled reports',
-      to: '/reports/schedules',
-      icon: CalendarClock,
-      phase: 10,
-      permission: RPT.schedulesView,
-    },
-  ],
-  Overview: [
-    { label: 'Documents', to: '/documents', icon: Files, phase: 6, permission: 'documents.history.view' },
-  ],
-  Operations: [
-    {
-      label: 'Purchase variances',
-      to: '/ops/purchase-variances',
-      icon: Scale,
-      phase: 4,
-      permission: 'operations.procurement.po_view',
-    },
-    {
-      label: 'Vendor invoice matching',
-      to: '/ops/vendor-invoice-matching',
-      icon: FileCheck2,
-      phase: 4,
-      permission: 'operations.procurement.invoice_match_prepare',
-    },
-    { label: 'Data imports', to: '/imports', icon: FileUp, phase: 5, permission: 'operations.imports.view' },
-  ],
-  'Accounting management': [
-    {
-      label: 'Financial reports',
-      to: '/finance/reports',
-      icon: BarChart3,
-      phase: 8,
-      permission: 'finance.statement.view',
-    },
-    {
-      label: 'Chart of accounts',
-      to: '/data/chart-of-accounts',
-      icon: BookOpenText,
-      phase: 8,
-      permission: 'finance.invoice.view',
-    },
-    {
-      label: 'Cost centres',
-      to: '/data/cost-centres',
-      icon: Network,
-      phase: 8,
-      permission: 'finance.invoice.view',
-    },
-  ],
-  'Banking & cheques': [
-    {
-      label: 'Bank & cash accounts',
-      to: '/data/company-bank-accounts',
-      icon: Landmark,
-      phase: 8,
-      permission: 'finance.funding_account.select',
-    },
-    {
-      label: 'Payment methods',
-      to: '/data/payment-methods',
-      icon: CreditCard,
-      phase: 8,
-      permission: 'finance.funding_account.select',
-    },
-    {
-      label: 'Vendor bank accounts',
-      to: '/finance/vendor-bank-accounts',
-      icon: Landmark,
-      phase: 8,
-      permission: ACC_D.vendorBank.view,
-    },
-  ],
-  Masters: [
-    {
-      label: 'Enquiry pipelines',
-      to: '/crm/pipelines',
-      icon: Workflow,
-      phase: 3,
-      permission: 'commercial.config.view',
-    },
-    {
-      label: 'Selling rate cards',
-      to: '/pricing/selling',
-      icon: BadgeDollarSign,
-      phase: 2,
-      permission: 'pricing.selling_rate.view',
-    },
-    {
-      label: 'Buying rate cards',
-      to: '/pricing/buying',
-      icon: HandCoins,
-      phase: 2,
-      permission: 'pricing.buying_rate.view',
-    },
-    {
-      label: 'Price lists',
-      to: '/pricing/price-lists',
-      icon: ListOrdered,
-      phase: 2,
-      permission: 'pricing.price_list.view',
-    },
-    {
-      label: 'Rate lookup',
-      to: '/pricing/lookup',
-      icon: SearchCheck,
-      phase: 2,
-      permission: 'pricing.price_list.view',
-    },
-    {
-      label: 'Service packages',
-      to: '/data/service-packages',
-      icon: Package,
-      phase: 2,
-      permission: 'master.package.view',
-    },
-    {
-      label: 'Customer categories',
-      to: '/masters/customer-categories',
-      icon: Tags,
-      phase: 2,
-      permission: 'master.reference.view',
-    },
-    {
-      label: 'Import mapping profiles',
-      to: '/imports/mappings',
-      icon: Columns3,
-      phase: 5,
-      permission: 'master.import_mappings.view',
-    },
-  ],
-};
-
-/** Live-only administration group, shown after the prototype groups (each item gated by permission). */
-const ADMIN_GROUP: NavGroup = {
-  label: 'Administration',
-  items: [
-    { label: 'Users', to: '/admin/users', icon: Users, phase: 1, permission: 'identity.users.view' },
-    {
-      label: 'Roles & permissions',
-      to: '/admin/roles',
-      icon: KeyRound,
-      phase: 1,
-      permission: 'identity.roles.view',
-    },
-    {
-      label: 'Privilege approvals',
-      to: '/admin/privilege-requests',
-      icon: ShieldQuestion,
-      phase: 1,
-      permission: 'identity.approvals.manage',
-    },
-    {
-      label: 'Portal access',
-      to: '/admin/portal-access',
-      icon: Link2,
-      phase: 1,
-      permission: 'identity.users.view',
-    },
-    // FE-INT-07-E: invitations, portal users, shared documents, submissions inbox.
-    {
-      label: 'Portal administration',
-      to: '/admin/portal',
-      icon: Globe,
-      phase: 9,
-      permission: 'portal.admin.view',
-    },
-    {
-      label: 'Document settings',
-      to: '/admin/documents',
-      icon: FileCog,
-      phase: 6,
-      permission: 'documents.template.view',
-    },
-    {
-      label: 'Security audit',
-      to: '/admin/security-audit',
-      icon: ShieldCheck,
-      phase: 1,
-      permission: 'identity.audit.view',
-    },
-    // FE-INT-07-A: notification administration and the automation monitor.
-    {
-      label: 'Notification set-up',
-      to: '/admin/notification-setup',
-      icon: BellRing,
-      phase: 1,
-      permission: 'notifications.templates.view',
-    },
-    {
-      label: 'Notification deliveries',
-      to: '/admin/notification-deliveries',
-      icon: Send,
-      phase: 1,
-      permission: 'notifications.deliveries.view',
-    },
-    {
-      label: 'Automation monitor',
-      to: '/admin/automation',
-      icon: Activity,
-      phase: 1,
-      permission: 'automation.dashboard.view',
-    },
-  ],
-};
-
-/** Live-only dashboards group (FE-INT-07-C); each dashboard needs its own `dashboards.<code>.view`. */
-const DASHBOARD_GROUP: NavGroup = {
-  label: 'Dashboards',
-  items: DASHBOARDS.map((d) => ({
-    label: `${d.label} dashboard`,
-    to: `/dashboards/${d.code}`,
-    icon: LayoutDashboard,
-    phase: 10,
-    permission: dashboardPermission(d.code),
-  })),
-};
-
-const prototypeGroups: NavGroup[] = staffNavigation.map((g) => ({
-  ...g,
-  items: [
-    ...g.items.map((it): NavItem => {
-      const live = LIVE_PATH[it.to];
-      return live
-        ? { ...it, to: live.to, permission: live.permission, pending: false }
-        : { ...it, pending: true };
-    }),
-    ...(LIVE_EXTRA[g.label] ?? []),
-  ],
-}));
 /**
  * The live menu shows only screens that work against the server (owner decision 2026-12-08:
- * "only completed points"). Unbuilt items are dropped instead of shown as "Soon", and a group
- * with nothing left disappears. The prototype build still shows the full planned menu.
+ * "only completed points"), arranged in modules (UX-002-A, src/app/live-menu.ts). Configuration screens
+ * are reached from Settings (src/app/settings-catalog.ts). The prototype build keeps its planned menu.
  */
-export const liveStaffNavigation: NavGroup[] = [...prototypeGroups, DASHBOARD_GROUP, ADMIN_GROUP]
-  .map((g) => ({ ...g, items: g.items.filter((it) => !it.pending) }))
-  .filter((g) => g.items.length > 0);
+export const liveStaffNavigation: NavGroup[] = LIVE_STAFF_MODULES;
 
 /** Portal menus (FE-INT-07-E): every item is an API-wired screen (src/features/portal/live/portal-nav.ts). */
 export const liveCustomerNavigation: NavGroup[] = CUSTOMER_PORTAL_NAV;

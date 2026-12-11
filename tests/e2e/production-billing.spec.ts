@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-03-E: billing workbench (OP011) against a simulated AENIX API. No GL posting anywhere. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -81,6 +82,7 @@ test('billing: select charges, preview, reserve for invoicing, then cancel to re
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Operations');
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Billing workbench' })

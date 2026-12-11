@@ -17,11 +17,14 @@ export function CommandPalette({
   onClose,
   groups,
   actions,
+  initialQuery = '',
 }: {
   open: boolean;
   onClose: () => void;
   groups: NavGroup[];
   actions: PaletteAction[];
+  /** Words already typed in the top bar search when "jump to" was opened from there. */
+  initialQuery?: string;
 }) {
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -48,12 +51,12 @@ export function CommandPalette({
     const el = dialogRef.current;
     if (!el) return;
     if (open && !el.open) {
-      setQuery('');
+      setQuery(initialQuery);
       setActive(0);
       el.showModal?.();
     }
     if (!open && el.open) el.close?.();
-  }, [open]);
+  }, [open, initialQuery]);
 
   const go = (a: PaletteAction | undefined) => {
     if (!a) return;

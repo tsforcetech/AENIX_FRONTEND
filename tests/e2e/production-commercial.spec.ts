@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-04-A: pipelines, enquiries and quotations against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -55,11 +56,10 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
   seed(state);
   await signInReal(page);
+  // Enquiry pipelines are configuration: they live in Settings (UX-002-A).
   await page.goto('/home');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Enquiry pipelines' })
-    .click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Enquiry pipelines' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiry pipelines' })).toBeVisible();
   await page.getByRole('button', { name: 'New pipeline' }).first().click();
   const pd = page.getByRole('dialog');
@@ -82,6 +82,7 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
     page.getByRole('table', { name: 'Enquiry pipelines' }).getByText('Qualified · 40%'),
   ).toBeVisible();
 
+  await openMenu(page, 'Sales');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Enquiries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Enquiries' })).toBeVisible();
   await page.getByRole('button', { name: 'New enquiry' }).first().click();

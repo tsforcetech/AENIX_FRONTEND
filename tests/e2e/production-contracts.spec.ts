@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-04-C: customer contracts (OP004) and projects (OP005) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -66,10 +67,8 @@ test('contracts: create, price a service, activate, amend the price, add and ver
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Customer contracts' })
-    .click();
+  await openMenu(page, 'Sales');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contracts' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Customer contracts' })).toBeVisible();
   await page.getByRole('button', { name: 'New contract' }).first().click();
   const nd = page.getByRole('dialog');
@@ -261,10 +260,8 @@ test('projects: create without cost rights, add and complete a milestone, activa
   seed(state);
   await signInReal(page);
   await page.goto('/home');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Customer projects' })
-    .click();
+  await openMenu(page, 'Sales');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Customer projects' })).toBeVisible();
   await page.getByRole('button', { name: 'New project' }).first().click();
   const nd = page.getByRole('dialog');
@@ -315,8 +312,9 @@ test('contracts and projects: hidden and denied without permission', async ({ pa
   await signInReal(page);
   await page.goto('/home');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link', { name: 'Customer contracts' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Customer projects' })).toHaveCount(0);
+  await openMenu(page, 'Sales');
+  await expect(nav.getByRole('link', { name: 'Contracts' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Projects' })).toHaveCount(0);
   await page.goto('/crm/contracts');
   await expect(page.getByText(/Access denied|You do not have permission/).first()).toBeVisible();
   await page.goto('/crm/projects');

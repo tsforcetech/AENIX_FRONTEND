@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, pick } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-03-A: prototype-shaped live menu + jobs (work orders) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -23,14 +24,17 @@ test('live menu shows only connected screens: no "Soon" items, empty groups hidd
   await signInReal(page);
   await page.goto('/home');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const g of ['Overview', 'Operations', 'Masters'])
-    await expect(nav.getByText(g, { exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Jobs (work orders)' })).toBeVisible();
+  // UX-002-A: modules are expandable groups; only modules with a connected, permitted screen appear.
+  for (const g of ['Operations', 'Sales', 'Items & pricing'])
+    await expect(nav.getByRole('button', { name: g, exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Purchases', exact: true })).toHaveCount(0);
+  await openMenu(page, 'Operations');
+  await openMenu(page, 'Sales');
+  await expect(nav.getByRole('link', { name: 'Jobs', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Customers' })).toBeVisible();
   // Unbuilt screens are not listed at all, and groups with nothing connected are hidden.
   await expect(nav.getByText('Soon', { exact: true })).toHaveCount(0);
   await expect(nav.getByText('Enquiries')).toHaveCount(0);
-  await expect(nav.getByText('Sales', { exact: true })).toHaveCount(0);
   // Items the user lacks permission for are hidden (vendors: no master.vendor.view).
   await expect(nav.getByText('Vendors', { exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -165,6 +169,6 @@ test('jobs: hidden and denied without operations.job.view', async ({ page }) => 
   await page.goto('/ops/jobs');
   await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
   await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByText('Jobs (work orders)', { exact: true }),
+    page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Operations', exact: true }),
   ).toHaveCount(0);
 });

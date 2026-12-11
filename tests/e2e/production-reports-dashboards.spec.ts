@@ -265,19 +265,22 @@ test('reports centre: catalogue by area, run with a customer filter, server tota
   await page.goto('/home');
   await page.getByRole('link', { name: 'Reports', exact: true }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Jobs & operations' })).toBeVisible();
+  const categories = page.getByRole('navigation', { name: 'Report categories' });
+  await expect(categories.getByRole('button', { name: /Jobs & operations/ })).toBeVisible();
   await expect(page.getByText('Not available')).toBeVisible();
   await expect(page.getByText('Use the cash movement register instead.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Financial reports' })).toBeVisible();
   // Receivables ageing needs reports.finance.view, which this user lacks.
-  await expect(page.getByRole('link', { name: 'Open Receivables ageing' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Receivables ageing' })).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search reports' }).fill('stock');
-  await expect(page.getByRole('link', { name: 'Open Job register' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 3, name: 'Stock position' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Job register', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('table', { name: 'All reports' }).getByText('Stock position', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search reports' }).fill('');
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole('link', { name: 'Open Job register' }).click();
+  await page.getByRole('link', { name: 'Job register', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Job register' })).toBeVisible();
   await expect(page.getByText('Choose your filters and run the report')).toBeVisible();
   // From after To is caught before sending.

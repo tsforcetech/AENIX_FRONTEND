@@ -1,5 +1,7 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { PROTOTYPE_MODE } from '@/prototype/config';
+import { SettingsHubPage } from './SettingsHubPage';
 import { SettingsPage } from './SettingsPage';
 import { SETTINGS_TABS, type SettingsTab } from './system';
 
@@ -16,7 +18,8 @@ export function settingsRoutes(parent: AppParentRoute) {
       getParentRoute: () => parent,
       path: 'settings',
       validateSearch: validateSettingsSearch,
-      component: SettingsPage,
+      // Live: the settings hub (UX-002-A). Prototype: the sample system settings.
+      component: PROTOTYPE_MODE ? SettingsPage : SettingsHubPage,
     }),
   ] as const;
 }

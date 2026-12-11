@@ -53,7 +53,8 @@ test('password + MFA challenge signs in, returns to the requested page and shows
   await page.getByLabel('Authentication code').fill('123456');
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Customer categories' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Customer categories' }).first()).toBeVisible();
+  // Configuration screens are reached from Settings; daily-work modules this user lacks are not listed.
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Enquiries' })).toHaveCount(0);
   expect(state.csrfHeadersSeen.every((h) => h === 'tok')).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -86,7 +87,7 @@ test('MFA enrolment shows the setup key, hides server diagnostics and shows reco
   await expect(page.getByRole('button', { name: 'Continue to AENIX' })).toBeDisabled();
   await page.getByLabel('I have saved my recovery codes').check();
   await page.getByRole('button', { name: 'Continue to AENIX' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Welcome, Test User/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Hello, Test/ })).toBeVisible();
 });
 
 test('customer categories: list, create with CSRF, deactivate conflict', async ({ page }) => {
@@ -200,7 +201,7 @@ test('session expiry on a protected call returns to sign-in; sign-out ends the s
 }) => {
   const state = await mockApi(page, { ...staff, mfa: 'none' });
   await signInReal(page);
-  await expect(page.getByRole('heading', { level: 1, name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Hello,/ })).toBeVisible();
   state.authenticated = false;
   await page.goto('/masters/customer-categories');
   await expect(page).toHaveURL(/\/login/);

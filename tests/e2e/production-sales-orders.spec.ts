@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /** FE-INT-04-B: sales orders (OP006) against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -72,6 +73,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   seed(state);
   await signInReal(page);
   await page.goto('/home');
+  await openMenu(page, 'Sales');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sales orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales orders' })).toBeVisible();
   await page.getByRole('button', { name: 'New sales order' }).first().click();

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { openMenu } from './helpers';
 
 /**
  * FE-INT-05-D accounts part 4 against a simulated AENIX API: contra vouchers, opening balances, customer and
@@ -299,8 +300,9 @@ test('workbench and menu list the new areas; the screens are permission-gated', 
   ).toBeVisible();
   for (const name of ['Contra vouchers', 'Bank reconciliation', 'Vendor bank accounts', 'Opening balances'])
     await expect(main(page).getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+  await openMenu(page, 'Banking');
   await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contra voucher', exact: true }),
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contra', exact: true }),
   ).toHaveAttribute('href', '/finance/contra-vouchers');
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
