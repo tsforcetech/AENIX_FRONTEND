@@ -46,6 +46,8 @@ import {
   type InboundRow,
   type OutboundRow,
   type Register,
+  distinctProductLists,
+  inboundRowKey,
 } from './wh-api';
 import { PrintButton } from '@/features/documents/PrintButton';
 
@@ -181,8 +183,8 @@ function Kpis({ ctx }: { ctx: Ctx }) {
     can('outbound_view'),
   );
   const disc = useWhGet<Row[]>(withQuery(`${WH}/discrepancies`, scope(ctx)), can('discrepancy_manage'));
-  const pendingIn = (inbound.data?.items ?? []).filter(
-    (r) => r.pendingBaseQty > 0 && r.receiptStatus !== 'Closed',
+  const pendingIn = distinctProductLists(
+    (inbound.data?.items ?? []).filter((r) => r.pendingBaseQty > 0 && r.receiptStatus !== 'Closed'),
   ).length;
   const openOut = (outbound.data?.items ?? []).filter(
     (r) => r.outstandingBaseQty > 0 && !String(r.approvalStatus).startsWith('Cancelled'),
@@ -250,7 +252,7 @@ function InboundTab({ ctx }: { ctx: Ctx }) {
           exportName="Inbound register"
           rows={q.data?.items}
           loading={q.isPending}
-          rowKey={(r) => String(r.productListId)}
+          rowKey={(r) => inboundRowKey(r, (q.data?.items ?? []).indexOf(r))}
           onRowClick={(r) =>
             r.productListId &&
             void navigate({ to: '/ops/warehouse/product-lists/$id', params: { id: r.productListId } })
@@ -271,6 +273,33 @@ function InboundTab({ ctx }: { ctx: Ctx }) {
               cell: (r) => warehouses[r.warehouseId] ?? '—',
             },
             { key: 'eta', header: 'Expected', hideOnMobile: true, cell: (r) => dt(r.expectedArrivalUtc) },
+            {
+              key: 'grn',
+              header: 'Goods receipt',
+              cell: (r) =>
+                r.grnNumber ? (
+                  <div>
+                    <span className="font-medium">{r.grnNumber}</span>
+                    <span className="block text-caption text-fg-muted">Received {dt(r.receiptDateUtc)}</span>
+                  </div>
+                ) : (
+                  <span className="text-fg-muted">Not received yet</span>
+                ),
+            },
+            {
+              key: 'vp',
+              header: 'Verified · posted',
+              hideOnMobile: true,
+              cell: (r) =>
+                r.grnNumber ? (
+                  <div className="flex flex-wrap gap-1">
+                    <StatusBadge s={r.verificationStatus} />
+                    <StatusBadge s={r.postingStatus} />
+                  </div>
+                ) : (
+                  '—'
+                ),
+            },
             {
               key: 'q',
               header: 'Expected · received · verified',

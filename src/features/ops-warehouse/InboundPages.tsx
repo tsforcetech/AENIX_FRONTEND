@@ -43,6 +43,7 @@ import {
   type Detail,
   type Register,
   type InboundRow,
+  distinctProductLists,
 } from './wh-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
 
@@ -688,12 +689,12 @@ function AllocateDialog({ grn, onClose }: { grn: Detail; onClose: () => void }) 
           searchable
           label="Product list"
           required
-          options={(register.data?.items ?? [])
-            .filter((r) => r.productListId && r.receiptStatus !== 'Closed')
-            .map((r) => ({
-              value: String(r.productListId),
-              label: `${d(r.plNumber)} · ${d(r.shipmentReference)}`,
-            }))}
+          options={distinctProductLists(
+            (register.data?.items ?? []).filter((r) => r.productListId && r.receiptStatus !== 'Closed'),
+          ).map((r) => ({
+            value: String(r.productListId),
+            label: `${d(r.plNumber)} · ${d(r.shipmentReference)}`,
+          }))}
           value={plId}
           onChange={(v) => {
             setPlId(v);
