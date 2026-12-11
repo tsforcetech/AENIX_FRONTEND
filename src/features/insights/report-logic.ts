@@ -322,3 +322,46 @@ export function safeFileName(name: string | undefined, fallbackBase: string, con
 }
 
 export type { ReportColumn };
+
+/**
+ * Executive/module dashboard messages (FE-03, handoff v1.7 §6.4): an empty dashboard is explained as
+ * hidden by the user, restricted for their access, or simply no data — never as an error.
+ */
+export interface DashboardNotice {
+  kind: 'empty' | 'denied';
+  title: string;
+  description: string;
+}
+
+export function restrictedNotice(restricted: readonly string[]): string | undefined {
+  if (!restricted.length) return undefined;
+  return `Some sections are not included for your access: ${restricted.join(', ')}. Ask your administrator if you need them.`;
+}
+
+export function dashboardEmptyState(o: {
+  /** KPIs the server returned. */
+  total: number;
+  /** KPIs left after the user's hidden list. */
+  visible: number;
+  restricted: readonly string[];
+}): DashboardNotice | undefined {
+  if (o.visible > 0) return undefined;
+  if (o.total > 0)
+    return {
+      kind: 'empty',
+      title: 'All key figures are hidden',
+      description: 'Use Customise to show the figures you hid.',
+    };
+  if (o.restricted.length)
+    return {
+      kind: 'denied',
+      title: 'No key figures available with your access',
+      description:
+        'The sections of this dashboard are restricted for you. Ask your administrator for access.',
+    };
+  return {
+    kind: 'empty',
+    title: 'No figures for this period yet',
+    description: 'Nothing was recorded in the selected period. Try a longer period.',
+  };
+}

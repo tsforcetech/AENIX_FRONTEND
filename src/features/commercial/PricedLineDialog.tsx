@@ -33,6 +33,7 @@ export function PricedLineDialog({
   onClose,
   write,
   submit,
+  initial,
 }: {
   customerId: string;
   currency: string;
@@ -44,27 +45,37 @@ export function PricedLineDialog({
   onClose: () => void;
   write: ReturnType<typeof useComWrite>;
   submit: (l: PricedLine) => WriteVars;
+  /** Editing a saved line (quotations, FE-INT-08): prefilled; "Keep the current price" resends its pricing. */
+  initial?: PricedLine & { label: string };
 }) {
   const find = useComWrite();
   const serviceNames = useNames(SERVICE);
   const toast = useToast();
-  const [serviceId, setServiceId] = useState('');
-  const [uom, setUom] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [description, setDescription] = useState('');
+  const initPricing = initial?.pricing;
+  const initUnpriced = !!initPricing?.isUnpriced || initPricing?.rateSourceType === 'UnpricedDraft';
+  const initManual = initPricing?.rateSourceType === 'Manual';
+  const [serviceId, setServiceId] = useState(initial?.serviceId ?? '');
+  const [uom, setUom] = useState(initial?.unitOfMeasure ?? '');
+  const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1');
+  const [description, setDescription] = useState(initial?.description ?? '');
   const [found, setFound] = useState<RatePick>();
   const [pick, setPick] = useState<Row>();
-  const [mode, setMode] = useState<'rate' | 'manual' | 'later'>(
-    rateLookup || !later ? 'rate' : manual ? 'manual' : 'later',
+  const canKeep = !!initial && !initUnpriced && (!initManual || manual);
+  const [mode, setMode] = useState<'keep' | 'rate' | 'manual' | 'later'>(
+    canKeep ? 'keep' : rateLookup || !later ? 'rate' : manual ? 'manual' : 'later',
   );
-  const [manualPrice, setManualPrice] = useState('');
-  const [reason, setReason] = useState('');
+  const [manualPrice, setManualPrice] = useState(
+    initManual && initPricing ? String(initPricing.unitSellingPrice ?? '') : '',
+  );
+  const [reason, setReason] = useState(initManual ? String(initPricing?.manualPriceReason ?? '') : '');
   const [problem, setProblem] = useState<string>();
   const close = () => {
     write.reset();
     find.reset();
     onClose();
   };
+  // The current price only fits the same service and unit.
+  const keepNow = canKeep && serviceId === initial?.serviceId && uom === initial?.unitOfMeasure;
   const candidates = found?.candidates ?? [];
   const chosen: Row | undefined =
     pick ??
@@ -81,8 +92,12 @@ export function PricedLineDialog({
     <Dialog
       open
       onClose={close}
-      title="Add a line"
-      description="Pick the service; the agreed rate is looked up for you."
+      title={initial ? initial.label : 'Add a line'}
+      description={
+        initial
+          ? 'Change the details or the price. The quotation total is worked out again.'
+          : 'Pick the service; the agreed rate is looked up for you.'
+      }
       size="lg"
     >
       <form
@@ -95,7 +110,11 @@ export function PricedLineDialog({
           if (!(Number(quantity) > 0)) return setProblem('Quantity must be more than zero.');
           if (!description.trim()) return setProblem('Enter a description for the customer.');
           let pricing: Record<string, unknown>;
-          if (mode === 'rate') {
+          if (mode === 'keep') {
+            if (!keepNow || !initPricing)
+              return setProblem('The service or unit changed. Find the rate or price it another way.');
+            pricing = { ...initPricing };
+          } else if (mode === 'rate') {
             if (!chosen) return setProblem('Find the rate and choose one, or price it another way.');
             pricing = {
               unitSellingPrice: Number(chosen.unitRate),
@@ -140,7 +159,7 @@ export function PricedLineDialog({
             }),
             {
               onSuccess: () => {
-                toast({ title: 'Line added' });
+                toast({ title: initial ? 'Line saved' : 'Line added' });
                 close();
               },
             },
@@ -160,6 +179,7 @@ export function PricedLineDialog({
                 setDescription(serviceNames[v].replace(/^[^·]*·\s*/, ''));
               setFound(undefined);
               setPick(undefined);
+              if (mode === 'keep') setMode('rate');
             }}
           />
           <TextField
@@ -178,6 +198,7 @@ export function PricedLineDialog({
               setUom(v);
               setFound(undefined);
               setPick(undefined);
+              if (mode === 'keep') setMode('rate');
             }}
           />
           <div className="sm:col-span-3">
@@ -193,6 +214,12 @@ export function PricedLineDialog({
         <fieldset className="space-y-2">
           <legend className="text-body-s font-semibold">Price</legend>
           <div className="flex flex-wrap gap-4 text-body-s">
+            {keepNow ? (
+              <label className="flex items-center gap-2">
+                <input type="radio" name="mode" checked={mode === 'keep'} onChange={() => setMode('keep')} />{' '}
+                Keep the current price ({money(initPricing?.unitSellingPrice, currency)})
+              </label>
+            ) : null}
             <label className="flex items-center gap-2">
               <input type="radio" name="mode" checked={mode === 'rate'} onChange={() => setMode('rate')} />{' '}
               Agreed rate
@@ -319,7 +346,7 @@ export function PricedLineDialog({
         {write.error ? <ErrorNote error={write.error} /> : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={write.isPending}>
-            {write.isPending ? 'Adding…' : 'Add line'}
+            {write.isPending ? (initial ? 'Saving…' : 'Adding…') : initial ? 'Save line' : 'Add line'}
           </Button>
           <Button type="button" variant="secondary" onClick={close}>
             Cancel

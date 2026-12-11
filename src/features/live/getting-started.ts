@@ -8,6 +8,13 @@
 export interface ReadinessStep {
   key: string;
   status: string;
+  category?: string;
+  label?: string;
+  isMandatory?: boolean;
+  count?: number | string;
+  notes?: string | null;
+  /** v1.7 (LIVE-026): what is still missing for this step, e.g. "ActiveVendors", "IncompleteServices (1/7)". */
+  missingPrerequisites?: string[] | null;
 }
 
 export interface Readiness {
@@ -79,8 +86,12 @@ export function setupSteps(r: Readiness, bankAccounts: number | undefined): Setu
     {
       key: 'services',
       title: 'Services & prices',
-      description: 'List what you sell and set your selling rates.',
-      state: visibleIn('Operations', num(c.activeServices) > 0),
+      description: serviceDescription(c),
+      // Done once a service is ready to sell; one incomplete service does not block the others.
+      state: visibleIn(
+        'Operations',
+        c.readyServices === undefined ? num(c.activeServices) > 0 : num(c.readyServices) > 0,
+      ),
       links: [
         { label: 'Services', to: '/data/services', permission: 'master.service.view' },
         { label: 'Selling rate cards', to: '/pricing/selling', permission: 'pricing.selling_rate.view' },
@@ -147,4 +158,50 @@ export function activeBankAccounts(data: unknown): number {
       : [];
   return rows.filter((r) => !(r && typeof r === 'object' && (r as { isActive?: unknown }).isActive === false))
     .length;
+}
+
+/** Plain words for the services step, with the server's ready / incomplete counts when it sends them. */
+export function serviceDescription(c: Readiness['counts']): string {
+  const base = 'List what you sell and set your selling rates.';
+  if (c.readyServices === undefined && c.incompleteServices === undefined) return base;
+  const active = num(c.activeServices);
+  const ready = num(c.readyServices);
+  const incomplete = num(c.incompleteServices);
+  if (!active) return base;
+  const counts = `${ready} of ${active} active service${active === 1 ? '' : 's'} ready to use`;
+  return incomplete
+    ? `${counts}; ${incomplete} incomplete. A newly added service stays incomplete until its charge type, VAT and billing defaults are set — the ready services can still be used.`
+    : `${counts}.`;
+}
+
+/** "IncompleteServices (1/7)" → "Incomplete services (1/7)", "ActiveVatRates" → "VAT rates". */
+export function prerequisiteLabel(code: string): string {
+  const m = /^([A-Za-z]+)\s*(.*)$/.exec(code.trim());
+  if (!m) return code;
+  const words = m[1]!
+    .replace(/^Active(?=[A-Z])/, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/\bvat\b/g, 'VAT');
+  const label = words.charAt(0).toUpperCase() + words.slice(1);
+  return m[2] ? `${label} ${m[2]}` : label;
+}
+
+export interface ServerCheck {
+  key: string;
+  label: string;
+  status: string;
+  notes?: string;
+  missing: string[];
+}
+
+/** The server's own readiness steps (labels, status, notes and missing prerequisites), as reported. */
+export function serverChecks(r: Readiness): ServerCheck[] {
+  return r.steps.map((s) => ({
+    key: s.key,
+    label: s.label || s.key,
+    status: s.status,
+    notes: s.notes ?? undefined,
+    missing: (s.missingPrerequisites ?? []).map(prerequisiteLabel),
+  }));
 }

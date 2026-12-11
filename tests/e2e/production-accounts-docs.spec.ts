@@ -314,7 +314,9 @@ test('purchase invoice: vendor invoice intake with the original attached', async
   await pick(dlg.getByRole('combobox', { name: 'Cost centre line 1' }), 'cc-1');
   expect((await axe(page).analyze()).violations).toEqual([]);
   await dlg.getByRole('button', { name: 'Save as draft' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Purchase invoice DRAFT-0001' })).toBeVisible();
+  // FE-07: the vendor's invoice number is the title; our draft reference is in the subtitle.
+  await expect(page.getByRole('heading', { level: 1, name: 'Purchase invoice GH-2207' })).toBeVisible();
+  await expect(page.getByText(/Our reference DRAFT-0001/)).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/purchase-invoices/intake'))!.body).toMatchObject({
     vendorId: 'ven-1',
     supplierExternalInvoiceRef: 'GH-2207',

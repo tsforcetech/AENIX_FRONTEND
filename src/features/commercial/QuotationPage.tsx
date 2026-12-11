@@ -1,5 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
@@ -19,6 +21,7 @@ import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-s
 import {
   COM,
   CURRENCY,
+  comKey,
   PACKAGE,
   comPath,
   day,
@@ -36,14 +39,13 @@ import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
-import { LinesNote, lineActionsColumn } from '@/shared/ui/LineItems';
-import { lineGate } from '@/shared/ui/line-items';
+import { LinesNote, RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
+import { editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { useToast } from '@/shared/ui/Toast';
 import { Plus } from 'lucide-react';
+import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
-
-export const QUOTE_LINES_NOTE =
-  "Changing or removing a line on a quotation isn't available yet. To correct it, cancel this draft and create a new quotation.";
 
 /** OP003.02–.05 — quotation detail: lines, pricing, submit/approve/accept/cancel, revisions, preview. */
 export function QuotationPage() {
@@ -55,12 +57,23 @@ export function QuotationPage() {
   const q = useComGet<Quotation>(self, !!qid && can('quotation.view'));
   const [tab, setTab] = useState('revisions');
   const navigate = useNavigate();
-  const revisions = useComGet<Row[]>(`${self}/revisions`, tab === 'revisions');
+  // LIVE-042: the revisions endpoint can fail (500) on live; the section degrades quietly — no retry,
+  // no refetch on focus, and no page-level error.
+  const revisions = useQuery<Row[]>({
+    queryKey: [...comKey, `${self}/revisions`],
+    enabled: tab === 'revisions',
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => api.get<Row[]>(`${self}/revisions`, { signal }),
+  });
   const approvals = useComGet<Row[]>(`${self}/approvals`, tab === 'approvals');
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const preview = useComGet<Row>(`${self}/preview`, tab === 'preview');
   const [action, setAction] = useState<ActionSpec>();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<QuoteLine>();
+  const [removing, setRemoving] = useState<QuoteLine>();
+  const toast = useToast();
   const pe = usePrintExport({
     documents: [{ code: 'QUOTATION', label: 'Quotation' }],
     sourceResourceId: q.data?.id,
@@ -84,15 +97,13 @@ export function QuotationPage() {
   const x = q.data;
   if (!x) return <StatusMessage kind="loading" title="Loading quotation…" />;
   const stamp = x.concurrencyStamp;
-  const draft = x.status === 'Draft';
-  const unpriced = x.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
-  const ready = x.lines.length > 0 && unpriced === 0;
-  const quoteGate = lineGate({
-    permitted: can('quotation.manage'),
-    statusAllows: draft,
-    supported: false,
-    unsupportedReason: QUOTE_LINES_NOTE,
-  });
+  const draft = quoteLinesEditable(x.status);
+  const totals = quoteTotals(x.lines);
+  const unpriced = totals.unpricedCount;
+  const ready = totals.complete;
+  const blocked = submitBlock(x.lines);
+  // PUT/DELETE …/lines/{lineId} (handoff v1.7 §6.1): draft quotations, commercial.quotation.manage.
+  const quoteGate = lineGate({ permitted: can('quotation.manage'), statusAllows: draft });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
   const submitSpec: ActionSpec = {
     title: 'Submit for approval',
@@ -110,12 +121,7 @@ export function QuotationPage() {
       ? {
           label: 'Submit',
           disabled: !ready,
-          title:
-            x.lines.length === 0
-              ? 'Add at least one line first.'
-              : unpriced
-                ? 'Price every line first.'
-                : undefined,
+          title: blocked,
           onClick: () => setAction(submitSpec),
         }
       : x.status === 'Submitted' && can('quotation.approve')
@@ -357,16 +363,13 @@ export function QuotationPage() {
           </>
         }
       >
-        {draft && can('quotation.manage') && x.lines.length ? (
+        {draft && can('quotation.manage') && unpriced ? (
           <LinesNote>
-            {unpriced ? (
-              <strong className="block font-semibold">
-                {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be
-                submitted once every line has a price.
-              </strong>
-            ) : null}
-            {QUOTE_LINES_NOTE} “Copy to new quotation” (under More actions) starts a new draft with these
-            lines for you to correct and save.
+            <strong className="block font-semibold">
+              {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be submitted
+              once every line has a price.
+            </strong>
+            Use the pencil on a line to price it, or the bin to remove it.
           </LinesNote>
         ) : null}
         <DataTable
@@ -394,31 +397,70 @@ export function QuotationPage() {
               header: 'Priced from',
               hideOnMobile: true,
               cell: (l) => (
-                <Badge tone={l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
-                  {words(l.rateSourceType)}
+                <Badge tone={l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
+                  {l.isUnpriced || l.rateSourceType === 'UnpricedDraft'
+                    ? 'Not priced yet'
+                    : words(l.rateSourceType)}
                 </Badge>
               ),
             },
-            { key: 'a', header: 'Amount', align: 'right', cell: (l) => money(l.lineAmount, l.currency) },
-            // No line update/delete endpoint for quotations (API-ISS-027): offered disabled with the reason.
+            {
+              key: 'a',
+              header: 'Amount',
+              align: 'right',
+              cell: (l) =>
+                l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? (
+                  <span className="text-fg-muted">Not priced</span>
+                ) : (
+                  money(l.lineAmount, l.currency)
+                ),
+            },
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
               name: (l) => l.description,
               edit: () => quoteGate,
               remove: () => quoteGate,
+              onEdit: (l) => {
+                write.reset();
+                setEditing(l);
+              },
+              onRemove: (l) => {
+                write.reset();
+                setRemoving(l);
+              },
             }),
           ]}
         />
+        {/* A priced subtotal is never presented as the quotation total while lines are unpriced. */}
         <TotalsPanel
-          rows={[
-            { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
-            { label: 'VAT', value: 'Added on the invoice', muted: true },
-            {
-              label: `Total before VAT (${x.currency})`,
-              value: money(x.subtotalAmount, x.currency),
-              total: true,
-            },
-          ]}
+          rows={
+            totals.complete || !x.lines.length
+              ? [
+                  { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
+                  { label: 'VAT', value: 'Added on the invoice', muted: true },
+                  {
+                    label: `Total before VAT (${x.currency})`,
+                    value: money(x.subtotalAmount, x.currency),
+                    total: true,
+                  },
+                ]
+              : [
+                  {
+                    label: `Priced lines (${totals.pricedCount} of ${x.lines.length})`,
+                    value: money(totals.pricedSubtotal, x.currency),
+                  },
+                  {
+                    label: 'Not priced yet',
+                    value: `${unpriced} line${unpriced > 1 ? 's' : ''}`,
+                    muted: true,
+                  },
+                  {
+                    label: `Total (${x.currency})`,
+                    value: 'Incomplete until every line is priced',
+                    total: true,
+                  },
+                ]
+          }
         />
       </DocumentSection>
       <Tabs
@@ -433,7 +475,11 @@ export function QuotationPage() {
         ]}
       />
       {tab === 'preview' ? <Preview q={preview} /> : null}
-      {tab === 'revisions' ? (
+      {tab === 'revisions' && revisions.error ? (
+        <p role="status" className="rounded-lg border border-border-subtle p-3 text-body-s text-fg-muted">
+          Revision history is unavailable right now.
+        </p>
+      ) : tab === 'revisions' ? (
         <DataTable
           caption="Revisions"
           rows={revisions.data ?? []}
@@ -505,6 +551,62 @@ export function QuotationPage() {
               ...l.pricing,
             },
           })}
+        />
+      ) : null}
+      {editing ? (
+        <PricedLineDialog
+          key={editing.id}
+          customerId={x.customerId}
+          currency={x.currency}
+          effectiveDate={x.validFrom}
+          manual={can('quotation.manual_price')}
+          rateLookup={can('quotation.view')}
+          onClose={() => setEditing(undefined)}
+          write={write}
+          initial={{
+            label: editLineLabel(x.lines.indexOf(editing) + 1, editing.description),
+            serviceId: editing.serviceId,
+            description: editing.description,
+            quantity: Number(editing.quantity),
+            unitOfMeasure: editing.unitOfMeasure,
+            pricing: currentPricing(editing),
+          }}
+          submit={(l) => ({
+            method: 'put',
+            path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(editing.id)}`), {
+              concurrencyStamp: stamp,
+            }),
+            body: quoteLineBody(editing, l, x.currency, stamp),
+          })}
+        />
+      ) : null}
+      {removing ? (
+        <RemoveLineDialog
+          name={removing.description}
+          noun="quotation"
+          detail={`${removing.quantity} ${removing.unitOfMeasure} will be removed and the quotation total worked out again.`}
+          pending={write.isPending}
+          error={write.error}
+          onClose={() => {
+            write.reset();
+            setRemoving(undefined);
+          }}
+          onConfirm={() =>
+            write.mutate(
+              {
+                method: 'delete',
+                path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(removing.id)}`), {
+                  concurrencyStamp: stamp,
+                }),
+              },
+              {
+                onSuccess: () => {
+                  toast({ title: `${removing.description} removed` });
+                  setRemoving(undefined);
+                },
+              },
+            )
+          }
         />
       ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />

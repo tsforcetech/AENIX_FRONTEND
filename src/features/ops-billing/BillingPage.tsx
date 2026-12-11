@@ -34,13 +34,15 @@ import {
   type ChargePage,
 } from './billing-api';
 import { PrepareDialog } from './PrepareDialog';
+import { ReconciliationTab } from './ReconciliationTab';
 
 const CUSTOMER = { resource: 'customers', value: 'id' };
 const VENDOR = { resource: 'vendors', value: 'id' };
 const WAREHOUSE = { resource: 'warehouses', value: 'id' };
 const PAGE = 25;
 
-type Tab = 'workbench' | 'obligations' | 'preparations' | 'history' | 'contribution' | 'exceptions';
+type Tab =
+  'workbench' | 'obligations' | 'preparations' | 'history' | 'reconciliation' | 'contribution' | 'exceptions';
 
 export const FinNote = () => (
   <p
@@ -72,6 +74,7 @@ export function BillingPage() {
     { value: 'obligations', label: 'Obligations & recurring', show: true },
     { value: 'preparations', label: 'Preparations', show: true },
     { value: 'history', label: 'History', show: can('history_view') },
+    { value: 'reconciliation', label: 'Completed-job check', show: true },
     { value: 'contribution', label: 'Contribution', show: can('profitability_view') },
     { value: 'exceptions', label: 'Exceptions', show: can('exception_manage') },
   ];
@@ -93,12 +96,17 @@ export function BillingPage() {
         {tab === 'history' ? <HistoryTab /> : null}
         <ListChromeReset>
           {tab === 'preparations' ? <PreparationsTab /> : null}
+          {tab === 'reconciliation' ? <ReconciliationPanel /> : null}
           {tab === 'contribution' ? <ContributionTab /> : null}
           {tab === 'exceptions' ? <ExceptionsTab /> : null}
         </ListChromeReset>
       </div>
     </ListPage>
   );
+}
+
+function ReconciliationPanel() {
+  return <ReconciliationTab jobOptions={useJobOptions()} />;
 }
 
 function useJobOptions() {
@@ -200,13 +208,40 @@ function WorkbenchTab() {
       header: 'Unbilled qty',
       cell: (c) => `${num(availableQty(c))} / ${num(c.eligibleQuantity)} ${d(c.uomCode)}`,
     },
-    { key: 'a', header: 'Unbilled amount', cell: (c) => money(availableAmt(c), c.currencyCode) },
+    {
+      key: 'e',
+      header: 'Eligible',
+      align: 'right',
+      hideOnMobile: true,
+      cell: (c) => money(c.eligibleAmount, c.currencyCode),
+    },
+    {
+      key: 'r',
+      header: 'Reserved',
+      align: 'right',
+      hideOnMobile: true,
+      cell: (c) => money(c.reservedAmount ?? 0, c.currencyCode),
+    },
+    {
+      key: 'al',
+      header: 'Allocated',
+      align: 'right',
+      hideOnMobile: true,
+      cell: (c) => money(c.allocatedAmount ?? 0, c.currencyCode),
+    },
+    {
+      key: 'a',
+      header: 'Available',
+      align: 'right',
+      cell: (c) => <span className="font-medium">{money(availableAmt(c), c.currencyCode)}</span>,
+    },
     {
       key: 's',
-      header: 'State',
+      header: 'Eligibility',
       cell: (c) => (
         <div className="flex flex-wrap gap-1">
           <StateBadge s={c.eligibilityState} />
+          {c.reviewState ? <Badge tone="neutral">Review: {words(c.reviewState)}</Badge> : null}
           {c.isHistoricallyUnresolved ? <Badge tone="danger">Unresolved measurement</Badge> : null}
         </div>
       ),

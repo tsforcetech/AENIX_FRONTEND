@@ -1,4 +1,4 @@
-import { ProblemDetailsError, toProblemDetails, userMessageFor } from './problem-details';
+import { ProblemDetailsError, isSodViolation, toProblemDetails, userMessageFor } from './problem-details';
 
 describe('toProblemDetails', () => {
   it('keeps typed RFC 9457 fields and validation errors', () => {
@@ -51,5 +51,33 @@ describe('explained legacy refusals (identity endpoints)', () => {
       detail: 'Concurrency stamp mismatch.',
     });
     expect(userMessageFor(new ProblemDetailsError(p))).toMatch(/changed by someone else/);
+  });
+});
+
+describe('segregation of duties (LIVE-011)', () => {
+  const sod = (status: number) =>
+    new ProblemDetailsError(
+      toProblemDetails(status, {
+        title: status === 422 ? 'UnprocessableEntity' : 'Conflict',
+        status,
+        detail: 'Segregation of duties: the creator cannot approve.',
+        errorCode: 'SegregationOfDutiesViolation',
+      }),
+    );
+  it('reads the errorCode extension', () => {
+    expect(sod(422).problem.code).toBe('SegregationOfDutiesViolation');
+  });
+  it('gives one friendly message for 422 (quotation) and 409 (PO, invoice, bank)', () => {
+    for (const s of [422, 409]) {
+      expect(isSodViolation(sod(s))).toBe(true);
+      expect(userMessageFor(sod(s))).toBe("You can't approve a document you created. Ask another approver.");
+    }
+  });
+  it('leaves an ordinary conflict alone', () => {
+    const plain = new ProblemDetailsError(toProblemDetails(409, { title: 'Conflict', status: 409 }));
+    expect(isSodViolation(plain)).toBe(false);
+    expect(userMessageFor(plain)).toBe(
+      'This record was changed by someone else. Reload to see the latest version.',
+    );
   });
 });

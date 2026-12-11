@@ -68,6 +68,18 @@ export interface MockState {
   lineEdit?: { rejectNext?: string };
   /** UX-002-A: setup-readiness report to serve instead of the default one. */
   setupReadiness?: Record<string, unknown>;
+  /**
+   * FE-INT-08 (handoff v1.7): reference masters, credit policies and the completed-job charge check;
+   * served only when seeded. `revisionsFail` makes GET quotations/{id}/revisions answer 500 (LIVE-042).
+   */
+  v17?: {
+    refs: Record<string, Record<string, unknown>[]>;
+    creditPolicies: Record<string, unknown>[];
+    reconciliation: Record<string, unknown>;
+    revisionsFail?: boolean;
+    /** Counts of GET quotations/{id}/revisions calls (retry storm check). */
+    revisionCalls: number;
+  };
 }
 
 type Rec = Record<string, unknown>;
@@ -444,8 +456,15 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const pref = path.match(/^\/api\/v1\/dashboards\/preferences(?:\/([^/]+))?$/);
       if (pref) {
         if (method === 'GET') {
-          const p = rp.preferences[pref[1]!];
-          return p ? json(route, 200, p) : route.fulfill({ status: 404, headers: cors, body: '' });
+          // v1.7 (LIVE-027): a first visit returns the defaults with 200, never 404.
+          const p = rp.preferences[pref[1]!] ?? {
+            dashboardCode: pref[1],
+            layoutConfigJson: '{}',
+            preferredDateRangePreset: 'CurrentMonth',
+            preferredComparisonPreset: 'PreviousPeriod',
+            updatedAtUtc: '0001-01-01T00:00:00Z',
+          };
+          return json(route, 200, p);
         }
         const saved = { ...body, updatedAtUtc: '2026-12-10T08:00:00Z' };
         rp.preferences[String(body?.dashboardCode)] = saved;
@@ -1329,6 +1348,80 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       }
       return json(route, 404, { title: 'NotFound', status: 404 });
     }
+    // FE-INT-08 (handoff v1.7, openapi-v1.json @ AENIX 94aa4aa). Reference masters: GET (array) + POST
+    // only; Incoterms read-only; AR credit policies; completed-job charge check (preview + dry run).
+    if (state.v17) {
+      const v = state.v17;
+      const has = (p: string) => user.permissions.includes(p);
+      const read = () => {
+        const b = req.postDataJSON() as Rec;
+        state.posts.push({ url: path, body: b, csrf });
+        return b;
+      };
+      const ref = path.match(
+        /^\/api\/v1\/master\/(fuel-types|maintenance-types|vehicle-types|equipment-types|lost-reasons|packaging-types|product-categories|banks)$/,
+      );
+      if (ref) {
+        const res = ref[1];
+        const perm = res === 'maintenance-types' ? 'master.fleet' : 'master.reference';
+        const list = (v.refs[res] ??= []);
+        if (method === 'GET') {
+          if (!has(`${perm}.view`)) return json(route, 403, { title: 'Forbidden', status: 403 });
+          return json(route, 200, list);
+        }
+        if (method === 'POST') {
+          const body = read();
+          if (!has(`${perm}.manage`)) return json(route, 403, { title: 'Forbidden', status: 403 });
+          if (list.some((r) => r.code === body.code))
+            return json(route, 409, { title: 'Conflict', status: 409, detail: 'Code already exists.' });
+          const created = { ...body, id: `${res}-${list.length + 1}`, isActive: true };
+          list.push(created);
+          return json(route, 201, created);
+        }
+      }
+      if (path === '/api/v1/commercial/incoterms' && method === 'GET')
+        return has('commercial.config.view')
+          ? json(route, 200, v.refs.incoterms ?? [])
+          : json(route, 403, { title: 'Forbidden', status: 403 });
+      if (path === '/api/v1/accounts/ar/credit-policies' && method === 'GET') {
+        if (!has('finance.ar.view')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        state.listQueries.push(`credit-policies${url.search}`);
+        const cid = url.searchParams.get('customerId');
+        const st = url.searchParams.get('status');
+        return json(
+          route,
+          200,
+          v.creditPolicies.filter((p) => (!cid || p.customerId === cid) && (!st || p.status === st)),
+        );
+      }
+      const RC = '/api/v1/operations/billing/reconciliation/job-charges';
+      if (path === `${RC}/preview` && method === 'GET') {
+        if (!has('operations.billing.view')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        state.listQueries.push(`reconciliation${url.search}`);
+        const jobId = url.searchParams.get('jobId');
+        const items = (v.reconciliation.items as Record<string, unknown>[]).filter(
+          (i) => !jobId || i.jobId === jobId,
+        );
+        return json(route, 200, { ...v.reconciliation, isDryRun: true, items });
+      }
+      if (path === `${RC}/execute` && method === 'POST') {
+        const body = read();
+        if (!has('operations.billing.prepare')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        // The frontend must only ever ask for a dry run; anything else is a test failure.
+        if (body.dryRun !== true)
+          return json(route, 400, {
+            title: 'Bad Request',
+            status: 400,
+            detail: 'Only dry runs are allowed here.',
+          });
+        return json(route, 200, {
+          ...v.reconciliation,
+          isDryRun: true,
+          materializedCount: 0,
+          materializedCharges: [],
+        });
+      }
+    }
     if (path === '/api/v1/master/company') {
       if (method === 'GET') return json(route, 200, state.company);
       const body = req.postDataJSON() as Record<string, unknown>;
@@ -1762,6 +1855,11 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       if (!x) return json(route, 404, { message: 'Quotation not found.' });
       const lines = x.lines as Record<string, unknown>[];
       if (method === 'GET' && !sub) return json(route, 200, x);
+      if (method === 'GET' && sub === '/revisions' && state.v17) {
+        state.v17.revisionCalls += 1;
+        if (state.v17.revisionsFail)
+          return json(route, 500, { title: 'Internal Server Error', status: 500, detail: 'LIVE-042' });
+      }
       if (method === 'GET' && (sub === '/revisions' || sub === '/approvals' || sub === '/status-history'))
         return json(route, 200, state.masters[`qt${sub}`] ?? []);
       if (method === 'GET' && sub === '/preview')
@@ -1800,6 +1898,36 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         x.subtotalAmount = lines.reduce((t, r) => t + Number(r.lineAmount), 0);
         bump();
         return json(route, 201, l);
+      }
+      // FE-INT-08 (handoff v1.7 §6.1): PUT …/lines/{lineId} → QuotationLineDto; DELETE → QuotationDto.
+      const lm = sub.match(/^\/lines\/([^/]+)$/);
+      if (lm && x.status !== 'Draft')
+        return json(route, 422, { title: 'UnprocessableEntity', status: 422, detail: 'Not a draft.' });
+      if (lm && method === 'PUT') {
+        const i = lines.findIndex((l) => l.id === lm[1]);
+        if (i < 0) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (body!.rateSourceType === 'Manual' && !String(body!.manualPriceReason ?? '').trim())
+          return json(route, 400, { title: 'BadRequest', status: 400, detail: 'Manual reason required.' });
+        const { concurrencyStamp: _s, ...fields } = body!;
+        void _s;
+        const l = {
+          ...lines[i],
+          ...fields,
+          lineAmount: Number(body!.quantity) * Number(body!.unitSellingPrice),
+        };
+        lines[i] = l;
+        x.subtotalAmount = lines.reduce((t, r) => t + Number(r.lineAmount), 0);
+        bump();
+        return json(route, 200, l);
+      }
+      if (lm && method === 'DELETE') {
+        x.lines = lines.filter((l) => l.id !== lm[1]);
+        x.subtotalAmount = (x.lines as Record<string, unknown>[]).reduce(
+          (t, r) => t + Number(r.lineAmount),
+          0,
+        );
+        bump();
+        return json(route, 200, x);
       }
       if (sub === '/submit') {
         if (lines.some((l) => l.isUnpriced))

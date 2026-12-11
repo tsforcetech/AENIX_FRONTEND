@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dashboardEmptyState,
+  restrictedNotice,
   cellValue,
   describeSchedule,
   filterSpecs,
@@ -145,5 +147,22 @@ describe('routes and files', () => {
     expect(
       safeFileName(undefined, 'r', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
     ).toBe('r.xlsx');
+  });
+});
+
+describe('dashboard empty states (FE-03)', () => {
+  it('distinguishes hidden, restricted and no data', () => {
+    expect(dashboardEmptyState({ total: 3, visible: 2, restricted: [] })).toBeUndefined();
+    expect(dashboardEmptyState({ total: 3, visible: 0, restricted: [] })?.title).toBe(
+      'All key figures are hidden',
+    );
+    expect(dashboardEmptyState({ total: 0, visible: 0, restricted: ['Financial'] })?.kind).toBe('denied');
+    expect(dashboardEmptyState({ total: 0, visible: 0, restricted: [] })?.title).toBe(
+      'No figures for this period yet',
+    );
+    expect(restrictedNotice([])).toBeUndefined();
+    expect(restrictedNotice(['Financial'])).toMatch(
+      /^Some sections are not included for your access: Financial\./,
+    );
   });
 });

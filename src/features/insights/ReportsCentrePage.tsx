@@ -7,6 +7,7 @@ import {
   FileBarChart2,
   Home,
   LayoutDashboard,
+  Lock,
   Star,
   TriangleAlert,
   type LucideIcon,
@@ -92,6 +93,8 @@ interface Row {
   /** Route to open; undefined when the user cannot open it. */
   open?: { to: '/reports/$reportCode'; code: string } | { to: '/dashboards/$code'; code: string };
   badge?: { tone: 'warning' | 'neutral'; text: string };
+  /** The user lacks the report's permission (FE-05): shown with a lock, not as an error. */
+  locked?: boolean;
   favourite?: boolean;
 }
 
@@ -129,7 +132,13 @@ export function ReportsCentrePage() {
     return {
       key: r.reportCode,
       name: r.displayName,
-      description: r.isRestricted && r.restrictionReason ? r.restrictionReason : r.description,
+      description:
+        r.isRestricted && r.restrictionReason
+          ? r.restrictionReason
+          : !allowed
+            ? `${r.description} Ask your administrator for access.`
+            : r.description,
+      locked: !r.isRestricted && !allowed,
       category: areaLabel(r.module),
       open: r.isRestricted || !allowed ? undefined : { to: '/reports/$reportCode', code: r.reportCode },
       badge: r.isRestricted
@@ -342,7 +351,16 @@ export function ReportsCentrePage() {
                               </Link>
                             )
                           ) : (
-                            <span className="font-medium text-fg">{r.name}</span>
+                            <span className="inline-flex items-center gap-1.5 font-medium text-fg">
+                              {r.locked ? (
+                                <Lock
+                                  aria-label="Locked"
+                                  role="img"
+                                  className="size-3.5 shrink-0 text-fg-muted"
+                                />
+                              ) : null}
+                              {r.name}
+                            </span>
                           )}
                           {r.badge ? <RowBadge badge={r.badge} /> : null}
                         </div>

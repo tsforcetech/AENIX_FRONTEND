@@ -1,6 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router';
 import clsx from 'clsx';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Settings2 } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Lock, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -26,11 +26,13 @@ import {
 } from './reporting-api';
 import {
   COMPARISON_PRESETS,
+  dashboardEmptyState,
   DATE_PRESETS,
   frontendRoute,
   movementTone,
   parseLayout,
   presetRange,
+  restrictedNotice,
   toNumber,
 } from './report-logic';
 
@@ -215,9 +217,13 @@ export function DashboardPage({ code: fixed }: { code?: string }) {
         <StatusMessage kind="loading" title="Loading dashboard…" />
       ) : (
         <>
-          {d.restrictedSections.length ? (
-            <p className="text-caption text-fg-muted">
-              Not shown for your access: {d.restrictedSections.join(', ')}.
+          {restrictedNotice(d.restrictedSections) ? (
+            <p
+              role="note"
+              className="flex items-start gap-2 rounded-lg border border-border-subtle bg-surface-muted p-3 text-body-s text-fg-secondary"
+            >
+              <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {restrictedNotice(d.restrictedSections)}
             </p>
           ) : null}
           {d.reconciliationStatus &&
@@ -241,9 +247,11 @@ export function DashboardPage({ code: fixed }: { code?: string }) {
             </section>
           ) : (
             <StatusMessage
-              kind="empty"
-              title="No key figures to show"
-              description="All figures are hidden or none are available for your access. Use Customise to show hidden ones."
+              {...dashboardEmptyState({
+                total: d.kpis.length,
+                visible: kpis.length,
+                restricted: d.restrictedSections,
+              })!}
             />
           )}
           {d.charts.length ? (

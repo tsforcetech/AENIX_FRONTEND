@@ -35,6 +35,12 @@ export interface Register<T> {
 export interface InboundRow {
   productListId: string | null;
   plNumber: string | null;
+  /** Linked goods receipt (handoff v1.7 §6.2, LIVE-016): a product list can have several, one row each. */
+  grnId?: string | null;
+  grnNumber?: string | null;
+  receiptDateUtc?: string | null;
+  verificationStatus?: string | null;
+  postingStatus?: string | null;
   customerId: string | null;
   warehouseId: string;
   operatorType: string | null;
@@ -257,3 +263,17 @@ export const stockLabel = (s: AvailableStock) =>
 
 /** datetime-local / date input → request value. */
 export const isoOrNull = (v: string | undefined) => (v ? new Date(v).toISOString() : null);
+
+/** One register row per product list × goods receipt; the key must include the GRN (never dedupe by PL). */
+export const inboundRowKey = (r: Pick<InboundRow, 'productListId' | 'grnId'>, i: number) =>
+  `${r.productListId ?? 'none'}:${r.grnId ?? 'none'}:${i}`;
+
+/** Distinct product lists among register rows (rows repeat a product list once per linked GRN). */
+export function distinctProductLists<T extends Pick<InboundRow, 'productListId'>>(rows: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    if (!r.productListId || seen.has(r.productListId)) return false;
+    seen.add(r.productListId);
+    return true;
+  });
+}

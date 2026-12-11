@@ -244,7 +244,7 @@ export function DocsListPage() {
             },
             {
               key: 'ref',
-              header: k.kind === 'purchase-invoices' ? 'Vendor ref.' : 'Reference',
+              header: k.kind === 'purchase-invoices' ? 'Vendor invoice no.' : 'Reference',
               hideOnMobile: true,
               cell: ref,
             },
@@ -406,6 +406,10 @@ export function DocPage() {
             permitted: can(k.perm.edit) && permitted('edit'),
             statusAllows: st === 'Draft' && k.from.edit.includes(st),
           });
+          const vendorRef =
+            k.kind === 'purchase-invoices' && doc.supplierExternalInvoiceRef
+              ? String(doc.supplierExternalInvoiceRef)
+              : undefined;
           const minLines = k.kind === 'journal-vouchers' ? 2 : 1;
           const lineCol = lineActionsColumn<FinLine>({
             n: (l) => det.lines.indexOf(l) + 1,
@@ -427,9 +431,16 @@ export function DocPage() {
             <>
               <DocumentHeader
                 back={{ to: `/finance/docs/${k.kind}`, label: k.title }}
-                title={`${k.one} ${docNo(doc)}`}
+                // FE-07: a bill is known by the vendor's own invoice number; ours stays in the subtitle.
+                title={`${k.one} ${vendorRef ?? docNo(doc)}`}
                 status={<Status s={st} />}
-                subtitle={k.party ? party(k.party === 'customer' ? doc.customerId : doc.vendorId) : undefined}
+                subtitle={
+                  vendorRef
+                    ? `${party(doc.vendorId)} · Our reference ${docNo(doc)}`
+                    : k.party
+                      ? party(k.party === 'customer' ? doc.customerId : doc.vendorId)
+                      : undefined
+                }
                 edit={may('edit') ? { label: 'Edit', onClick: () => setEditing(true) } : undefined}
                 print={pe.printButton}
                 primary={
