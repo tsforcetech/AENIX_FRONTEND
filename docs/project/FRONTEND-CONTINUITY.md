@@ -644,7 +644,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 
 ### 2026-12-11 — FE-INT-08: backend handoff v1.7 / API glossary v1.6 (branch `feature/fe-int-08-v17`)
 
-- Based on `main` (`003be76`). Contract refreshed to AENIX `94aa4aa` (`openapi-v1.json` `1.0.0-p12-002`, 1120 schemas). Commits: `8db5735`…`55ba203` on `feature/fe-int-08-v17` (13 commits; squash SHA recorded after merge). No `/post`, ledger `/reverse` or non-dry-run billing execution is called; production builds keep no sample data.
+- Based on `main` (`003be76`). Contract refreshed to AENIX `94aa4aa` (`openapi-v1.json` `1.0.0-p12-002`, 1120 schemas). Commits: `8db5735`…`55ba203` on `feature/fe-int-08-v17` (13 commits), squash-merged to `main` as `eedaaa9` (PR #46); deployed and verified live. No `/post`, ledger `/reverse` or non-dry-run billing execution is called; production builds keep no sample data.
 - Quotations: line edit and remove (`PUT`/`DELETE …/lines/{lineId}`, Draft only, LIVE-008); priced subtotal shown apart from an incomplete total; Submit blocked while lines are unpriced. Revision history is non-blocking (LIVE-042: one request, quiet inline note on error).
 - Masters: eight reference masters (fuel, maintenance, vehicle, equipment, packaging types, product categories, banks, lost reasons — create-only), read-only Incoterms, master exchange-rate create with `CreateMasterExchangeRateRequest`; all listed in Settings by group.
 - Receivables: credit policies list (`/finance/credit-policies`) and a credit-policy section on the customer detail.

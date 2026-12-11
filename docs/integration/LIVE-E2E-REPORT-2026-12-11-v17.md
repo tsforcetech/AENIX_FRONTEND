@@ -12,10 +12,12 @@ The previous report (LIVE-E2E-REPORT-2026-12-10.md, Runs 1 and 2) is the source 
 
 50 records: 41 original backend IDs, 7 frontend IDs and 2 new issues found in this run (LIVE-042 and LIVE-043).
 
+Counts reflect the post-merge re-check of FE-01, FE-02, FE-06 and FE-07 against frontend `eedaaa9` (FE-INT-08), see section 9. At the first pass on `003be76` those four were FAIL (41 PASS / 7 FAIL). All 3 remaining FAIL records are backend defects.
+
 | Status           | Count |
 | ---------------- | ----: |
-| PASS             |    41 |
-| FAIL             |     7 |
+| PASS             |    45 |
+| FAIL             |     3 |
 | CONFIG-BLOCKED   |     1 |
 | POLICY-DEPENDENT |     1 |
 | NOT-RUN          |     0 |
@@ -24,64 +26,64 @@ The previous report (LIVE-E2E-REPORT-2026-12-10.md, Runs 1 and 2) is the source 
 | ---------------------- | ------: | ---: | ---: | -------------: | ---------------: |
 | Backend                |      41 |   38 |    3 |              0 |                0 |
 | Business configuration |       2 |    0 |    0 |              1 |                1 |
-| Frontend               |       7 |    3 |    4 |              0 |                0 |
+| Frontend               |       7 |    7 |    0 |              0 |                0 |
 
 Some sub-checks could not run, because no second authorized account (admin, approver, restricted staff) was available. The admin session needs an MFA code. These sub-checks are listed inside the affected records and in Phase B (T11 is NOT-RUN as a whole). They do not change the issue-level status, because the corrected behaviour was demonstrated by other means.
 
 ### 1.2 Summary table
 
-| ID       | Title                                       | Status           | Owner                  | One line                                                                                                                                                |
-| -------- | ------------------------------------------- | ---------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LIVE-001 | Custom UOM rejected in service creation     | PASS             | Backend                | Service created with DEMO-CTR40 (201). An unknown UOM gives 400 "Invalid unit of measure".                                                              |
-| LIVE-002 | Warehouse city/location alias conflict      | PASS             | Backend                | Preserved: contradictory city/location gives a defined 400.                                                                                             |
-| LIVE-003 | Deferred capacitySqFt conflict              | PASS             | Backend                | Preserved: 400 explains that capacitySqFt is deferred and palletCapacity should be used.                                                                |
-| LIVE-004 | VAT/FX 403                                  | PASS             | Backend                | Owner reads VAT types, rates and FX (200). Write is authorized and validated (400 on invalid body, not 403).                                            |
-| LIVE-005 | Pricing 403                                 | PASS             | Backend                | All 8 pricing lists return 200. Selling and buying rate lookups return 200.                                                                             |
-| LIVE-006 | Create wrappers lack top-level id           | PASS             | Backend                | Pipeline and template responses carry a top-level `id`. The service package response is `{package,components}`, as the contract says.                   |
-| LIVE-007 | Enquiry detail omits pipeline metadata      | PASS             | Backend                | All five fields are present on ENQ-0001, ENQ-0002 and ENQ-0003.                                                                                         |
-| LIVE-008 | Converted quotation cannot be priced        | PASS             | Backend                | Convert, then PUT a line with the selected rate, DELETE an unpriced line and submit: all succeed. Submitting with unpriced lines gives 400.             |
-| LIVE-009 | Service readiness blocks workflow           | PASS             | Backend                | All 6 demo services are Ready. Service NEW stays Incomplete, as intended.                                                                               |
-| LIVE-010 | Project with division returns 500           | PASS             | Backend                | Active division gives 201. Unknown division gives 400, not 500.                                                                                         |
-| LIVE-011 | SoD errors inconsistent                     | PASS             | Backend                | errorCode SegregationOfDutiesViolation on quotation (422), PO, vendor bank and sales invoice (409).                                                     |
-| LIVE-012 | Own vs Internal terminology                 | PASS             | Backend                | Preserved: GRN operatorType 'Own' gives 400 "must be 'Internal' or 'Vendor'".                                                                           |
-| LIVE-013 | POD before dispatch / future actual dates   | PASS             | Backend                | Future dispatch, POD before dispatch and future POD are all rejected (400). +2 minutes is accepted.                                                     |
-| LIVE-014 | Mixed-UOM handling fails                    | CONFIG-BLOCKED   | Business configuration | 0 handling rates. Preview returns MissingRate (400), not a code failure.                                                                                |
-| LIVE-015 | Billing preparation unavailable             | PASS             | Backend                | Preparation PREP-20261211-EA263D (Preview) was built from a job charge. Tax readiness is PendingFin001.                                                 |
-| LIVE-016 | Inbound register lacks GRN linkage          | PASS             | Backend                | Rows carry grnId, grnNumber, receiptDateUtc, verificationStatus and postingStatus.                                                                      |
-| LIVE-017 | Null accountRole causes 500                 | PASS             | Backend                | Invoice created (200). The line defaults to ServiceRevenue.                                                                                             |
-| LIVE-018 | Sales invoice self/Draft approval           | PASS             | Backend                | Approving a Draft gives 409. Self-approval after submit gives 409 SoD.                                                                                  |
-| LIVE-019 | Invoice against Draft job                   | PASS             | Backend                | Draft job gives 409. Cancelled job gives 409.                                                                                                           |
-| LIVE-020 | AP intake requires VAT                      | PASS             | Backend                | Preserved: intake without VAT gives 400 MissingTaxTreatment.                                                                                            |
-| LIVE-021 | Missing reference masters                   | PASS             | Backend                | 8 GET/POST groups work and validate. Incoterms is GET-only (POST gives 405). All 8 lists are empty.                                                     |
-| LIVE-022 | Empty model-binding 400                     | PASS             | Backend                | Unbindable or malformed JSON returns application/problem+json with a correlationId.                                                                     |
-| LIVE-023 | Reports denied                              | PASS             | Backend                | Catalogue 27 (200). 26 of 27 reports execute. The cash-flow statement is 403, restricted under FIN-001.                                                 |
-| LIVE-024 | Executive dashboard restricted              | PASS             | Backend                | restrictedSections = [] for the owner. Financial, commercial, ops, warehouse and billing KPIs are returned.                                             |
-| LIVE-025 | Portal me leaks internal permissions        | PASS             | Backend                | Internal user: isExternal=false, memberships 0, permissions 0.                                                                                          |
-| LIVE-026 | Readiness falsely green                     | PASS             | Backend                | Two capability steps are Incomplete with missingPrerequisites ["IncompleteServices (1/7)"].                                                             |
-| LIVE-027 | Dashboard preference 404                    | PASS             | Backend                | First-visit GET returns 200 with defaults ({} layout, CurrentMonth, PreviousPeriod).                                                                    |
-| LIVE-028 | Company update returns stale stamp          | PASS             | Backend                | PUT response updatedAtUtc and stamp equal the following GET.                                                                                            |
-| LIVE-029 | Inconsistent list envelopes                 | PASS             | Backend                | Preserved and documented: paged wrappers and bare arrays both appear.                                                                                   |
-| LIVE-030 | Warehouse maker-checker question            | PASS             | Backend                | Preserved: the same user can verify-and-post a GRN and approve an outbound request.                                                                     |
-| LIVE-031 | Unsupported HTML document output            | PASS             | Backend                | Registering HTML gives 400. The PDF preview is application/pdf. Note: the legacy QUOTATION type still stores [PDF, HTML].                               |
-| LIVE-032 | Master FX DTO collision and 500             | PASS             | Backend                | Missing currency, zero rate, bad date and the old DTO all give 400. None give 500.                                                                      |
-| LIVE-033 | Duplicate of LIVE-032                       | PASS             | Backend                | Duplicate of LIVE-032. Same evidence.                                                                                                                   |
-| LIVE-034 | Quotation preparer selling-rate 403         | PASS             | Backend                | Owner rate-lookup and select-rate return 200. The negative check with a sales-only account was not run.                                                 |
-| LIVE-035 | PO null contact/address and VAT lookup      | **FAIL**         | Backend                | Null contact and address work, and 5% VAT is correct. An unknown header vatCode gives **500**. An unknown line vatCode is **saved without validation**. |
-| LIVE-036 | KG/TON fleet allocation mismatch            | PASS             | Backend                | 24,000 KG on a 30 TON vehicle is allocated. 3 TON is rejected as too small. CBM against TON is rejected as incompatible.                                |
-| LIVE-037 | Completed job generates no charges          | PASS             | Backend                | JOB-0002 has its 3 charges. A new completion creates exactly 1 charge. Repeats create no duplicate. Reconciliation was run as dry run only.             |
-| LIVE-038 | Invalid storage billing direction           | PASS             | Backend                | 'Receivable' gives 400 for storage and handling. CustomerCharge preview returns 200.                                                                    |
-| LIVE-039 | Contract activation without approval        | PASS             | Backend                | Preserved: CTR-0001 and CTR-0002 are Active through the authorized lifecycle.                                                                           |
-| LIVE-040 | AP approval while unmatched                 | PASS             | Backend                | Preserved: the PI is Approved, Unmatched and NotPosted. Approval does not post.                                                                         |
-| LIVE-041 | Multiple eligible rates                     | POLICY-DEPENDENT | Business configuration | RATE-001 is open. MultipleMatches returns 2 candidates with source and amount. Explicit selection works.                                                |
-| LIVE-042 | NEW: quotation revisions GET returns 500    | **FAIL**         | Backend                | `GET /commercial/quotations/{id}/revisions` returns 500 for every quotation tested. The live quotation detail page triggers it.                         |
-| LIVE-043 | NEW: buying rate source vocabulary mismatch | **FAIL**         | Backend                | rate-lookup returns `BuyingNegotiated`, but direct PO accepts only `BuyingRateCard` or `Manual`.                                                        |
-| FE-01    | GitHub Pages deep links                     | **FAIL**         | Frontend               | Every deep link returns HTTP 404; the SPA fallback then renders. Fix is in FE-INT-08 (pending merge).                                                   |
-| FE-02    | Legacy paths                                | **FAIL**         | Frontend               | 5 of 6 legacy paths redirect. `/accounts/journals` still shows "Page not found". Fix is in FE-INT-08 (pending merge).                                   |
-| FE-03    | Restricted executive dashboard messaging    | PASS             | Frontend               | Owner sees all sections. Restricted-user copy could not be exercised.                                                                                   |
-| FE-04    | Missing preferences treated as defaults     | PASS             | Frontend               | The preferences call returns 200. No console errors on the dashboard.                                                                                   |
-| FE-05    | Reports permission UX                       | PASS             | Frontend               | Owner sees the Reports Centre with 27 reports. The unauthorized-staff view was not exercised.                                                           |
-| FE-06    | UnpricedDraft labelling and totals          | **FAIL**         | Frontend               | Labels are live ("Partly priced 2 of 4", "Not priced yet"). Line edit/remove is not available in the live build. Fix is in FE-INT-08 (pending merge).   |
-| FE-07    | Supplier invoice number prominence          | **FAIL**         | Frontend               | The PI detail title is still the draft reference. The supplier number is a secondary field. Fix is in FE-INT-08 (pending merge).                        |
+| ID       | Title                                       | Status           | Owner                  | One line                                                                                                                                                 |
+| -------- | ------------------------------------------- | ---------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LIVE-001 | Custom UOM rejected in service creation     | PASS             | Backend                | Service created with DEMO-CTR40 (201). An unknown UOM gives 400 "Invalid unit of measure".                                                               |
+| LIVE-002 | Warehouse city/location alias conflict      | PASS             | Backend                | Preserved: contradictory city/location gives a defined 400.                                                                                              |
+| LIVE-003 | Deferred capacitySqFt conflict              | PASS             | Backend                | Preserved: 400 explains that capacitySqFt is deferred and palletCapacity should be used.                                                                 |
+| LIVE-004 | VAT/FX 403                                  | PASS             | Backend                | Owner reads VAT types, rates and FX (200). Write is authorized and validated (400 on invalid body, not 403).                                             |
+| LIVE-005 | Pricing 403                                 | PASS             | Backend                | All 8 pricing lists return 200. Selling and buying rate lookups return 200.                                                                              |
+| LIVE-006 | Create wrappers lack top-level id           | PASS             | Backend                | Pipeline and template responses carry a top-level `id`. The service package response is `{package,components}`, as the contract says.                    |
+| LIVE-007 | Enquiry detail omits pipeline metadata      | PASS             | Backend                | All five fields are present on ENQ-0001, ENQ-0002 and ENQ-0003.                                                                                          |
+| LIVE-008 | Converted quotation cannot be priced        | PASS             | Backend                | Convert, then PUT a line with the selected rate, DELETE an unpriced line and submit: all succeed. Submitting with unpriced lines gives 400.              |
+| LIVE-009 | Service readiness blocks workflow           | PASS             | Backend                | All 6 demo services are Ready. Service NEW stays Incomplete, as intended.                                                                                |
+| LIVE-010 | Project with division returns 500           | PASS             | Backend                | Active division gives 201. Unknown division gives 400, not 500.                                                                                          |
+| LIVE-011 | SoD errors inconsistent                     | PASS             | Backend                | errorCode SegregationOfDutiesViolation on quotation (422), PO, vendor bank and sales invoice (409).                                                      |
+| LIVE-012 | Own vs Internal terminology                 | PASS             | Backend                | Preserved: GRN operatorType 'Own' gives 400 "must be 'Internal' or 'Vendor'".                                                                            |
+| LIVE-013 | POD before dispatch / future actual dates   | PASS             | Backend                | Future dispatch, POD before dispatch and future POD are all rejected (400). +2 minutes is accepted.                                                      |
+| LIVE-014 | Mixed-UOM handling fails                    | CONFIG-BLOCKED   | Business configuration | 0 handling rates. Preview returns MissingRate (400), not a code failure.                                                                                 |
+| LIVE-015 | Billing preparation unavailable             | PASS             | Backend                | Preparation PREP-20261211-EA263D (Preview) was built from a job charge. Tax readiness is PendingFin001.                                                  |
+| LIVE-016 | Inbound register lacks GRN linkage          | PASS             | Backend                | Rows carry grnId, grnNumber, receiptDateUtc, verificationStatus and postingStatus.                                                                       |
+| LIVE-017 | Null accountRole causes 500                 | PASS             | Backend                | Invoice created (200). The line defaults to ServiceRevenue.                                                                                              |
+| LIVE-018 | Sales invoice self/Draft approval           | PASS             | Backend                | Approving a Draft gives 409. Self-approval after submit gives 409 SoD.                                                                                   |
+| LIVE-019 | Invoice against Draft job                   | PASS             | Backend                | Draft job gives 409. Cancelled job gives 409.                                                                                                            |
+| LIVE-020 | AP intake requires VAT                      | PASS             | Backend                | Preserved: intake without VAT gives 400 MissingTaxTreatment.                                                                                             |
+| LIVE-021 | Missing reference masters                   | PASS             | Backend                | 8 GET/POST groups work and validate. Incoterms is GET-only (POST gives 405). All 8 lists are empty.                                                      |
+| LIVE-022 | Empty model-binding 400                     | PASS             | Backend                | Unbindable or malformed JSON returns application/problem+json with a correlationId.                                                                      |
+| LIVE-023 | Reports denied                              | PASS             | Backend                | Catalogue 27 (200). 26 of 27 reports execute. The cash-flow statement is 403, restricted under FIN-001.                                                  |
+| LIVE-024 | Executive dashboard restricted              | PASS             | Backend                | restrictedSections = [] for the owner. Financial, commercial, ops, warehouse and billing KPIs are returned.                                              |
+| LIVE-025 | Portal me leaks internal permissions        | PASS             | Backend                | Internal user: isExternal=false, memberships 0, permissions 0.                                                                                           |
+| LIVE-026 | Readiness falsely green                     | PASS             | Backend                | Two capability steps are Incomplete with missingPrerequisites ["IncompleteServices (1/7)"].                                                              |
+| LIVE-027 | Dashboard preference 404                    | PASS             | Backend                | First-visit GET returns 200 with defaults ({} layout, CurrentMonth, PreviousPeriod).                                                                     |
+| LIVE-028 | Company update returns stale stamp          | PASS             | Backend                | PUT response updatedAtUtc and stamp equal the following GET.                                                                                             |
+| LIVE-029 | Inconsistent list envelopes                 | PASS             | Backend                | Preserved and documented: paged wrappers and bare arrays both appear.                                                                                    |
+| LIVE-030 | Warehouse maker-checker question            | PASS             | Backend                | Preserved: the same user can verify-and-post a GRN and approve an outbound request.                                                                      |
+| LIVE-031 | Unsupported HTML document output            | PASS             | Backend                | Registering HTML gives 400. The PDF preview is application/pdf. Note: the legacy QUOTATION type still stores [PDF, HTML].                                |
+| LIVE-032 | Master FX DTO collision and 500             | PASS             | Backend                | Missing currency, zero rate, bad date and the old DTO all give 400. None give 500.                                                                       |
+| LIVE-033 | Duplicate of LIVE-032                       | PASS             | Backend                | Duplicate of LIVE-032. Same evidence.                                                                                                                    |
+| LIVE-034 | Quotation preparer selling-rate 403         | PASS             | Backend                | Owner rate-lookup and select-rate return 200. The negative check with a sales-only account was not run.                                                  |
+| LIVE-035 | PO null contact/address and VAT lookup      | **FAIL**         | Backend                | Null contact and address work, and 5% VAT is correct. An unknown header vatCode gives **500**. An unknown line vatCode is **saved without validation**.  |
+| LIVE-036 | KG/TON fleet allocation mismatch            | PASS             | Backend                | 24,000 KG on a 30 TON vehicle is allocated. 3 TON is rejected as too small. CBM against TON is rejected as incompatible.                                 |
+| LIVE-037 | Completed job generates no charges          | PASS             | Backend                | JOB-0002 has its 3 charges. A new completion creates exactly 1 charge. Repeats create no duplicate. Reconciliation was run as dry run only.              |
+| LIVE-038 | Invalid storage billing direction           | PASS             | Backend                | 'Receivable' gives 400 for storage and handling. CustomerCharge preview returns 200.                                                                     |
+| LIVE-039 | Contract activation without approval        | PASS             | Backend                | Preserved: CTR-0001 and CTR-0002 are Active through the authorized lifecycle.                                                                            |
+| LIVE-040 | AP approval while unmatched                 | PASS             | Backend                | Preserved: the PI is Approved, Unmatched and NotPosted. Approval does not post.                                                                          |
+| LIVE-041 | Multiple eligible rates                     | POLICY-DEPENDENT | Business configuration | RATE-001 is open. MultipleMatches returns 2 candidates with source and amount. Explicit selection works.                                                 |
+| LIVE-042 | NEW: quotation revisions GET returns 500    | **FAIL**         | Backend                | `GET /commercial/quotations/{id}/revisions` returns 500 for every quotation tested. The live quotation detail page triggers it.                          |
+| LIVE-043 | NEW: buying rate source vocabulary mismatch | **FAIL**         | Backend                | rate-lookup returns `BuyingNegotiated`, but direct PO accepts only `BuyingRateCard` or `Manual`.                                                         |
+| FE-01    | GitHub Pages deep links                     | **PASS**         | Frontend               | Deep links load the app via the Pages `404.html` SPA fallback. The HTTP status stays 404 (GitHub Pages limitation, documented). Re-checked on `eedaaa9`. |
+| FE-02    | Legacy paths                                | **PASS**         | Frontend               | All 6 legacy paths redirect, including `/accounts/journals` → `/finance/docs/journal-vouchers`. Fixed in FE-INT-08 (`eedaaa9`).                          |
+| FE-03    | Restricted executive dashboard messaging    | PASS             | Frontend               | Owner sees all sections. Restricted-user copy could not be exercised.                                                                                    |
+| FE-04    | Missing preferences treated as defaults     | PASS             | Frontend               | The preferences call returns 200. No console errors on the dashboard.                                                                                    |
+| FE-05    | Reports permission UX                       | PASS             | Frontend               | Owner sees the Reports Centre with 27 reports. The unauthorized-staff view was not exercised.                                                            |
+| FE-06    | UnpricedDraft labelling and totals          | **PASS**         | Frontend               | Unpriced labels plus line edit/remove on draft quotations; Submit blocked while lines are unpriced. Fixed in FE-INT-08 (`eedaaa9`).                      |
+| FE-07    | Supplier invoice number prominence          | **PASS**         | Frontend               | Purchase invoice title is the vendor invoice number; our reference is the subtitle. Fixed in FE-INT-08 (`eedaaa9`).                                      |
 
 ## 2. Environment and baseline
 
@@ -151,7 +153,7 @@ The server echoes the X-Correlation-Id that was sent as `correlationId` in Probl
 | T09  | LIVE-021/022/025/026                 | The 8 reference groups list and validate (R3-PKGT created). Incoterms is read-only. ProblemDetails are returned for unbindable and malformed JSON. portal/me returns empty permissions. Readiness shows the incomplete service.                                                                                                                                     | PASS                                                                         |
 | T10  | LIVE-023/024/027/028/029/031/032/033 | Report catalogue and execution, executive sections, preference defaults, fresh company stamp, documented list shapes, PDF-only output, master FX validation.                                                                                                                                                                                                        | PASS                                                                         |
 | T11  | Identity regression                  | NOT-RUN. Bound-grant batch calls are forbidden by this run's safety rules. The owner lacks identity.privilege.delegate. No admin or second account was available.                                                                                                                                                                                                   | NOT-RUN                                                                      |
-| T12  | FE-01..07                            | Live UI (003be76) checked with curl and with Playwright (owner session cookie used in memory only, nothing persisted). FE-03, FE-04 and FE-05 pass. FE-01, FE-02, FE-06 and FE-07 are still open live and are covered by FE-INT-08 (pending merge).                                                                                                                 | **FAIL** (4 of 7)                                                            |
+| T12  | FE-01..07                            | Live UI (003be76) checked with curl and with Playwright (owner session cookie used in memory only, nothing persisted). FE-03, FE-04 and FE-05 pass. FE-01, FE-02, FE-06 and FE-07 were open on `003be76` and pass after FE-INT-08 (`eedaaa9`, section 9).                                                                                                           | **PASS** after FE-INT-08 (first pass: FAIL 4 of 7)                           |
 
 ## 5. Issue records
 
@@ -630,7 +632,8 @@ The API build is `94aa4aa` (1.0.0-p12-002) and the frontend commit is `003be76` 
 - Expected: refresh, bookmark and direct links work; HTTP 200, or the limitation is documented.
 - Actual: `/app/` returns 200. Every deep link (`/reports`, `/customers`, `/data/customers`, `/crm/quotations`, `/dashboards/executive`, …) returns **HTTP 404**. The 404 page is the SPA shell (497 bytes), which then renders the route. In the browser each deep link logs "Failed to load resource: 404".
 - Evidence: ui-result-r3.json (http 404 per step).
-- **Status: FAIL. Owner: Frontend.** Fix in FE-INT-08 (pending merge).
+- First pass (`003be76`): FAIL.
+- **Status after FE-INT-08 (`eedaaa9`): PASS. Owner: Frontend.** See section 9.
 
 ### FE-02: legacy paths
 
@@ -643,7 +646,8 @@ The API build is `94aa4aa` (1.0.0-p12-002) and the frontend commit is `003be76` 
   - `/invoices` → `/finance/docs/sales-invoices`
   - **`/accounts/journals` → "Page not found"**. The bundle contains a mapping to `/finance/docs/journal-vouchers`, but it does not take effect live.
 - Evidence: ui-result-r3.json.
-- **Status: FAIL (5 of 6 fixed). Owner: Frontend.** Fix in FE-INT-08 (pending merge).
+- First pass (`003be76`): FAIL (5 of 6).
+- **Status after FE-INT-08 (`eedaaa9`): PASS. Owner: Frontend.** See section 9.
 
 ### FE-03: executive dashboard messaging
 
@@ -672,13 +676,15 @@ The API build is `94aa4aa` (1.0.0-p12-002) and the frontend commit is `003be76` 
   - The QTN-0001 detail shows a "2 unpriced" badge and the message "the quotation can be submitted once every line has a price".
   - **However**, the detail also says "Changing or removing a line on a quotation isn't available yet. To correct it, cancel this draft and create a new quotation." The live build cannot use the new PUT/DELETE line endpoints, so the acceptance "edit/remove converted lines" is not met live.
 - Evidence: shots `r3-04-quotation-list.png` and `r3-05-qtn-0001.png`. The API side is proven in LIVE-008.
-- **Status: FAIL. Owner: Frontend.** Fix in FE-INT-08 (commit 41b170d, pending merge).
+- First pass (`003be76`): FAIL.
+- **Status after FE-INT-08 (`eedaaa9`): PASS. Owner: Frontend.** See section 9.
 
 ### FE-07: supplier invoice number
 
 - Actual (live): the purchase-invoice detail title is "Purchase invoice **DRF-PINV-20261210-2CC143**". The supplier number DEMO-GSS-INV-0412 appears only as the "Vendor invoice no." field. The list shows both (NUMBER = draft reference, VENDOR REF. = supplier number).
 - Evidence: shot `r3-08-pi-detail.png`.
-- **Status: FAIL. Owner: Frontend.** Fix in FE-INT-08 (pending merge).
+- First pass (`003be76`): FAIL.
+- **Status after FE-INT-08 (`eedaaa9`): PASS. Owner: Frontend.** See section 9.
 
 ## 6. Backend defects for the backend team
 
@@ -745,6 +751,20 @@ Totals affected by these fixtures:
 
 - Backend: fix LIVE-035, LIVE-042 and LIVE-043, and republish.
 - Business configuration: handling rates, RATE-001, service NEW, reference master values, FIN-001.
-- Frontend: merge FE-INT-08 and re-check FE-01, FE-02, FE-06 and FE-07 live.
+- Frontend: done. FE-INT-08 merged (`eedaaa9`, PR #46) and FE-01, FE-02, FE-06 and FE-07 re-checked live (section 9).
 - QA: provide a second authorized session to run the NOT-RUN sub-checks (independent approvals, sysadmin MFA, restricted-user UX, T11).
-- Matching AENIX ledger/continuity entry: requested from the backend owner. This report has not been committed (it was written into the FE-INT-08 worktree only, as instructed).
+- Matching AENIX ledger/continuity entry: requested from the backend owner.
+
+## 9. Post-merge frontend re-check (`eedaaa9`)
+
+FE-INT-08 merged to `main` as `eedaaa9` (PR #46); the Pages deploy check passed and the live bundle (`assets/index-DWdGt3Ik.js`) contains the new strings. The live UI was re-checked with Playwright on 2026-12-11 with a fresh owner session (session cookie used in memory only). Evidence: `ui-result-r4.json`, shots `r4-*.png`.
+
+| ID                           | Path                                 | Result                                                                                                                                                                      |
+| ---------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FE-01                        | `/app/crm/quotations` (curl)         | HTTP 404 with the SPA shell, which renders the route. GitHub Pages cannot return 200 for a deep link; documented in API-DISCREPANCIES (API-ISS-029).                        |
+| FE-02                        | `/accounts/journals`                 | Redirects to `/finance/docs/journal-vouchers`; the journal-voucher list renders. No "Page not found".                                                                       |
+| FE-06                        | DEMO-QTN-0001 detail                 | "2 unpriced" badge, Submit explained as blocked until every line is priced, and line edit/remove (pencil and bin) available on the draft.                                   |
+| FE-07                        | Purchase invoice DEMO-GSS-INV-0412   | Title "Purchase invoice DEMO-GSS-INV-0412"; subtitle "Our reference DRF-PINV-20261210-2CC143".                                                                              |
+| LIVE-042 (frontend handling) | DEMO-QTN-0001 and R3-QTN-0001 detail | The backend still returns 500 for `GET …/revisions` (one call per page open, no retries). The page renders fully; only the revision-history section says it is unavailable. |
+
+The backend defect LIVE-042 itself stays FAIL (owner Backend).
