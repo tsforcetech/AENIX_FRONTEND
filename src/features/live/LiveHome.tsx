@@ -22,8 +22,10 @@ import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { formatDateTime, formatRelative } from '@/shared/utils/format';
+import { Badge } from '@/shared/ui/Badge';
 import {
   activeBankAccounts,
+  serverChecks,
   setupProgress,
   setupSteps,
   type Readiness,
@@ -275,6 +277,7 @@ function GettingStarted({ principal }: { principal: SessionPrincipal }) {
           <StepRow key={s.key} step={s} can={can} />
         ))}
       </ol>
+      <ServerChecks r={readiness.data} />
       <p className="px-5 py-3 text-caption text-fg-muted">
         Checked {formatDateTime(readiness.data.checkedAtUtc)}. The full set-up status is in{' '}
         <Link to="/setup" className="font-medium text-brand hover:underline">
@@ -283,6 +286,39 @@ function GettingStarted({ principal }: { principal: SessionPrincipal }) {
         .
       </p>
     </Card>
+  );
+}
+
+const CHECK_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  Completed: 'success',
+  Incomplete: 'warning',
+  Pending: 'warning',
+  Restricted: 'neutral',
+};
+
+/** The server's readiness checks with what each still needs (missingPrerequisites, v1.7). */
+function ServerChecks({ r }: { r: Readiness }) {
+  const checks = serverChecks(r).filter((c) => c.status !== 'Completed');
+  if (!checks.length) return null;
+  return (
+    <section aria-labelledby="readiness-detail" className="border-t border-border-subtle px-5 py-4">
+      <h3 id="readiness-detail" className="text-body-s font-semibold">
+        Still to finish
+      </h3>
+      <ul className="mt-2 space-y-2">
+        {checks.map((c) => (
+          <li key={c.key} className="text-body-s">
+            <span className="font-medium">{c.label}</span>{' '}
+            <Badge tone={CHECK_TONE[c.status] ?? 'neutral'}>{c.status}</Badge>
+            {c.missing.length ? (
+              <span className="block text-caption text-fg-muted">Missing: {c.missing.join(', ')}</span>
+            ) : c.notes ? (
+              <span className="block text-caption text-fg-muted">{c.notes}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
