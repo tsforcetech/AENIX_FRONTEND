@@ -235,6 +235,11 @@ export function DocsListPage() {
                   >
                     {docNo(x)}
                   </Link>
+                  {k.kind === 'purchase-invoices' && x.supplierExternalInvoiceRef ? (
+                    <div className="text-body-s text-fg-muted">
+                      Vendor invoice {String(x.supplierExternalInvoiceRef)}
+                    </div>
+                  ) : null}
                   <MobileMeta>
                     {k.party ? `${partyOf(x)} · ` : ''}
                     {formatDate(x.accountingDate)}
@@ -244,7 +249,7 @@ export function DocsListPage() {
             },
             {
               key: 'ref',
-              header: k.kind === 'purchase-invoices' ? 'Vendor ref.' : 'Reference',
+              header: k.kind === 'purchase-invoices' ? 'Vendor invoice no.' : 'Reference',
               hideOnMobile: true,
               cell: ref,
             },
@@ -429,7 +434,13 @@ export function DocPage() {
                 back={{ to: `/finance/docs/${k.kind}`, label: k.title }}
                 title={`${k.one} ${docNo(doc)}`}
                 status={<Status s={st} />}
-                subtitle={k.party ? party(k.party === 'customer' ? doc.customerId : doc.vendorId) : undefined}
+                subtitle={
+                  k.kind === 'purchase-invoices' && doc.supplierExternalInvoiceRef
+                    ? `${party(doc.vendorId)} · Vendor invoice no. ${String(doc.supplierExternalInvoiceRef)}`
+                    : k.party
+                      ? party(k.party === 'customer' ? doc.customerId : doc.vendorId)
+                      : undefined
+                }
                 edit={may('edit') ? { label: 'Edit', onClick: () => setEditing(true) } : undefined}
                 print={pe.printButton}
                 primary={
