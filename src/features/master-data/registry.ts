@@ -55,6 +55,8 @@ export interface MasterResource {
   lookups?: Record<string, LookupSpec>;
   /** Fixed allowed values from server validation. */
   choices?: Record<string, readonly string[]>;
+  /** Fields the server needs although the contract marks them optional (handler validation). */
+  mustFill?: string[];
   /** Fields never shown in the form (server-owned or edited elsewhere); sent unchanged on update. */
   hidden?: string[];
   /**
@@ -270,15 +272,16 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     path: '/api/v1/master/exchange-rates',
     view: 'tax.config.view',
     manage: 'tax.config.manage',
-    // No create here: OpenAPI maps POST /master/exchange-rates to the Finance CreateExchangeRateRequest
-    // (source/target/effectiveDate) but the handler binds from/to/effectiveDateUtc, so a contract-shaped body
-    // fails with 500 (API-ISS-017). Rates are entered under Accounts → Exchange rates (same table).
-    // List model ExchangeRateMaster uses from/to + effectiveDateUtc.
+    // Create (FE-INT-08, handoff v1.7 §6.1, LIVE-032): CreateMasterExchangeRateRequest
+    // {fromCurrencyCode,toCurrencyCode,rateType,effectiveDateUtc,rate,source} → ExchangeRateMaster (201).
+    // The handler requires both currencies and a positive rate; a blank rate type is stored as Spot.
+    create: 'CreateMasterExchangeRateRequest',
+    mustFill: ['fromCurrencyCode', 'toCurrencyCode'],
     codeField: 'fromCurrencyCode',
     nameField: 'toCurrencyCode',
     activeField: 'isActive',
     columns: ['effectiveDateUtc', 'rate', 'rateType', 'source'],
-    lookups: { sourceCurrencyCode: CURRENCY, targetCurrencyCode: CURRENCY },
+    lookups: { fromCurrencyCode: CURRENCY, toCurrencyCode: CURRENCY },
     source: 'ExtendedMasterEndpoints.cs E599, E606',
   },
   {
@@ -996,6 +999,153 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     lookups: { divisionId: DIVISION, defaultBillingProfileId: { resource: 'billing-profiles', value: 'id' } },
     source: 'ExtendedCommercialEndpoints.cs XE:211-224, XE:342-350',
   },
+  // ---------------- Reference masters (FE-INT-08, handoff v1.7 §6.1, LIVE-021) ----------------
+  // GET (plain array) + POST only — no update or deactivate is published, so none is offered.
+  // ExtendedMasterEndpoints.cs (94aa4aa) L1144-1270: master.reference.view/manage; maintenance types
+  // use master.fleet.view/manage.
+  {
+    key: 'fuel-types',
+    title: 'Fuel types',
+    ids: ['LIVE-021'],
+    group: 'Transport & fleet',
+    path: '/api/v1/master/fuel-types',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateFuelTypeRequest',
+    // The handler trims these without a null check, so they are asked for.
+    mustFill: ['energyClass', 'uomCode', 'consumptionUnit'],
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['energyClass', 'uomCode', 'consumptionUnit'],
+    lookups: { uomCode: UOM },
+    source: 'ExtendedMasterEndpoints.cs L1145-1161',
+  },
+  {
+    key: 'maintenance-types',
+    title: 'Maintenance types',
+    ids: ['LIVE-021'],
+    group: 'Transport & fleet',
+    path: '/api/v1/master/maintenance-types',
+    view: 'master.fleet.view',
+    manage: 'master.fleet.manage',
+    create: 'CreateMaintenanceTypeRequest',
+    mustFill: ['maintenanceClass', 'permittedResourceType'],
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['maintenanceClass', 'permittedResourceType', 'defaultIntervalDays', 'defaultIntervalKm'],
+    source: 'ExtendedMasterEndpoints.cs L1163-1185',
+  },
+  {
+    key: 'vehicle-types',
+    title: 'Vehicle types',
+    ids: ['LIVE-021'],
+    group: 'Transport & fleet',
+    path: '/api/v1/master/vehicle-types',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateReferenceCodeRequest',
+    mustFill: ['sortOrder'],
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['displayOrder'],
+    source: 'ExtendedMasterEndpoints.cs L1241-1268 (reference codes, category VehicleTypes)',
+  },
+  {
+    key: 'equipment-types',
+    title: 'Equipment types',
+    ids: ['LIVE-021'],
+    group: 'Transport & fleet',
+    path: '/api/v1/master/equipment-types',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateReferenceCodeRequest',
+    mustFill: ['sortOrder'],
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['displayOrder'],
+    source: 'ExtendedMasterEndpoints.cs L1241-1268 (reference codes, category EquipmentTypes)',
+  },
+  {
+    key: 'packaging-types',
+    title: 'Packaging types',
+    ids: ['LIVE-021'],
+    group: 'Parties & services',
+    path: '/api/v1/master/packaging-types',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateMasterPackagingTypeRequest',
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    source: 'ExtendedMasterEndpoints.cs L1187-1203',
+  },
+  {
+    key: 'product-categories',
+    title: 'Product categories',
+    ids: ['LIVE-021'],
+    group: 'Parties & services',
+    path: '/api/v1/master/product-categories',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateMasterProductCategoryRequest',
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['parentCategoryId'],
+    lookups: { parentCategoryId: { resource: 'product-categories', value: 'id' } },
+    source: 'ExtendedMasterEndpoints.cs L1205-1221',
+  },
+  {
+    key: 'banks',
+    title: 'Banks',
+    ids: ['LIVE-021'],
+    group: 'Accounts',
+    path: '/api/v1/master/banks',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateBankRequest',
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['countryCode', 'swiftBic'],
+    lookups: { countryCode: COUNTRY },
+    source: 'ExtendedMasterEndpoints.cs L1223-1239 (blank country is stored as AE)',
+  },
+  {
+    key: 'lost-reasons',
+    title: 'Lost reasons',
+    ids: ['LIVE-021'],
+    group: 'Commercial',
+    path: '/api/v1/master/lost-reasons',
+    view: 'master.reference.view',
+    manage: 'master.reference.manage',
+    create: 'CreateReferenceCodeRequest',
+    mustFill: ['sortOrder'],
+    codeField: 'code',
+    nameField: 'name',
+    activeField: 'isActive',
+    columns: ['displayOrder'],
+    source: 'ExtendedMasterEndpoints.cs L1241-1268 (reference codes, category EnquiryLostReasons)',
+  },
+  {
+    key: 'incoterms',
+    title: 'Incoterms',
+    ids: ['LIVE-021'],
+    group: 'Commercial',
+    // Read-only in the contract (GET only; handoff v1.7 §6.1) — no create is offered.
+    path: '/api/v1/commercial/incoterms',
+    view: 'commercial.config.view',
+    manage: 'commercial.config.manage',
+    codeField: 'ruleCode',
+    nameField: 'description',
+    activeField: 'isActive',
+    columns: ['edition', 'permittedModes'],
+    source: 'ExtendedCommercialEndpoints.cs L191-197',
+  },
   // ---------------- Accounts setup (FE-INT-05-A; FinanceEndpoints FE, GeneralLedgerEndpoints GLE,
   // CustomerSettlementEndpoints CSE, AdvancedFinanceEndpoints AFE). Company-wide (DEFAULT). Lists are plain
   // arrays incl. inactive rows; creates return 200; PUT is a full replace; deactivation needs a reason.
@@ -1176,12 +1326,6 @@ export const LOOKUP_ONLY: Record<
     view: 'commercial.config.view',
     codeField: 'code',
     nameField: 'name',
-  },
-  incoterms: {
-    path: '/api/v1/commercial/incoterms',
-    view: 'commercial.config.view',
-    codeField: 'ruleCode',
-    nameField: 'description',
   },
 };
 

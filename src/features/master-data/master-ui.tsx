@@ -348,7 +348,9 @@ export function MasterForm({
   onDone: () => void;
 }) {
   const { principal } = useSession();
-  const fields = contractFields(schema).filter((f) => f.name !== 'concurrencyStamp');
+  const fields = contractFields(schema)
+    .filter((f) => f.name !== 'concurrencyStamp')
+    .map((f) => (r.mustFill?.includes(f.name) ? { ...f, mustFill: true } : f));
   const costHidden = r.costFields && !hasPermission(principal, r.costFields.permission);
   const visible = fields.filter(
     (f) => !r.hidden?.includes(f.name) && !(costHidden && r.costFields?.fields.includes(f.name)),
