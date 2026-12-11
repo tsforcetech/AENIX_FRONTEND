@@ -7,6 +7,7 @@ import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { ListPage, optionViews } from '@/shared/ui/ListPage';
 import { today } from '@/features/commercial/commercial-api';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
@@ -134,8 +135,8 @@ function RefundListPage({ side }: { side: Side }) {
       ? void navigate({ to: '/finance/customer-refunds/$id', params: { id } })
       : void navigate({ to: '/finance/vendor-refunds/$id', params: { id } });
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title={k.title}
         crumbs={crumbs}
         description={
@@ -143,28 +144,30 @@ function RefundListPage({ side }: { side: Side }) {
             ? 'Refund a customer advance, security deposit or credit balance. Prepare and approve here; the money is paid only when the refund is posted after accountant sign-off.'
             : 'Record money a vendor returns from an advance or a credit balance. Prepare and approve here; it reaches the ledger only when posted after accountant sign-off.'
         }
-        actions={
-          can(k.perm.prepare) ? (
-            <Button onClick={() => setCreating(true)}>New {k.one.toLowerCase()}</Button>
-          ) : null
+        newLabel={`New ${k.one.toLowerCase()}`}
+        onNew={can(k.perm.prepare) ? () => setCreating(true) : undefined}
+        views={optionViews(k.title, [
+          { value: '', label: 'All statuses' },
+          ...STATUSES.map((s) => ({ value: s, label: s })),
+        ])}
+        view={f.status}
+        onView={(v) => setF((o) => ({ ...o, status: v }))}
+        filterCount={[f.party].filter(Boolean).length}
+        onClearFilters={() => {
+          setF((o) => ({ ...o, party: '' }));
+        }}
+        filters={
+          <>
+            <LookupPick
+              label={k.party}
+              spec={{ resource: side === 'customer' ? 'customers' : 'vendors', value: 'id' }}
+              value={f.party}
+              onChange={(v) => setF((o) => ({ ...o, party: v }))}
+              allLabel={`All ${k.party.toLowerCase()}s`}
+            />
+          </>
         }
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-        <LookupPick
-          label={k.party}
-          spec={{ resource: side === 'customer' ? 'customers' : 'vendors', value: 'id' }}
-          value={f.party}
-          onChange={(v) => setF((o) => ({ ...o, party: v }))}
-          allLabel={`All ${k.party.toLowerCase()}s`}
-        />
-        <SelectField
-          label="Status"
-          value={f.status}
-          onChange={(e) => setF((o) => ({ ...o, status: e.target.value }))}
-          options={[{ value: '', label: 'All statuses' }, ...STATUSES.map((s) => ({ value: s, label: s }))]}
-        />
-      </Card>
-      <Card>
+      >
         <DataTable
           caption={k.title}
           exportName={k.title}
@@ -208,7 +211,7 @@ function RefundListPage({ side }: { side: Side }) {
             { key: 'c', header: 'Prepared', cell: (r) => dt(r.createdAtUtc), hideOnMobile: true },
           ]}
         />
-      </Card>
+      </ListPage>
       {creating ? (
         <RefundForm
           k={k}
@@ -219,7 +222,7 @@ function RefundListPage({ side }: { side: Side }) {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

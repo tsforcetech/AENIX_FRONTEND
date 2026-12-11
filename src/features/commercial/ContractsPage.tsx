@@ -1,15 +1,12 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { Tabs } from '@/shared/ui/Tabs';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import type { Row } from '@/features/ops-shared/ops-ui';
 import {
@@ -22,7 +19,6 @@ import {
   words,
   type Paged,
 } from './commercial-api';
-import { emptyText } from './commercial-ui';
 import { CONTRACTS, CONTRACT_STATUSES, type Contract } from './contract-api';
 import { ContractHeaderDialog, type ContractDialogMode } from './ContractHeaderDialog';
 import { usePrintColumn } from '@/features/documents/PrintButton';
@@ -72,138 +68,142 @@ export function ContractsPage() {
   const fromQuote = create && can('quotation.view');
   const rows = view === 'due' ? (due.data ?? []) : (list.data?.items ?? []);
   const q = view === 'due' ? due : list;
+  const viewValue = view === 'due' ? 'due' : status;
+  const setViewValue = (v: string) => {
+    setPage(1);
+    if (v === 'due') setView('due');
+    else {
+      setView('all');
+      setStatus(v);
+    }
+  };
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Customer contracts"
         description="Agreed prices and terms for a period. Active contracts supply rates to quotations and orders."
-        actions={
-          create ? (
-            <div className="flex flex-wrap gap-2">
-              {fromQuote ? (
-                <Button variant="secondary" onClick={() => setDialog({ kind: 'quote' })}>
-                  From quotation
-                </Button>
-              ) : null}
-              <Button icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ kind: 'new' })}>
-                New contract
-              </Button>
-            </div>
-          ) : null
+        views={[
+          ...statusViews('Customer contracts', CONTRACT_STATUSES, (s) => words(s)),
+          { value: 'due', label: 'Contracts due for renewal' },
+        ]}
+        view={viewValue}
+        onView={setViewValue}
+        newLabel="New contract"
+        onNew={create ? () => setDialog({ kind: 'new' }) : undefined}
+        moreItems={
+          fromQuote
+            ? [{ label: 'New contract from a quotation', onSelect: () => setDialog({ kind: 'quote' }) }]
+            : []
         }
-      />
-      <Tabs
-        label="Contract views"
-        value={view}
-        onChange={(v) => {
-          setView(v);
+        exportName={view === 'due' ? 'Contract renewals due' : 'Contracts'}
+        filterCount={view === 'due' ? (days !== '30' ? 1 : 0) : customerId ? 1 : 0}
+        onClearFilters={() => {
+          setCustomerId('');
+          setDays('30');
           setPage(1);
         }}
-        items={[
-          { value: 'all', label: 'All contracts' },
-          { value: 'due', label: 'Renewals due' },
-        ]}
-      />
-      <Card>
-        <CardBody>
-          {view === 'all' ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <LookupPick
-                label="Customer"
-                spec={CUSTOMER}
-                value={customerId}
-                onChange={(v) => {
-                  setPage(1);
-                  setCustomerId(v);
-                }}
-                allLabel="All customers"
-              />
-              <PickField
-                label="Status"
-                options={[
-                  { value: '', label: 'All' },
-                  ...CONTRACT_STATUSES.map((s) => ({ value: s, label: words(s) })),
-                ]}
-                value={status}
-                onChange={(v) => {
-                  setPage(1);
-                  setStatus(v);
-                }}
-              />
-            </div>
+        filters={
+          view === 'all' ? (
+            <LookupPick
+              label="Customer"
+              spec={CUSTOMER}
+              value={customerId}
+              onChange={(v) => {
+                setPage(1);
+                setCustomerId(v);
+              }}
+              allLabel="All customers"
+            />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField
-                label="Ending within (days)"
-                inputMode="numeric"
-                value={days}
-                onChange={(e) => setDays(e.target.value)}
-                hint="Active contracts that end within this many days."
-              />
-            </div>
-          )}
-        </CardBody>
-      </Card>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption={view === 'due' ? 'Renewals due' : 'Contracts'}
-        exportName={view === 'due' ? 'Contract renewals due' : 'Contracts'}
-        rows={rows}
-        loading={q.isPending}
-        rowKey={(r) => r.id}
-        emptyTitle={view === 'due' ? 'No contracts end in that period' : 'No contracts'}
-        emptyDescription={
-          view === 'due'
-            ? 'Try a longer period.'
-            : emptyText({
-                filtered: !!(customerId || status),
-                onClear: () => {
-                  setCustomerId('');
-                  setStatus('');
-                  setPage(1);
-                },
-                hint: 'A contract fixes a customer’s prices and terms for a period.',
-                cta: create ? (
-                  <Button size="sm" onClick={() => setDialog({ kind: 'new' })}>
-                    New contract
-                  </Button>
-                ) : undefined,
-              })
+            <TextField
+              label="Ending within (days)"
+              inputMode="numeric"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              hint="Active contracts that end within this many days."
+            />
+          )
         }
-        columns={[
-          {
-            key: 'n',
-            header: 'Contract',
-            cell: (r) => (
-              <div>
-                <Link
-                  to="/crm/contracts/$id"
-                  params={{ id: r.id }}
-                  className="font-medium text-link"
-                  aria-label={`Open ${r.contractNumber}`}
-                >
-                  {r.contractNumber}
-                </Link>
-                <span className="block text-caption text-fg-muted">{r.contractName}</span>
-              </div>
-            ),
-          },
-          { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'p', header: 'Period', cell: period },
-          { key: 'l', header: 'Services', hideOnMobile: true, cell: (r) => String(r.lines?.length ?? 0) },
-          { key: 'v', header: 'Version', hideOnMobile: true, cell: (r) => String(r.currentVersionNumber) },
-          { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
-          ...printCol,
-        ]}
-        footer={
-          view === 'all' && list.data ? (
-            <Pagination page={page} pageSize={PAGE} total={list.data.totalCount} onPageChange={setPage} />
-          ) : null
-        }
-      />
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption={view === 'due' ? 'Renewals due' : 'Contracts'}
+          rows={rows}
+          loading={q.isPending}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => open(r)}
+          emptyTitle={view === 'due' ? 'No contracts end in that period' : 'No contracts'}
+          emptyDescription={
+            view === 'due'
+              ? 'Try a longer period.'
+              : 'A contract fixes a customer’s prices and terms for a period.'
+          }
+          columns={[
+            {
+              key: 'd',
+              header: 'Period',
+              hideOnMobile: true,
+              cell: (r) => <span className="whitespace-nowrap">{period(r)}</span>,
+            },
+            {
+              key: 'n',
+              header: 'Contract',
+              cell: (r) => (
+                <div>
+                  <Link
+                    to="/crm/contracts/$id"
+                    params={{ id: r.id }}
+                    className={numberLinkClass}
+                    aria-label={`Open ${r.contractNumber}`}
+                  >
+                    {r.contractNumber}
+                  </Link>
+                  <span className="block text-caption text-fg-muted">{r.contractName}</span>
+                  <MobileMeta>
+                    {r.customerName ?? r.customerCode ?? '—'} · {period(r)}
+                  </MobileMeta>
+                </div>
+              ),
+            },
+            {
+              key: 'r',
+              header: 'Reference',
+              hideOnMobile: true,
+              cell: (r) => (r.sourceQuotationNumber ? `Quotation ${r.sourceQuotationNumber}` : '—'),
+            },
+            {
+              key: 'c',
+              header: 'Customer',
+              hideOnMobile: true,
+              cell: (r) => r.customerName ?? r.customerCode ?? '—',
+            },
+            { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
+            {
+              key: 'l',
+              header: 'Services',
+              hideOnMobile: true,
+              align: 'right',
+              cell: (r) => String(r.lines?.length ?? 0),
+            },
+            {
+              key: 'v',
+              header: 'Version',
+              hideOnMobile: true,
+              align: 'right',
+              cell: (r) => String(r.currentVersionNumber),
+            },
+            ...printCol,
+          ]}
+          footer={
+            view === 'all' && list.data ? (
+              <Pagination page={page} pageSize={PAGE} total={list.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
       {dialog ? (
         <ContractHeaderDialog mode={dialog} onClose={() => setDialog(undefined)} onDone={open} />
       ) : null}
-    </div>
+    </>
   );
 }

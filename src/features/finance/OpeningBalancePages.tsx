@@ -6,7 +6,8 @@ import { Card } from '@/shared/ui/Card';
 import { ComboboxField, type ComboOption } from '@/shared/ui/Combobox';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
-import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { TextField, TextareaField } from '@/shared/ui/Field';
+import { ListPage, optionViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
@@ -84,29 +85,20 @@ export function OpeningListPage() {
   if (!allowed) return <Denied title="Opening balances" />;
   const open = (id: string) => void navigate({ to: '/finance/opening-balances/$id', params: { id } });
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Opening balances"
         crumbs={crumbs}
         description="Balances brought in from your previous system. Each batch must balance and be approved by a second person; it reaches the ledger only when posted after accountant sign-off."
-        actions={
-          can(PERM.opening.prepare) ? (
-            <Button onClick={() => setCreating(true)}>New opening balance</Button>
-          ) : null
-        }
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-3">
-        <SelectField
-          label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          options={[
-            { value: '', label: 'All statuses' },
-            ...STATUSES.map((s) => ({ value: s, label: words(s) })),
-          ]}
-        />
-      </Card>
-      <Card>
+        newLabel="New opening balance"
+        onNew={can(PERM.opening.prepare) ? () => setCreating(true) : undefined}
+        views={optionViews('Opening balances', [
+          { value: '', label: 'All statuses' },
+          ...STATUSES.map((s) => ({ value: s, label: words(s) })),
+        ])}
+        view={status}
+        onView={(v) => setStatus(v)}
+      >
         <DataTable
           caption="Opening balance batches"
           exportName="Opening balances"
@@ -146,7 +138,7 @@ export function OpeningListPage() {
             ...printCol,
           ]}
         />
-      </Card>
+      </ListPage>
       {creating ? (
         <OpeningForm
           onClose={() => setCreating(false)}
@@ -156,7 +148,7 @@ export function OpeningListPage() {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

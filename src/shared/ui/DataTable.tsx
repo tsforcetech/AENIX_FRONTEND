@@ -1,9 +1,19 @@
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, FileDown, Inbox } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { ChevronLeft, ChevronRight, FileDown, Inbox, Search, SearchX, X } from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { downloadRows } from '@/shared/export/download';
-import { scrapeTable } from '@/shared/export/scrape';
+import { scrapeTable, visibleText } from '@/shared/export/scrape';
 import { Button } from './Button';
+import { FilterPopover, ListChromeReset, useListChrome } from './ListPage';
+import { SearchInput } from './SearchInput';
 import { MenuButton } from './MenuButton';
 import { StatusMessage } from './StatusMessage';
 import { useToast } from './Toast';
@@ -61,9 +71,40 @@ export function DataTable<T>({
   exportName,
 }: DataTableProps<T>) {
   const tableRef = useRef<HTMLTableElement>(null);
+  const list = useListChrome();
+  const count = rows?.length ?? 0;
+  useEffect(() => {
+    if (!list) return;
+    list.register(tableRef, count);
+    return () => list.register(null, 0);
+  }, [list, count]);
+  // Search: the page's server search when it has one, otherwise a filter over the rows shown.
+  const [searching, setSearching] = useState(false);
+  const [localQuery, setLocalQuery] = useState('');
+  const [hiddenAll, setHiddenAll] = useState(false);
+  const serverSearch = !!list?.onSearch;
+  const query = serverSearch ? (list?.search ?? '') : localQuery;
+  const searchOpen = !!list && (searching || !!query);
+  useEffect(() => {
+    const body = tableRef.current?.tBodies[0];
+    if (!list || serverSearch || !body) return;
+    const q = localQuery.trim().toLowerCase();
+    let shown = 0;
+    for (const tr of Array.from(body.rows)) {
+      const hide = !!q && !visibleText(tr).toLowerCase().includes(q);
+      tr.hidden = hide;
+      if (!hide) shown += 1;
+    }
+    setHiddenAll(!!q && shown === 0 && body.rows.length > 0);
+  }, [list, serverSearch, localQuery, rows]);
+
   if (error) {
     return (
-      <div className="p-5">
+      <div
+        className={clsx(
+          list?.framed ? 'rounded-xl border border-border-subtle bg-surface p-5 shadow-card' : 'p-5',
+        )}
+      >
         <StatusMessage
           kind="error"
           title="Could not load records"
@@ -79,106 +120,278 @@ export function DataTable<T>({
       </div>
     );
   }
+  const lead = !!list?.filters;
+  const lastIsPrint = columns[columns.length - 1]?.key === 'print';
+  const tail = !!list && !lastIsPrint;
+  const span = columns.length + (lead ? 1 : 0) + (tail ? 1 : 0);
+  const searchButton = list ? (
+    <button
+      type="button"
+      aria-label={searchOpen ? 'Close search' : `Search ${list.title.toLowerCase()}`}
+      aria-expanded={searchOpen}
+      title="Search"
+      onClick={() => {
+        if (searchOpen) {
+          setSearching(false);
+          if (serverSearch) list.onSearch?.('');
+          else setLocalQuery('');
+        } else setSearching(true);
+      }}
+      className={clsx(
+        'grid size-8 place-items-center rounded-lg hover:bg-surface-muted hover:text-fg',
+        query ? 'text-brand' : 'text-fg-muted',
+      )}
+      data-print-hide=""
+    >
+      {searchOpen ? (
+        <X aria-hidden="true" className="size-4" />
+      ) : (
+        <Search aria-hidden="true" className="size-4" />
+      )}
+    </button>
+  ) : null;
+  const utility = 'w-9 px-1 py-1.5 first:pl-2 last:pr-2 md:w-10 md:px-2 md:first:pl-3 md:last:pr-3';
+  const printCell = (c: Column<T>) =>
+    // Row print icons show on hover / focus where a pointer can hover; always on touch screens.
+    list && c.key === 'print'
+      ? '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus-visible:opacity-100'
+      : undefined;
+  const isEmpty = !loading && rows?.length === 0;
   return (
-    <div>
-      {exportName && rows?.length ? <ListExport name={exportName} table={tableRef} /> : null}
-      {/* Focusable so keyboard users can scroll wide tables (WCAG 2.1.1). */}
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
-        <table ref={tableRef} className="w-full border-collapse text-left text-body-s">
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr className="border-b border-border-subtle bg-canvas/60">
-              {columns.map((c) => (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={clsx(
-                    'whitespace-nowrap px-4 py-2.5 text-caption font-medium uppercase tracking-wide text-fg-muted first:pl-5 last:pr-5',
-                    c.align === 'right' && 'text-right',
-                    c.hideOnMobile && 'hidden md:table-cell',
-                  )}
-                >
-                  {c.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody aria-busy={loading || undefined}>
-            {loading && !rows
-              ? Array.from({ length: 5 }, (_, i) => (
-                  <tr key={i} className="border-b border-border-subtle last:border-0">
-                    {columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={clsx(
-                          'px-4 py-4 first:pl-5 last:pr-5',
-                          c.hideOnMobile && 'hidden md:table-cell',
-                        )}
-                      >
-                        <div className="h-3.5 w-full max-w-32 animate-pulse rounded bg-surface-muted" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              : rows?.map((row) => (
-                  <tr
-                    key={rowKey(row)}
-                    onClick={
-                      onRowClick
-                        ? (e) => {
-                            if (!fromControl(e)) onRowClick(row);
-                          }
-                        : undefined
-                    }
-                    // Keyboard users reach and open clickable rows with Tab + Enter (WCAG 2.1.1).
-                    tabIndex={onRowClick ? 0 : undefined}
-                    aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                              e.preventDefault();
-                              onRowClick(row);
-                            }
-                          }
-                        : undefined
-                    }
+    <ListChromeReset>
+      <div
+        className={clsx(
+          list?.framed && 'overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-card',
+        )}
+      >
+        {exportName && !list && rows?.length ? <ListExport name={exportName} table={tableRef} /> : null}
+        {/* Focusable so keyboard users can scroll wide tables (WCAG 2.1.1). */}
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
+          <table ref={tableRef} className="w-full border-collapse text-left text-body-s">
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr className="border-b border-border-subtle bg-canvas/60">
+                {lead ? (
+                  <th scope="col" className={utility}>
+                    <span className="sr-only" data-export-ignore="">
+                      Filter
+                    </span>
+                    <FilterPopover
+                      filters={list?.filters}
+                      count={list?.filterCount ?? 0}
+                      onClear={list?.clearFilters}
+                    />
+                  </th>
+                ) : null}
+                {columns.map((c, i) => (
+                  <th
+                    key={c.key}
+                    scope="col"
                     className={clsx(
-                      'border-b border-border-subtle align-top transition-colors last:border-0',
-                      onRowClick &&
-                        'cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg',
-                      loading && 'opacity-60',
+                      'py-2.5 text-caption font-medium uppercase tracking-wide text-fg-muted',
+                      list ? 'px-3 md:whitespace-nowrap md:px-4' : 'whitespace-nowrap px-4',
+                      !lead && i === 0 && 'pl-5',
+                      !tail && i === columns.length - 1 && 'pr-5',
+                      c.align === 'right' && 'text-right',
+                      c.hideOnMobile && 'hidden md:table-cell',
+                      list && c.key === 'print' && 'w-12 py-1.5 pr-3',
                     )}
                   >
-                    {columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={clsx(
-                          'px-4 py-3.5 first:pl-5 last:pr-5',
-                          c.align === 'right' && 'text-right tabular-nums',
-                          c.hideOnMobile && 'hidden md:table-cell',
-                          c.className,
-                        )}
-                      >
-                        {c.cell(row)}
-                      </td>
-                    ))}
-                  </tr>
+                    {list && c.key === 'print' ? (
+                      <span className="flex items-center justify-end">
+                        {c.header}
+                        {searchButton}
+                      </span>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
                 ))}
-          </tbody>
-        </table>
-      </div>
-      {!loading && rows?.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
-          <span className="grid size-11 place-items-center rounded-full bg-surface-muted text-fg-muted">
-            <Inbox aria-hidden="true" className="size-5" />
-          </span>
-          <p className="font-medium text-fg">{emptyTitle}</p>
-          {emptyDescription ? <p className="max-w-sm text-body-s text-fg-muted">{emptyDescription}</p> : null}
-          {emptyAction ? <div className="mt-2">{emptyAction}</div> : null}
+                {tail ? (
+                  <th scope="col" className={clsx(utility, 'text-right')}>
+                    <span className="sr-only" data-export-ignore="">
+                      Search
+                    </span>
+                    <span className="flex justify-end">{searchButton}</span>
+                  </th>
+                ) : null}
+              </tr>
+              {searchOpen ? (
+                <tr className="border-b border-border-subtle" data-print-hide="">
+                  <th colSpan={span} scope="colgroup" className="px-3 py-2 font-normal normal-case">
+                    <ListSearch
+                      label={`Search ${list?.title.toLowerCase() ?? 'list'}`}
+                      placeholder={list?.searchPlaceholder ?? `Search ${list?.title.toLowerCase() ?? ''}…`}
+                      value={query}
+                      onChange={(v) => (serverSearch ? list?.onSearch?.(v) : setLocalQuery(v))}
+                      onClose={() => setSearching(false)}
+                    />
+                  </th>
+                </tr>
+              ) : null}
+            </thead>
+            <tbody aria-busy={loading || undefined}>
+              {loading && !rows
+                ? Array.from({ length: 5 }, (_, i) => (
+                    <tr key={i} className="border-b border-border-subtle last:border-0">
+                      {lead ? <td className={utility} /> : null}
+                      {columns.map((c, ci) => (
+                        <td
+                          key={c.key}
+                          className={clsx(
+                            'px-4 py-4',
+                            !lead && ci === 0 && 'pl-5',
+                            !tail && ci === columns.length - 1 && 'pr-5',
+                            c.hideOnMobile && 'hidden md:table-cell',
+                          )}
+                        >
+                          <div className="h-3.5 w-full max-w-32 animate-pulse rounded bg-surface-muted" />
+                        </td>
+                      ))}
+                      {tail ? <td className={utility} /> : null}
+                    </tr>
+                  ))
+                : rows?.map((row) => (
+                    <tr
+                      key={rowKey(row)}
+                      onClick={
+                        onRowClick
+                          ? (e) => {
+                              if (!fromControl(e)) onRowClick(row);
+                            }
+                          : undefined
+                      }
+                      // Keyboard users reach and open clickable rows with Tab + Enter (WCAG 2.1.1).
+                      tabIndex={onRowClick ? 0 : undefined}
+                      aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                      onKeyDown={
+                        onRowClick
+                          ? (e) => {
+                              if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                                e.preventDefault();
+                                onRowClick(row);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={clsx(
+                        'group border-b border-border-subtle align-top transition-colors last:border-0',
+                        onRowClick &&
+                          'cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg',
+                        !onRowClick && list && 'hover:bg-canvas/60',
+                        loading && 'opacity-60',
+                      )}
+                    >
+                      {lead ? <td className={utility} /> : null}
+                      {columns.map((c, ci) => (
+                        <td
+                          key={c.key}
+                          className={clsx(
+                            list ? 'px-3 py-3 md:px-4' : 'px-4 py-3.5',
+                            !lead && ci === 0 && 'pl-5',
+                            !tail && ci === columns.length - 1 && 'pr-5',
+                            c.align === 'right' && 'text-right tabular-nums',
+                            c.hideOnMobile && 'hidden md:table-cell',
+                            c.className,
+                            printCell(c),
+                          )}
+                        >
+                          {c.cell(row)}
+                        </td>
+                      ))}
+                      {tail ? <td className={utility} /> : null}
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
         </div>
-      ) : null}
-      {footer}
+        {hiddenAll ? (
+          <div className="flex flex-col items-center gap-2 px-5 py-10 text-center" role="status">
+            <SearchX aria-hidden="true" className="size-5 text-fg-muted" />
+            <p className="text-body-s text-fg-muted">No rows on this page match “{localQuery.trim()}”.</p>
+          </div>
+        ) : null}
+        {isEmpty ? (
+          <EmptyState
+            title={emptyTitle}
+            description={
+              list?.narrowed ? 'Nothing matches this view, search or these filters.' : emptyDescription
+            }
+            action={
+              list?.narrowed ? (
+                list.clearAll ? (
+                  <Button size="sm" variant="secondary" onClick={list.clearAll}>
+                    Show everything
+                  </Button>
+                ) : null
+              ) : (
+                (emptyAction ?? list?.newButton)
+              )
+            }
+          />
+        ) : null}
+        {isEmpty && list ? null : footer}
+      </div>
+    </ListChromeReset>
+  );
+}
+
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
+      <span className="grid size-11 place-items-center rounded-full bg-surface-muted text-fg-muted">
+        <Inbox aria-hidden="true" className="size-5" />
+      </span>
+      <p className="font-medium text-fg">{title}</p>
+      {description ? <div className="max-w-md text-body-s text-fg-muted">{description}</div> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
+/** The search row under the table header: debounced; Escape clears, a second Escape closes. */
+function ListSearch({
+  label,
+  placeholder,
+  value,
+  onChange,
+  onClose,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector('input')?.focus();
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && !value) onClose();
+    };
+    el?.addEventListener('keydown', onKey);
+    return () => el?.removeEventListener('keydown', onKey);
+  }, [value, onClose]);
+  return (
+    <div ref={ref} role="search">
+      <SearchInput
+        label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        className="sm:max-w-sm"
+      />
     </div>
   );
 }

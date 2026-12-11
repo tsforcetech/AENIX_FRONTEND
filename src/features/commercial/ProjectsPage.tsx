@@ -1,13 +1,10 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
-import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Button } from '@/shared/ui/Button';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
@@ -34,7 +31,6 @@ import {
   type Contract,
   type Project,
 } from './contract-api';
-import { emptyText } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 
 const PAGE = 25;
@@ -145,120 +141,108 @@ export function ProjectsPage() {
     onDone: open,
   });
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Customer projects"
         description="Customer engagements with milestones; jobs and orders are linked to them."
-        actions={
-          can('project.manage') ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setAction(spec())}>
-              New project
-            </Button>
-          ) : null
+        views={statusViews('Customer projects', PROJECT_STATUSES, (s) => words(s))}
+        view={status}
+        onView={reset(setStatus)}
+        newLabel="New project"
+        onNew={can('project.manage') ? () => setAction(spec()) : undefined}
+        exportName="Projects"
+        search={search}
+        onSearch={reset(setSearch)}
+        searchPlaceholder="Project code or name…"
+        filterCount={customerId ? 1 : 0}
+        onClearFilters={() => reset(setCustomerId)('')}
+        filters={
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={reset(setCustomerId)}
+            allLabel="All customers"
+          />
         }
-      />
-      <Card>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <TextField
-              label="Search"
-              placeholder="Project code or name…"
-              value={search}
-              onChange={(e) => reset(setSearch)(e.target.value)}
-            />
-            <LookupPick
-              label="Customer"
-              spec={CUSTOMER}
-              value={customerId}
-              onChange={reset(setCustomerId)}
-              allLabel="All customers"
-            />
-            <PickField
-              label="Status"
-              options={[
-                { value: '', label: 'All' },
-                ...PROJECT_STATUSES.map((s) => ({ value: s, label: words(s) })),
-              ]}
-              value={status}
-              onChange={reset(setStatus)}
-            />
-          </div>
-        </CardBody>
-      </Card>
-      {q.error ? <ErrorNote error={q.error} /> : null}
-      <DataTable
-        caption="Projects"
-        rows={q.data?.items ?? []}
-        loading={q.isPending}
-        rowKey={(r) => r.id}
-        emptyTitle="No projects"
-        emptyDescription={emptyText({
-          filtered: !!(search.trim() || customerId || status),
-          onClear: () => {
-            setSearch('');
-            setCustomerId('');
-            setStatus('');
-            setPage(1);
-          },
-          hint: 'A project groups the orders and jobs of one customer engagement.',
-          cta: can('project.manage') ? (
-            <Button size="sm" onClick={() => setAction(spec())}>
-              New project
-            </Button>
-          ) : undefined,
-        })}
-        columns={[
-          {
-            key: 'n',
-            header: 'Project',
-            cell: (r) => (
-              <div>
-                <Link
-                  to="/crm/projects/$id"
-                  params={{ id: r.id }}
-                  className="font-medium text-link"
-                  aria-label={`Open ${r.projectCode}`}
-                >
-                  {r.projectCode}
-                </Link>
-                <span className="block text-caption text-fg-muted">{r.projectName}</span>
-              </div>
-            ),
-          },
-          { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'k', header: 'Contract', hideOnMobile: true, cell: (r) => r.contractNumber ?? '—' },
-          {
-            key: 'p',
-            header: 'Dates',
-            hideOnMobile: true,
-            cell: (r) => span(r.startDate, r.endDate),
-          },
-          {
-            key: 'r',
-            header: 'Estimated revenue',
-            align: 'right',
-            cell: (r) => money(r.estimatedRevenue, r.currency),
-          },
-          ...(costs
-            ? [
-                {
-                  key: 'm',
-                  header: 'Estimated margin',
-                  align: 'right' as const,
-                  hideOnMobile: true,
-                  cell: (r: Project) => money(r.estimatedMargin, r.currency),
-                },
-              ]
-            : []),
-          { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
-        ]}
-        footer={
-          q.data ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
-        }
-      />
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Projects"
+          rows={q.data?.items ?? []}
+          loading={q.isPending}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => open(r)}
+          emptyTitle="No projects"
+          emptyDescription="A project groups the orders and jobs of one customer engagement."
+          columns={[
+            {
+              key: 'p',
+              header: 'Dates',
+              hideOnMobile: true,
+              cell: (r) => <span className="whitespace-nowrap">{span(r.startDate, r.endDate)}</span>,
+            },
+            {
+              key: 'n',
+              header: 'Project',
+              cell: (r) => (
+                <div>
+                  <Link
+                    to="/crm/projects/$id"
+                    params={{ id: r.id }}
+                    className={numberLinkClass}
+                    aria-label={`Open ${r.projectCode}`}
+                  >
+                    {r.projectCode}
+                  </Link>
+                  <span className="block text-caption text-fg-muted">{r.projectName}</span>
+                  <MobileMeta>{r.customerName ?? r.customerCode ?? '—'}</MobileMeta>
+                </div>
+              ),
+            },
+            { key: 'k', header: 'Contract', hideOnMobile: true, cell: (r) => r.contractNumber ?? '—' },
+            {
+              key: 'c',
+              header: 'Customer',
+              hideOnMobile: true,
+              cell: (r) => r.customerName ?? r.customerCode ?? '—',
+            },
+            { key: 's', header: 'Status', hideOnMobile: true, cell: (r) => <StatusBadge s={r.status} /> },
+            {
+              key: 'r',
+              header: 'Estimated revenue',
+              align: 'right',
+              cell: (r) => (
+                <>
+                  <span className="whitespace-nowrap">{money(r.estimatedRevenue, r.currency)}</span>
+                  <MobileMeta>
+                    <StatusBadge s={r.status} />
+                  </MobileMeta>
+                </>
+              ),
+            },
+            ...(costs
+              ? [
+                  {
+                    key: 'm',
+                    header: 'Estimated margin',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (r: Project) => (
+                      <span className="whitespace-nowrap">{money(r.estimatedMargin, r.currency)}</span>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+          footer={
+            q.data ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
       <ActionDialog action={action ? spec() : undefined} onClose={() => setAction(undefined)} write={write} />
-    </div>
+    </>
   );
 }

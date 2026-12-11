@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge, type Tone } from '@/shared/ui/Badge';
 import { formatDate } from '@/shared/utils/format';
@@ -7,7 +7,8 @@ import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
-import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { TextField, TextareaField } from '@/shared/ui/Field';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
@@ -135,105 +136,146 @@ export function DocsListPage() {
     setF((o) => ({ ...o, [key]: v }));
   };
   const open = (id: string) => void navigate({ to: '/finance/docs/$kind/$id', params: { kind: k.kind, id } });
+  const partyLabel = k.party === 'customer' ? 'Customer' : 'Vendor';
+  const partyOf = (x: FinDoc) => partyName(k.party === 'customer' ? x.customerId : x.vendorId);
+  const ref = (x: FinDoc) =>
+    k.kind === 'purchase-invoices'
+      ? d(x.supplierExternalInvoiceRef)
+      : x.internalDocumentNumber && x.draftReference !== x.internalDocumentNumber
+        ? x.draftReference
+        : '—';
+  const dated = k.kind !== 'purchase-invoices';
+  const filterCount = [f.party, dated ? f.fromDate : '', dated ? f.toDate : ''].filter(Boolean).length;
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title={k.title}
         crumbs={crumbs}
         description="Prepare, submit and approve. Approval does not post to the ledger: posting is done by the accounts team after sign-off."
-        actions={
-          can(k.perm.create) ? (
-            <Button onClick={() => setCreating(true)}>New {k.one.toLowerCase()}</Button>
-          ) : null
+        views={statusViews(k.title, STATUSES, (s) => words(s))}
+        view={f.documentStatus}
+        onView={set('documentStatus')}
+        newLabel={`New ${k.one.toLowerCase()}`}
+        onNew={can(k.perm.create) ? () => setCreating(true) : undefined}
+        search={f.number}
+        onSearch={set('number')}
+        searchPlaceholder={k.kind === 'journal-vouchers' ? 'Number or narration…' : 'Document number…'}
+        filterCount={filterCount}
+        onClearFilters={() => {
+          setPage(1);
+          setF((o) => ({ ...o, party: '', fromDate: '', toDate: '' }));
+        }}
+        filters={
+          k.party || dated ? (
+            <>
+              {k.party ? (
+                <LookupPick
+                  label={partyLabel}
+                  spec={PARTY[k.party]}
+                  value={f.party}
+                  onChange={set('party')}
+                  allLabel={k.party === 'customer' ? 'All customers' : 'All vendors'}
+                />
+              ) : null}
+              {dated ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <TextField
+                    label="From"
+                    type="date"
+                    value={f.fromDate}
+                    onChange={(e) => set('fromDate')(e.target.value)}
+                  />
+                  <TextField
+                    label="To"
+                    type="date"
+                    value={f.toDate}
+                    onChange={(e) => set('toDate')(e.target.value)}
+                    error={badDates ? 'The end date is before the start date.' : undefined}
+                  />
+                </div>
+              ) : null}
+            </>
+          ) : undefined
         }
-      />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
-        {k.party ? (
-          <LookupPick
-            label={k.party === 'customer' ? 'Customer' : 'Vendor'}
-            spec={PARTY[k.party]}
-            value={f.party}
-            onChange={set('party')}
-            allLabel={k.party === 'customer' ? 'All customers' : 'All vendors'}
+      >
+        {badDates ? (
+          <StatusMessage
+            kind="error"
+            title="Check the dates"
+            description="The end date is before the start date."
           />
         ) : null}
-        <TextField
-          label={k.kind === 'journal-vouchers' ? 'Search' : 'Number'}
-          type="search"
-          value={f.number}
-          onChange={(e) => set('number')(e.target.value)}
-        />
-        <SelectField
-          label="Status"
-          value={f.documentStatus}
-          onChange={(e) => set('documentStatus')(e.target.value)}
-          options={[
-            { value: '', label: 'All statuses' },
-            ...STATUSES.map((s) => ({ value: s, label: words(s) })),
+        <DataTable
+          caption={k.title}
+          rows={badDates ? [] : q.data?.items}
+          loading={q.isPending && !badDates}
+          error={q.error}
+          rowKey={(x) => x.id}
+          onRowClick={(x) => open(x.id)}
+          emptyTitle={`No ${k.title.toLowerCase()} found`}
+          emptyDescription={`${k.title} you prepare appear here, newest first.`}
+          columns={[
+            {
+              key: 'date',
+              header: 'Date',
+              hideOnMobile: true,
+              cell: (x) => <span className="whitespace-nowrap">{formatDate(x.accountingDate)}</span>,
+            },
+            {
+              key: 'no',
+              header: 'Number',
+              cell: (x) => (
+                <div>
+                  <Link
+                    to="/finance/docs/$kind/$id"
+                    params={{ kind: k.kind, id: x.id }}
+                    className={numberLinkClass}
+                    aria-label={`Open ${docNo(x)}`}
+                  >
+                    {docNo(x)}
+                  </Link>
+                  <MobileMeta>
+                    {k.party ? `${partyOf(x)} · ` : ''}
+                    {formatDate(x.accountingDate)}
+                  </MobileMeta>
+                </div>
+              ),
+            },
+            {
+              key: 'ref',
+              header: k.kind === 'purchase-invoices' ? 'Vendor ref.' : 'Reference',
+              hideOnMobile: true,
+              cell: ref,
+            },
+            ...(k.party
+              ? [{ key: 'party', header: partyLabel, hideOnMobile: true, cell: (x: FinDoc) => partyOf(x) }]
+              : []),
+            { key: 'st', header: 'Status', hideOnMobile: true, cell: (x) => <Status s={x.documentStatus} /> },
+            { key: 'post', header: 'Posting', cell: (x) => words(x.postingStatus), hideOnMobile: true },
+            {
+              key: 'gross',
+              header: 'Amount',
+              align: right,
+              cell: (x) => (
+                <>
+                  <span className="whitespace-nowrap">
+                    {x.transactionCurrencyCode} {aed(x.grossAmount)}
+                  </span>
+                  <MobileMeta>
+                    <Status s={x.documentStatus} />
+                  </MobileMeta>
+                </>
+              ),
+            },
+            ...printCol,
           ]}
+          footer={
+            q.data && q.data.totalCount > PAGE ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
         />
-        {k.kind === 'purchase-invoices' ? null : (
-          <>
-            <TextField
-              label="From"
-              type="date"
-              value={f.fromDate}
-              onChange={(e) => set('fromDate')(e.target.value)}
-            />
-            <TextField
-              label="To"
-              type="date"
-              value={f.toDate}
-              onChange={(e) => set('toDate')(e.target.value)}
-              error={badDates ? 'The end date is before the start date.' : undefined}
-            />
-          </>
-        )}
-      </Card>
-      <DataTable
-        caption={k.title}
-        exportName={k.title}
-        rows={badDates ? [] : q.data?.items}
-        loading={q.isPending && !badDates}
-        error={q.error}
-        rowKey={(x) => x.id}
-        onRowClick={(x) => open(x.id)}
-        emptyTitle={`No ${k.title.toLowerCase()} found`}
-        emptyDescription="Change the filters, or create a new one."
-        columns={[
-          { key: 'no', header: 'Number', cell: (x) => <span className="font-medium">{docNo(x)}</span> },
-          ...(k.party
-            ? [
-                {
-                  key: 'party',
-                  header: k.party === 'customer' ? 'Customer' : 'Vendor',
-                  cell: (x: FinDoc) => partyName(k.party === 'customer' ? x.customerId : x.vendorId),
-                },
-              ]
-            : []),
-          ...(k.kind === 'purchase-invoices'
-            ? [
-                {
-                  key: 'ref',
-                  header: 'Vendor ref.',
-                  cell: (x: FinDoc) => d(x.supplierExternalInvoiceRef),
-                  hideOnMobile: true,
-                },
-              ]
-            : []),
-          { key: 'date', header: 'Accounting date', cell: (x) => formatDate(x.accountingDate) },
-          { key: 'cur', header: 'Currency', cell: (x) => x.transactionCurrencyCode, hideOnMobile: true },
-          { key: 'gross', header: 'Amount', align: right, cell: (x) => aed(x.grossAmount) },
-          { key: 'st', header: 'Status', cell: (x) => <Status s={x.documentStatus} /> },
-          { key: 'post', header: 'Posting', cell: (x) => words(x.postingStatus), hideOnMobile: true },
-          ...printCol,
-        ]}
-        footer={
-          q.data && q.data.totalCount > PAGE ? (
-            <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
-          ) : null
-        }
-      />
+      </ListPage>
       {creating ? (
         <DocForm
           kind={k.kind}
@@ -245,7 +287,7 @@ export function DocsListPage() {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

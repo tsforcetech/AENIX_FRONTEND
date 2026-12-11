@@ -1,13 +1,11 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import {
   COM,
@@ -23,7 +21,6 @@ import {
   type Paged,
   type Quotation,
 } from './commercial-api';
-import { emptyText } from './commercial-ui';
 import { usePrintColumn } from '@/features/documents/PrintButton';
 import { priceState } from '@/shared/ui/line-items';
 
@@ -77,71 +74,47 @@ export function QuotationsPage() {
       </div>
     );
   const create = can('quotation.manage');
-  const newQuote = () => void navigate({ to: '/crm/quotations/new' });
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Quotations"
-        description="Priced offers to customers: draft, submit, approve, then record the customer's acceptance."
-        actions={
-          create ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={newQuote}>
-              New quotation
-            </Button>
-          ) : null
-        }
-      />
-      <Card>
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <LookupPick
-              label="Customer"
-              spec={CUSTOMER}
-              value={customerId}
-              onChange={(v) => {
-                setPage(1);
-                setCustomerId(v);
-              }}
-              allLabel="All customers"
-            />
-            <PickField
-              label="Status"
-              options={[
-                { value: '', label: 'All' },
-                ...QUOTATION_STATUSES.map((s) => ({ value: s, label: words(s) })),
-              ]}
-              value={status}
-              onChange={(v) => {
-                setPage(1);
-                setStatus(v);
-              }}
-            />
-          </div>
-        </CardBody>
-      </Card>
+    <ListPage
+      title="Quotations"
+      description="Priced offers to customers: draft, submit, approve, then record the customer's acceptance."
+      views={statusViews('Quotations', QUOTATION_STATUSES, words)}
+      view={status}
+      onView={(v) => {
+        setPage(1);
+        setStatus(v);
+      }}
+      newLabel="New quotation"
+      onNew={create ? () => void navigate({ to: '/crm/quotations/new' }) : undefined}
+      filterCount={customerId ? 1 : 0}
+      onClearFilters={() => {
+        setCustomerId('');
+        setPage(1);
+      }}
+      filters={
+        <LookupPick
+          label="Customer"
+          spec={CUSTOMER}
+          value={customerId}
+          onChange={(v) => {
+            setPage(1);
+            setCustomerId(v);
+          }}
+          allLabel="All customers"
+        />
+      }
+    >
       {q.error ? <ErrorNote error={q.error} /> : null}
       <DataTable
         caption="Quotations"
-        exportName="Quotations"
         rows={q.data?.items ?? []}
         loading={q.isPending}
         rowKey={(r) => r.id}
+        onRowClick={(r) => void navigate({ to: '/crm/quotations/$id', params: { id: r.id } })}
         emptyTitle="No quotations"
-        emptyDescription={emptyText({
-          filtered: !!(customerId || status),
-          onClear: () => {
-            setCustomerId('');
-            setStatus('');
-            setPage(1);
-          },
-          hint: 'Quotations you create, or convert from an enquiry, appear here.',
-          cta: create ? (
-            <Button size="sm" onClick={newQuote}>
-              New quotation
-            </Button>
-          ) : undefined,
-        })}
+        emptyDescription="Quotations you create, or convert from an enquiry, appear here."
         columns={[
+          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => day(r.quotationDate) },
           {
             key: 'n',
             header: 'Quotation',
@@ -150,25 +123,47 @@ export function QuotationsPage() {
                 <Link
                   to="/crm/quotations/$id"
                   params={{ id: r.id }}
-                  className="font-medium text-link"
+                  className={numberLinkClass}
                   aria-label={`Open ${r.quotationNumber}`}
                 >
                   {r.quotationNumber}
                 </Link>
-                <span className="block text-caption text-fg-muted">Revision {r.currentRevisionNumber}</span>
+                {r.currentRevisionNumber > 1 ? (
+                  <span className="block text-caption text-fg-muted">Revision {r.currentRevisionNumber}</span>
+                ) : null}
+                <MobileMeta>
+                  {r.customerName ?? r.customerCode ?? '—'} · {day(r.quotationDate)}
+                </MobileMeta>
               </div>
             ),
           },
-          { key: 'c', header: 'Customer', cell: (r) => r.customerName ?? r.customerCode ?? '—' },
-          { key: 'd', header: 'Date', hideOnMobile: true, cell: (r) => day(r.quotationDate) },
+          {
+            key: 'r',
+            header: 'Reference',
+            hideOnMobile: true,
+            cell: (r) => (r.enquiryNumber ? `Enquiry ${r.enquiryNumber}` : '—'),
+          },
+          {
+            key: 'c',
+            header: 'Customer',
+            hideOnMobile: true,
+            cell: (r) => r.customerName ?? r.customerCode ?? '—',
+          },
+          { key: 's', header: 'Status', hideOnMobile: true, cell: (r) => <QuoteStatus s={r.status} /> },
           { key: 'v', header: 'Valid until', hideOnMobile: true, cell: (r) => day(r.validUntil) },
           {
             key: 'a',
             header: 'Amount (before VAT)',
             align: 'right',
-            cell: (r) => <QuoteAmount q={r} />,
+            cell: (r) => (
+              <>
+                <QuoteAmount q={r} />
+                <MobileMeta>
+                  <QuoteStatus s={r.status} />
+                </MobileMeta>
+              </>
+            ),
           },
-          { key: 's', header: 'Status', cell: (r) => <QuoteStatus s={r.status} /> },
           ...printCol,
         ]}
         footer={
@@ -177,6 +172,6 @@ export function QuotationsPage() {
           ) : null
         }
       />
-    </div>
+    </ListPage>
   );
 }

@@ -197,7 +197,8 @@ test('sales invoice: cancelling needs a reason; list filters go to the server', 
 
   await page.getByRole('link', { name: 'Sales invoices' }).click();
   await page.getByRole('combobox', { name: 'Status' }).selectOption('Cancelled');
-  await page.getByRole('searchbox', { name: 'Number' }).fill('SI-9');
+  await page.getByRole('button', { name: 'Search sales invoices' }).click();
+  await page.getByRole('searchbox', { name: 'Search sales invoices' }).fill('SI-9');
   await expect
     .poll(() => state.listQueries.filter((x) => x.startsWith('sales-invoices')).at(-1))
     .toMatch(/internalDocumentNumber=SI-9&documentStatus=Cancelled/);

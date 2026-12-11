@@ -223,7 +223,9 @@ test('journal register: filter, open a journal and read its lines', async ({ pag
     .getByRole('link', { name: /Journal register/ })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Journal register' })).toBeVisible();
-  await page.getByLabel('From').fill('2027-01-01');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  await page.getByRole('dialog', { name: 'Filters' }).getByLabel('From').fill('2027-01-01');
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect.poll(() => state.listQueries.at(-1)).toContain('fromDate=2027-01-01');
   await page.getByRole('cell', { name: 'JV-0001' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Journal JV-0001' })).toBeVisible();

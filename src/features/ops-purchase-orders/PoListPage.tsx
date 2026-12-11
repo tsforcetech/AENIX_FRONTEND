@@ -1,15 +1,12 @@
-import { useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
-import { ListToolbar, statusTabs } from '@/shared/ui/ListToolbar';
-import { DocRef, Money } from '@/shared/ui/Money';
+import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
+import { Money } from '@/shared/ui/Money';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { formatDate } from '@/shared/utils/format';
@@ -27,62 +24,77 @@ import { usePrintColumn } from '@/features/documents/PrintButton';
 
 const PAGE_SIZE = 25;
 
+const vendor = (r: PurchaseOrderListItem) => r.vendorName ?? r.vendorCode ?? '—';
+const PoStatus = ({ r }: { r: PurchaseOrderListItem }) => (
+  <Badge tone={poTone(r.commercialStatus)}>{statusLabel(r.commercialStatus)}</Badge>
+);
+
 const columns: Column<PurchaseOrderListItem>[] = [
+  {
+    key: 'date',
+    header: 'Date',
+    hideOnMobile: true,
+    cell: (r) => <span className="whitespace-nowrap">{formatDate(r.poDate)}</span>,
+  },
   {
     key: 'number',
     header: 'Purchase order',
     cell: (r) => (
       <div>
-        <DocRef>{r.poNumber}</DocRef>
-        <p className="mt-1 text-caption text-fg-muted">
-          {r.sourceType === 'DirectProcurement' ? 'Direct purchase' : `From job ${r.jobNumber ?? ''}`.trim()}
-        </p>
+        <Link
+          to="/ops/purchase-orders/$poId"
+          params={{ poId: r.id }}
+          className={numberLinkClass}
+          aria-label={`Open ${r.poNumber}`}
+        >
+          {r.poNumber}
+        </Link>
+        <MobileMeta>
+          {vendor(r)} · {formatDate(r.poDate)}
+        </MobileMeta>
       </div>
     ),
   },
   {
-    key: 'vendor',
-    header: 'Vendor',
-    cell: (r) => (
-      <div className="min-w-40">
-        <p className="font-medium">{r.vendorName ?? r.vendorCode ?? '—'}</p>
-        {r.jobNumber && r.sourceType === 'DirectProcurement' ? (
-          <p className="mt-0.5 text-caption text-fg-muted">Job {r.jobNumber}</p>
-        ) : null}
-      </div>
-    ),
-  },
-  {
-    key: 'date',
-    header: 'PO date',
+    key: 'ref',
+    header: 'Reference',
     hideOnMobile: true,
-    cell: (r) => <span className="whitespace-nowrap">{formatDate(r.poDate)}</span>,
+    cell: (r) =>
+      r.sourceType === 'DirectProcurement'
+        ? r.jobNumber
+          ? `Direct · job ${r.jobNumber}`
+          : 'Direct purchase'
+        : `From job ${r.jobNumber ?? ''}`.trim(),
+  },
+  { key: 'vendor', header: 'Vendor', hideOnMobile: true, cell: vendor },
+  {
+    key: 'status',
+    header: 'Status',
+    hideOnMobile: true,
+    cell: (r) => (
+      <div className="flex flex-col items-start gap-1">
+        <PoStatus r={r} />
+        <span className="text-caption text-fg-muted">
+          Vendor: {statusLabel(r.vendorResponseStatus)} · {statusLabel(r.fulfillmentStatus)}
+        </span>
+      </div>
+    ),
   },
   {
     key: 'total',
     header: 'Total',
     align: 'right',
-    hideOnMobile: true,
-    cell: (r) =>
-      r.costVisible && r.agreedTotalAmount != null ? (
-        <div className="text-right">
-          <Money amount={r.agreedTotalAmount} />
-          <p className="text-caption text-fg-muted">{r.currency}</p>
-        </div>
-      ) : (
-        <span className="text-fg-muted">—</span>
-      ),
-  },
-  {
-    key: 'status',
-    header: 'Status',
     cell: (r) => (
-      <div className="flex flex-col items-start gap-1">
-        <Badge tone={poTone(r.commercialStatus)}>{statusLabel(r.commercialStatus)}</Badge>
-        <span className="text-caption text-fg-muted">
-          Vendor: {statusLabel(r.vendorResponseStatus)} · {statusLabel(r.fulfillmentStatus)}
-        </span>
-      </div>
+      <>
+        {r.costVisible && r.agreedTotalAmount != null ? (
+          <Money amount={r.agreedTotalAmount} currency={r.currency} />
+        ) : (
+          <span className="text-fg-muted">—</span>
+        )}
+        <MobileMeta>
+          <PoStatus r={r} />
+        </MobileMeta>
+      </>
     ),
   },
 ];
@@ -111,52 +123,37 @@ export function PoListPage() {
       </div>
     );
   return (
-    <div>
-      <PageHeader
+    <>
+      <ListPage
         title="Purchase orders"
         description="Buying from vendors — direct purchases and purchase orders raised from job vendor assignments."
-        actions={
-          canDirect || canConvert ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-              New purchase order
-            </Button>
-          ) : null
-        }
-      />
-      <Card>
-        <ListToolbar
-          tabs={statusTabs(COMMERCIAL_STATUSES).map((t) => ({ ...t, label: statusLabel(t.label) }))}
-          status={status}
-          onStatus={(s) => {
-            setStatus(s);
-            setPage(1);
-          }}
-          search={search}
-          onSearch={(q) => {
-            setSearch(q);
-            setPage(1);
-          }}
-          searchPlaceholder="Search PO number"
-        />
+        views={statusViews('Purchase orders', COMMERCIAL_STATUSES, statusLabel, 'All')}
+        view={status}
+        onView={(s) => {
+          setStatus(s);
+          setPage(1);
+        }}
+        newLabel="New purchase order"
+        onNew={canDirect || canConvert ? () => setCreating(true) : undefined}
+        search={search}
+        onSearch={(q) => {
+          setSearch(q);
+          setPage(1);
+        }}
+        searchPlaceholder="PO number"
+      >
         {list.error ? (
-          <div className="p-5">
-            <ErrorNote error={list.error} />
-          </div>
+          <ErrorNote error={list.error} />
         ) : (
           <DataTable
             caption="Purchase orders"
-            exportName="Purchase orders"
             columns={[...columns, ...printCol]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}
             onRowClick={(r) => void navigate({ to: '/ops/purchase-orders/$poId', params: { poId: r.id } })}
             emptyTitle={search || status !== 'All' ? 'No purchase orders match' : 'No purchase orders yet'}
-            emptyDescription={
-              (canDirect || canConvert) && !search
-                ? 'Use “New purchase order” to create the first one.'
-                : undefined
-            }
+            emptyDescription="Direct purchases and orders raised from job vendor assignments appear here."
             footer={
               list.data ? (
                 <Pagination
@@ -169,7 +166,7 @@ export function PoListPage() {
             }
           />
         )}
-      </Card>
+      </ListPage>
       <Dialog open={creating} onClose={() => setCreating(false)} title="New purchase order" size="lg">
         {creating ? (
           <PoCreateForm
@@ -182,6 +179,6 @@ export function PoListPage() {
           />
         ) : null}
       </Dialog>
-    </div>
+    </>
   );
 }

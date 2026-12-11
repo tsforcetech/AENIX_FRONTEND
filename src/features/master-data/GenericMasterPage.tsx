@@ -1,5 +1,4 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { humanize } from '@/shared/contract/schema';
@@ -9,10 +8,9 @@ import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
+import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { SearchInput } from '@/shared/ui/SearchInput';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { Tabs } from '@/shared/ui/Tabs';
 import {
   filterRows,
   isActiveRow,
@@ -108,7 +106,11 @@ function MasterScreen({ r }: { r: MasterResource }) {
     {
       key: 'code',
       header: humanize(r.codeField),
-      cell: (row) => <span className="font-mono text-[13px]">{display(row[r.codeField])}</span>,
+      cell: (row) => (
+        <span className="whitespace-nowrap font-mono text-[13px] text-brand">
+          {display(row[r.codeField])}
+        </span>
+      ),
     },
     {
       key: 'name',
@@ -143,7 +145,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
                   {r.detail && row.id ? (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="ghost"
                       aria-label={`Open ${label}`}
                       onClick={() => setOpened(row)}
                     >
@@ -153,7 +155,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
                   {canEdit && row.id ? (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="ghost"
                       aria-label={`Edit ${label}`}
                       onClick={() => setEditing(row)}
                     >
@@ -163,7 +165,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
                   {act ? (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="ghost"
                       aria-label={`${act === 'activate' ? 'Activate' : 'Deactivate'} ${label}`}
                       onClick={() => setLifecycle({ row, action: act })}
                     >
@@ -178,109 +180,82 @@ function MasterScreen({ r }: { r: MasterResource }) {
       : []),
   ];
 
+  const plural = r.title.toLowerCase();
+  if (!canView)
+    return (
+      <div>
+        <PageHeader title={r.title} crumbs={[{ label: 'Masters', to: '/setup' }, { label: r.title }]} />
+        <StatusMessage kind="denied" title={`You do not have permission to view ${plural}`} />
+      </div>
+    );
   return (
-    <div>
-      <PageHeader
+    <>
+      <ListPage
         title={r.title}
-        crumbs={[{ label: 'Masters', to: '/setup' }, { label: r.title }]}
+        crumbs={[{ label: 'Masters', to: '/setup' }]}
         description={`${r.group} master data.${r.create ? '' : ' View only — new records are not added on this screen.'}`}
-        actions={
-          canManage && r.create ? (
-            <Button icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-              New
-            </Button>
-          ) : null
+        views={
+          r.activeField
+            ? [
+                { value: 'active', label: `Active ${plural}` },
+                { value: 'inactive', label: `Inactive ${plural}` },
+                { value: 'all', label: `All ${plural}` },
+              ]
+            : undefined
         }
-      />
-      {canView && canManage && costBlocked && r.update ? (
-        <div className="mb-4">
+        view={status}
+        onView={(v) => {
+          setStatus(v as StatusFilter);
+          setPage(1);
+        }}
+        newLabel={`New ${one}`}
+        onNew={canManage && r.create ? () => setCreating(true) : undefined}
+        search={search}
+        onSearch={(v) => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Search by code or name…"
+      >
+        {canManage && costBlocked && r.update ? (
           <StatusMessage
             kind="empty"
             title="Editing is limited for your account"
             description="Cost fields are hidden from you, and saving an edit would clear them on the server. Ask a user with cost rights to edit these records."
           />
-        </div>
-      ) : null}
-      {!canView ? (
-        <StatusMessage kind="denied" title={`You do not have permission to view ${r.title.toLowerCase()}`} />
-      ) : (
-        <Card>
-          <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-3">
-            {r.activeField ? (
-              <Tabs
-                label="Status"
-                value={status}
-                onChange={(v) => {
-                  setStatus(v as StatusFilter);
-                  setPage(1);
-                }}
-                items={[
-                  { value: 'active', label: 'Active' },
-                  { value: 'inactive', label: 'Inactive' },
-                  { value: 'all', label: 'All' },
-                ]}
-              />
-            ) : (
-              <span />
-            )}
-            <SearchInput
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              label={`Search ${r.title.toLowerCase()}`}
-              placeholder="Search by code or name…"
-              className="mb-2 w-full sm:w-64"
-            />
-          </div>
-          {list.error ? (
-            <div className="p-5">
-              <ErrorNote error={list.error} />
-            </div>
-          ) : (
-            <DataTable
-              caption={r.title}
-              columns={columns}
-              rows={rows}
-              rowKey={(row) => String(row.id ?? row[r.codeField])}
-              loading={list.isPending}
-              onRowClick={openRow ? (row) => void openRow(row) : undefined}
-              emptyTitle={
-                search
-                  ? `No ${r.title.toLowerCase()} match “${search}”`
-                  : status === 'inactive'
-                    ? `No inactive ${r.title.toLowerCase()}`
-                    : `No ${r.title.toLowerCase()} yet`
-              }
-              emptyDescription={
-                search
-                  ? 'Check the spelling, or search by code.'
-                  : canManage && r.create && status !== 'inactive'
-                    ? `Add the first ${one} to use it on documents.`
-                    : undefined
-              }
-              emptyAction={
-                canManage && r.create && !search && status !== 'inactive' ? (
-                  <Button size="sm" icon={<Plus aria-hidden="true" />} onClick={() => setCreating(true)}>
-                    Add {one}
-                  </Button>
-                ) : undefined
-              }
-              footer={
-                r.paged && list.data ? (
-                  <Pagination
-                    page={page}
-                    pageSize={PAGE_SIZE}
-                    total={list.data.total}
-                    onPageChange={setPage}
-                  />
-                ) : undefined
-              }
-            />
-          )}
-        </Card>
-      )}
+        ) : null}
+        {list.error ? (
+          <ErrorNote error={list.error} />
+        ) : (
+          <DataTable
+            caption={r.title}
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => String(row.id ?? row[r.codeField])}
+            loading={list.isPending}
+            onRowClick={openRow ? (row) => void openRow(row) : undefined}
+            emptyTitle={
+              search
+                ? `No ${plural} match “${search}”`
+                : status === 'inactive'
+                  ? `No inactive ${plural}`
+                  : `No ${plural} yet`
+            }
+            emptyDescription={
+              search
+                ? 'Check the spelling, or search by code.'
+                : canManage && r.create && status !== 'inactive'
+                  ? `Add the first ${one} to use it on documents.`
+                  : undefined
+            }
+            footer={
+              r.paged && list.data ? (
+                <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPageChange={setPage} />
+              ) : undefined
+            }
+          />
+        )}
+      </ListPage>
       <Dialog open={creating} onClose={() => setCreating(false)} title={`New ${one}`} size="lg">
         {creating && r.create ? (
           r.detail === 'package' ? (
@@ -332,7 +307,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
           />
         ) : null}
       </Dialog>
-    </div>
+    </>
   );
 }
 
