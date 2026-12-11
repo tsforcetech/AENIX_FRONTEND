@@ -75,6 +75,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Customer advances', '/finance/customer-advances', ACC_D.customerAdvance),
     item('Customer refunds', '/finance/customer-refunds', ACC_D.customerRefund.view),
     item('Receivables', '/finance/receivables', 'finance.ar.view'),
+    item('Credit policies', '/finance/credit-policies', 'finance.ar.view'),
   ]),
   mod('Operations', Truck, [
     item('Jobs', '/ops/jobs', 'operations.job.view'),

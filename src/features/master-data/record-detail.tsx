@@ -18,6 +18,7 @@ import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { CustomerCreditPolicies } from '@/features/finance/CreditPoliciesPage';
 import type { MasterRow } from './master-api';
 import {
   ConflictNote,
@@ -297,6 +298,7 @@ function PartyDetail({ r, id }: { r: MasterResource; id: string }) {
           emptyTitle="No addresses"
         />
       </Section>
+      {r.key === 'customers' ? <CustomerCreditPolicies customerId={id} /> : null}
     </div>
   );
 }

@@ -176,6 +176,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   // Accounts (FE-INT-05-B): financial reports, receivables, payables, VAT — read only; tabs gate themselves.
   { path: '/finance/reports', actors: ['staff'], ids: ['FE-INT-05-B'] },
   { path: '/finance/receivables', actors: ['staff'], permission: 'finance.ar.view', ids: ['FE-INT-05-B'] },
+  {
+    path: '/finance/credit-policies',
+    actors: ['staff'],
+    permission: 'finance.ar.view',
+    ids: ['FE-INT-08'],
+  },
   { path: '/finance/payables', actors: ['staff'], ids: ['FE-INT-05-B'] },
   { path: '/finance/vat', actors: ['staff'], permission: 'finance.vat.view', ids: ['FE-INT-05-B'] },
   // Accounts (FE-INT-05-C): financial documents up to approval — never posted from here (FIN-001).

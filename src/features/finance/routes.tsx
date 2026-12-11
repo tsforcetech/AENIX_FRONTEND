@@ -1,5 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { CreditPoliciesPage } from './CreditPoliciesPage';
 import { DocPage, DocsListPage } from './DocsPages';
 import { FinanceHomePage } from './FinanceHomePage';
 import { JournalPage, JournalsPage } from './JournalsPage';
@@ -19,6 +20,11 @@ export function financeRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'finance/reports', component: ReportsPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/receivables', component: ReceivablesPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/payables', component: PayablesPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'finance/credit-policies',
+      component: CreditPoliciesPage,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'finance/vat', component: VatPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind', component: DocsListPage }),
     createRoute({ getParentRoute: () => parent, path: 'finance/docs/$kind/$id', component: DocPage }),
