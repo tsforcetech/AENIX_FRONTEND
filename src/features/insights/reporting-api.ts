@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiFile } from '@/shared/api/http';
-import { isProblemDetailsError } from '@/shared/api/problem-details';
 
 /**
  * Enterprise reporting and management dashboards (FE-INT-07-C). Bound to AENIX 99ffc21 / contract
@@ -359,15 +358,13 @@ export const reportingApi = {
       filter,
       { signal },
     ),
-  /** 404 = no preference saved yet → null. */
-  preference: async (dashboardCode: string, signal?: AbortSignal) => {
-    try {
-      return await api.get<DashboardPreference>(`${DASH}/preferences/${code(dashboardCode)}`, { signal });
-    } catch (e) {
-      if (isProblemDetailsError(e) && e.status === 404) return null;
-      throw e;
-    }
-  },
+  /**
+   * The saved preference, or the server's defaults ({} layout, CurrentMonth, PreviousPeriod) with 200 on a
+   * first visit (handoff v1.7 §6.4, LIVE-027 / FE-04). No 404 is expected; if the request fails the
+   * dashboard still opens with the defaults (DashboardPage treats an error as settled).
+   */
+  preference: (dashboardCode: string, signal?: AbortSignal) =>
+    api.get<DashboardPreference>(`${DASH}/preferences/${code(dashboardCode)}`, { signal }),
   savePreference: (body: {
     dashboardCode: string;
     layoutConfigJson: string;

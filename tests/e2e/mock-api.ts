@@ -444,8 +444,15 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const pref = path.match(/^\/api\/v1\/dashboards\/preferences(?:\/([^/]+))?$/);
       if (pref) {
         if (method === 'GET') {
-          const p = rp.preferences[pref[1]!];
-          return p ? json(route, 200, p) : route.fulfill({ status: 404, headers: cors, body: '' });
+          // v1.7 (LIVE-027): a first visit returns the defaults with 200, never 404.
+          const p = rp.preferences[pref[1]!] ?? {
+            dashboardCode: pref[1],
+            layoutConfigJson: '{}',
+            preferredDateRangePreset: 'CurrentMonth',
+            preferredComparisonPreset: 'PreviousPeriod',
+            updatedAtUtc: '0001-01-01T00:00:00Z',
+          };
+          return json(route, 200, p);
         }
         const saved = { ...body, updatedAtUtc: '2026-12-10T08:00:00Z' };
         rp.preferences[String(body?.dashboardCode)] = saved;

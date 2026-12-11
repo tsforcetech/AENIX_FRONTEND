@@ -425,7 +425,11 @@ test('dashboards: executive KPIs and chart, restricted figures in words, prefere
   await expect(page.getByRole('heading', { level: 1, name: 'Executive Dashboard' })).toBeVisible();
   await expect(page.getByText('No access')).toBeVisible();
   await expect(page.getByText('Not available')).toBeVisible();
-  await expect(page.getByText('Not shown for your access: Financial.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Some sections are not included for your access: Financial. Ask your administrator if you need them.',
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('img', { name: 'Job Status Distribution' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Details of Open jobs' })).toHaveAttribute(
     'href',
