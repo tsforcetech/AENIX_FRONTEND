@@ -390,7 +390,7 @@ test('print: detail pages print the server document from their own action bar', 
   }
   // A completed job also offers the completion certificate; an invoice with VAT the tax invoice.
   await page.goto('/ops/jobs/job-1');
-  await page.getByRole('button', { name: 'More print options' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Print completion certificate' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('menuitem', { name: 'Print completion certificate' }).click();
@@ -402,7 +402,7 @@ test('print: detail pages print the server document from their own action bar', 
     sourceResourceId: 'job-1',
   });
   await page.goto('/finance/docs/sales-invoices/si-1');
-  await page.getByRole('button', { name: 'More print options' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Print tax invoice' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Print this page' })).toBeVisible();
 });
@@ -420,7 +420,7 @@ test('print: an enquiry prints on the same page with a clean print layout', asyn
   await expect(page.getByRole('heading', { level: 1, name: /ENQ-261209-0001/ })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Export' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeHidden();
   await expect(page.locator('[data-print-only]')).toBeVisible();
   await expect(page.locator('[data-print-only]')).toContainText('Printed');
   await page.emulateMedia({ media: 'screen' });
@@ -440,43 +440,43 @@ test('print: Export downloads what each detail page shows as CSV, Excel and PDF'
   ];
   for (const [path, name, text] of pages) {
     await page.goto(path);
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
     const [csv] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'CSV' }).click(),
+      page.getByRole('menuitem', { name: 'Export as CSV' }).click(),
     ]);
     expect(csv.suggestedFilename()).toMatch(new RegExp(`${name.source}csv$`));
     const body = (await saved(csv)).toString('utf8');
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain(text);
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
     const [xlsx] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: 'Excel (.xlsx)' }).click(),
+      page.getByRole('menuitem', { name: 'Export as Excel (.xlsx)' }).click(),
     ]);
     expect(xlsx.suggestedFilename()).toMatch(new RegExp(`${name.source}xlsx$`));
     expect((await saved(xlsx)).subarray(0, 2).toString()).toBe('PK');
   }
   // Quotation lines are exported with the formula guard.
   await page.goto('/crm/quotations/qt-1');
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   const [csv] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'CSV' }).click(),
+    page.getByRole('menuitem', { name: 'Export as CSV' }).click(),
   ]);
   expect((await saved(csv)).toString('utf8')).toContain("'=Pallet storage");
   // PDF: the server rendering for records with a document type, the print dialog otherwise.
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   const [pdf] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'PDF', exact: true }).click(),
+    page.getByRole('menuitem', { name: 'Export as PDF', exact: true }).click(),
   ]);
   expect(pdf.suggestedFilename()).toBe('QT-261209-143005-20261210.pdf');
   expect((await saved(pdf)).subarray(0, 4).toString()).toBe('%PDF');
   await page.goto('/crm/enquiries/enq-1');
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   await expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.getByRole('menuitem', { name: 'PDF (via print)' }).click();
+  await page.getByRole('menuitem', { name: 'Export as PDF (via print)' }).click();
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as { printed: number }).printed))
     .toBe(1);
@@ -505,8 +505,9 @@ test('print: without document permissions only the page print and export remain'
   await page.goto('/crm/quotations/qt-1');
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-261209-143005' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'More print options' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Export' }).click();
-  await expect(page.getByRole('menuitem', { name: 'PDF (via print)' })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Export as PDF (via print)' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Print this page' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Print', exact: true }).click();
   await expect

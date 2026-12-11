@@ -110,7 +110,8 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   });
 
   // Lost needs a reason; then move to Qualified instead.
-  await page.getByRole('button', { name: 'Move stage' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move stage' }).click();
   const md = page.getByRole('dialog');
   await pick(md.getByLabel('New stage'), 'stage-1-4');
   await md.getByRole('button', { name: 'Move', exact: true }).click();
@@ -186,19 +187,19 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
   });
 
   // Line 2: a manual price needs a reason.
-  await page.getByRole('button', { name: 'Add service' }).click();
+  await page.getByRole('button', { name: 'Add new row' }).click();
   await pick(page.getByRole('combobox', { name: 'Service line 2' }), 'svc-1');
   await pick(page.getByRole('combobox', { name: 'Unit line 2' }), 'PLT');
   await page.getByRole('textbox', { name: 'Description line 2' }).fill('Handling in');
   await page.getByRole('combobox', { name: 'Pricing line 2' }).selectOption('manual');
   await page.getByRole('textbox', { name: 'Manual price line 2' }).fill('80');
-  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await page.getByRole('button', { name: 'Save and submit' }).click();
   await expect(page.getByRole('alert')).toHaveText('Line 2: give the reason for the manual price.');
   await page.getByRole('textbox', { name: 'Manual price reason line 2' }).fill('One-off handling');
   await expect(page.getByText('AED 580.00').first()).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await page.getByRole('button', { name: 'Save and submit' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-261209-143005' })).toBeVisible();
   await expect(page.getByText('Quotation submitted for approval')).toBeVisible();
   const created = state.posts.find((x) => x.url === '/api/v1/commercial/quotations')!;

@@ -21,7 +21,8 @@ import {
   type ChequeEvent,
 } from './accounts-d-api';
 import { Denied, Money, RowLink, StatusBadge, crumbs, useCompanyBanks } from './accounts-d-ui';
-import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
+import { PrintExportActions, usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 
 /**
  * Read-only registers (FE-INT-05-D): received cheques (CSE:320-337), issued cheques (VSE:318-336), customer
@@ -531,29 +532,31 @@ function AdvancePage({ side }: { side: AdvSide }) {
   const allowed = can(k.perm);
   const q = useFinGet<AdvDetail>(`${k.path}/${encodeURIComponent(String(id ?? ''))}`, allowed);
   const party = useNames(side === 'customer' ? 'customers' : 'vendors', allowed);
+  const pe = usePrintExport({
+    documents: [
+      side === 'customer'
+        ? { code: 'CUSTOMER_ADVANCE_VOUCHER', label: 'Advance voucher' }
+        : { code: 'VENDOR_ADVANCE_VOUCHER', label: 'Advance voucher' },
+    ],
+    sourceResourceId: q.data?.advance.id,
+    sourceLabel: k.one,
+  });
   if (!allowed) return <Denied title={k.one} />;
   return (
     <div className="space-y-5">
       <Loadable q={q}>
         {({ advance: a, allocations = [], restrictions = [] }) => (
           <>
-            <PageHeader
+            <DocumentHeader
+              back={{ to: k.route, label: k.title }}
               title={`${k.one} · ${party(side === 'customer' ? a.customerId : a.vendorId)}`}
-              crumbs={[...crumbs, { label: k.title, to: k.route }]}
-              meta={<StatusBadge s={a.status} />}
-              description={ADV_READ_ONLY}
-              actions={
-                <PrintExportActions
-                  documents={[
-                    side === 'customer'
-                      ? { code: 'CUSTOMER_ADVANCE_VOUCHER', label: 'Advance voucher' }
-                      : { code: 'VENDOR_ADVANCE_VOUCHER', label: 'Advance voucher' },
-                  ]}
-                  sourceResourceId={a.id}
-                  sourceLabel={k.one}
-                />
-              }
+              status={<StatusBadge s={a.status} />}
+              subtitle={ADV_READ_ONLY}
+              print={pe.printButton}
+              moreBusy={pe.busy}
+              more={pe.menuItems}
             />
+            {pe.node}
             <Card className="p-5">
               <DescriptionList
                 columns={3}

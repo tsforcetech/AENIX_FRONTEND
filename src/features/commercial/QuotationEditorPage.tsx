@@ -1,18 +1,11 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
-import { Button, ButtonLink } from '@/shared/ui/Button';
-import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
+import { Button } from '@/shared/ui/Button';
+import { DocumentForm, FormFooter, FormSection, fieldColumn } from '@/shared/ui/DocumentForm';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import {
-  ENTRY_SHORTCUTS,
-  Kbd,
-  MOD,
-  ShortcutsButton,
-  StickyActionBar,
-  useFormShortcuts,
-} from '@/shared/ui/shortcuts';
+import { ENTRY_SHORTCUTS, Kbd, MOD, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
@@ -223,12 +216,8 @@ export function QuotationEditorPage() {
 
   const cur = h.currency || 'AED';
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader
-        title="New quotation"
-        crumbs={[{ label: 'Quotations', to: '/crm/quotations' }]}
-        description="Who it is for, the services and prices, validity and terms — as the customer will receive it."
-      />
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader title="New quotation" crumbs={[{ label: 'Quotations', to: '/crm/quotations' }]} />
       {copyFrom ? (
         source.error ? (
           <ErrorNote error={source.error} />
@@ -242,222 +231,208 @@ export function QuotationEditorPage() {
           <StatusMessage kind="loading" title="Copying the quotation…" />
         )
       ) : null}
-      <form
-        noValidate
-        className="space-y-6"
+      <DocumentForm
+        aria-label="New quotation"
         onSubmit={(e) => {
           e.preventDefault();
           save(false);
         }}
+        footer={
+          <div className="mt-5 space-y-3">
+            {problem ? (
+              <p role="alert" className="text-body-s font-medium text-danger">
+                {problem}
+              </p>
+            ) : null}
+            {write.error ? <ErrorNote error={write.error} /> : null}
+            <FormFooter
+              saveDraft={{ label: 'Save as draft', submit: true, busy: write.isPending && !submitAfter }}
+              primary={
+                can('quotation.submit')
+                  ? {
+                      label: 'Save and submit',
+                      icon: <Send aria-hidden="true" />,
+                      busy: write.isPending && submitAfter,
+                      onClick: () => save(true),
+                      title: 'Saves the quotation and sends it for approval',
+                    }
+                  : undefined
+              }
+              cancel={{ to: '/crm/quotations' }}
+              extra={<ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />}
+              summary={
+                <p className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
+                  <span className="text-fg-muted">
+                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+                    {unpriced ? ` · ${unpriced} not priced` : ''}
+                  </span>
+                  <span>
+                    Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
+                  </span>
+                  <span className="hidden items-center gap-1 text-caption text-fg-muted xl:flex">
+                    <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> submit
+                  </span>
+                </p>
+              }
+            />
+          </div>
+        }
       >
-        <Card>
-          <CardHeader title="Customer & contact" />
-          <CardBody className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-3 sm:col-span-2">
-              <LookupPick
-                label="Customer"
-                required
-                spec={CUSTOMER}
-                value={h.customerId}
-                onChange={(v) => setH((o) => ({ ...o, customerId: v, enquiryId: '' }))}
-              />
+        <FormSection>
+          <LookupPick
+            label="Customer"
+            required
+            spec={CUSTOMER}
+            value={h.customerId}
+            onChange={(v) => setH((o) => ({ ...o, customerId: v, enquiryId: '' }))}
+          />
+          {customer.data ? (
+            <div className={fieldColumn}>
               <CustomerCard c={customer.data} />
             </div>
-            {customer.contacts.length ? (
-              <SelectField
-                label="Contact person"
-                className="sm:col-span-2"
-                value={h.contactId}
-                onChange={(e) => {
-                  const x = customer.contacts.find((k) => k.id === e.target.value);
-                  setH((o) => ({
-                    ...o,
-                    contactId: e.target.value,
-                    contactPerson: x?.fullName ?? '',
-                    contactEmail: x?.email ?? '',
-                    contactPhone: x?.mobile || x?.phone || '',
-                  }));
-                }}
-                options={[
-                  { value: '', label: 'Someone else (type below)' },
-                  ...customer.contacts.map((k) => ({
-                    value: k.id,
-                    label: `${k.fullName}${k.jobTitle ? ` · ${k.jobTitle}` : ''}${k.isPrimary ? ' (primary)' : ''}`,
-                  })),
-                ]}
-              />
-            ) : null}
-            <TextField
-              label="Attention"
-              value={h.contactPerson}
-              onChange={(e) => set('contactPerson')(e.target.value)}
+          ) : null}
+          {customer.contacts.length ? (
+            <SelectField
+              label="Contact person"
+              value={h.contactId}
+              onChange={(e) => {
+                const x = customer.contacts.find((k) => k.id === e.target.value);
+                setH((o) => ({
+                  ...o,
+                  contactId: e.target.value,
+                  contactPerson: x?.fullName ?? '',
+                  contactEmail: x?.email ?? '',
+                  contactPhone: x?.mobile || x?.phone || '',
+                }));
+              }}
+              options={[
+                { value: '', label: 'Someone else (type below)' },
+                ...customer.contacts.map((k) => ({
+                  value: k.id,
+                  label: `${k.fullName}${k.jobTitle ? ` · ${k.jobTitle}` : ''}${k.isPrimary ? ' (primary)' : ''}`,
+                })),
+              ]}
             />
-            <TextField
-              label="Email"
-              type="email"
-              value={h.contactEmail}
-              onChange={(e) => set('contactEmail')(e.target.value)}
-            />
-            <TextField
-              label="Phone"
-              type="tel"
-              value={h.contactPhone}
-              onChange={(e) => set('contactPhone')(e.target.value)}
-            />
-            {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
-              <SelectField
-                label="For enquiry (optional)"
-                value={h.enquiryId}
-                onChange={(e) => set('enquiryId')(e.target.value)}
-                options={[
-                  { value: '', label: 'Not linked to an enquiry' },
-                  ...(enquiries.data?.items ?? []).map((e) => ({
-                    value: e.id,
-                    label: `${e.enquiryNumber} · ${e.subject} · ${day(e.enquiryDate)}`,
-                  })),
-                ]}
-              />
-            ) : null}
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Quotation details" />
-          <CardBody className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <AutoNumberField label="Quotation number" />
-            <TextField
-              label="Quotation date"
-              type="date"
-              required
-              value={h.quotationDate}
-              onChange={(e) => set('quotationDate')(e.target.value)}
-            />
-            <LookupPick
-              label="Currency"
-              required
-              spec={CURRENCY}
-              value={h.currency}
-              onChange={set('currency')}
-            />
-            <TextField
-              label="Valid from"
-              type="date"
-              required
-              value={h.validFrom}
-              onChange={(e) => set('validFrom')(e.target.value)}
-            />
-            <div className="space-y-1.5">
-              <TextField
-                label="Valid until"
-                type="date"
-                required
-                value={h.validUntil}
-                onChange={(e) => set('validUntil')(e.target.value)}
-                error={h.validUntil < h.validFrom ? 'Before “Valid from”.' : undefined}
-              />
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Quick validity">
-                {[15, 30, 60, 90].map((n) => (
-                  <Button
-                    key={n}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => set('validUntil')(addDays(h.validFrom, n))}
-                  >
-                    {n} days
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <TextField
-              label="Payment terms (days)"
-              inputMode="numeric"
-              value={h.paymentTermsDays}
-              onChange={(e) => set('paymentTermsDays')(e.target.value)}
-              hint="Taken from the customer; change if needed."
-            />
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Price lines"
-            description={`Search a service — the price comes from the customer’s agreed rates. Amounts in ${cur}.`}
+          ) : null}
+          <TextField
+            label="Attention"
+            value={h.contactPerson}
+            onChange={(e) => set('contactPerson')(e.target.value)}
           />
-          <CardBody>
-            <PricedLinesTable
-              caption="Quotation price lines"
-              lines={lines}
-              setLines={setLines}
-              customerId={h.customerId}
-              currency={h.currency}
-              date={h.quotationDate}
-              manualAllowed={can('quotation.manual_price')}
-              enabled={allowed}
+          <TextField
+            label="Email"
+            type="email"
+            value={h.contactEmail}
+            onChange={(e) => set('contactEmail')(e.target.value)}
+          />
+          <TextField
+            label="Phone"
+            type="tel"
+            value={h.contactPhone}
+            onChange={(e) => set('contactPhone')(e.target.value)}
+          />
+          {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
+            <SelectField
+              label="For enquiry (optional)"
+              value={h.enquiryId}
+              onChange={(e) => set('enquiryId')(e.target.value)}
+              options={[
+                { value: '', label: 'Not linked to an enquiry' },
+                ...(enquiries.data?.items ?? []).map((e) => ({
+                  value: e.id,
+                  label: `${e.enquiryNumber} · ${e.subject} · ${day(e.enquiryDate)}`,
+                })),
+              ]}
             />
-            <div className="mt-6 border-t border-border-subtle pt-5">
-              <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
-            </div>
-          </CardBody>
-        </Card>
+          ) : null}
+        </FormSection>
 
-        <Card>
-          <CardHeader title="Terms" description="Terms shown to the customer." />
-          <CardBody className="grid gap-5 lg:grid-cols-2">
-            <TextareaField
-              label="Terms and conditions"
-              rows={4}
-              value={h.commercialTerms}
-              onChange={(e) => set('commercialTerms')(e.target.value)}
-            />
-            <TextareaField
-              label="Remarks"
-              rows={4}
-              value={h.remarks}
-              onChange={(e) => set('remarks')(e.target.value)}
-            />
-          </CardBody>
-        </Card>
+        <FormSection>
+          <AutoNumberField label="Quotation number" />
+          <TextField
+            label="Quotation date"
+            type="date"
+            required
+            value={h.quotationDate}
+            onChange={(e) => set('quotationDate')(e.target.value)}
+          />
+          <LookupPick
+            label="Currency"
+            required
+            spec={CURRENCY}
+            value={h.currency}
+            onChange={set('currency')}
+          />
+          <TextField
+            label="Valid from"
+            type="date"
+            required
+            value={h.validFrom}
+            onChange={(e) => set('validFrom')(e.target.value)}
+          />
+          <TextField
+            label="Valid until"
+            type="date"
+            required
+            value={h.validUntil}
+            onChange={(e) => set('validUntil')(e.target.value)}
+            error={h.validUntil < h.validFrom ? 'Before “Valid from”.' : undefined}
+          />
+          <div className={`flex flex-wrap gap-1 ${fieldColumn}`} role="group" aria-label="Quick validity">
+            {[15, 30, 60, 90].map((n) => (
+              <Button
+                key={n}
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => set('validUntil')(addDays(h.validFrom, n))}
+              >
+                {n} days
+              </Button>
+            ))}
+          </div>
+          <TextField
+            label="Payment terms (days)"
+            inputMode="numeric"
+            value={h.paymentTermsDays}
+            onChange={(e) => set('paymentTermsDays')(e.target.value)}
+            hint="Taken from the customer; change if needed."
+          />
+        </FormSection>
 
-        {problem ? (
-          <p role="alert" className="text-body-s font-medium text-danger">
-            {problem}
-          </p>
-        ) : null}
-        {write.error ? <ErrorNote error={write.error} /> : null}
-
-        <StickyActionBar
-          summary={
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-body-s">
-              <span>
-                Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
-              </span>
-              <span className="text-fg-muted">
-                {lines.length} line(s){unpriced ? ` · ${unpriced} not priced` : ''}
-              </span>
-              <span className="hidden items-center gap-1 text-caption text-fg-muted md:flex">
-                <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> submit
-              </span>
-            </p>
-          }
+        <FormSection
+          wide
+          title="Item table"
+          description={`Search a service — the price comes from the customer’s agreed rates. Amounts in ${cur}.`}
         >
-          <ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />
-          <ButtonLink to="/crm/quotations" variant="secondary">
-            Cancel
-          </ButtonLink>
-          <Button type="submit" variant="secondary" busy={write.isPending && !submitAfter}>
-            Save draft
-          </Button>
-          <Button
-            type="button"
-            icon={<Send aria-hidden="true" />}
-            busy={write.isPending && submitAfter}
-            onClick={() => save(true)}
-          >
-            Submit for approval
-          </Button>
-        </StickyActionBar>
-      </form>
+          <PricedLinesTable
+            caption="Quotation price lines"
+            lines={lines}
+            setLines={setLines}
+            customerId={h.customerId}
+            currency={h.currency}
+            date={h.quotationDate}
+            manualAllowed={can('quotation.manual_price')}
+            enabled={allowed}
+          />
+          <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
+        </FormSection>
+
+        <FormSection title="Terms and notes">
+          <TextareaField
+            label="Terms and conditions"
+            rows={4}
+            value={h.commercialTerms}
+            onChange={(e) => set('commercialTerms')(e.target.value)}
+          />
+          <TextareaField
+            label="Remarks"
+            rows={3}
+            value={h.remarks}
+            onChange={(e) => set('remarks')(e.target.value)}
+          />
+        </FormSection>
+      </DocumentForm>
     </div>
   );
 }

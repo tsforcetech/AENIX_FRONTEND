@@ -221,7 +221,8 @@ test('contracts: from an accepted quotation, then renew with a new price', async
   await page.getByRole('dialog').getByRole('button', { name: 'Change status' }).click();
   await expect(page.getByText('Status changed')).toBeVisible();
 
-  await page.getByRole('button', { name: 'New renewal' }).first().click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'New renewal' }).click();
   const rd = page.getByRole('dialog');
   await rd.getByRole('textbox', { name: 'New price Pallet storage' }).fill('22');
   await rd.getByRole('textbox', { name: 'New payment days' }).fill('45');

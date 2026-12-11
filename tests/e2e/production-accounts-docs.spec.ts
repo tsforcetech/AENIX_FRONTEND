@@ -111,7 +111,7 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
 
   await page.getByRole('button', { name: 'New sales invoice' }).click();
   const dlg = page.getByRole('dialog', { name: 'New sales invoice' });
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
   await expect(dlg.getByText('Choose the customer.')).toBeVisible();
   await pick(dlg.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await dlg.getByRole('textbox', { name: /^Evidence reference/ }).fill('PO-7781');
@@ -120,9 +120,13 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
   await pick(dlg.getByRole('combobox', { name: 'Unit line 1' }), 'TRIP');
   await dlg.getByRole('textbox', { name: 'Rate line 1' }).fill('1000');
   await pick(dlg.getByRole('combobox', { name: 'VAT line 1' }), 'vt-1|vr-5');
-  await expect(dlg.getByText(/VAT 50\.00/)).toBeVisible();
+  // UX-002-C: the totals panel shows what was typed; VAT is worked out by the server on save.
+  const totals = dlg.getByRole('group', { name: 'Totals' });
+  await expect(totals).toContainText('Sub total1,000.00');
+  await expect(totals).toContainText('VATCalculated when saved');
+  await expect(dlg.getByRole('cell', { name: '1,000.00' })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Sales invoice DRAFT-0001' })).toBeVisible();
   const created = state.posts.find((p) => p.url.endsWith('/sales-invoices/direct-or-milestone'))!;
@@ -161,7 +165,8 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
     { concurrencyStamp: 's-1+', reason: null },
   ]);
 
-  await page.getByRole('button', { name: 'Posting preview' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Posting preview' }).click();
   const pv = page.getByRole('dialog', { name: /Posting preview/ });
   await expect(pv.getByText('Not ready to post')).toBeVisible();
   await expect(pv.getByText(/Posting is restricted until the posting rules are signed off/)).toBeVisible();
@@ -184,10 +189,11 @@ test('sales invoice: cancelling needs a reason; list filters go to the server', 
   await pick(dlg.getByRole('combobox', { name: 'Unit line 1' }), 'TRIP');
   await dlg.getByRole('textbox', { name: 'Rate line 1' }).fill('200');
   await pick(dlg.getByRole('combobox', { name: 'VAT line 1' }), 'vt-1|vr-5');
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales invoice DRAFT-0001' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel document' }).click();
   const c = page.getByRole('dialog');
   await expect(c.getByRole('button', { name: 'Cancel document' })).toBeDisabled();
   await c.getByRole('textbox', { name: /^Reason/ }).fill('Raised twice');
@@ -219,11 +225,11 @@ test('receipt: money received and allocated to an open customer invoice', async 
   await dlg.getByRole('button', { name: 'Allocate to an invoice' }).click();
   await pick(dlg.getByRole('combobox', { name: 'Customer invoice line 1' }), 'ar-1');
   await dlg.getByRole('textbox', { name: 'Amount line 1' }).nth(1).fill('2000');
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
   await expect(dlg.getByText('Allocations are more than the amount received/paid.')).toBeVisible();
   await dlg.getByRole('textbox', { name: 'Amount line 1' }).nth(1).fill('1500');
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Receipt DRAFT-0001' })).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/accounts/receipts'))!.body).toMatchObject({
@@ -270,7 +276,7 @@ test('journal voucher: balanced lines, control accounts hidden, preparer cannot 
   await expect(dlg.getByText(/out of balance by 50\.00/)).toBeVisible();
   await dlg.getByRole('textbox', { name: 'Amount line 2' }).fill('300');
   await expect(dlg.getByText(/balanced$/)).toBeVisible();
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Journal voucher DRAFT-0001' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     narration: 'Fuel accrual reclass',
@@ -307,7 +313,7 @@ test('purchase invoice: vendor invoice intake with the original attached', async
   await pick(dlg.getByRole('combobox', { name: 'VAT line 1' }), 'vt-1|vr-5');
   await pick(dlg.getByRole('combobox', { name: 'Cost centre line 1' }), 'cc-1');
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await dlg.getByRole('button', { name: 'Create draft' }).click();
+  await dlg.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Purchase invoice DRAFT-0001' })).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/purchase-invoices/intake'))!.body).toMatchObject({
     vendorId: 'ven-1',

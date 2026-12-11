@@ -183,7 +183,8 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   await expect(page.getByText('Issued', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Vendor: Awaiting Response')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Vendor copy' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Vendor copy' }).click();
   await expect(page.getByRole('dialog').getByText('AENIX Demo')).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -316,7 +317,8 @@ test('purchase orders: cancel balance needs a reason; variance review; vendor in
   ];
   await signInReal(page);
   await page.goto('/ops/purchase-orders/po-7');
-  await page.getByRole('button', { name: 'Cancel balance' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel balance' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Cancel balance' }).click();
   await expect(dialog.getByText('Enter reason')).toBeVisible();

@@ -1,10 +1,16 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
+import {
+  DocumentHeader,
+  DocumentSection,
+  DocumentSummary,
+  type HeaderAction,
+} from '@/shared/ui/DocumentHeader';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { DataTable } from '@/shared/ui/DataTable';
-import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -29,10 +35,10 @@ import {
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
 import { LinesNote, lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
-import { Copy } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
 
@@ -47,13 +53,19 @@ export function QuotationPage() {
   const write = useComWrite();
   const self = comPath('quotations', qid);
   const q = useComGet<Quotation>(self, !!qid && can('quotation.view'));
-  const [tab, setTab] = useState('lines');
+  const [tab, setTab] = useState('revisions');
+  const navigate = useNavigate();
   const revisions = useComGet<Row[]>(`${self}/revisions`, tab === 'revisions');
   const approvals = useComGet<Row[]>(`${self}/approvals`, tab === 'approvals');
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const preview = useComGet<Row>(`${self}/preview`, tab === 'preview');
   const [action, setAction] = useState<ActionSpec>();
   const [adding, setAdding] = useState(false);
+  const pe = usePrintExport({
+    documents: [{ code: 'QUOTATION', label: 'Quotation' }],
+    sourceResourceId: q.data?.id,
+    sourceLabel: q.data?.quotationNumber ?? 'Quotation',
+  });
   const crumbs = [{ label: 'Quotations', to: '/crm/quotations' }];
   if (!can('quotation.view'))
     return (
@@ -82,103 +94,85 @@ export function QuotationPage() {
     unsupportedReason: QUOTE_LINES_NOTE,
   });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
+  const submitSpec: ActionSpec = {
+    title: 'Submit for approval',
+    description: 'The quotation is locked for approval. Someone other than you must approve it.',
+    schema: 'SubmitQuotationRequest',
+    include: [],
+    extra: { concurrencyStamp: stamp },
+    path: viaQuery('/submit'),
+    submitLabel: 'Submit',
+    done: 'Submitted for approval',
+  };
+  // One primary workflow action for the current status (UX-002-C); the rules are unchanged.
+  const primary: HeaderAction | undefined =
+    draft && can('quotation.submit')
+      ? {
+          label: 'Submit',
+          disabled: !ready,
+          title:
+            x.lines.length === 0
+              ? 'Add at least one line first.'
+              : unpriced
+                ? 'Price every line first.'
+                : undefined,
+          onClick: () => setAction(submitSpec),
+        }
+      : x.status === 'Submitted' && can('quotation.approve')
+        ? {
+            label: 'Approve / reject',
+            onClick: () =>
+              setAction({
+                title: 'Approve or reject',
+                description: 'You cannot approve a quotation you created or submitted.',
+                schema: 'ApproveQuotationRequest',
+                include: ['decision', 'comments'],
+                required: ['decision'],
+                choices: { decision: ['Approved', 'Rejected'] },
+                initial: { decision: 'Approved' },
+                extra: { contentFingerprint: x.contentFingerprint, concurrencyStamp: stamp },
+                path: viaQuery('/approve'),
+                submitLabel: 'Record decision',
+                done: 'Decision recorded',
+              }),
+          }
+        : (x.status === 'Approved' || x.status === 'Issued') && can('quotation.accept')
+          ? {
+              label: 'Record acceptance',
+              onClick: () =>
+                setAction({
+                  title: 'Record customer acceptance',
+                  description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number).`,
+                  schema: 'AcceptQuotationRequest',
+                  include: ['acceptanceEvidence'],
+                  required: ['acceptanceEvidence'],
+                  extra: { concurrencyStamp: stamp },
+                  path: viaQuery('/accept'),
+                  submitLabel: 'Record acceptance',
+                  done: 'Acceptance recorded',
+                }),
+            }
+          : undefined;
+  const canAddLine = draft && can('quotation.manage');
+  const canAddPackage = draft && can('quotation.package_manage');
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/crm/quotations', label: 'Quotations' }}
         title={`Quotation ${x.quotationNumber}`}
-        description={x.customerName ?? x.customerCode ?? undefined}
-        crumbs={[...crumbs, { label: x.quotationNumber }]}
-        meta={
-          <div className="flex flex-wrap gap-2">
-            <QuoteStatus s={x.status} />
+        status={<QuoteStatus s={x.status} />}
+        badges={
+          <>
             <Badge tone="neutral">Revision {x.currentRevisionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
-          </div>
+          </>
         }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <PrintExportActions
-              documents={[{ code: 'QUOTATION', label: 'Quotation' }]}
-              sourceResourceId={x.id}
-              sourceLabel={x.quotationNumber}
-            />
-            {draft && can('quotation.manage') ? (
-              <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
-                Add line
-              </Button>
-            ) : null}
-            {draft && can('quotation.submit') ? (
-              <Button
-                variant={ready ? 'primary' : 'secondary'}
-                disabled={!ready}
-                title={
-                  x.lines.length === 0
-                    ? 'Add at least one line first.'
-                    : unpriced
-                      ? 'Price every line first.'
-                      : undefined
-                }
-                onClick={() =>
-                  setAction({
-                    title: 'Submit for approval',
-                    description:
-                      'The quotation is locked for approval. Someone other than you must approve it.',
-                    schema: 'SubmitQuotationRequest',
-                    include: [],
-                    extra: { concurrencyStamp: stamp },
-                    path: viaQuery('/submit'),
-                    submitLabel: 'Submit',
-                    done: 'Submitted for approval',
-                  })
-                }
-              >
-                Submit
-              </Button>
-            ) : null}
-            {x.status === 'Submitted' && can('quotation.approve') ? (
-              <Button
-                onClick={() =>
-                  setAction({
-                    title: 'Approve or reject',
-                    description: 'You cannot approve a quotation you created or submitted.',
-                    schema: 'ApproveQuotationRequest',
-                    include: ['decision', 'comments'],
-                    required: ['decision'],
-                    choices: { decision: ['Approved', 'Rejected'] },
-                    initial: { decision: 'Approved' },
-                    extra: { contentFingerprint: x.contentFingerprint, concurrencyStamp: stamp },
-                    path: viaQuery('/approve'),
-                    submitLabel: 'Record decision',
-                    done: 'Decision recorded',
-                  })
-                }
-              >
-                Approve / reject
-              </Button>
-            ) : null}
-            {(x.status === 'Approved' || x.status === 'Issued') && can('quotation.accept') ? (
-              <Button
-                onClick={() =>
-                  setAction({
-                    title: 'Record customer acceptance',
-                    description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number).`,
-                    schema: 'AcceptQuotationRequest',
-                    include: ['acceptanceEvidence'],
-                    required: ['acceptanceEvidence'],
-                    extra: { concurrencyStamp: stamp },
-                    path: viaQuery('/accept'),
-                    submitLabel: 'Record acceptance',
-                    done: 'Acceptance recorded',
-                  })
-                }
-              >
-                Record acceptance
-              </Button>
-            ) : null}
-            {draft && can('quotation.manage') ? (
-              <Button
-                variant="secondary"
-                onClick={() =>
+        subtitle={x.customerName ?? x.customerCode ?? undefined}
+        edit={
+          draft && can('quotation.manage')
+            ? {
+                label: 'Edit',
+                onClick: () =>
                   setAction({
                     title: 'Edit quotation',
                     schema: 'UpdateQuotationRequest',
@@ -189,112 +183,56 @@ export function QuotationPage() {
                     path: self,
                     submitLabel: 'Save',
                     done: 'Quotation saved',
-                  })
-                }
-              >
-                Edit
-              </Button>
-            ) : null}
-            {draft && can('quotation.package_manage') ? (
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: 'Add a service package',
-                    description: 'Adds the package’s services as lines, priced by the package rules.',
-                    schema: 'AddQuotationPackageRequest',
-                    include: ['servicePackageId', 'quantityMultiplier', 'discountPercent', 'remarks'],
-                    required: ['servicePackageId', 'quantityMultiplier'],
-                    initial: { quantityMultiplier: 1 },
-                    lookups: { servicePackageId: PACKAGE },
-                    extra: {
-                      defaultRateSourceType: null,
-                      componentOverrides: null,
-                      discountAmount: null,
-                      concurrencyStamp: stamp,
-                    },
-                    path: `${self}/packages`,
-                    submitLabel: 'Add package',
-                    done: 'Package added',
-                  })
-                }
-              >
-                Add package
-              </Button>
-            ) : null}
-            {OPEN.includes(x.status) && can('quotation.revise') ? (
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: 'New revision',
-                    description:
-                      'Copies the lines into a new draft revision; the current one stays in the history.',
-                    schema: 'CreateQuotationRevisionRequest',
-                    include: ['reason'],
-                    extra: { concurrencyStamp: stamp },
-                    path: viaQuery('/revisions'),
-                    submitLabel: 'Create revision',
-                    done: 'New revision created',
-                  })
-                }
-              >
-                New revision
-              </Button>
-            ) : null}
-            {OPEN.includes(x.status) && can('quotation.manage') ? (
-              <Button
-                variant="danger"
-                onClick={() =>
-                  setAction({
-                    title: 'Cancel quotation',
-                    description:
-                      'The customer can no longer accept it. This cannot be undone; give the reason.',
-                    schema: 'CancelQuotationRequest',
-                    include: ['reason'],
-                    required: ['reason'],
-                    extra: { concurrencyStamp: stamp },
-                    path: viaQuery('/cancel'),
-                    submitLabel: 'Cancel the quotation',
-                    done: 'Quotation cancelled',
-                  })
-                }
-              >
-                Cancel quotation
-              </Button>
-            ) : null}
-          </div>
+                  }),
+              }
+            : undefined
         }
+        print={pe.printButton}
+        primary={primary}
+        moreBusy={pe.busy}
+        more={[
+          can('quotation.manage') && {
+            label: 'Copy to new quotation',
+            onSelect: () => void navigate({ to: '/crm/quotations/new', search: { copyFrom: x.id } }),
+          },
+          OPEN.includes(x.status) &&
+            can('quotation.revise') && {
+              label: 'New revision',
+              onSelect: () =>
+                setAction({
+                  title: 'New revision',
+                  description:
+                    'Copies the lines into a new draft revision; the current one stays in the history.',
+                  schema: 'CreateQuotationRevisionRequest',
+                  include: ['reason'],
+                  extra: { concurrencyStamp: stamp },
+                  path: viaQuery('/revisions'),
+                  submitLabel: 'Create revision',
+                  done: 'New revision created',
+                }),
+            },
+          ...pe.menuItems,
+          OPEN.includes(x.status) &&
+            can('quotation.manage') && {
+              label: 'Cancel quotation',
+              danger: true,
+              onSelect: () =>
+                setAction({
+                  title: 'Cancel quotation',
+                  description:
+                    'The customer can no longer accept it. This cannot be undone; give the reason.',
+                  schema: 'CancelQuotationRequest',
+                  include: ['reason'],
+                  required: ['reason'],
+                  extra: { concurrencyStamp: stamp },
+                  path: viaQuery('/cancel'),
+                  submitLabel: 'Cancel the quotation',
+                  done: 'Quotation cancelled',
+                }),
+            },
+        ]}
       />
-      <Card>
-        <CardBody>
-          <DescriptionList
-            columns={3}
-            items={[
-              { label: 'Date', value: day(x.quotationDate) },
-              { label: 'Valid', value: span(x.validFrom, x.validUntil) },
-              { label: 'Total (before VAT)', value: money(x.subtotalAmount, x.currency) },
-              {
-                label: 'Contact',
-                value: [x.contactPerson, x.contactEmail, x.contactPhone].filter(Boolean).join(' · ') || '—',
-              },
-              { label: 'Payment terms', value: `${x.paymentTermsDays} days` },
-              {
-                label: 'Enquiry',
-                value: x.enquiryId ? (
-                  <Link to="/crm/enquiries/$id" params={{ id: x.enquiryId }} className="text-link">
-                    {x.enquiryNumber ?? 'Open enquiry'}
-                  </Link>
-                ) : (
-                  '—'
-                ),
-              },
-              { label: 'Commercial terms', value: d(x.commercialTerms) },
-              { label: 'Remarks', value: d(x.remarks) },
-            ]}
-          />
-        </CardBody>
-      </Card>
+      {pe.node}
       {draft && unpriced && !can('quotation.manage') ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
           {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. The quotation can be submitted once
@@ -328,44 +266,109 @@ export function QuotationPage() {
           From quotation).
         </NextStep>
       ) : null}
-      <Tabs
-        label="Quotation sections"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'lines', label: 'Lines', count: x.lines.length },
-          { value: 'preview', label: 'Preview' },
-          { value: 'revisions', label: 'Revisions' },
-          { value: 'approvals', label: 'Approvals' },
-          ...(can('history.view') ? [{ value: 'history', label: 'Status history' }] : []),
+      <DocumentSummary
+        partyLabel="Customer"
+        party={x.customerName ?? x.customerCode ?? '—'}
+        partyDetail={
+          [x.contactPerson, x.contactEmail, x.contactPhone].filter(Boolean).join(' · ') || undefined
+        }
+        facts={[
+          { label: 'Quotation date', value: day(x.quotationDate) },
+          { label: 'Valid', value: span(x.validFrom, x.validUntil) },
+          { label: 'Payment terms', value: x.paymentTermsDays != null ? `${x.paymentTermsDays} days` : '—' },
+          {
+            label: 'Enquiry',
+            value: x.enquiryId ? (
+              <Link
+                to="/crm/enquiries/$id"
+                params={{ id: x.enquiryId }}
+                className="text-brand hover:underline"
+              >
+                {x.enquiryNumber ?? 'Open enquiry'}
+              </Link>
+            ) : (
+              '—'
+            ),
+          },
+          { label: 'Currency', value: x.currency },
         ]}
-      />
+      >
+        <dl className="grid gap-4 text-body-s md:grid-cols-2">
+          <div>
+            <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">
+              Terms and conditions
+            </dt>
+            <dd className="mt-1 whitespace-pre-line">{d(x.commercialTerms)}</dd>
+          </div>
+          <div>
+            <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">Remarks</dt>
+            <dd className="mt-1 whitespace-pre-line">{d(x.remarks)}</dd>
+          </div>
+        </dl>
+      </DocumentSummary>
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
-      {tab === 'lines' && draft && can('quotation.manage') && x.lines.length ? (
-        <LinesNote
-          action={
-            <ButtonLink
-              to="/crm/quotations/new"
-              search={{ copyFrom: x.id }}
-              size="sm"
-              variant="secondary"
-              icon={<Copy aria-hidden="true" />}
-            >
-              Copy to new quotation
-            </ButtonLink>
-          }
-        >
-          {unpriced ? (
-            <strong className="block font-semibold">
-              {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be submitted
-              once every line has a price.
-            </strong>
-          ) : null}
-          {QUOTE_LINES_NOTE} “Copy to new quotation” starts a new draft with these lines for you to correct
-          and save.
-        </LinesNote>
-      ) : null}
-      {tab === 'lines' ? (
+      <DocumentSection
+        title="Items"
+        count={x.lines.length}
+        actions={
+          <>
+            {canAddLine || canAddPackage ? (
+              <div className="flex flex-wrap gap-2">
+                {canAddPackage ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setAction({
+                        title: 'Add a service package',
+                        description: 'Adds the package’s services as lines, priced by the package rules.',
+                        schema: 'AddQuotationPackageRequest',
+                        include: ['servicePackageId', 'quantityMultiplier', 'discountPercent', 'remarks'],
+                        required: ['servicePackageId', 'quantityMultiplier'],
+                        initial: { quantityMultiplier: 1 },
+                        lookups: { servicePackageId: PACKAGE },
+                        extra: {
+                          defaultRateSourceType: null,
+                          componentOverrides: null,
+                          discountAmount: null,
+                          concurrencyStamp: stamp,
+                        },
+                        path: `${self}/packages`,
+                        submitLabel: 'Add package',
+                        done: 'Package added',
+                      })
+                    }
+                  >
+                    Add package
+                  </Button>
+                ) : null}
+                {canAddLine ? (
+                  <Button
+                    size="sm"
+                    variant={ready ? 'secondary' : 'primary'}
+                    icon={<Plus aria-hidden="true" />}
+                    onClick={() => setAdding(true)}
+                  >
+                    Add line
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        }
+      >
+        {draft && can('quotation.manage') && x.lines.length ? (
+          <LinesNote>
+            {unpriced ? (
+              <strong className="block font-semibold">
+                {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be
+                submitted once every line has a price.
+              </strong>
+            ) : null}
+            {QUOTE_LINES_NOTE} “Copy to new quotation” (under More actions) starts a new draft with these
+            lines for you to correct and save.
+          </LinesNote>
+        ) : null}
         <DataTable
           caption="Lines"
           rows={x.lines}
@@ -374,7 +377,7 @@ export function QuotationPage() {
           columns={[
             {
               key: 's',
-              header: 'Service',
+              header: 'Item / service details',
               cell: (l) => (
                 <div>
                   <span className="font-medium">{l.description}</span>
@@ -386,7 +389,6 @@ export function QuotationPage() {
             },
             { key: 'q', header: 'Quantity', cell: (l) => `${l.quantity} ${l.unitOfMeasure}` },
             { key: 'r', header: 'Rate', align: 'right', cell: (l) => money(l.unitSellingPrice, l.currency) },
-            { key: 'a', header: 'Amount', align: 'right', cell: (l) => money(l.lineAmount, l.currency) },
             {
               key: 'src',
               header: 'Priced from',
@@ -397,6 +399,7 @@ export function QuotationPage() {
                 </Badge>
               ),
             },
+            { key: 'a', header: 'Amount', align: 'right', cell: (l) => money(l.lineAmount, l.currency) },
             // No line update/delete endpoint for quotations (API-ISS-027): offered disabled with the reason.
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
@@ -406,7 +409,29 @@ export function QuotationPage() {
             }),
           ]}
         />
-      ) : null}
+        <TotalsPanel
+          rows={[
+            { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
+            { label: 'VAT', value: 'Added on the invoice', muted: true },
+            {
+              label: `Total before VAT (${x.currency})`,
+              value: money(x.subtotalAmount, x.currency),
+              total: true,
+            },
+          ]}
+        />
+      </DocumentSection>
+      <Tabs
+        label="Quotation sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'preview', label: 'Preview' },
+          { value: 'revisions', label: 'Revisions' },
+          { value: 'approvals', label: 'Approvals' },
+          ...(can('history.view') ? [{ value: 'history', label: 'Status history' }] : []),
+        ]}
+      />
       {tab === 'preview' ? <Preview q={preview} /> : null}
       {tab === 'revisions' ? (
         <DataTable

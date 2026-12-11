@@ -2,9 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
-import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -43,7 +41,8 @@ import {
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/DocumentHeader';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
 
@@ -82,6 +81,7 @@ export function EnquiryPage() {
   const [activity, setActivity] = useState<'log' | 'schedule'>();
   const lostNames = useNames(LOST_REASON);
   const [scheduled, setScheduled] = useState(readScheduled);
+  const pe = usePrintExport({ sourceLabel: q.data?.enquiryNumber ?? 'Enquiry' });
   const crumbs = [{ label: 'Enquiries', to: '/crm/enquiries' }];
   if (!can('enquiry.view'))
     return (
@@ -111,161 +111,156 @@ export function EnquiryPage() {
   const stamp = e.concurrencyStamp;
   const pipe = pipelines.data?.find((p) => p.pipeline.id === e.pipelineId);
   const party = e.customerName ?? e.prospectName ?? e.companyName ?? '—';
+  const convert: HeaderAction | undefined =
+    can('quotation.manage') && e.customerId
+      ? {
+          label: 'Convert to quotation',
+          onClick: () =>
+            setAction({
+              title: 'Convert to quotation',
+              description:
+                'Creates a draft quotation with these requirements as unpriced lines. Price every line before submitting it.',
+              schema: 'ConvertEnquiryToQuotationRequest',
+              autoNumber: { field: 'quotationNumber', prefix: 'QT' },
+              include: ['quotationNumber', 'quotationDate', 'validFrom', 'validUntil', 'currency'],
+              required: ['quotationNumber'],
+              initial: {
+                quotationDate: today(),
+                validFrom: today(),
+                validUntil: addDays(today(), 30),
+                currency: 'AED',
+              },
+              lookups: { currency: CURRENCY },
+              extra: {
+                idempotencyKey: newIdempotencyKey(),
+                createNewAlternative: false,
+                concurrencyStamp: stamp,
+              },
+              path: `${self}/convert-to-quotation`,
+              submitLabel: 'Create quotation',
+              done: 'Quotation created',
+              onDone: (r) => {
+                if (r?.wasExistingConversion)
+                  toast({ title: 'This enquiry was already converted; opening that quotation.' });
+                if (r?.quotationId)
+                  void navigate({ to: '/crm/quotations/$id', params: { id: String(r.quotationId) } });
+              },
+            }),
+        }
+      : undefined;
+  const move: HeaderAction | undefined =
+    can('enquiry.pipeline_move') && e.pipelineId
+      ? { label: 'Move stage', onClick: () => setMoving(true) }
+      : undefined;
+  const primary = convert ?? move;
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/crm/enquiries', label: 'Enquiries' }}
         title={`${e.enquiryNumber} · ${e.subject}`}
-        description={e.isProspect ? `${party} (prospect)` : party}
-        crumbs={[...crumbs, { label: e.enquiryNumber }]}
-        meta={
-          <div className="flex flex-wrap gap-2">
-            <EnquiryStatus s={e.status} />
+        status={<EnquiryStatus s={e.status} />}
+        badges={
+          <>
             {e.currentStageName ? <Badge tone="neutral">{e.currentStageName}</Badge> : null}
             {e.probability != null ? <Badge tone="neutral">{e.probability}% likely</Badge> : null}
-          </div>
+          </>
         }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <PrintExportActions sourceLabel={e.enquiryNumber} />
-            {can('quotation.manage') && e.customerId ? (
-              <Button
-                onClick={() =>
+        subtitle={e.isProspect ? `${party} (prospect)` : party}
+        edit={
+          manage
+            ? {
+                label: 'Edit',
+                onClick: () =>
                   setAction({
-                    title: 'Convert to quotation',
-                    description:
-                      'Creates a draft quotation with these requirements as unpriced lines. Price every line before submitting it.',
-                    schema: 'ConvertEnquiryToQuotationRequest',
-                    autoNumber: { field: 'quotationNumber', prefix: 'QT' },
-                    include: ['quotationNumber', 'quotationDate', 'validFrom', 'validUntil', 'currency'],
-                    required: ['quotationNumber'],
-                    initial: {
-                      quotationDate: today(),
-                      validFrom: today(),
-                      validUntil: addDays(today(), 30),
-                      currency: 'AED',
-                    },
-                    lookups: { currency: CURRENCY },
+                    title: 'Edit enquiry',
+                    schema: 'UpdateEnquiryRequest',
+                    method: 'put',
+                    exclude: ['assignedUserId', 'branchId'],
+                    initial: { ...e },
                     extra: {
-                      idempotencyKey: newIdempotencyKey(),
-                      createNewAlternative: false,
+                      assignedUserId: e.assignedUserId,
+                      branchId: e.branchId,
                       concurrencyStamp: stamp,
                     },
-                    path: `${self}/convert-to-quotation`,
-                    submitLabel: 'Create quotation',
-                    done: 'Quotation created',
-                    onDone: (r) => {
-                      if (r?.wasExistingConversion)
-                        toast({ title: 'This enquiry was already converted; opening that quotation.' });
-                      if (r?.quotationId)
-                        void navigate({ to: '/crm/quotations/$id', params: { id: String(r.quotationId) } });
-                    },
-                  })
-                }
-              >
-                Convert to quotation
-              </Button>
-            ) : null}
-            {can('enquiry.pipeline_move') && e.pipelineId ? (
-              <Button variant="secondary" onClick={() => setMoving(true)}>
-                Move stage
-              </Button>
-            ) : null}
-            {manage ? (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Edit enquiry',
-                      schema: 'UpdateEnquiryRequest',
-                      method: 'put',
-                      exclude: ['assignedUserId', 'branchId'],
-                      initial: { ...e },
-                      extra: {
-                        assignedUserId: e.assignedUserId,
-                        branchId: e.branchId,
-                        concurrencyStamp: stamp,
-                      },
-                      path: self,
-                      submitLabel: 'Save',
-                      done: 'Enquiry saved',
-                    })
-                  }
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Change status',
-                      description:
-                        'Use Move stage for pipeline progress; this sets the overall status directly.',
-                      schema: 'ChangeEnquiryStatusRequest',
-                      include: ['targetStatus', 'reason'],
-                      choices: { targetStatus: ENQUIRY_STATUSES.filter((s) => s !== e.status) },
-                      extra: { concurrencyStamp: stamp },
-                      path: withQuery(`${self}/status`, { concurrencyStamp: stamp }),
-                      submitLabel: 'Change status',
-                      done: 'Status changed',
-                    })
-                  }
-                >
-                  Change status
-                </Button>
-              </>
-            ) : null}
-          </div>
+                    path: self,
+                    submitLabel: 'Save',
+                    done: 'Enquiry saved',
+                  }),
+              }
+            : undefined
         }
+        print={pe.printButton}
+        primary={primary}
+        moreBusy={pe.busy}
+        more={[
+          move && primary !== move && { label: move.label, onSelect: () => setMoving(true) },
+          manage && {
+            label: 'Change status',
+            onSelect: () =>
+              setAction({
+                title: 'Change status',
+                description: 'Use Move stage for pipeline progress; this sets the overall status directly.',
+                schema: 'ChangeEnquiryStatusRequest',
+                include: ['targetStatus', 'reason'],
+                choices: { targetStatus: ENQUIRY_STATUSES.filter((s) => s !== e.status) },
+                extra: { concurrencyStamp: stamp },
+                path: withQuery(`${self}/status`, { concurrencyStamp: stamp }),
+                submitLabel: 'Change status',
+                done: 'Status changed',
+              }),
+          },
+          ...pe.menuItems,
+        ]}
       />
+      {pe.node}
       {e.duplicateWarning ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
           {e.duplicateWarning}
         </p>
       ) : null}
-      <Card>
-        <CardBody>
-          <DescriptionList
-            columns={3}
-            items={[
-              { label: 'Enquiry date', value: day(e.enquiryDate) },
-              { label: 'Needed by', value: day(e.requiredByDate) },
-              {
-                label: 'Pipeline',
-                value: pipe ? `${pipe.pipeline.code} · ${pipe.pipeline.name}` : d(e.pipelineId),
-              },
-              {
-                label: 'Contact',
-                value: [e.contactPerson, e.contactEmail, e.contactPhone].filter(Boolean).join(' · ') || '—',
-              },
-              {
-                label: 'Next follow-up',
-                value: e.nextFollowUpDate
-                  ? `${day(e.nextFollowUpDate)}${e.nextAction ? ` · ${e.nextAction}` : ''}`
-                  : '—',
-              },
-              {
-                label: 'Quotation',
-                value: e.convertedQuotationId ? (
-                  <Link
-                    to="/crm/quotations/$id"
-                    params={{ id: e.convertedQuotationId }}
-                    className="text-link"
-                  >
-                    Open quotation
-                  </Link>
-                ) : (
-                  '—'
-                ),
-              },
-              ...(e.lostReasonCode
-                ? [{ label: 'Lost reason', value: lostNames[e.lostReasonCode] ?? e.lostReasonCode }]
-                : []),
-              { label: 'Description', value: d(e.description) },
-            ]}
-          />
-        </CardBody>
-      </Card>
+      <DocumentSummary
+        partyLabel={e.isProspect ? 'Prospect' : 'Customer'}
+        party={party}
+        partyDetail={
+          [e.contactPerson, e.contactEmail, e.contactPhone].filter(Boolean).join(' · ') || undefined
+        }
+        facts={[
+          { label: 'Enquiry date', value: day(e.enquiryDate) },
+          { label: 'Needed by', value: day(e.requiredByDate) },
+          {
+            label: 'Pipeline',
+            value: pipe ? `${pipe.pipeline.code} · ${pipe.pipeline.name}` : d(e.pipelineId),
+          },
+          {
+            label: 'Next follow-up',
+            value: e.nextFollowUpDate
+              ? `${day(e.nextFollowUpDate)}${e.nextAction ? ` · ${e.nextAction}` : ''}`
+              : '—',
+          },
+          {
+            label: 'Quotation',
+            value: e.convertedQuotationId ? (
+              <Link
+                to="/crm/quotations/$id"
+                params={{ id: e.convertedQuotationId }}
+                className="text-brand hover:underline"
+              >
+                Open quotation
+              </Link>
+            ) : (
+              '—'
+            ),
+          },
+          ...(e.lostReasonCode
+            ? [{ label: 'Lost reason', value: lostNames[e.lostReasonCode] ?? e.lostReasonCode }]
+            : []),
+        ]}
+      >
+        <dl className="text-body-s">
+          <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">Description</dt>
+          <dd className="mt-1 whitespace-pre-line">{d(e.description)}</dd>
+        </dl>
+      </DocumentSummary>
       {e.convertedQuotationId ? null : ['Closed', 'Cancelled'].includes(e.status) ? null : !e.customerId ? (
         <NextStep>
           This enquiry is from a prospect. Add them as a customer in Customers, then link the customer here

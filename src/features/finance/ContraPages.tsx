@@ -1,13 +1,11 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ComboboxField } from '@/shared/ui/Combobox';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { ListPage, optionViews } from '@/shared/ui/ListPage';
-import { PageHeader } from '@/shared/ui/PageHeader';
 import { today } from '@/features/commercial/commercial-api';
 import { Loadable, d, dt } from '@/features/ops-shared/ops-ui';
 import { FIN, useFinCan, useFinGet, useFinWrite, words } from './finance-api';
@@ -32,7 +30,8 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
-import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 
 /**
  * Contra vouchers (GLE:348-431, CVS): transfers between the company's own bank and cash accounts. Create,
@@ -41,7 +40,6 @@ import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintBu
  */
 const PAGE = 25;
 const STATUSES = ['Draft', 'Submitted', 'Approved', 'Posted', 'Reversed', 'Cancelled'];
-const listCrumbs = [...crumbs, { label: 'Contra vouchers', to: '/finance/contra-vouchers' }];
 
 export function ContraListPage() {
   const can = useFinCan();
@@ -355,6 +353,11 @@ export function ContraPage() {
   const methods = useNames('payment-methods', allowed);
   const w = useFinWrite();
   const [act, setAct] = useState<ConfirmSpec>();
+  const pe = usePrintExport({
+    documents: [{ code: 'CONTRA_VOUCHER', label: 'Contra voucher' }],
+    sourceResourceId: q.data?.transfer.id,
+    sourceLabel: q.data ? docNo(q.data.document) : 'Contra voucher',
+  });
   if (!allowed) return <Denied title="Contra voucher" />;
   return (
     <div className="space-y-5">
@@ -372,20 +375,16 @@ export function ContraPage() {
           const canCancel = !['Posted', 'Reversed', 'Cancelled'].includes(st) && can(PERM.contra.prepare);
           return (
             <>
-              <PageHeader
+              <DocumentHeader
+                back={{ to: '/finance/contra-vouchers', label: 'Contra vouchers' }}
                 title={`Contra voucher ${docNo(doc)}`}
-                crumbs={listCrumbs}
-                meta={<StatusBadge s={st} />}
-                actions={
-                  <div className="flex flex-wrap gap-2">
-                    <PrintExportActions
-                      documents={[{ code: 'CONTRA_VOUCHER', label: 'Contra voucher' }]}
-                      sourceResourceId={t.id}
-                      sourceLabel={docNo(doc)}
-                    />
-                    {canSubmit ? (
-                      <Button
-                        onClick={() =>
+                status={<StatusBadge s={st} />}
+                print={pe.printButton}
+                primary={
+                  canSubmit
+                    ? {
+                        label: 'Submit',
+                        onClick: () =>
                           setAct({
                             title: `Submit ${docNo(doc)} for approval`,
                             description: 'Another person then approves the transfer.',
@@ -394,53 +393,47 @@ export function ContraPage() {
                             body,
                             done: 'Submitted for approval',
                             reason: 'optional',
-                          })
+                          }),
+                      }
+                    : canApprove && !mine
+                      ? {
+                          label: 'Approve',
+                          onClick: () =>
+                            setAct({
+                              title: `Approve ${docNo(doc)}`,
+                              description:
+                                'Approving does not post to the ledger or move money. Posting is done by the accounts team after sign-off.',
+                              confirm: 'Approve',
+                              path: path('approve'),
+                              body,
+                              done: 'Approved',
+                              reason: 'optional',
+                            }),
                         }
-                      >
-                        Submit
-                      </Button>
-                    ) : null}
-                    {canApprove && !mine ? (
-                      <Button
-                        onClick={() =>
-                          setAct({
-                            title: `Approve ${docNo(doc)}`,
-                            description:
-                              'Approving does not post to the ledger or move money. Posting is done by the accounts team after sign-off.',
-                            confirm: 'Approve',
-                            path: path('approve'),
-                            body,
-                            done: 'Approved',
-                            reason: 'optional',
-                          })
-                        }
-                      >
-                        Approve
-                      </Button>
-                    ) : null}
-                    {canCancel ? (
-                      <Button
-                        variant="danger"
-                        onClick={() =>
-                          setAct({
-                            title: `Cancel ${docNo(doc)}`,
-                            description:
-                              'A cancelled transfer cannot be used again. To change a transfer, cancel it and record a new one.',
-                            confirm: 'Cancel transfer',
-                            path: path('cancel'),
-                            body,
-                            done: 'Cancelled',
-                            danger: true,
-                            reason: 'optional',
-                          })
-                        }
-                      >
-                        Cancel
-                      </Button>
-                    ) : null}
-                  </div>
+                      : undefined
                 }
+                moreBusy={pe.busy}
+                more={[
+                  ...pe.menuItems,
+                  canCancel && {
+                    label: 'Cancel transfer',
+                    danger: true,
+                    onSelect: () =>
+                      setAct({
+                        title: `Cancel ${docNo(doc)}`,
+                        description:
+                          'A cancelled transfer cannot be used again. To change a transfer, cancel it and record a new one.',
+                        confirm: 'Cancel transfer',
+                        path: path('cancel'),
+                        body,
+                        done: 'Cancelled',
+                        danger: true,
+                        reason: 'optional',
+                      }),
+                  },
+                ]}
               />
+              {pe.node}
               {canApprove && mine ? <SodNote /> : null}
               <Card className="p-5">
                 <DescriptionList

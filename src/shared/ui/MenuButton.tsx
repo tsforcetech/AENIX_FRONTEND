@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { usePopover } from '@/shared/layout/usePopover';
 import { buttonClasses } from './Button';
 
@@ -7,6 +7,12 @@ export interface MenuItem {
   label: string;
   onSelect: () => void;
   disabled?: boolean;
+  /** Destructive (Cancel document, Delete …): shown in red after a divider. */
+  danger?: boolean;
+  /** Draw a divider above this item (groups print / export / workflow items). */
+  divider?: boolean;
+  /** Why the item is disabled (shown as a tooltip). */
+  title?: string;
 }
 
 /**
@@ -86,20 +92,25 @@ export function MenuButton({
           onKeyDown={move}
           className="absolute right-0 z-40 mt-1 min-w-52 rounded-xl border border-border-subtle bg-surface p-1.5 text-left shadow-2xl"
         >
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              disabled={it.disabled}
-              onClick={() => {
-                setOpen(false);
-                it.onSelect();
-              }}
-              className="block w-full rounded-lg px-3 py-2 text-left text-body-s text-fg hover:bg-surface-muted focus-visible:bg-surface-muted disabled:opacity-50"
-            >
-              {it.label}
-            </button>
+          {items.map((it, i) => (
+            <Fragment key={it.label}>
+              {i > 0 && (it.divider || (it.danger && !items[i - 1]?.danger)) ? (
+                <div role="separator" className="my-1 border-t border-border-subtle" />
+              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={it.disabled}
+                title={it.title}
+                onClick={() => {
+                  setOpen(false);
+                  it.onSelect();
+                }}
+                className={`block w-full rounded-lg px-3 py-2 text-left text-body-s hover:bg-surface-muted focus-visible:bg-surface-muted disabled:opacity-50 ${it.danger ? 'text-danger hover:bg-danger-subtle' : 'text-fg'}`}
+              >
+                {it.label}
+              </button>
+            </Fragment>
           ))}
         </div>
       ) : null}

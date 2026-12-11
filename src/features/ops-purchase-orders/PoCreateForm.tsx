@@ -131,7 +131,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
   return (
     <form
       noValidate
-      className="space-y-5"
+      className="doc-form space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
@@ -166,7 +166,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="max-w-2xl space-y-3.5">
         <AutoNumberField label="PO number" />
         {fields.map((f) => (
           <OpsFieldInput
@@ -249,7 +249,7 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
   return (
     <form
       noValidate
-      className="space-y-5"
+      className="doc-form space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
@@ -278,7 +278,7 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="max-w-2xl space-y-3.5">
         <AutoNumberField label="PO number" />
         <JobSelect
           required

@@ -1,7 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
-import { Button } from '@/shared/ui/Button';
+import { ItemTable } from '@/shared/ui/ItemTable';
 import { Combobox, type ComboOption } from '@/shared/ui/Combobox';
 import { inputClasses } from '@/shared/ui/Field';
 import { PickField } from '@/features/master-data/master-ui';
@@ -35,6 +34,8 @@ export function LineGrid({
   blank,
   errors,
   fixed = false,
+  addLabel = 'Add line',
+  amount,
 }: {
   caption: string;
   cols: GridCol[];
@@ -45,99 +46,77 @@ export function LineGrid({
   errors?: Record<number, string>;
   /** Lines are given by the record: no add or remove. */
   fixed?: boolean;
+  /** The add button's text (document editors use "Add new row"). */
+  addLabel?: string;
+  /** A read-only Amount column worked out from the row (e.g. quantity × rate − discount). */
+  amount?: (row: GridValue) => string;
 }) {
   const set = (i: number, key: string, v: string) =>
     onChange(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  // Rows have no id of their own; their position is their key (as before).
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border border-border-subtle">
-        <table className="w-full min-w-[640px] text-body-s">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="bg-surface-muted text-left text-caption uppercase tracking-wide text-fg-muted">
-            <tr>
-              <th scope="col" className="w-10 px-2 py-2">
-                #
-              </th>
-              {cols.map((c) => (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={`px-2 py-2 font-medium ${c.kind === 'number' ? 'text-right' : ''}`}
-                  style={{ width: c.width }}
-                >
-                  {c.label}
-                  {c.required && !c.readOnly ? (
-                    <span aria-hidden="true" className="text-brand">
-                      {' '}
-                      *
-                    </span>
-                  ) : null}
-                </th>
-              ))}
-              {fixed ? null : (
-                <th scope="col" className="w-10 px-2 py-2">
-                  <span className="sr-only">Remove</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr
-                key={i}
-                className={`border-t border-border-subtle align-top ${errors?.[i] ? 'bg-danger-subtle/40' : ''}`}
-              >
-                <td className="px-2 py-2 text-fg-muted tabular-nums">{i + 1}</td>
-                {cols.map((c) => {
-                  const name = `${c.label} line ${i + 1}`;
-                  const v = r[c.key] ?? '';
-                  return (
-                    <td key={c.key} className="px-2 py-1.5">
-                      {c.readOnly ? (
-                        <span
-                          className={`block pt-2 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
-                        >
-                          {v || '—'}
-                        </span>
-                      ) : c.kind === 'pick' ? (
-                        <Combobox
-                          ariaLabel={name}
-                          options={c.options ?? []}
-                          value={v}
-                          onChange={(nv) => set(i, c.key, nv)}
-                        />
-                      ) : (
-                        <input
-                          aria-label={name}
-                          aria-invalid={errors?.[i] ? true : undefined}
-                          className={`${inputClasses} h-9 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
-                          placeholder={c.hint}
-                          type={c.kind === 'date' ? 'date' : 'text'}
-                          inputMode={c.kind === 'number' ? 'decimal' : undefined}
-                          value={v}
-                          onChange={(e) => set(i, c.key, e.target.value)}
-                        />
-                      )}
-                    </td>
-                  );
-                })}
-                {fixed ? null : (
-                  <td className="px-2 py-1.5">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove line ${i + 1}`}
-                      disabled={rows.length <= 1}
-                      onClick={() => onChange(rows.filter((_, j) => j !== i))}
-                      icon={<Trash2 aria-hidden="true" />}
-                    />
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ItemTable<GridValue>
+        caption={caption}
+        rows={rows}
+        rowKey={(_, i) => i}
+        minWidth={640}
+        invalid={(i) => !!errors?.[i]}
+        columns={[
+          ...cols.map((c) => ({
+            key: c.key,
+            header: c.label,
+            width: c.width,
+            required: c.required && !c.readOnly,
+            align: c.kind === 'number' ? ('right' as const) : undefined,
+          })),
+          ...(amount ? [{ key: '__amount', header: 'Amount', align: 'right' as const, width: '7rem' }] : []),
+        ]}
+        cell={(r, col, i) => {
+          if (col.key === '__amount')
+            return <span className="block pt-2 font-medium tabular-nums">{amount?.(r)}</span>;
+          const c = cols.find((x) => x.key === col.key)!;
+          const name = `${c.label} line ${i + 1}`;
+          const v = r[c.key] ?? '';
+          return c.readOnly ? (
+            <span className={`block pt-2 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}>
+              {v || '—'}
+            </span>
+          ) : c.kind === 'pick' ? (
+            <div className="text-left">
+              <Combobox
+                ariaLabel={name}
+                options={c.options ?? []}
+                value={v}
+                onChange={(nv) => set(i, c.key, nv)}
+              />
+            </div>
+          ) : (
+            <input
+              aria-label={name}
+              aria-invalid={errors?.[i] ? true : undefined}
+              className={`${inputClasses} h-9 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
+              placeholder={c.hint}
+              type={c.kind === 'date' ? 'date' : 'text'}
+              inputMode={c.kind === 'number' ? 'decimal' : undefined}
+              value={v}
+              onChange={(e) => set(i, c.key, e.target.value)}
+            />
+          );
+        }}
+        onRemove={fixed ? undefined : (i) => onChange(rows.filter((_, j) => j !== i))}
+        canRemove={() => rows.length > 1}
+        onAdd={fixed || !blank ? undefined : () => onChange([...rows, { ...blank }])}
+        addLabel={addLabel}
+        below={
+          fixed || !blank ? undefined : (
+            <span className="text-caption text-fg-muted">
+              {rows.length} {rows.length === 1 ? 'line' : 'lines'}
+              {cols.some((c) => c.required && !c.readOnly) ? ' · columns marked * are required' : ''}
+            </span>
+          )
+        }
+      />
       {errors && Object.keys(errors).length ? (
         <div role="alert">
           <ul className="space-y-1 text-body-s text-danger">
@@ -149,22 +128,6 @@ export function LineGrid({
           </ul>
         </div>
       ) : null}
-      {fixed || !blank ? null : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<Plus aria-hidden="true" />}
-            onClick={() => onChange([...rows, { ...blank }])}
-          >
-            Add line
-          </Button>
-          <span className="text-caption text-fg-muted">
-            {rows.length} {rows.length === 1 ? 'line' : 'lines'}
-            {cols.some((c) => c.required && !c.readOnly) ? ' · columns marked * are required' : ''}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

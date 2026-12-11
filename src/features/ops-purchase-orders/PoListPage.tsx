@@ -167,7 +167,7 @@ export function PoListPage() {
           />
         )}
       </ListPage>
-      <Dialog open={creating} onClose={() => setCreating(false)} title="New purchase order" size="lg">
+      <Dialog open={creating} onClose={() => setCreating(false)} title="New purchase order" size="xl">
         {creating ? (
           <PoCreateForm
             canDirect={canDirect}

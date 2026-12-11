@@ -156,7 +156,7 @@ export function JobsListPage() {
           />
         )}
       </ListPage>
-      <Dialog open={creating} onClose={() => setCreating(false)} title="New job" size="lg">
+      <Dialog open={creating} onClose={() => setCreating(false)} title="New job" size="xl">
         {creating ? (
           <JobCreateForm
             onDone={(id) => {
