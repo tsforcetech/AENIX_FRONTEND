@@ -27,6 +27,7 @@ export function ReportError({ error, title }: { error: unknown; title?: string }
       description={
         <>
           {title ? <p>{reportErrorText(error)}</p> : null}
+          {denied ? <p>Ask your administrator for access.</p> : null}
           {id ? <p>Reference for support: {id}</p> : null}
         </>
       }

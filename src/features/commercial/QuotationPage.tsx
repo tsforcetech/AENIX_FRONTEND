@@ -1,5 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
@@ -19,6 +21,7 @@ import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-s
 import {
   COM,
   CURRENCY,
+  comKey,
   PACKAGE,
   comPath,
   day,
@@ -54,7 +57,15 @@ export function QuotationPage() {
   const q = useComGet<Quotation>(self, !!qid && can('quotation.view'));
   const [tab, setTab] = useState('revisions');
   const navigate = useNavigate();
-  const revisions = useComGet<Row[]>(`${self}/revisions`, tab === 'revisions');
+  // LIVE-042: the revisions endpoint can fail (500) on live; the section degrades quietly — no retry,
+  // no refetch on focus, and no page-level error.
+  const revisions = useQuery<Row[]>({
+    queryKey: [...comKey, `${self}/revisions`],
+    enabled: tab === 'revisions',
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => api.get<Row[]>(`${self}/revisions`, { signal }),
+  });
   const approvals = useComGet<Row[]>(`${self}/approvals`, tab === 'approvals');
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const preview = useComGet<Row>(`${self}/preview`, tab === 'preview');
@@ -464,7 +475,11 @@ export function QuotationPage() {
         ]}
       />
       {tab === 'preview' ? <Preview q={preview} /> : null}
-      {tab === 'revisions' ? (
+      {tab === 'revisions' && revisions.error ? (
+        <p role="status" className="rounded-lg border border-border-subtle p-3 text-body-s text-fg-muted">
+          Revision history is unavailable right now.
+        </p>
+      ) : tab === 'revisions' ? (
         <DataTable
           caption="Revisions"
           rows={revisions.data ?? []}
