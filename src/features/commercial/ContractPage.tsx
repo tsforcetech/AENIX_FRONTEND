@@ -45,7 +45,9 @@ import { NextStep } from './commercial-ui';
 import { ContractHeaderDialog } from './ContractHeaderDialog';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/DocumentHeader';
+import { Plus } from 'lucide-react';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
 
@@ -128,6 +130,11 @@ export function ContractPage() {
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const [action, setAction] = useState<ActionSpec>();
   const [dialog, setDialog] = useState<'line' | 'amend' | 'renew' | 'edit'>();
+  const pe = usePrintExport({
+    documents: [{ code: 'CONTRACT', label: 'Contract' }],
+    sourceResourceId: q.data?.id,
+    sourceLabel: q.data?.contractNumber ?? 'Contract',
+  });
   const crumbs = [{ label: 'Customer contracts', to: '/crm/contracts' }];
   if (!can('contract.view'))
     return (
@@ -170,188 +177,147 @@ export function ContractPage() {
       );
       return { r, label, spec };
     });
+  const changeStatus = () =>
+    setAction({
+      title: 'Change contract status',
+      description:
+        moves.includes('Active') && draft
+          ? 'Activating needs at least one service line; the contract then supplies its prices.'
+          : 'The effective date is recorded on the contract.',
+      schema: 'ChangeContractStatusRequest',
+      include: ['targetStatus', 'effectiveDate', 'reason'],
+      required: ['targetStatus'],
+      choices: { targetStatus: moves },
+      initial: { targetStatus: moves[0], effectiveDate: today() },
+      extra: { concurrencyStamp: stamp },
+      check: (b) =>
+        b.targetStatus === 'Active' && c.lines.length === 0
+          ? 'Add at least one service line before activating.'
+          : ['Terminated', 'Cancelled', 'Suspended', 'On_Hold'].includes(String(b.targetStatus)) &&
+              !String(b.reason ?? '').trim()
+            ? 'Give the reason.'
+            : undefined,
+      path: `${self}/status`,
+      submitLabel: 'Change status',
+      done: 'Status changed',
+    });
+  const amend = c.status === 'Active' && can('contract.amend');
+  // One primary workflow action (UX-002-C): status change (activate …) for a draft or when nothing else
+  // applies; a new amendment for an active contract. The rules are unchanged.
+  const primary: HeaderAction | undefined =
+    moves.length && (draft || !amend)
+      ? { label: 'Change status', onClick: changeStatus }
+      : amend
+        ? { label: 'New amendment', onClick: () => setDialog('amend') }
+        : undefined;
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/crm/contracts', label: 'Customer contracts' }}
         title={`Contract ${c.contractNumber}`}
-        description={`${c.contractName} · ${c.customerName ?? c.customerCode ?? ''}`}
-        crumbs={[...crumbs, { label: c.contractNumber }]}
-        meta={
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge s={c.status} />
+        status={<StatusBadge s={c.status} />}
+        badges={
+          <>
             <Badge tone="neutral">Version {c.currentVersionNumber}</Badge>
             <Badge tone="neutral">{span(c.effectiveFrom, c.effectiveTo)}</Badge>
-          </div>
+          </>
         }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <PrintExportActions
-              documents={[{ code: 'CONTRACT', label: 'Contract' }]}
-              sourceResourceId={c.id}
-              sourceLabel={c.contractNumber}
-            />
-            {manage ? (
-              <Button variant={c.lines.length ? 'secondary' : 'primary'} onClick={() => setDialog('line')}>
-                Add line
-              </Button>
-            ) : null}
-            {moves.length ? (
-              <Button
-                variant={draft && c.lines.length ? 'primary' : 'secondary'}
-                onClick={() =>
-                  setAction({
-                    title: 'Change contract status',
-                    description:
-                      moves.includes('Active') && draft
-                        ? 'Activating needs at least one service line; the contract then supplies its prices.'
-                        : 'The effective date is recorded on the contract.',
-                    schema: 'ChangeContractStatusRequest',
-                    include: ['targetStatus', 'effectiveDate', 'reason'],
-                    required: ['targetStatus'],
-                    choices: { targetStatus: moves },
-                    initial: { targetStatus: moves[0], effectiveDate: today() },
-                    extra: { concurrencyStamp: stamp },
-                    check: (b) =>
-                      b.targetStatus === 'Active' && c.lines.length === 0
-                        ? 'Add at least one service line before activating.'
-                        : ['Terminated', 'Cancelled', 'Suspended', 'On_Hold'].includes(
-                              String(b.targetStatus),
-                            ) && !String(b.reason ?? '').trim()
-                          ? 'Give the reason.'
-                          : undefined,
-                    path: `${self}/status`,
-                    submitLabel: 'Change status',
-                    done: 'Status changed',
-                  })
-                }
-              >
-                Change status
-              </Button>
-            ) : null}
-            {c.status === 'Active' && can('contract.amend') ? (
-              <Button variant="secondary" onClick={() => setDialog('amend')}>
-                New amendment
-              </Button>
-            ) : null}
-            {can('contract.renew') && ['Active', 'Expired'].includes(c.status) ? (
-              <Button variant="secondary" onClick={() => setDialog('renew')}>
-                New renewal
-              </Button>
-            ) : null}
-            {manage ? (
-              <>
-                <Button variant="secondary" onClick={() => setDialog('edit')}>
-                  Edit
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Commercial setup',
-                      description:
-                        'Contract type, terms, billing and renewal notice. These settings are not shown back on the contract yet, so fill in every field each time you save.',
-                      schema: 'ConfigureContractCommercialRequest',
-                      include: [
-                        'contractTypeId',
-                        'commercialTermsId',
-                        'paymentTermsId',
-                        'defaultBillingProfileId',
-                        'autoRenew',
-                        'renewalNoticeDays',
-                        'signedEvidenceReference',
-                      ],
-                      initial: { autoRenew: false },
-                      lookups: {
-                        contractTypeId: CONTRACT_TYPE,
-                        commercialTermsId: COMMERCIAL_TERMS,
-                        paymentTermsId: PAYMENT_TERMS,
-                        defaultBillingProfileId: BILLING_PROFILE,
-                      },
-                      extra: { ownerUserId: null, divisionId: null, concurrencyStamp: stamp },
-                      method: 'put',
-                      path: `${self}/commercial-config`,
-                      submitLabel: 'Save setup',
-                      done: 'Commercial setup saved',
-                    })
-                  }
-                >
-                  Commercial setup
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Add a service package',
-                      description:
-                        'Adds each service of the package as a contract line at its package price.',
-                      schema: 'AddContractPackageRequest',
-                      include: [
-                        'servicePackageId',
-                        'quantityMultiplier',
-                        'effectiveFrom',
-                        'effectiveTo',
-                        'remarks',
-                      ],
-                      required: ['servicePackageId', 'quantityMultiplier'],
-                      initial: {
-                        quantityMultiplier: 1,
-                        effectiveFrom: c.effectiveFrom,
-                        effectiveTo: c.effectiveTo,
-                      },
-                      lookups: { servicePackageId: PACKAGE },
-                      extra: {
-                        chargingBasis: null,
-                        isUsageBased: false,
-                        minimumCharge: null,
-                        freeDays: null,
-                        commitmentQuantity: null,
-                        usageLimit: null,
-                        componentOverrides: null,
-                        concurrencyStamp: stamp,
-                      },
-                      path: `${self}/packages`,
-                      submitLabel: 'Add package',
-                      done: 'Package added',
-                    })
-                  }
-                >
-                  Add package
-                </Button>
-              </>
-            ) : null}
-          </div>
-        }
+        subtitle={`${c.contractName} · ${c.customerName ?? c.customerCode ?? ''}`}
+        edit={manage ? { label: 'Edit', onClick: () => setDialog('edit') } : undefined}
+        print={pe.printButton}
+        primary={primary}
+        moreBusy={pe.busy}
+        more={[
+          moves.length > 0 &&
+            primary?.label !== 'Change status' && { label: 'Change status', onSelect: changeStatus },
+          amend &&
+            primary?.label !== 'New amendment' && {
+              label: 'New amendment',
+              onSelect: () => setDialog('amend'),
+            },
+          can('contract.renew') &&
+            ['Active', 'Expired'].includes(c.status) && {
+              label: 'New renewal',
+              onSelect: () => setDialog('renew'),
+            },
+          manage && {
+            label: 'Commercial setup',
+            onSelect: () =>
+              setAction({
+                title: 'Commercial setup',
+                description:
+                  'Contract type, terms, billing and renewal notice. These settings are not shown back on the contract yet, so fill in every field each time you save.',
+                schema: 'ConfigureContractCommercialRequest',
+                include: [
+                  'contractTypeId',
+                  'commercialTermsId',
+                  'paymentTermsId',
+                  'defaultBillingProfileId',
+                  'autoRenew',
+                  'renewalNoticeDays',
+                  'signedEvidenceReference',
+                ],
+                initial: { autoRenew: false },
+                lookups: {
+                  contractTypeId: CONTRACT_TYPE,
+                  commercialTermsId: COMMERCIAL_TERMS,
+                  paymentTermsId: PAYMENT_TERMS,
+                  defaultBillingProfileId: BILLING_PROFILE,
+                },
+                extra: { ownerUserId: null, divisionId: null, concurrencyStamp: stamp },
+                method: 'put',
+                path: `${self}/commercial-config`,
+                submitLabel: 'Save setup',
+                done: 'Commercial setup saved',
+              }),
+          },
+          ...pe.menuItems,
+        ]}
       />
-      <Card>
-        <CardBody>
-          <DescriptionList
-            columns={3}
-            items={[
-              {
-                label: 'From quotation',
-                value: c.sourceQuotationId ? (
-                  <Link to="/crm/quotations/$id" params={{ id: c.sourceQuotationId }} className="text-link">
-                    {d(c.sourceQuotationNumber)}
-                  </Link>
-                ) : (
-                  '—'
-                ),
-              },
-              { label: 'Currency', value: c.currency },
-              {
-                label: 'Payment terms',
-                value: c.paymentTermsDays == null ? '—' : `${c.paymentTermsDays} days`,
-              },
-              { label: 'Fuel surcharge', value: c.fuelSurchargePct == null ? '—' : `${c.fuelSurchargePct}%` },
-              { label: 'Minimum monthly storage charge', value: money(c.minimumMonthlyStorage, c.currency) },
-              { label: 'Storage free days', value: d(c.storageFreeDays) },
-              { label: 'Terms and conditions', value: d(c.commercialTerms) },
-              { label: 'Description', value: d(c.contractDescription) },
-              { label: 'Remarks', value: d(c.remarks) },
-            ]}
-          />
-        </CardBody>
-      </Card>
+      {pe.node}
+      <DocumentSummary
+        partyLabel="Customer"
+        party={c.customerName ?? c.customerCode ?? '—'}
+        partyDetail={c.contractName}
+        facts={[
+          { label: 'Effective', value: span(c.effectiveFrom, c.effectiveTo) },
+          {
+            label: 'From quotation',
+            value: c.sourceQuotationId ? (
+              <Link
+                to="/crm/quotations/$id"
+                params={{ id: c.sourceQuotationId }}
+                className="text-brand hover:underline"
+              >
+                {d(c.sourceQuotationNumber)}
+              </Link>
+            ) : (
+              '—'
+            ),
+          },
+          { label: 'Currency', value: c.currency },
+          {
+            label: 'Payment terms',
+            value: c.paymentTermsDays == null ? '—' : `${c.paymentTermsDays} days`,
+          },
+          { label: 'Fuel surcharge', value: c.fuelSurchargePct == null ? '—' : `${c.fuelSurchargePct}%` },
+          { label: 'Minimum monthly storage charge', value: money(c.minimumMonthlyStorage, c.currency) },
+          { label: 'Storage free days', value: d(c.storageFreeDays) },
+        ]}
+      >
+        <dl className="grid gap-4 text-body-s md:grid-cols-3">
+          {[
+            ['Terms and conditions', c.commercialTerms],
+            ['Description', c.contractDescription],
+            ['Remarks', c.remarks],
+          ].map(([k, v]) => (
+            <div key={String(k)}>
+              <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">{String(k)}</dt>
+              <dd className="mt-1 whitespace-pre-line">{d(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </DocumentSummary>
       {draft ? (
         <NextStep>
           {c.lines.length === 0
@@ -378,6 +344,58 @@ export function ContractPage() {
           ...(can('history.view') ? [{ value: 'history', label: 'Status history' }] : []),
         ]}
       />
+      {tab === 'lines' && manage ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              setAction({
+                title: 'Add a service package',
+                description: 'Adds each service of the package as a contract line at its package price.',
+                schema: 'AddContractPackageRequest',
+                include: [
+                  'servicePackageId',
+                  'quantityMultiplier',
+                  'effectiveFrom',
+                  'effectiveTo',
+                  'remarks',
+                ],
+                required: ['servicePackageId', 'quantityMultiplier'],
+                initial: {
+                  quantityMultiplier: 1,
+                  effectiveFrom: c.effectiveFrom,
+                  effectiveTo: c.effectiveTo,
+                },
+                lookups: { servicePackageId: PACKAGE },
+                extra: {
+                  chargingBasis: null,
+                  isUsageBased: false,
+                  minimumCharge: null,
+                  freeDays: null,
+                  commitmentQuantity: null,
+                  usageLimit: null,
+                  componentOverrides: null,
+                  concurrencyStamp: stamp,
+                },
+                path: `${self}/packages`,
+                submitLabel: 'Add package',
+                done: 'Package added',
+              })
+            }
+          >
+            Add package
+          </Button>
+          <Button
+            size="sm"
+            variant={c.lines.length ? 'secondary' : 'primary'}
+            icon={<Plus aria-hidden="true" />}
+            onClick={() => setDialog('line')}
+          >
+            Add line
+          </Button>
+        </div>
+      ) : null}
       {tab === 'lines' ? (
         <DataTable
           caption="Services"

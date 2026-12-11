@@ -1,18 +1,10 @@
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { Button, ButtonLink } from '@/shared/ui/Button';
-import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
+import { DocumentForm, FormFooter, FormSection, fieldColumn } from '@/shared/ui/DocumentForm';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import {
-  ENTRY_SHORTCUTS,
-  Kbd,
-  MOD,
-  ShortcutsButton,
-  StickyActionBar,
-  useFormShortcuts,
-} from '@/shared/ui/shortcuts';
+import { ENTRY_SHORTCUTS, Kbd, MOD, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
@@ -174,211 +166,196 @@ export function SalesOrderEditorPage() {
 
   const cur = h.currency || 'AED';
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader
-        title="New sales order"
-        crumbs={[{ label: 'Sales orders', to: '/crm/sales-orders' }]}
-        description="A direct order without a quotation. Prices follow the customer’s agreed rates."
-      />
-      <form
-        noValidate
-        className="space-y-6"
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader title="New sales order" crumbs={[{ label: 'Sales orders', to: '/crm/sales-orders' }]} />
+      <DocumentForm
+        aria-label="New sales order"
         onSubmit={(e) => {
           e.preventDefault();
           save(false);
         }}
-      >
-        <Card>
-          <CardHeader title="Customer & order" />
-          <CardBody className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-3 sm:col-span-2 lg:col-span-3">
-              <LookupPick
-                label="Customer"
-                required
-                spec={CUSTOMER}
-                value={h.customerId}
-                onChange={(v) =>
-                  setH((o) => ({ ...o, customerId: v, customerContactId: '', customerAddressId: '' }))
-                }
-              />
-              <CustomerCard c={customer.data} />
-            </div>
-            {customer.contacts.length ? (
-              <SelectField
-                label="Contact person"
-                value={h.customerContactId}
-                onChange={(e) => set('customerContactId')(e.target.value)}
-                options={[
-                  { value: '', label: 'No contact' },
-                  ...customer.contacts.map((k) => ({
-                    value: k.id,
-                    label: `${k.fullName}${k.jobTitle ? ` · ${k.jobTitle}` : ''}${k.isPrimary ? ' (primary)' : ''}`,
-                  })),
-                ]}
-              />
+        footer={
+          <div className="mt-5 space-y-3">
+            {problem ? (
+              <p role="alert" className="text-body-s font-medium text-danger">
+                {problem}
+              </p>
             ) : null}
-            {customer.addresses.length ? (
-              <SelectField
-                label="Customer address"
-                className="lg:col-span-2"
-                value={h.customerAddressId}
-                onChange={(e) => set('customerAddressId')(e.target.value)}
-                options={[
-                  { value: '', label: 'No address' },
-                  ...customer.addresses.map((a) => ({ value: a.id, label: addressLabel(a) })),
-                ]}
-              />
-            ) : null}
-            <AutoNumberField label="Order number" />
-            <TextField
-              label="Order date"
-              type="date"
-              required
-              value={h.orderDate}
-              onChange={(e) => set('orderDate')(e.target.value)}
-            />
-            <LookupPick
-              label="Currency"
-              required
-              spec={CURRENCY}
-              value={h.currency}
-              onChange={set('currency')}
-            />
-            <TextField
-              label="Customer PO reference"
-              placeholder="e.g. PO-44821"
-              value={h.customerPoRef}
-              onChange={(e) => set('customerPoRef')(e.target.value)}
-            />
-            <TextField
-              label="Customer’s own reference"
-              value={h.customerExternalRef}
-              onChange={(e) => set('customerExternalRef')(e.target.value)}
-            />
-            <TextField
-              label="Expected service date"
-              type="date"
-              value={h.expectedServiceDate}
-              onChange={(e) => set('expectedServiceDate')(e.target.value)}
-              error={
-                h.expectedServiceDate && h.expectedServiceDate < h.orderDate
-                  ? 'Before the order date.'
+            {write.error ? <ErrorNote error={write.error} /> : null}
+            <FormFooter
+              saveDraft={{ label: 'Save as draft', submit: true, busy: write.isPending && !confirmAfter }}
+              primary={
+                canConfirm
+                  ? {
+                      label: 'Save and confirm',
+                      icon: <CheckCircle2 aria-hidden="true" />,
+                      busy: write.isPending && confirmAfter,
+                      onClick: () => save(true),
+                      title: 'Saves the order and confirms it',
+                    }
                   : undefined
               }
+              cancel={{ to: '/crm/sales-orders' }}
+              extra={<ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />}
+              summary={
+                <p className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
+                  <span className="text-fg-muted">
+                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+                    {unpriced ? ` · ${unpriced} not priced` : ''}
+                  </span>
+                  <span>
+                    Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
+                  </span>
+                  <span className="hidden items-center gap-1 text-caption text-fg-muted xl:flex">
+                    <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft
+                    {canConfirm ? (
+                      <>
+                        {' '}
+                        · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> confirm
+                      </>
+                    ) : null}
+                  </span>
+                </p>
+              }
             />
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Route"
-            description="Where the work happens. The transport mode applies only to transport services."
+          </div>
+        }
+      >
+        <FormSection>
+          <LookupPick
+            label="Customer"
+            required
+            spec={CUSTOMER}
+            value={h.customerId}
+            onChange={(v) =>
+              setH((o) => ({ ...o, customerId: v, customerContactId: '', customerAddressId: '' }))
+            }
           />
-          <CardBody className="grid gap-5 sm:grid-cols-3">
+          {customer.data ? (
+            <div className={fieldColumn}>
+              <CustomerCard c={customer.data} />
+            </div>
+          ) : null}
+          {customer.contacts.length ? (
             <SelectField
-              label="Transport mode"
-              value={h.transportMode}
-              onChange={(e) => set('transportMode')(e.target.value)}
+              label="Contact person"
+              value={h.customerContactId}
+              onChange={(e) => set('customerContactId')(e.target.value)}
               options={[
-                { value: '', label: 'From the service' },
-                ...MODES.map((m) => ({ value: m, label: m })),
+                { value: '', label: 'No contact' },
+                ...customer.contacts.map((k) => ({
+                  value: k.id,
+                  label: `${k.fullName}${k.jobTitle ? ` · ${k.jobTitle}` : ''}${k.isPrimary ? ' (primary)' : ''}`,
+                })),
               ]}
             />
-            <TextField
-              label="Origin / location"
-              value={h.originLocation}
-              onChange={(e) => set('originLocation')(e.target.value)}
-            />
-            <TextField
-              label="Destination"
-              value={h.destinationLocation}
-              onChange={(e) => set('destinationLocation')(e.target.value)}
-            />
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Price lines"
-            description={`One order can combine transport, warehouse and other services. Search a service — the price comes from the customer’s agreed rates. Amounts in ${cur}.`}
-          />
-          <CardBody>
-            <PricedLinesTable
-              caption="Sales order price lines"
-              lines={lines}
-              setLines={setLines}
-              customerId={h.customerId}
-              currency={h.currency}
-              date={h.orderDate}
-              manualAllowed={can('sales_order.manual_price')}
-              rateLookup={can('quotation.view')}
-              enabled={allowed}
-            />
-            <div className="mt-6 border-t border-border-subtle pt-5">
-              <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
-            </div>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Notes" />
-          <CardBody>
-            <TextareaField
-              label="Internal notes"
-              rows={3}
-              value={h.notes}
-              onChange={(e) => set('notes')(e.target.value)}
-            />
-          </CardBody>
-        </Card>
-
-        {problem ? (
-          <p role="alert" className="text-body-s font-medium text-danger">
-            {problem}
-          </p>
-        ) : null}
-        {write.error ? <ErrorNote error={write.error} /> : null}
-
-        <StickyActionBar
-          summary={
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-body-s">
-              <span>
-                Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
-              </span>
-              <span className="text-fg-muted">
-                {lines.length} line(s){unpriced ? ` · ${unpriced} not priced` : ''}
-              </span>
-              <span className="hidden items-center gap-1 text-caption text-fg-muted md:flex">
-                <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft
-                {canConfirm ? (
-                  <>
-                    {' '}
-                    · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> confirm
-                  </>
-                ) : null}
-              </span>
-            </p>
-          }
-        >
-          <ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />
-          <ButtonLink to="/crm/sales-orders" variant="secondary">
-            Cancel
-          </ButtonLink>
-          <Button type="submit" variant="secondary" busy={write.isPending && !confirmAfter}>
-            Save draft
-          </Button>
-          {canConfirm ? (
-            <Button
-              type="button"
-              icon={<CheckCircle2 aria-hidden="true" />}
-              busy={write.isPending && confirmAfter}
-              onClick={() => save(true)}
-            >
-              Confirm sales order
-            </Button>
           ) : null}
-        </StickyActionBar>
-      </form>
+          {customer.addresses.length ? (
+            <SelectField
+              label="Customer address"
+              value={h.customerAddressId}
+              onChange={(e) => set('customerAddressId')(e.target.value)}
+              options={[
+                { value: '', label: 'No address' },
+                ...customer.addresses.map((a) => ({ value: a.id, label: addressLabel(a) })),
+              ]}
+            />
+          ) : null}
+        </FormSection>
+
+        <FormSection>
+          <AutoNumberField label="Order number" />
+          <TextField
+            label="Order date"
+            type="date"
+            required
+            value={h.orderDate}
+            onChange={(e) => set('orderDate')(e.target.value)}
+          />
+          <LookupPick
+            label="Currency"
+            required
+            spec={CURRENCY}
+            value={h.currency}
+            onChange={set('currency')}
+          />
+          <TextField
+            label="Customer PO reference"
+            placeholder="e.g. PO-44821"
+            value={h.customerPoRef}
+            onChange={(e) => set('customerPoRef')(e.target.value)}
+          />
+          <TextField
+            label="Customer’s own reference"
+            value={h.customerExternalRef}
+            onChange={(e) => set('customerExternalRef')(e.target.value)}
+          />
+          <TextField
+            label="Expected service date"
+            type="date"
+            value={h.expectedServiceDate}
+            onChange={(e) => set('expectedServiceDate')(e.target.value)}
+            error={
+              h.expectedServiceDate && h.expectedServiceDate < h.orderDate
+                ? 'Before the order date.'
+                : undefined
+            }
+          />
+        </FormSection>
+
+        <FormSection
+          title="Route"
+          description="Where the work happens. The transport mode applies only to transport services."
+        >
+          <SelectField
+            label="Transport mode"
+            value={h.transportMode}
+            onChange={(e) => set('transportMode')(e.target.value)}
+            options={[
+              { value: '', label: 'From the service' },
+              ...MODES.map((m) => ({ value: m, label: m })),
+            ]}
+          />
+          <TextField
+            label="Origin / location"
+            value={h.originLocation}
+            onChange={(e) => set('originLocation')(e.target.value)}
+          />
+          <TextField
+            label="Destination"
+            value={h.destinationLocation}
+            onChange={(e) => set('destinationLocation')(e.target.value)}
+          />
+        </FormSection>
+
+        <FormSection
+          wide
+          title="Item table"
+          description={`One order can combine transport, warehouse and other services. The price comes from the customer’s agreed rates. Amounts in ${cur}.`}
+        >
+          <PricedLinesTable
+            caption="Sales order price lines"
+            lines={lines}
+            setLines={setLines}
+            customerId={h.customerId}
+            currency={h.currency}
+            date={h.orderDate}
+            manualAllowed={can('sales_order.manual_price')}
+            rateLookup={can('quotation.view')}
+            enabled={allowed}
+          />
+          <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
+        </FormSection>
+
+        <FormSection title="Notes">
+          <TextareaField
+            label="Internal notes"
+            rows={3}
+            value={h.notes}
+            onChange={(e) => set('notes')(e.target.value)}
+          />
+        </FormSection>
+      </DocumentForm>
     </div>
   );
 }

@@ -78,7 +78,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await expect(page.getByRole('heading', { level: 1, name: 'Sales orders' })).toBeVisible();
   await page.getByRole('button', { name: 'New sales order' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'New sales order' })).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm sales order' }).click();
+  await page.getByRole('button', { name: 'Save and confirm' }).click();
   await expect(page.getByRole('alert')).toHaveText('Choose the customer.');
   await pick(page.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   // The customer's primary contact and default address are filled in.
@@ -94,7 +94,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await expect(page.getByRole('cell', { name: '500.00', exact: true })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole('button', { name: 'Confirm sales order' }).click();
+  await page.getByRole('button', { name: 'Save and confirm' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-261209-143005' })).toBeVisible();
   await expect(page.getByText('Sales order confirmed')).toBeVisible();
   const created = state.posts.find((x) => x.url === '/api/v1/commercial/sales-orders')!;

@@ -1,7 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/Button';
 import type { ComboOption } from '@/shared/ui/Combobox';
+import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { Dialog } from '@/shared/ui/Dialog';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { RemoveLineDialog } from '@/shared/ui/LineItems';
 import { editLineLabel, errorsForLine, removeAt, replaceAt } from '@/shared/ui/line-items';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
@@ -74,6 +76,7 @@ function Shell({
   busy,
   submit,
   onSubmit,
+  andSubmit,
   children,
 }: {
   open: boolean;
@@ -84,13 +87,51 @@ function Shell({
   busy: boolean;
   submit: string;
   onSubmit: () => void;
+  /** "Save and submit": create the draft, then submit it (only where the user may submit). */
+  andSubmit?: { label: string; busy: boolean; onClick: () => void };
   children: ReactNode;
 }) {
+  const formId = useId();
   return (
-    <Dialog open={open} onClose={onClose} title={title} description={description} size="xl">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      size="xl"
+      footer={
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <Button
+            type="submit"
+            form={formId}
+            variant={andSubmit ? 'secondary' : 'primary'}
+            busy={busy && !andSubmit?.busy}
+            disabled={busy}
+          >
+            {submit}
+          </Button>
+          {andSubmit ? (
+            <Button
+              type="button"
+              busy={andSubmit.busy}
+              disabled={busy}
+              onClick={() => {
+                if (!busy) andSubmit.onClick();
+              }}
+            >
+              {andSubmit.label}
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      }
+    >
       <form
+        id={formId}
         noValidate
-        className="space-y-4"
+        className="doc-form space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) onSubmit();
@@ -98,20 +139,13 @@ function Shell({
       >
         {children}
         {error ? <ErrorNote error={error} /> : null}
-        <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={busy}>
-            {submit}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
 }
 
-const grid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
+/** Header fields: one label-left column (UX-002-C). */
+const grid = 'max-w-2xl space-y-3.5';
 
 function Problem({ text }: { text?: string }) {
   return text ? (
@@ -121,26 +155,36 @@ function Problem({ text }: { text?: string }) {
   ) : null;
 }
 
-/** Net/VAT estimate shown while typing; the server computes the real figures. */
-function Estimate({ rows, vat }: { rows: GridValue[]; vat: ComboOption[] }) {
-  const pct = (v: string | undefined) => {
-    const m = /\(([\d.]+)%\)$/.exec(vat.find((o) => o.value === v)?.label ?? '');
-    return m ? Number(m[1]) : 0;
-  };
-  let net = 0;
-  let tax = 0;
+/** Line amount before VAT: quantity × rate − discount (what the user typed; blank when incomplete). */
+const lineNet = (r: GridValue) => {
+  const n = Number(r.quantity || 0) * Number(r.unitRate || 0) - Number(r.discountAmount || 0);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * Totals under the lines (UX-002-C): sub total and discount from what is typed; VAT is worked out by
+ * the server from each line's VAT rate and the "prices include VAT" choice, so it is not estimated here.
+ */
+function Totals({ rows, currency }: { rows: GridValue[]; currency: string }) {
+  let gross = 0;
+  let discount = 0;
   for (const r of rows) {
-    const n = Number(r.quantity || 0) * Number(r.unitRate || 0) - Number(r.discountAmount || 0);
-    if (Number.isFinite(n)) {
-      net += n;
-      tax += (n * pct(r.vat)) / 100;
-    }
+    const g = Number(r.quantity || 0) * Number(r.unitRate || 0);
+    const dsc = Number(r.discountAmount || 0);
+    if (Number.isFinite(g)) gross += g;
+    if (Number.isFinite(dsc)) discount += dsc;
   }
+  const cur = currency || 'AED';
   return (
-    <p className="text-right text-body-s text-fg-muted">
-      Estimate: net {aed(net)} · VAT {aed(tax)} · total {aed(net + tax)} (the server calculates the final
-      amounts)
-    </p>
+    <TotalsPanel
+      rows={[
+        { label: 'Sub total', value: aed(gross) },
+        ...(discount ? [{ label: 'Discount', value: `− ${aed(discount)}` }] : []),
+        { label: 'VAT', value: 'Calculated when saved', muted: true },
+        { label: `Total before VAT (${cur})`, value: aed(gross - discount), total: true },
+      ]}
+      note="The server works out VAT and the final amounts when you save."
+    />
   );
 }
 
@@ -149,7 +193,7 @@ export interface FormProps {
   onClose: () => void;
   /** Edit an existing draft; omitted for a new document. */
   edit?: DocDetail;
-  onDone: (id: string) => void;
+  onDone: (id: string, outcome?: SaveOutcome) => void;
   /** Change one line of the draft (pencil / bin on the detail page); the full line set is sent. */
   line?: LineChange;
 }
@@ -243,21 +287,79 @@ function LineChangeShell({
   );
 }
 
-function useSave(kind: DocKind, edit: DocDetail | undefined, onDone: (id: string) => void) {
+export type SaveOutcome = 'submitted' | 'not-submitted';
+
+/**
+ * Create or update a draft. "Save and submit" (new documents, with the submit permission) creates the
+ * draft, then POSTs …/{id}/submit with the returned concurrency stamp — the same call as the Submit button
+ * on the document. Never post or reverse (FIN-001).
+ */
+function useSave(
+  kind: DocKind,
+  edit: DocDetail | undefined,
+  onDone: (id: string, outcome?: SaveOutcome) => void,
+) {
   const w = useFinWrite();
-  const save = (body: Record<string, unknown>, createPath = KINDS[kind].path) =>
+  const can = useFinCan();
+  const then = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const save = (body: Record<string, unknown>, createPath = KINDS[kind].path) => {
+    const andSubmit = then.current && !edit;
+    then.current = false;
+    setSubmitting(andSubmit);
     w.mutate(
       edit
         ? { method: 'put', path: `${KINDS[kind].path}/${encodeURIComponent(edit.document.id)}`, body }
         : { method: 'post', path: createPath, body },
       {
         onSuccess: (r) => {
-          const doc = (r as { document?: { id: string }; header?: { id: string } } | undefined) ?? {};
-          onDone(doc.document?.id ?? doc.header?.id ?? edit?.document.id ?? '');
+          const res =
+            (r as
+              | {
+                  document?: { id: string; concurrencyStamp?: string };
+                  header?: { id: string; concurrencyStamp?: string };
+                }
+              | undefined) ?? {};
+          const doc = res.document ?? res.header;
+          const id = doc?.id ?? edit?.document.id ?? '';
+          if (!andSubmit || !id) {
+            onDone(id);
+            return;
+          }
+          w.mutate(
+            {
+              method: 'post',
+              path: `${KINDS[kind].path}/${encodeURIComponent(id)}/submit`,
+              body: { concurrencyStamp: doc?.concurrencyStamp ?? null, reason: null },
+            },
+            {
+              onSuccess: () => onDone(id, 'submitted'),
+              onError: () => onDone(id, 'not-submitted'),
+            },
+          );
         },
       },
     );
-  return { save, w };
+  };
+  /** The footer's "Save and submit" for a form whose submit function is `run`. */
+  const andSubmit =
+    !edit && can(KINDS[kind].perm.submit)
+      ? (run: () => void) => ({
+          label: 'Save and submit',
+          busy: w.isPending && submitting,
+          onClick: () => {
+            // Read by `save` (possibly after an async step such as reading a file); a plain save clears it.
+            then.current = true;
+            run();
+          },
+        })
+      : undefined;
+  /** The plain "Save as draft" / "Save changes". */
+  const plain = (run: () => void) => () => {
+    then.current = false;
+    run();
+  };
+  return { save, w, andSubmit, plain };
 }
 
 /* ---------------- Sales invoice (direct) ---------------- */
@@ -266,7 +368,7 @@ const SI_MODES = ['Direct', 'AdvanceDeferred'] as const;
 
 export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
-  const { save, w } = useSave('sales-invoices', edit, onDone);
+  const { save, w, andSubmit, plain } = useSave('sales-invoices', edit, onDone);
   const vat = useVatOpts();
   const services = useOpts('services');
   const uoms = useOpts('uoms', 'code');
@@ -414,8 +516,9 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
       }
       error={w.error}
       busy={w.isPending}
-      submit={edit ? 'Save changes' : 'Create draft'}
-      onSubmit={submit}
+      submit={edit ? 'Save changes' : 'Save as draft'}
+      onSubmit={plain(() => submit())}
+      andSubmit={andSubmit?.(() => submit())}
     >
       <div className={grid}>
         {edit ? null : (
@@ -436,6 +539,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
                 label: m === 'Direct' ? 'Direct (service delivered)' : 'Advance (revenue deferred)',
               }))}
             />
+            <AutoNumberField label="Invoice number" />
             <LookupPick
               label="Currency"
               required
@@ -500,6 +604,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
           </>
         )}
       </div>
+      <h3 className="border-t border-border-subtle pt-5 text-body font-semibold">Item table</h3>
       <LineGrid
         caption="Invoice lines"
         cols={cols}
@@ -507,8 +612,10 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
         blank={blank}
         errors={errors}
         onChange={setRows}
+        addLabel="Add new row"
+        amount={(r) => aed(lineNet(r))}
       />
-      <Estimate rows={rows} vat={vat} />
+      <Totals rows={rows} currency={h.transactionCurrencyCode} />
       <Problem text={problem} />
     </Shell>
   );
@@ -527,7 +634,7 @@ const readFile = (f: File) =>
 export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
   const can = useFinCan();
-  const { save, w } = useSave('purchase-invoices', edit, onDone);
+  const { save, w, andSubmit, plain } = useSave('purchase-invoices', edit, onDone);
   const vat = useVatOpts();
   const services = useOpts('services');
   const uoms = useOpts('uoms', 'code');
@@ -700,8 +807,9 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
       }
       error={w.error}
       busy={w.isPending}
-      submit={edit ? 'Save changes' : 'Create draft'}
-      onSubmit={() => void submit()}
+      submit={edit ? 'Save changes' : 'Save as draft'}
+      onSubmit={plain(() => void submit())}
+      andSubmit={andSubmit?.(() => void submit())}
     >
       <div className={grid}>
         {edit ? null : (
@@ -799,6 +907,7 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
           />
         ) : null}
       </div>
+      <h3 className="border-t border-border-subtle pt-5 text-body font-semibold">Item table</h3>
       <LineGrid
         caption="Invoice lines"
         cols={cols}
@@ -806,8 +915,10 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
         blank={blank}
         errors={errors}
         onChange={setRows}
+        addLabel="Add new row"
+        amount={(r) => aed(lineNet(r))}
       />
-      <Estimate rows={rows} vat={vat} />
+      <Totals rows={rows} currency={h.transactionCurrencyCode} />
       <Problem text={problem} />
     </Shell>
   );
@@ -853,7 +964,7 @@ export function SettlementForm({
 }: FormProps & { kind: 'receipts' | 'vendor-payments' }) {
   const ar = kind === 'receipts';
   const d = edit?.document;
-  const { save, w } = useSave(kind, edit, onDone);
+  const { save, w, andSubmit, plain } = useSave(kind, edit, onDone);
   const methods = useOpts('payment-methods');
   const banks = useOpts('company-bank-accounts');
   const [h, setH] = useState({
@@ -1010,8 +1121,9 @@ export function SettlementForm({
       }
       error={w.error}
       busy={w.isPending}
-      submit={edit ? 'Save changes' : 'Create draft'}
-      onSubmit={submit}
+      submit={edit ? 'Save changes' : 'Save as draft'}
+      onSubmit={plain(() => submit())}
+      andSubmit={andSubmit?.(() => submit())}
     >
       <div className={grid}>
         {edit ? null : (
@@ -1071,6 +1183,7 @@ export function SettlementForm({
       <h3 className="text-body-s font-semibold">{ar ? 'Money received' : 'Paid from'}</h3>
       <LineGrid
         caption="Funding lines"
+        addLabel="Add new row"
         cols={fcols}
         rows={funding}
         blank={fblank}
@@ -1083,6 +1196,7 @@ export function SettlementForm({
       ) : null}
       <LineGrid
         caption="Allocations"
+        addLabel="Add new row"
         cols={acols}
         rows={allocs}
         blank={{ item: '', amount: '' }}
@@ -1112,7 +1226,7 @@ export function SettlementForm({
 
 export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormProps) {
   const d = edit?.document;
-  const { save, w } = useSave('journal-vouchers', edit, onDone);
+  const { save, w, andSubmit, plain } = useSave('journal-vouchers', edit, onDone);
   const accounts = useFinGet<
     {
       id: string;
@@ -1238,8 +1352,9 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
       description="A manual journal between ordinary accounts. Control accounts (receivables, payables, VAT, accruals, PDC) are not offered. It must balance before it can be submitted, and another person approves it."
       error={w.error}
       busy={w.isPending}
-      submit={edit ? 'Save changes' : 'Create draft'}
-      onSubmit={submit}
+      submit={edit ? 'Save changes' : 'Save as draft'}
+      onSubmit={plain(() => submit())}
+      andSubmit={andSubmit?.(() => submit())}
     >
       <div className={grid}>
         <TextField
@@ -1268,6 +1383,7 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
       />
       <LineGrid
         caption="Journal lines"
+        addLabel="Add new row"
         cols={cols}
         rows={rows}
         blank={blank}

@@ -3,6 +3,14 @@ import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
+import {
+  DocumentHeader,
+  DocumentSection,
+  DocumentSummary,
+  type HeaderAction,
+} from '@/shared/ui/DocumentHeader';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
+import { Plus } from 'lucide-react';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -33,7 +41,7 @@ import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
@@ -57,7 +65,7 @@ export function SalesOrderPage() {
   const toast = useToast();
   const self = comPath('sales-orders', sid);
   const q = useComGet<SalesOrder>(self, !!sid && can('sales_order.view'));
-  const [tab, setTab] = useState('lines');
+  const [tab, setTab] = useState('execution');
   const execution = useComGet<Row>(`${self}/execution-status`, tab === 'execution');
   const billing = useComGet<Row>(`${self}/billing-summary`, tab === 'billing');
   const amendments = useComGet<Row[]>(`${self}/amendments`, tab === 'amendments');
@@ -67,6 +75,11 @@ export function SalesOrderPage() {
   const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
   const [removing, setRemoving] = useState<SoLine>();
+  const pe = usePrintExport({
+    documents: [{ code: 'SALES_ORDER', label: 'Sales order' }],
+    sourceResourceId: q.data?.id,
+    sourceLabel: q.data?.orderNumber ?? 'Sales order',
+  });
   const crumbs = [{ label: 'Sales orders', to: '/crm/sales-orders' }];
   if (!can('sales_order.view'))
     return (
@@ -120,106 +133,175 @@ export function SalesOrderPage() {
     submitLabel: 'Save line',
     done: 'Line saved',
   });
+  const editSpec: ActionSpec = {
+    title: 'Edit sales order',
+    schema: 'UpdateSalesOrderDraftRequest',
+    method: 'put',
+    include: [
+      'customerPoRef',
+      'customerExternalRef',
+      'expectedServiceDate',
+      'originLocation',
+      'destinationLocation',
+      'notes',
+    ],
+    initial: { ...so },
+    extra: Object.fromEntries(
+      [
+        'customerContactId',
+        'customerAddressId',
+        'projectId',
+        'divisionId',
+        'ownerUserId',
+        'commercialTermsId',
+        'paymentTermsId',
+        'billingProfileId',
+        'executionMethodCode',
+        'transportMode',
+      ]
+        .map((k) => [k, so[k] ?? null] as [string, unknown])
+        .concat([['concurrencyStamp', stamp]]),
+    ),
+    path: self,
+    submitLabel: 'Save',
+    done: 'Sales order saved',
+  };
+  // One primary workflow action for the current status (UX-002-C); the rules are unchanged.
+  const primary: HeaderAction | undefined =
+    draft && can('sales_order.confirm')
+      ? {
+          label: 'Confirm',
+          disabled: !ready,
+          title:
+            so.lines.length === 0
+              ? 'Add at least one line first.'
+              : unpriced
+                ? 'Price every line first.'
+                : undefined,
+          onClick: () =>
+            setAction({
+              title: 'Confirm sales order',
+              description:
+                'Locks the order as version 1. Changes after this go through amendments. Jobs are created from it in Operations.',
+              schema: 'ConfirmSalesOrderRequest',
+              include: ['notes'],
+              extra: { concurrencyStamp: stamp },
+              path: `${self}/confirm`,
+              submitLabel: 'Confirm order',
+              done: 'Sales order confirmed',
+            }),
+        }
+      : so.commercialStatus === 'Confirmed' && can('sales_order.amend')
+        ? { label: 'New amendment', onClick: () => setAmending(true) }
+        : undefined;
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/crm/sales-orders', label: 'Sales orders' }}
         title={`Sales order ${so.orderNumber}`}
-        description={so.customerName ?? so.customerCode ?? undefined}
-        crumbs={[...crumbs, { label: so.orderNumber }]}
-        meta={
-          <div className="flex flex-wrap gap-2">
-            <SoBadge s={so.commercialStatus} />
+        status={<SoBadge s={so.commercialStatus} />}
+        badges={
+          <>
             <Badge tone="neutral">Execution: {words(so.executionStatus)}</Badge>
             <Badge tone="neutral">Version {so.currentVersionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
-          </div>
+          </>
         }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <PrintExportActions
-              documents={[{ code: 'SALES_ORDER', label: 'Sales order' }]}
-              sourceResourceId={so.id}
-              sourceLabel={so.orderNumber}
-            />
-            {manage ? (
-              <Button variant={ready ? 'secondary' : 'primary'} onClick={() => setAdding(true)}>
-                Add line
-              </Button>
-            ) : null}
-            {draft && can('sales_order.confirm') ? (
-              <Button
-                variant={ready ? 'primary' : 'secondary'}
-                disabled={!ready}
-                title={
-                  so.lines.length === 0
-                    ? 'Add at least one line first.'
-                    : unpriced
-                      ? 'Price every line first.'
-                      : undefined
-                }
-                onClick={() =>
-                  setAction({
-                    title: 'Confirm sales order',
-                    description:
-                      'Locks the order as version 1. Changes after this go through amendments. Jobs are created from it in Operations.',
-                    schema: 'ConfirmSalesOrderRequest',
-                    include: ['notes'],
-                    extra: { concurrencyStamp: stamp },
-                    path: `${self}/confirm`,
-                    submitLabel: 'Confirm order',
-                    done: 'Sales order confirmed',
-                  })
-                }
-              >
-                Confirm
-              </Button>
-            ) : null}
-            {so.commercialStatus === 'Confirmed' && can('sales_order.amend') ? (
-              <Button onClick={() => setAmending(true)}>New amendment</Button>
-            ) : null}
-            {manage ? (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setAction({
-                      title: 'Edit sales order',
-                      schema: 'UpdateSalesOrderDraftRequest',
-                      method: 'put',
-                      include: [
-                        'customerPoRef',
-                        'customerExternalRef',
-                        'expectedServiceDate',
-                        'originLocation',
-                        'destinationLocation',
-                        'notes',
-                      ],
-                      initial: { ...so },
-                      extra: Object.fromEntries(
-                        [
-                          'customerContactId',
-                          'customerAddressId',
-                          'projectId',
-                          'divisionId',
-                          'ownerUserId',
-                          'commercialTermsId',
-                          'paymentTermsId',
-                          'billingProfileId',
-                          'executionMethodCode',
-                          'transportMode',
-                        ]
-                          .map((k) => [k, so[k] ?? null] as [string, unknown])
-                          .concat([['concurrencyStamp', stamp]]),
-                      ),
-                      path: self,
-                      submitLabel: 'Save',
-                      done: 'Sales order saved',
-                    })
-                  }
+        subtitle={so.customerName ?? so.customerCode ?? undefined}
+        edit={manage ? { label: 'Edit', onClick: () => setAction(editSpec) } : undefined}
+        print={pe.printButton}
+        primary={primary}
+        moreBusy={pe.busy}
+        more={[
+          ...pe.menuItems,
+          so.commercialStatus !== 'Cancelled' &&
+            can('sales_order.cancel') && {
+              label: 'Cancel order',
+              danger: true,
+              onSelect: () =>
+                setAction({
+                  title: 'Cancel sales order',
+                  description:
+                    'This cannot be undone. It is refused while jobs use the order or have completed work on it.',
+                  schema: 'CancelSalesOrderRequest',
+                  include: ['reason'],
+                  required: ['reason'],
+                  extra: { concurrencyStamp: stamp },
+                  path: `${self}/cancel`,
+                  submitLabel: 'Cancel the order',
+                  done: 'Sales order cancelled',
+                }),
+            },
+        ]}
+      />
+      {pe.node}
+      {draft ? (
+        <NextStep>
+          {so.lines.length === 0
+            ? 'Next: add the services ordered (Add line).'
+            : unpriced
+              ? `Next: price ${unpriced === 1 ? 'the unpriced line' : `the ${unpriced} unpriced lines`}, then confirm the order.`
+              : 'Next: confirm the order. After that, changes go through amendments and Operations can create jobs from it.'}
+        </NextStep>
+      ) : so.commercialStatus === 'Confirmed' ? (
+        <NextStep>
+          Confirmed. Operations creates the jobs from this order; follow them on the Execution tab. Use New
+          amendment to change prices or quantities.
+        </NextStep>
+      ) : null}
+      <DocumentSummary
+        partyLabel="Customer"
+        party={so.customerName ?? so.customerCode ?? '—'}
+        partyDetail={so.customerPoRef ? `Customer PO ${so.customerPoRef}` : undefined}
+        facts={[
+          { label: 'Order date', value: day(so.orderDate) },
+          {
+            label: 'Source',
+            value:
+              so.sourceType === 'Quotation' && so.quotationId ? (
+                <Link
+                  to="/crm/quotations/$id"
+                  params={{ id: so.quotationId }}
+                  className="text-brand hover:underline"
                 >
-                  Edit
-                </Button>
+                  Quotation {d(so.quotationNumber)}
+                </Link>
+              ) : so.sourceType === 'Contract' ? (
+                `Contract ${d(so.contractNumber)}`
+              ) : (
+                'Direct'
+              ),
+          },
+          { label: 'Customer PO', value: d(so.customerPoRef) },
+          { label: 'Service date', value: day(so.expectedServiceDate) },
+          {
+            label: 'Route',
+            value:
+              so.originLocation || so.destinationLocation
+                ? `${d(so.originLocation)} → ${d(so.destinationLocation)}`
+                : '—',
+          },
+          ...(so.confirmedAtUtc ? [{ label: 'Confirmed', value: dt(so.confirmedAtUtc) }] : []),
+          ...(so.cancelledAtUtc
+            ? [{ label: 'Cancelled', value: `${dt(so.cancelledAtUtc)} · ${d(so.cancellationReason)}` }]
+            : []),
+        ]}
+      >
+        <dl className="text-body-s">
+          <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">Notes</dt>
+          <dd className="mt-1 whitespace-pre-line">{d(so.notes)}</dd>
+        </dl>
+      </DocumentSummary>
+      {write.error && !action && !adding && !amending && !removing ? <ErrorNote error={write.error} /> : null}
+      <DocumentSection
+        title="Items"
+        count={so.lines.length}
+        actions={
+          <>
+            {manage ? (
+              <div className="flex flex-wrap gap-2">
                 <Button
+                  size="sm"
                   variant="secondary"
                   onClick={() =>
                     setAction({
@@ -242,104 +324,19 @@ export function SalesOrderPage() {
                 >
                   Add package
                 </Button>
-              </>
+                <Button
+                  size="sm"
+                  variant={ready ? 'secondary' : 'primary'}
+                  icon={<Plus aria-hidden="true" />}
+                  onClick={() => setAdding(true)}
+                >
+                  Add line
+                </Button>
+              </div>
             ) : null}
-            {so.commercialStatus !== 'Cancelled' && can('sales_order.cancel') ? (
-              <Button
-                variant="danger"
-                onClick={() =>
-                  setAction({
-                    title: 'Cancel sales order',
-                    description:
-                      'This cannot be undone. It is refused while jobs use the order or have completed work on it.',
-                    schema: 'CancelSalesOrderRequest',
-                    include: ['reason'],
-                    required: ['reason'],
-                    extra: { concurrencyStamp: stamp },
-                    path: `${self}/cancel`,
-                    submitLabel: 'Cancel the order',
-                    done: 'Sales order cancelled',
-                  })
-                }
-              >
-                Cancel order
-              </Button>
-            ) : null}
-          </div>
+          </>
         }
-      />
-      <Card>
-        <CardBody>
-          <DescriptionList
-            columns={3}
-            items={[
-              { label: 'Order date', value: day(so.orderDate) },
-              {
-                label: 'Source',
-                value:
-                  so.sourceType === 'Quotation' && so.quotationId ? (
-                    <Link to="/crm/quotations/$id" params={{ id: so.quotationId }} className="text-link">
-                      Quotation {d(so.quotationNumber)}
-                    </Link>
-                  ) : so.sourceType === 'Contract' ? (
-                    `Contract ${d(so.contractNumber)}`
-                  ) : (
-                    'Direct'
-                  ),
-              },
-              { label: 'Total (before VAT)', value: money(so.subtotalAmount, so.currency) },
-              { label: 'Customer PO', value: d(so.customerPoRef) },
-              { label: 'Service date', value: day(so.expectedServiceDate) },
-              {
-                label: 'Route',
-                value:
-                  so.originLocation || so.destinationLocation
-                    ? `${d(so.originLocation)} → ${d(so.destinationLocation)}`
-                    : '—',
-              },
-              { label: 'Confirmed', value: dt(so.confirmedAtUtc) },
-              {
-                label: 'Cancelled',
-                value: so.cancelledAtUtc ? `${dt(so.cancelledAtUtc)} · ${d(so.cancellationReason)}` : '—',
-              },
-              { label: 'Notes', value: d(so.notes) },
-            ]}
-          />
-        </CardBody>
-      </Card>
-      {draft ? (
-        <NextStep>
-          {so.lines.length === 0
-            ? 'Next: add the services ordered (Add line).'
-            : unpriced
-              ? `Next: price ${unpriced === 1 ? 'the unpriced line' : `the ${unpriced} unpriced lines`}, then confirm the order.`
-              : 'Next: confirm the order. After that, changes go through amendments and Operations can create jobs from it.'}
-        </NextStep>
-      ) : so.commercialStatus === 'Confirmed' ? (
-        <NextStep>
-          Confirmed. Operations creates the jobs from this order; follow them on the Execution tab. Use New
-          amendment to change prices or quantities.
-        </NextStep>
-      ) : null}
-      <Tabs
-        label="Sales order sections"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'lines', label: 'Lines', count: so.lines.length },
-          { value: 'execution', label: 'Execution' },
-          { value: 'billing', label: 'Billing' },
-          { value: 'amendments', label: 'Amendments' },
-          ...(can('sales_order.history')
-            ? [
-                { value: 'versions', label: 'Versions' },
-                { value: 'history', label: 'Status history' },
-              ]
-            : []),
-        ]}
-      />
-      {write.error && !action && !adding && !amending && !removing ? <ErrorNote error={write.error} /> : null}
-      {tab === 'lines' ? (
+      >
         <DataTable
           caption="Lines"
           rows={so.lines}
@@ -348,7 +345,7 @@ export function SalesOrderPage() {
           columns={[
             {
               key: 's',
-              header: 'Service',
+              header: 'Item / service details',
               cell: (l) => (
                 <div>
                   <span className="font-medium">{l.description}</span>
@@ -360,17 +357,11 @@ export function SalesOrderPage() {
             },
             {
               key: 'q',
-              header: 'Ordered',
+              header: 'Quantity',
               cell: (l) =>
                 `${l.orderedQuantity} ${l.unitOfMeasure}${l.cancelledQuantity ? ` (${l.cancelledQuantity} cancelled)` : ''}`,
             },
             { key: 'r', header: 'Rate', align: 'right', cell: (l) => money(l.unitSellingPrice, l.currency) },
-            {
-              key: 'a',
-              header: 'Amount',
-              align: 'right',
-              cell: (l) => money(l.commercialAmount, l.currency),
-            },
             {
               key: 'src',
               header: 'Priced from',
@@ -380,6 +371,12 @@ export function SalesOrderPage() {
                   {words(l.rateSourceType)}
                 </Badge>
               ),
+            },
+            {
+              key: 'a',
+              header: 'Amount',
+              align: 'right',
+              cell: (l) => money(l.commercialAmount, l.currency),
             },
             lineActionsColumn<SoLine>({
               n: (l) => so.lines.indexOf(l) + 1,
@@ -398,7 +395,34 @@ export function SalesOrderPage() {
             }),
           ]}
         />
-      ) : null}
+        <TotalsPanel
+          rows={[
+            { label: 'Sub total', value: money(so.subtotalAmount, so.currency) },
+            { label: 'VAT', value: 'Added on the invoice', muted: true },
+            {
+              label: `Total before VAT (${so.currency})`,
+              value: money(so.subtotalAmount, so.currency),
+              total: true,
+            },
+          ]}
+        />
+      </DocumentSection>
+      <Tabs
+        label="Sales order sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'execution', label: 'Execution' },
+          { value: 'billing', label: 'Billing' },
+          { value: 'amendments', label: 'Amendments' },
+          ...(can('sales_order.history')
+            ? [
+                { value: 'versions', label: 'Versions' },
+                { value: 'history', label: 'Status history' },
+              ]
+            : []),
+        ]}
+      />
       {tab === 'execution' ? <Execution q={execution} /> : null}
       {tab === 'billing' ? <Billing q={billing} /> : null}
       {tab === 'amendments' ? <Amendments so={so} q={amendments} /> : null}

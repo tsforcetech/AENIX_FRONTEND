@@ -311,7 +311,9 @@ test('sales order: edit a line in place, remove another after a server refusal',
     url: '/api/v1/commercial/sales-orders/so-1/lines/sol-1',
     body: { orderedQuantity: '25', unitOfMeasure: 'PLT', concurrencyStamp: 'ss-1' },
   });
-  await expect(page.getByRole('cell', { name: /^25 PLT/ })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Lines' }).getByRole('cell', { name: /^25 PLT/ }),
+  ).toBeVisible();
 
   state.lineEdit!.rejectNext = 'Lines can only be removed from Draft Sales Orders.';
   await page.getByRole('button', { name: 'Remove line 2 – Handling in' }).click();
@@ -450,7 +452,8 @@ test('quotation: lines explained, Copy to new quotation prefills a new draft; li
   await expect(page.getByRole('note').filter({ hasText: '1 line is not priced yet' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole('link', { name: 'Copy to new quotation' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Copy to new quotation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New quotation' })).toBeVisible();
   await expect(page.getByText('Copied from quotation QT-0001.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Pallet storage');
@@ -460,7 +463,7 @@ test('quotation: lines explained, Copy to new quotation prefills a new draft; li
   // The user corrects the copy: remove the unpriced line, then save the new draft.
   await page.getByRole('button', { name: 'Remove line 2' }).click();
   await expect(page.getByRole('cell', { name: '125.00', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
   const created = state.posts.find((p) => p.url === '/api/v1/commercial/quotations')!.body as Record<
     string,

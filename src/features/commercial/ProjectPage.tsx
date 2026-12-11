@@ -6,6 +6,9 @@ import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { DocumentHeader } from '@/shared/ui/DocumentHeader';
+import { usePrintExport } from '@/features/documents/PrintButton';
+import { Plus } from 'lucide-react';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { ErrorNote } from '@/features/master-data/master-ui';
@@ -37,6 +40,7 @@ export function ProjectPage() {
   const q = useComGet<ProjectOverview>(`${self}/overview`, !!pid && can('project.view'));
   const [tab, setTab] = useState('milestones');
   const [action, setAction] = useState<ActionSpec>();
+  const pe = usePrintExport({ sourceLabel: q.data?.project.projectCode ?? 'Project' });
   const editing = action?.method === 'put' && action.path === self;
   const contracts = useComGet<Paged<Contract>>(
     withQuery(CONTRACTS, { page: '1', pageSize: '100' }),
@@ -81,42 +85,32 @@ export function ProjectPage() {
       done: 'Project saved',
     };
   };
+  const addMilestone = () =>
+    setAction({
+      title: 'Add a milestone',
+      schema: 'CreateProjectMilestoneRequest',
+      include: ['name', 'plannedDate', 'ownerEmployeeId', 'notes'],
+      required: ['name'],
+      lookups: { ownerEmployeeId: EMPLOYEE },
+      path: `${self}/milestones`,
+      submitLabel: 'Add milestone',
+      done: 'Milestone added',
+    });
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/crm/projects', label: 'Customer projects' }}
         title={`Project ${p.projectCode}`}
-        description={`${p.projectName} · ${p.customerName ?? p.customerCode ?? ''}`}
-        crumbs={[...crumbs, { label: p.projectCode }]}
-        meta={
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge s={p.status} />
-            <Badge tone="neutral">{span(p.startDate, p.endDate)}</Badge>
-          </div>
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {manage ? (
-              <Button
-                onClick={() =>
-                  setAction({
-                    title: 'Add a milestone',
-                    schema: 'CreateProjectMilestoneRequest',
-                    include: ['name', 'plannedDate', 'ownerEmployeeId', 'notes'],
-                    required: ['name'],
-                    lookups: { ownerEmployeeId: EMPLOYEE },
-                    path: `${self}/milestones`,
-                    submitLabel: 'Add milestone',
-                    done: 'Milestone added',
-                  })
-                }
-              >
-                Add milestone
-              </Button>
-            ) : null}
-            {moves.length ? (
-              <Button
-                variant="secondary"
-                onClick={() =>
+        status={<StatusBadge s={p.status} />}
+        badges={<Badge tone="neutral">{span(p.startDate, p.endDate)}</Badge>}
+        subtitle={`${p.projectName} · ${p.customerName ?? p.customerCode ?? ''}`}
+        edit={manage ? { label: 'Edit', onClick: () => setAction(editSpec()) } : undefined}
+        print={pe.printButton}
+        primary={
+          moves.length
+            ? {
+                label: 'Change status',
+                onClick: () =>
                   setAction({
                     title: 'Change project status',
                     description:
@@ -135,20 +129,16 @@ export function ProjectPage() {
                     path: `${self}/status`,
                     submitLabel: 'Change status',
                     done: 'Status changed',
-                  })
-                }
-              >
-                Change status
-              </Button>
-            ) : null}
-            {manage ? (
-              <Button variant="secondary" onClick={() => setAction(editSpec())}>
-                Edit
-              </Button>
-            ) : null}
-          </div>
+                  }),
+              }
+            : manage
+              ? { label: 'Add milestone', onClick: addMilestone }
+              : undefined
         }
+        moreBusy={pe.busy}
+        more={pe.menuItems}
       />
+      {pe.node}
       <Card>
         <CardBody>
           <DescriptionList
@@ -198,6 +188,13 @@ export function ProjectPage() {
           { value: 'history', label: 'Status history' },
         ]}
       />
+      {tab === 'milestones' && manage && moves.length ? (
+        <div className="flex justify-end">
+          <Button size="sm" variant="secondary" icon={<Plus aria-hidden="true" />} onClick={addMilestone}>
+            Add milestone
+          </Button>
+        </div>
+      ) : null}
       {tab === 'milestones' ? (
         <DataTable
           caption="Milestones"

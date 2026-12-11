@@ -55,7 +55,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   return (
     <form
       noValidate
-      className="space-y-5"
+      className="doc-form space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
@@ -86,7 +86,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="max-w-2xl space-y-3.5">
         <AutoNumberField label="Job number" />
         {fields.map((f) => (
           <OpsFieldInput

@@ -37,8 +37,8 @@ export function FieldShell({
   const errId = error ? `${id}-err` : undefined;
   const describedBy = [hintId, errId].filter(Boolean).join(' ') || undefined;
   return (
-    <div className={clsx('space-y-1.5', className)}>
-      <div className="flex items-center justify-between gap-2">
+    <div className={clsx('space-y-1.5', className)} data-field="" data-required={required ? '' : undefined}>
+      <div className="flex items-center justify-between gap-2" data-field-label="">
         <label htmlFor={id} className="text-body-s font-medium text-fg">
           {label}
           {required ? (

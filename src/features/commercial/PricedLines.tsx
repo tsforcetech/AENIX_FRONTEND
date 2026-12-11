@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
+import { ItemTable } from '@/shared/ui/ItemTable';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { Combobox } from '@/shared/ui/Combobox';
 import { inputClasses } from '@/shared/ui/Field';
 import type { Row } from '@/features/ops-shared/ops-ui';
@@ -334,212 +334,176 @@ export function PricedLinesTable({
   }, [lookups]);
 
   const cur = currency || 'AED';
+  const pricing = (l: PricedLine, n: number) => {
+    const cands = l.found?.candidates ?? [];
+    return (
+      <div className="space-y-1">
+        <select
+          aria-label={`Pricing line ${n}`}
+          className={`${inputClasses} h-9`}
+          value={l.mode}
+          onChange={(e) => patch(l.key, { mode: e.target.value as Mode })}
+        >
+          <option value="rate">Agreed rate</option>
+          {manualAllowed ? <option value="manual">Manual price</option> : null}
+          <option value="later">Price later</option>
+        </select>
+        {l.mode === 'rate' ? (
+          l.finding ? (
+            <p className="text-caption text-fg-muted" role="status">
+              Finding rate…
+            </p>
+          ) : l.lookupError ? (
+            <p className="text-caption text-danger">{l.lookupError}</p>
+          ) : l.found?.isMatch ? (
+            <p className="flex items-center justify-end gap-2" role="status">
+              <Badge tone="success">{words(l.found.rateSourceType)}</Badge>
+              <span className="font-medium tabular-nums">{money(l.found.unitRate)}</span>
+            </p>
+          ) : cands.length ? (
+            <select
+              aria-label={`Choose rate line ${n}`}
+              className={`${inputClasses} h-9`}
+              value={String(l.pick?.rateLineId ?? '')}
+              onChange={(e) =>
+                patch(l.key, {
+                  pick: cands.find((c) => String(c.rateLineId) === e.target.value),
+                })
+              }
+            >
+              <option value="">Choose a rate…</option>
+              {cands.map((c) => (
+                <option key={String(c.rateLineId)} value={String(c.rateLineId)}>
+                  {String(c.rateCardCode ?? '')} · {money(c.unitRate)} / {String(c.unitOfMeasure ?? '')}
+                </option>
+              ))}
+            </select>
+          ) : !rateLookup ? (
+            <p className="text-caption text-warning">
+              Agreed rates need quotation access — enter a manual price or price it later.
+            </p>
+          ) : l.found ? (
+            <p className="text-caption text-warning">
+              No agreed rate. {manualAllowed ? 'Enter a manual price or price it later.' : 'Price it later.'}
+            </p>
+          ) : (
+            <p className="text-caption text-fg-muted">Choose the service and unit</p>
+          )
+        ) : null}
+        {l.mode === 'manual' ? (
+          <>
+            <input
+              aria-label={`Manual price line ${n}`}
+              inputMode="decimal"
+              placeholder="Price"
+              className={`${inputClasses} h-9 text-right`}
+              value={l.manualPrice}
+              onChange={(e) => patch(l.key, { manualPrice: e.target.value })}
+            />
+            <input
+              aria-label={`Manual price reason line ${n}`}
+              placeholder="Reason for manual price"
+              className={`${inputClasses} h-8 text-caption`}
+              value={l.reason}
+              onChange={(e) => patch(l.key, { reason: e.target.value })}
+            />
+          </>
+        ) : null}
+        {l.mode === 'later' ? <p className="text-caption text-fg-muted">Priced before submitting</p> : null}
+      </div>
+    );
+  };
   return (
     <div className="space-y-3">
       {!customerId ? (
         <p className="text-caption text-fg-muted">Choose the customer first so agreed rates can be found.</p>
       ) : null}
-      <div className="overflow-x-auto rounded-lg border border-border-subtle">
-        <table className="w-full min-w-[900px] text-body-s">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="bg-surface-muted text-left text-caption uppercase tracking-wide text-fg-muted">
-            <tr>
-              <th scope="col" className="w-8 px-2 py-2">
-                #
-              </th>
-              <th scope="col" className="w-[24%] px-2 py-2">
-                Service
-              </th>
-              <th scope="col" className="px-2 py-2">
-                Description
-              </th>
-              <th scope="col" className="w-20 px-2 py-2 text-right">
-                Qty
-              </th>
-              <th scope="col" className="w-32 px-2 py-2">
-                Unit
-              </th>
-              <th scope="col" className="w-[19%] px-2 py-2 text-right">
-                Unit price ({cur})
-              </th>
-              <th scope="col" className="w-28 px-2 py-2 text-right">
-                Amount
-              </th>
-              <th scope="col" className="w-10 px-2 py-2">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => {
-              const n = i + 1;
-              const price = unitPrice(l);
-              const cands = l.found?.candidates ?? [];
-              return (
-                <tr key={l.key} className="border-t border-border-subtle align-top">
-                  <td className="px-2 py-2 tabular-nums text-fg-muted">{n}</td>
-                  <td className="px-2 py-1.5">
-                    <Combobox
-                      ariaLabel={`Service line ${n}`}
-                      options={serviceOpts}
-                      value={l.serviceId}
-                      placeholder={services.isPending ? 'Loading…' : 'Search service…'}
-                      onChange={(v) => {
-                        const s = services.data?.find((x) => x.id === v);
-                        patch(l.key, {
-                          serviceId: v,
-                          description: s ? s.description || s.name : l.description,
-                          uom: s?.uomCode ?? l.uom,
-                          mode: 'rate',
-                        });
-                      }}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <input
-                      aria-label={`Description line ${n}`}
-                      className={`${inputClasses} h-9`}
-                      value={l.description}
-                      onChange={(e) => patch(l.key, { description: e.target.value })}
-                    />
-                    <input
-                      aria-label={`Line note ${n}`}
-                      placeholder="Note (optional)"
-                      className={`${inputClasses} mt-1 h-8 text-caption`}
-                      value={l.remarks}
-                      onChange={(e) => patch(l.key, { remarks: e.target.value })}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <input
-                      aria-label={`Quantity line ${n}`}
-                      inputMode="decimal"
-                      className={`${inputClasses} h-9 text-right`}
-                      value={l.quantity}
-                      onChange={(e) => patch(l.key, { quantity: e.target.value })}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <Combobox
-                      ariaLabel={`Unit line ${n}`}
-                      options={uomOpts}
-                      value={l.uom}
-                      onChange={(v) => patch(l.key, { uom: v })}
-                    />
-                  </td>
-                  <td className="space-y-1 px-2 py-1.5">
-                    <select
-                      aria-label={`Pricing line ${n}`}
-                      className={`${inputClasses} h-9`}
-                      value={l.mode}
-                      onChange={(e) => patch(l.key, { mode: e.target.value as Mode })}
-                    >
-                      <option value="rate">Agreed rate</option>
-                      {manualAllowed ? <option value="manual">Manual price</option> : null}
-                      <option value="later">Price later</option>
-                    </select>
-                    {l.mode === 'rate' ? (
-                      l.finding ? (
-                        <p className="text-caption text-fg-muted" role="status">
-                          Finding rate…
-                        </p>
-                      ) : l.lookupError ? (
-                        <p className="text-caption text-danger">{l.lookupError}</p>
-                      ) : l.found?.isMatch ? (
-                        <p className="text-right" role="status">
-                          <Badge tone="success">{words(l.found.rateSourceType)}</Badge>{' '}
-                          <span className="font-medium tabular-nums">{money(l.found.unitRate)}</span>
-                        </p>
-                      ) : cands.length ? (
-                        <select
-                          aria-label={`Choose rate line ${n}`}
-                          className={`${inputClasses} h-9`}
-                          value={String(l.pick?.rateLineId ?? '')}
-                          onChange={(e) =>
-                            patch(l.key, {
-                              pick: cands.find((c) => String(c.rateLineId) === e.target.value),
-                            })
-                          }
-                        >
-                          <option value="">Choose a rate…</option>
-                          {cands.map((c) => (
-                            <option key={String(c.rateLineId)} value={String(c.rateLineId)}>
-                              {String(c.rateCardCode ?? '')} · {money(c.unitRate)} /{' '}
-                              {String(c.unitOfMeasure ?? '')}
-                            </option>
-                          ))}
-                        </select>
-                      ) : !rateLookup ? (
-                        <p className="text-caption text-warning">
-                          Agreed rates need quotation access — enter a manual price or price it later.
-                        </p>
-                      ) : l.found ? (
-                        <p className="text-caption text-warning">
-                          No agreed rate.{' '}
-                          {manualAllowed ? 'Enter a manual price or price it later.' : 'Price it later.'}
-                        </p>
-                      ) : (
-                        <p className="text-caption text-fg-muted">Choose service and unit</p>
-                      )
-                    ) : null}
-                    {l.mode === 'manual' ? (
-                      <>
-                        <input
-                          aria-label={`Manual price line ${n}`}
-                          inputMode="decimal"
-                          placeholder="Price"
-                          className={`${inputClasses} h-9 text-right`}
-                          value={l.manualPrice}
-                          onChange={(e) => patch(l.key, { manualPrice: e.target.value })}
-                        />
-                        <input
-                          aria-label={`Manual price reason line ${n}`}
-                          placeholder="Reason for manual price"
-                          className={`${inputClasses} h-8 text-caption`}
-                          value={l.reason}
-                          onChange={(e) => patch(l.key, { reason: e.target.value })}
-                        />
-                      </>
-                    ) : null}
-                    {l.mode === 'later' ? (
-                      <p className="text-caption text-fg-muted">Priced before submitting</p>
-                    ) : null}
-                  </td>
-                  <td className="px-2 py-2 text-right font-medium tabular-nums">
-                    {price === undefined || l.mode === 'later'
-                      ? '—'
-                      : money(price * (Number(l.quantity) || 0))}
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove line ${n}`}
-                      disabled={lines.length <= 1}
-                      onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                      icon={<Trash2 aria-hidden="true" />}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        icon={<Plus aria-hidden="true" />}
-        onClick={() => setLines((ls) => [...ls, blankLine()])}
-      >
-        Add service
-      </Button>
+      <ItemTable
+        caption={caption}
+        rows={lines}
+        rowKey={(l) => l.key}
+        minWidth={820}
+        columns={[
+          { key: 'item', header: 'Item / service details', required: true },
+          { key: 'qty', header: 'Quantity', width: '9.5rem', required: true },
+          { key: 'rate', header: `Rate (${cur})`, width: '15rem', align: 'right' },
+          { key: 'amount', header: 'Amount', width: '8rem', align: 'right' },
+        ]}
+        cell={(l, c, i) => {
+          const n = i + 1;
+          if (c.key === 'item')
+            return (
+              <div className="space-y-1">
+                <Combobox
+                  ariaLabel={`Service line ${n}`}
+                  options={serviceOpts}
+                  value={l.serviceId}
+                  placeholder={services.isPending ? 'Loading…' : 'Type or click to select a service'}
+                  onChange={(v) => {
+                    const s = services.data?.find((x) => x.id === v);
+                    patch(l.key, {
+                      serviceId: v,
+                      description: s ? s.description || s.name : l.description,
+                      uom: s?.uomCode ?? l.uom,
+                      mode: 'rate',
+                    });
+                  }}
+                />
+                <input
+                  aria-label={`Description line ${n}`}
+                  placeholder="Description"
+                  className={`${inputClasses} h-9`}
+                  value={l.description}
+                  onChange={(e) => patch(l.key, { description: e.target.value })}
+                />
+                <input
+                  aria-label={`Line note ${n}`}
+                  placeholder="Note (optional)"
+                  className={`${inputClasses} h-8 text-caption`}
+                  value={l.remarks}
+                  onChange={(e) => patch(l.key, { remarks: e.target.value })}
+                />
+              </div>
+            );
+          if (c.key === 'qty')
+            return (
+              <div className="space-y-1">
+                <input
+                  aria-label={`Quantity line ${n}`}
+                  inputMode="decimal"
+                  className={`${inputClasses} h-9 text-right`}
+                  value={l.quantity}
+                  onChange={(e) => patch(l.key, { quantity: e.target.value })}
+                />
+                <Combobox
+                  ariaLabel={`Unit line ${n}`}
+                  options={uomOpts}
+                  value={l.uom}
+                  placeholder="Unit"
+                  onChange={(v) => patch(l.key, { uom: v })}
+                />
+              </div>
+            );
+          if (c.key === 'rate') return pricing(l, n);
+          const price = unitPrice(l);
+          return (
+            <span className="block pt-2 font-medium">
+              {price === undefined || l.mode === 'later' ? '—' : money(price * (Number(l.quantity) || 0))}
+            </span>
+          );
+        }}
+        onRemove={(i) => setLines((ls) => ls.filter((_, j) => j !== i))}
+        canRemove={() => lines.length > 1}
+        onAdd={() => setLines((ls) => [...ls, blankLine()])}
+      />
     </div>
   );
 }
 
-/** Totals block under the lines (VAT is applied on the invoice from each service's VAT setting). */
+/**
+ * Totals under the lines. Quotations and sales orders carry no VAT: it is applied on the invoice from
+ * each service's VAT setting, so the panel says so instead of estimating it.
+ */
 export function LinesTotals({
   subtotal,
   unpriced,
@@ -550,26 +514,19 @@ export function LinesTotals({
   currency: string;
 }) {
   return (
-    <dl className="ml-auto w-full max-w-xs space-y-1.5 text-body-s">
-      <div className="flex justify-between gap-4">
-        <dt className="text-fg-muted">Subtotal</dt>
-        <dd className="tabular-nums">{money(subtotal, currency)}</dd>
-      </div>
-      <div className="flex justify-between gap-4">
-        <dt className="text-fg-muted">VAT</dt>
-        <dd className="text-fg-muted">Added on the invoice</dd>
-      </div>
-      <div className="flex justify-between gap-4 border-t border-border-subtle pt-1.5 text-body font-semibold">
-        <dt>Total (excl. VAT)</dt>
-        <dd className="tabular-nums">{money(subtotal, currency)}</dd>
-      </div>
-      {unpriced ? (
-        <div>
-          <p className="text-caption text-warning">
+    <TotalsPanel
+      rows={[
+        { label: 'Sub total', value: money(subtotal, currency) },
+        { label: 'VAT', value: 'Added on the invoice', muted: true },
+        { label: `Total before VAT (${currency})`, value: money(subtotal, currency), total: true },
+      ]}
+      note={
+        unpriced ? (
+          <span className="text-warning">
             {unpriced} {unpriced === 1 ? 'line is' : 'lines are'} not priced yet.
-          </p>
-        </div>
-      ) : null}
-    </dl>
+          </span>
+        ) : undefined
+      }
+    />
   );
 }

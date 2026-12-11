@@ -34,7 +34,8 @@ import {
   type Paged,
   type Row,
 } from './jobs-api';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 import { LineActions } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
@@ -68,6 +69,17 @@ export function JobDetailPage() {
   const [action, setAction] = useState<ActionSpec>();
   const [addingLine, setAddingLine] = useState(false);
   const write = useJobWrite();
+  const pe = usePrintExport({
+    documents: [
+      { code: 'JOB_CARD', label: 'Job card' },
+      ...(job.data?.operationalStatus === 'Completed'
+        ? [{ code: 'JOB_COMPLETION_CERTIFICATE', label: 'Completion certificate' }]
+        : []),
+      { code: 'RESOURCE_ASSIGNMENT', label: 'Resource assignment' },
+    ],
+    sourceResourceId: job.data?.id,
+    sourceLabel: job.data?.jobNumber ?? 'Job',
+  });
 
   if (job.error)
     return (
@@ -85,136 +97,108 @@ export function JobDetailPage() {
     label: `${l.serviceCode ?? ''} ${l.description}`.trim(),
   }));
 
-  const headerActions = (
-    <div className="flex flex-wrap gap-2">
-      <PrintExportActions
-        documents={[
-          { code: 'JOB_CARD', label: 'Job card' },
-          ...(j.operationalStatus === 'Completed'
-            ? [{ code: 'JOB_COMPLETION_CERTIFICATE', label: 'Completion certificate' }]
-            : []),
-          { code: 'RESOURCE_ASSIGNMENT', label: 'Resource assignment' },
-        ]}
-        sourceResourceId={j.id}
-        sourceLabel={j.jobNumber}
-      />
-      {draft && can('manage') ? (
-        <Button
-          variant="secondary"
-          onClick={() =>
-            setAction({
-              title: 'Edit draft job',
-              schema: 'UpdateDraftJobRequest',
-              include: [
-                'customerReference',
-                'divisionId',
-                'priority',
-                'executionMethodCode',
-                'plannedStartUtc',
-                'plannedCompletionUtc',
-                'remarks',
-              ],
-              extra: {
-                concurrencyStamp: j.concurrencyStamp,
-                customerContactId: j.customerContactId ?? null,
-                customerAddressId: j.customerAddressId ?? null,
-                projectId: j.projectId ?? null,
-                ownerUserId: j.ownerUserId ?? null,
-              },
-              initial: j,
-              lookups: JOB_LOOKUPS,
-              method: 'put',
-              path: jobPath(id),
-              submitLabel: 'Save draft',
-              done: 'Draft saved',
-            })
-          }
-        >
-          Edit
-        </Button>
-      ) : null}
-      {open && can('assign') ? (
-        <Button
-          variant="secondary"
-          onClick={() =>
-            setAction({
-              title: 'Assign job owner',
-              description: 'Choose the employee who owns this job. Existing assignees stay assigned.',
-              schema: 'AssignJobEmployeesRequest',
-              include: ['ownerUserId', 'assignmentRole'],
-              required: ['ownerUserId'],
-              extra: {
-                concurrencyStamp: j.concurrencyStamp,
-                assignedEmployeeIds: j.assignedEmployeeIds ?? [],
-              },
-              initial: { ownerUserId: j.ownerUserId, assignmentRole: 'Coordinator' },
-              lookups: { ownerUserId: { resource: 'employees', value: 'linkedUserId' } },
-              path: jobPath(id, '/assign'),
-              submitLabel: 'Assign',
-              done: 'Job assigned',
-            })
-          }
-        >
-          Assign
-        </Button>
-      ) : null}
-      {open && can('cancel') ? (
-        <Button
-          variant="danger"
-          onClick={() =>
-            setAction({
-              title: `Cancel job ${j.jobNumber}`,
-              description:
-                'A cancelled job cannot be executed or billed. The reason is kept in the job history.',
-              schema: 'JobActionConcurrencyRequest',
-              include: ['reason'],
-              required: ['reason'],
-              extra: { concurrencyStamp: j.concurrencyStamp },
-              path: jobPath(id, '/cancel'),
-              submitLabel: 'Cancel job',
-              tone: 'danger',
-              cancelLabel: 'Keep job',
-              done: 'Job cancelled',
-            })
-          }
-        >
-          Cancel job
-        </Button>
-      ) : null}
-      {draft && can('execute') ? (
-        <Button
-          onClick={() =>
-            setAction({
-              title: `Confirm job ${j.jobNumber}`,
-              description: 'Confirming locks the commercial lines and makes the job ready to execute.',
-              schema: 'JobActionConcurrencyRequest',
-              include: [],
-              extra: { concurrencyStamp: j.concurrencyStamp, reason: null },
-              path: jobPath(id, '/confirm'),
-              submitLabel: 'Confirm job',
-              done: 'Job confirmed',
-            })
-          }
-        >
-          Confirm
-        </Button>
-      ) : null}
-    </div>
-  );
+  const editSpec: ActionSpec = {
+    title: 'Edit draft job',
+    schema: 'UpdateDraftJobRequest',
+    include: [
+      'customerReference',
+      'divisionId',
+      'priority',
+      'executionMethodCode',
+      'plannedStartUtc',
+      'plannedCompletionUtc',
+      'remarks',
+    ],
+    extra: {
+      concurrencyStamp: j.concurrencyStamp,
+      customerContactId: j.customerContactId ?? null,
+      customerAddressId: j.customerAddressId ?? null,
+      projectId: j.projectId ?? null,
+      ownerUserId: j.ownerUserId ?? null,
+    },
+    initial: j,
+    lookups: JOB_LOOKUPS,
+    method: 'put',
+    path: jobPath(id),
+    submitLabel: 'Save draft',
+    done: 'Draft saved',
+  };
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/ops/jobs', label: 'Jobs' }}
         title={j.jobNumber}
-        crumbs={[{ label: 'Jobs', to: '/ops/jobs' }, { label: j.jobNumber }]}
-        meta={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone(j.operationalStatus)}>{statusLabel(j.operationalStatus)}</Badge>
-            <Badge tone={statusTone(j.billingStatus)}>Billing: {statusLabel(j.billingStatus)}</Badge>
-          </div>
+        status={<Badge tone={statusTone(j.operationalStatus)}>{statusLabel(j.operationalStatus)}</Badge>}
+        badges={<Badge tone={statusTone(j.billingStatus)}>Billing: {statusLabel(j.billingStatus)}</Badge>}
+        subtitle={j.customerName ?? j.customerCode ?? undefined}
+        edit={draft && can('manage') ? { label: 'Edit', onClick: () => setAction(editSpec) } : undefined}
+        print={pe.printButton}
+        primary={
+          draft && can('execute')
+            ? {
+                label: 'Confirm',
+                onClick: () =>
+                  setAction({
+                    title: `Confirm job ${j.jobNumber}`,
+                    description: 'Confirming locks the commercial lines and makes the job ready to execute.',
+                    schema: 'JobActionConcurrencyRequest',
+                    include: [],
+                    extra: { concurrencyStamp: j.concurrencyStamp, reason: null },
+                    path: jobPath(id, '/confirm'),
+                    submitLabel: 'Confirm job',
+                    done: 'Job confirmed',
+                  }),
+              }
+            : undefined
         }
-        actions={headerActions}
+        moreBusy={pe.busy}
+        more={[
+          open &&
+            can('assign') && {
+              label: 'Assign',
+              onSelect: () =>
+                setAction({
+                  title: 'Assign job owner',
+                  description: 'Choose the employee who owns this job. Existing assignees stay assigned.',
+                  schema: 'AssignJobEmployeesRequest',
+                  include: ['ownerUserId', 'assignmentRole'],
+                  required: ['ownerUserId'],
+                  extra: {
+                    concurrencyStamp: j.concurrencyStamp,
+                    assignedEmployeeIds: j.assignedEmployeeIds ?? [],
+                  },
+                  initial: { ownerUserId: j.ownerUserId, assignmentRole: 'Coordinator' },
+                  lookups: { ownerUserId: { resource: 'employees', value: 'linkedUserId' } },
+                  path: jobPath(id, '/assign'),
+                  submitLabel: 'Assign',
+                  done: 'Job assigned',
+                }),
+            },
+          ...pe.menuItems,
+          open &&
+            can('cancel') && {
+              label: 'Cancel job',
+              danger: true,
+              onSelect: () =>
+                setAction({
+                  title: `Cancel job ${j.jobNumber}`,
+                  description:
+                    'A cancelled job cannot be executed or billed. The reason is kept in the job history.',
+                  schema: 'JobActionConcurrencyRequest',
+                  include: ['reason'],
+                  required: ['reason'],
+                  extra: { concurrencyStamp: j.concurrencyStamp },
+                  path: jobPath(id, '/cancel'),
+                  submitLabel: 'Cancel job',
+                  tone: 'danger',
+                  cancelLabel: 'Keep job',
+                  done: 'Job cancelled',
+                }),
+            },
+        ]}
       />
+      {pe.node}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

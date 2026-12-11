@@ -3,9 +3,7 @@ import { useState } from 'react';
 import { Badge, type Tone } from '@/shared/ui/Badge';
 import { formatDate } from '@/shared/utils/format';
 import { Button } from '@/shared/ui/Button';
-import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
-import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
@@ -35,7 +33,9 @@ import {
   type KindSpec,
   type Preview,
 } from './docs-api';
-import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader, DocumentSummary } from '@/shared/ui/DocumentHeader';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
 
 const PAGE = 25;
 const STATUSES = [
@@ -107,6 +107,7 @@ export function DocsListPage() {
   const [f, setF] = useState({ party: '', number: '', documentStatus: '', fromDate: '', toDate: '' });
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const toast = useToast();
   const allowed = !!k && can(k.perm.view);
   const partyName = useNames(k?.party === 'vendor' ? 'vendors' : 'customers', allowed && !!k?.party);
   const params = k
@@ -281,8 +282,11 @@ export function DocsListPage() {
           kind={k.kind}
           open={creating}
           onClose={() => setCreating(false)}
-          onDone={(id) => {
+          onDone={(id, outcome) => {
             setCreating(false);
+            if (outcome === 'submitted') toast({ title: 'Saved and submitted for approval' });
+            if (outcome === 'not-submitted')
+              toast({ title: 'Saved as draft, but it could not be submitted. Open it to see why.' });
             if (id) open(id);
           }}
         />
@@ -340,13 +344,19 @@ export function DocPage() {
     allowed && settles && !!partyId && can(partyKey === 'ar' ? 'finance.ar.view' : 'finance.ap.view'),
   );
   const item = (oid: unknown) => items.data?.find((x) => x.id === oid)?.internalDocumentNumber ?? d(oid);
+  const printDoc = q.data && k ? normalise(q.data).document : undefined;
+  const printSpec = printDoc && k ? finDocPrint(k.kind, printDoc) : undefined;
+  const pe = usePrintExport({
+    documents: printSpec?.documents,
+    sourceResourceId: printSpec?.sourceId,
+    sourceLabel: printDoc ? docNo(printDoc) : (k?.one ?? 'Document'),
+  });
   const acc = (gid: unknown) => {
     const a = accounts.data?.find((x) => x.id === gid);
     return a ? `${a.accountCode} · ${a.name}` : d(gid);
   };
   if (!k) return <Denied title="Document" />;
   if (!allowed) return <Denied title={k.one} />;
-  const pageCrumbs = [...crumbs, { label: k.title, to: `/finance/docs/${k.kind}` }];
   return (
     <div className="space-y-5">
       <Loadable q={q}>
@@ -415,39 +425,36 @@ export function DocPage() {
           });
           return (
             <>
-              <PageHeader
+              <DocumentHeader
+                back={{ to: `/finance/docs/${k.kind}`, label: k.title }}
                 title={`${k.one} ${docNo(doc)}`}
-                crumbs={pageCrumbs}
-                meta={<Status s={st} />}
-                actions={
-                  <div className="flex flex-wrap gap-2">
-                    <PrintExportActions
-                      documents={finDocPrint(k.kind, doc).documents}
-                      sourceResourceId={finDocPrint(k.kind, doc).sourceId}
-                      sourceLabel={docNo(doc)}
-                    />
-                    {may('edit') ? (
-                      <Button variant="secondary" onClick={() => setEditing(true)}>
-                        Edit
-                      </Button>
-                    ) : null}
-                    {may('submit') ? <Button onClick={() => setAct('submit')}>Submit</Button> : null}
-                    {may('approve') && !sodBlocked ? (
-                      <Button onClick={() => setAct('approve')}>Approve</Button>
-                    ) : null}
-                    {st !== 'Cancelled' && st !== 'Reversed' ? (
-                      <Button variant="secondary" busy={pv.isPending} onClick={showPreview}>
-                        Posting preview
-                      </Button>
-                    ) : null}
-                    {may('cancel') ? (
-                      <Button variant="danger" onClick={() => setAct('cancel')}>
-                        Cancel
-                      </Button>
-                    ) : null}
-                  </div>
+                status={<Status s={st} />}
+                subtitle={k.party ? party(k.party === 'customer' ? doc.customerId : doc.vendorId) : undefined}
+                edit={may('edit') ? { label: 'Edit', onClick: () => setEditing(true) } : undefined}
+                print={pe.printButton}
+                primary={
+                  may('submit')
+                    ? { label: 'Submit', onClick: () => setAct('submit') }
+                    : may('approve') && !sodBlocked
+                      ? { label: 'Approve', onClick: () => setAct('approve') }
+                      : undefined
                 }
+                moreBusy={pe.busy || pv.isPending}
+                more={[
+                  may('submit') &&
+                    may('approve') &&
+                    !sodBlocked && { label: 'Approve', onSelect: () => setAct('approve') },
+                  st !== 'Cancelled' &&
+                    st !== 'Reversed' && { label: 'Posting preview', onSelect: showPreview },
+                  ...pe.menuItems,
+                  may('cancel') && {
+                    label: 'Cancel document',
+                    danger: true,
+                    onSelect: () => setAct('cancel'),
+                  },
+                ]}
               />
+              {pe.node}
               {sodBlocked && k.from.approve.includes(st) ? (
                 <StatusMessage
                   kind="empty"
@@ -456,68 +463,53 @@ export function DocPage() {
                 />
               ) : null}
               {pv.error ? <ErrorNote error={pv.error} /> : null}
-              <Card className="p-5">
-                <DescriptionList
-                  columns={3}
-                  items={[
-                    ...(k.party
-                      ? [
-                          {
-                            label: k.party === 'customer' ? 'Customer' : 'Vendor',
-                            value: party(k.party === 'customer' ? doc.customerId : doc.vendorId),
-                          },
-                        ]
-                      : []),
-                    { label: 'Draft reference', value: doc.draftReference },
-                    { label: 'Number', value: d(doc.internalDocumentNumber) },
-                    ...(k.kind === 'purchase-invoices'
-                      ? [
-                          { label: 'Vendor invoice no.', value: d(doc.supplierExternalInvoiceRef) },
-                          { label: 'Vendor invoice date', value: d(doc.supplierInvoiceDate) },
-                          { label: 'Received', value: d(doc.receivedDate) },
-                        ]
-                      : []),
-                    { label: 'Accounting date', value: doc.accountingDate },
-                    ...(settlement || k.kind === 'journal-vouchers'
-                      ? []
-                      : [
-                          { label: 'Tax date', value: d(doc.taxDate) },
-                          { label: 'Due date', value: d(doc.dueDate) },
-                        ]),
-                    { label: 'Currency', value: doc.transactionCurrencyCode },
-                    { label: 'Net', value: aed(doc.netAmount) },
-                    ...(settlement || k.kind === 'journal-vouchers'
-                      ? []
-                      : [{ label: 'VAT', value: aed(doc.taxAmount) }]),
-                    { label: 'Total', value: aed(doc.grossAmount) },
-                    { label: 'Total (AED)', value: aed(doc.grossAmountAed) },
-                    { label: 'Approval', value: words(doc.approvalStatus) },
-                    { label: 'Posting', value: words(doc.postingStatus) },
-                    ...(doc.settlementStatus
-                      ? [{ label: 'Settlement', value: words(doc.settlementStatus) }]
-                      : []),
-                    ...(k.kind === 'purchase-invoices'
-                      ? [
-                          { label: 'Matching', value: words(doc.matchingStatus) },
-                          { label: 'Without PO', value: doc.isNonPoDirectExpense ? 'Yes' : 'No' },
-                          { label: 'Reverse charge', value: doc.isReverseCharge ? 'Yes' : 'No' },
-                        ]
-                      : []),
-                    ...(doc.directExpenseReason
-                      ? [
-                          {
-                            label: k.kind === 'journal-vouchers' ? 'Narration' : 'Reason',
-                            value: doc.directExpenseReason,
-                          },
-                        ]
-                      : []),
-                    ...(doc.originalEvidenceFileName
-                      ? [{ label: 'Evidence', value: doc.originalEvidenceFileName }]
-                      : []),
-                    { label: 'Created', value: dt(doc.createdAtUtc) },
-                  ]}
-                />
-              </Card>
+              <DocumentSummary
+                partyLabel={k.party === 'customer' ? 'Customer' : k.party === 'vendor' ? 'Vendor' : undefined}
+                party={k.party ? party(k.party === 'customer' ? doc.customerId : doc.vendorId) : undefined}
+                facts={[
+                  { label: 'Number', value: d(doc.internalDocumentNumber) },
+                  { label: 'Draft reference', value: doc.draftReference },
+                  ...(k.kind === 'purchase-invoices'
+                    ? [
+                        { label: 'Vendor invoice no.', value: d(doc.supplierExternalInvoiceRef) },
+                        { label: 'Vendor invoice date', value: d(doc.supplierInvoiceDate) },
+                        { label: 'Received', value: d(doc.receivedDate) },
+                      ]
+                    : []),
+                  { label: 'Accounting date', value: doc.accountingDate },
+                  ...(settlement || k.kind === 'journal-vouchers'
+                    ? []
+                    : [
+                        { label: 'Tax date', value: d(doc.taxDate) },
+                        { label: 'Due date', value: d(doc.dueDate) },
+                      ]),
+                  { label: 'Currency', value: doc.transactionCurrencyCode },
+                  { label: 'Approval', value: words(doc.approvalStatus) },
+                  { label: 'Posting', value: words(doc.postingStatus) },
+                  ...(doc.settlementStatus
+                    ? [{ label: 'Settlement', value: words(doc.settlementStatus) }]
+                    : []),
+                  ...(k.kind === 'purchase-invoices'
+                    ? [
+                        { label: 'Matching', value: words(doc.matchingStatus) },
+                        { label: 'Without PO', value: doc.isNonPoDirectExpense ? 'Yes' : 'No' },
+                        { label: 'Reverse charge', value: doc.isReverseCharge ? 'Yes' : 'No' },
+                      ]
+                    : []),
+                  ...(doc.directExpenseReason
+                    ? [
+                        {
+                          label: k.kind === 'journal-vouchers' ? 'Narration' : 'Reason',
+                          value: doc.directExpenseReason,
+                        },
+                      ]
+                    : []),
+                  ...(doc.originalEvidenceFileName
+                    ? [{ label: 'Evidence', value: doc.originalEvidenceFileName }]
+                    : []),
+                  { label: 'Created', value: dt(doc.createdAtUtc) },
+                ]}
+              />
               {k.kind === 'journal-vouchers' ? (
                 <Section title={`Lines (${det.lines.length})`}>
                   <DataTable
@@ -627,7 +619,12 @@ export function DocPage() {
                         cell: (l) => (l.serviceId ? names.service(l.serviceId) : '—'),
                         hideOnMobile: true,
                       },
-                      { key: 'q', header: 'Qty', align: right, cell: (l) => `${l.quantity} ${l.uomCode}` },
+                      {
+                        key: 'q',
+                        header: 'Qty',
+                        align: right,
+                        cell: (l) => [l.quantity, l.uomCode].filter((x) => x != null && x !== '').join(' '),
+                      },
                       { key: 'r', header: 'Rate', align: right, cell: (l) => aed(l.unitRate) },
                       { key: 'net', header: 'Net', align: right, cell: (l) => aed(l.netAmount) },
                       {
@@ -643,6 +640,25 @@ export function DocPage() {
                   />
                 </Section>
               )}
+              <TotalsPanel
+                label="Document totals"
+                rows={[
+                  ...(settlement || k.kind === 'journal-vouchers'
+                    ? [{ label: 'Amount', value: aed(doc.grossAmount) }]
+                    : [
+                        { label: 'Sub total', value: aed(doc.netAmount) },
+                        { label: 'VAT', value: aed(doc.taxAmount) },
+                      ]),
+                  {
+                    label: `Total (${doc.transactionCurrencyCode})`,
+                    value: aed(doc.grossAmount),
+                    total: true,
+                  },
+                  ...(doc.transactionCurrencyCode !== 'AED'
+                    ? [{ label: 'Total (AED)', value: aed(doc.grossAmountAed) }]
+                    : []),
+                ]}
+              />
               <Section title="Approval history">
                 <DataTable
                   caption="Approval history"

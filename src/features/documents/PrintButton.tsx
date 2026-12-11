@@ -1,5 +1,5 @@
 import { FileDown, Printer } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { downloadRows } from '@/shared/export/download';
 import { exportFileName, sheetRows } from '@/shared/export/export-data';
 import { printPage } from '@/shared/export/print';
@@ -135,28 +135,26 @@ export interface PrintableDocument {
   label: string;
 }
 
-/**
- * Same-page Print and Export for a detail screen's action bar.
- * - Print: the server document (first of `documents` the user may print) in the Print dialog, with the
- *   other documents and "Print this page" under "More print options". Without a server document (or the
- *   permission) Print prints this page.
- * - Export: Excel / CSV of what the page shows (header fields, lines, totals) and PDF — the server preview
- *   when there is a document type, otherwise the browser's print to PDF.
- */
-export function PrintExportActions({
-  documents = [],
-  sourceResourceId,
-  sourceLabel,
-  exportName,
-}: {
+export interface PrintExportProps {
   documents?: PrintableDocument[];
   sourceResourceId?: string | null;
   sourceLabel: string;
   exportName?: string;
-}) {
+}
+
+/**
+ * Print and export for a detail screen, split for the standard document header (UX-002-C):
+ * `printButton` is the one visible Print button; `menuItems` are the other print choices and the
+ * exports for the header's "More" menu; `node` (dialogs and the page anchor) must be rendered once.
+ */
+export function usePrintExport({
+  documents = [],
+  sourceResourceId,
+  sourceLabel,
+  exportName,
+}: PrintExportProps) {
   const can = useDocCan();
   const toast = useToast();
-  const anchor = useRef<HTMLSpanElement>(null);
   const [openCode, setOpenCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const printable = sourceResourceId ? documents.filter((d) => canPrintDocument(can, d.code)) : [];
@@ -166,7 +164,7 @@ export function PrintExportActions({
 
   const printThisPage = () => void printPage(canCompany);
   const sheet = () => {
-    const root = anchor.current?.closest('main') ?? document.body;
+    const root = document.querySelector('main') ?? document.body;
     return sheetRows(scrapePage(root, name));
   };
   const exportAs = async (format: 'csv' | 'xlsx') => {
@@ -179,9 +177,9 @@ export function PrintExportActions({
       setBusy(false);
     }
   };
-  const pdfFromServer = primary && sourceResourceId && can(PERM.preview);
+  const pdfFromServer = !!(primary && sourceResourceId && can(PERM.preview));
   const exportPdf = async () => {
-    if (!pdfFromServer) {
+    if (!pdfFromServer || !primary || !sourceResourceId) {
       printThisPage();
       return;
     }
@@ -208,48 +206,30 @@ export function PrintExportActions({
     }
   };
 
-  const more: MenuItem[] = [
+  const printItems: MenuItem[] = [
     ...printable
       .slice(1)
       .map((d) => ({ label: `Print ${d.label.toLowerCase()}`, onSelect: () => setOpenCode(d.code) })),
     { label: 'Print this page', onSelect: printThisPage },
   ];
+  const exportItems: MenuItem[] = [
+    { label: 'Excel (.xlsx)', onSelect: () => void exportAs('xlsx') },
+    { label: 'CSV', onSelect: () => void exportAs('csv') },
+    { label: pdfFromServer ? 'PDF' : 'PDF (via print)', onSelect: () => void exportPdf() },
+  ];
   const open = printable.find((d) => d.code === openCode);
-
-  return (
+  const printButton = (
+    <Button
+      variant="secondary"
+      icon={<Printer aria-hidden="true" />}
+      onClick={primary ? () => setOpenCode(primary.code) : printThisPage}
+      data-print-hide=""
+    >
+      Print
+    </Button>
+  );
+  const node = (
     <>
-      <span ref={anchor} hidden />
-      {primary ? (
-        <div className="inline-flex items-center gap-1" data-print-hide="">
-          <Button
-            variant="secondary"
-            icon={<Printer aria-hidden="true" />}
-            onClick={() => setOpenCode(primary.code)}
-          >
-            Print
-          </Button>
-          <MenuButton iconOnly label="More print options" ariaLabel="More print options" items={more} />
-        </div>
-      ) : (
-        <Button
-          variant="secondary"
-          icon={<Printer aria-hidden="true" />}
-          onClick={printThisPage}
-          data-print-hide=""
-        >
-          Print
-        </Button>
-      )}
-      <MenuButton
-        label="Export"
-        icon={<FileDown aria-hidden="true" className="size-4" />}
-        busy={busy}
-        items={[
-          { label: 'Excel (.xlsx)', onSelect: () => void exportAs('xlsx') },
-          { label: 'CSV', onSelect: () => void exportAs('csv') },
-          { label: pdfFromServer ? 'PDF' : 'PDF (via print)', onSelect: () => void exportPdf() },
-        ]}
-      />
       {sourceResourceId ? (
         <GenerateDocumentDialog
           open={!!open}
@@ -259,6 +239,55 @@ export function PrintExportActions({
           sourceLabel={sourceLabel}
         />
       ) : null}
+    </>
+  );
+  return {
+    busy,
+    hasServerDocument: !!primary,
+    printButton,
+    printItems,
+    exportItems,
+    /** For a "More" menu: the other print choices, then "Export as …". */
+    menuItems: [
+      ...(primary ? printItems : []),
+      ...exportItems.map((it, i) => ({ ...it, label: `Export as ${it.label}`, divider: i === 0 })),
+    ] as MenuItem[],
+    node,
+  };
+}
+
+/**
+ * Same-page Print and Export for a detail screen's action bar.
+ * - Print: the server document (first of `documents` the user may print) in the Print dialog, with the
+ *   other documents and "Print this page" under "More print options". Without a server document (or the
+ *   permission) Print prints this page.
+ * - Export: Excel / CSV of what the page shows (header fields, lines, totals) and PDF — the server preview
+ *   when there is a document type, otherwise the browser's print to PDF.
+ */
+export function PrintExportActions(props: PrintExportProps) {
+  const p = usePrintExport(props);
+  return (
+    <>
+      {p.hasServerDocument ? (
+        <div className="inline-flex items-center gap-1" data-print-hide="">
+          {p.printButton}
+          <MenuButton
+            iconOnly
+            label="More print options"
+            ariaLabel="More print options"
+            items={p.printItems}
+          />
+        </div>
+      ) : (
+        p.printButton
+      )}
+      <MenuButton
+        label="Export"
+        icon={<FileDown aria-hidden="true" className="size-4" />}
+        busy={p.busy}
+        items={p.exportItems}
+      />
+      {p.node}
     </>
   );
 }

@@ -150,7 +150,8 @@ test('jobs: cancel needs a reason; without job rights the list is denied', async
   ];
   await signInReal(page);
   await page.goto('/ops/jobs/job-9');
-  await page.getByRole('button', { name: 'Cancel job' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel job' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Cancel job' }).click();
   await expect(dialog.getByText('Enter reason')).toBeVisible();

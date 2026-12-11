@@ -1,6 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
@@ -40,7 +40,8 @@ import {
   type PurchaseOrder,
   type PurchaseOrderLine,
 } from './po-api';
-import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
+import { DocumentHeader, type HeaderAction } from '@/shared/ui/DocumentHeader';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 
@@ -76,6 +77,11 @@ export function PoDetailPage() {
   const [action, setAction] = useState<ActionSpec>();
   const [dialog, setDialog] = useState<Dialogs>();
   const write = usePoWrite();
+  const pe = usePrintExport({
+    documents: [{ code: 'PURCHASE_ORDER', label: 'Purchase order' }],
+    sourceResourceId: q.data?.id,
+    sourceLabel: q.data?.poNumber ?? 'Purchase order',
+  });
 
   if (q.error)
     return (
@@ -93,152 +99,41 @@ export function PoDetailPage() {
   const draft = st === 'Draft';
   const issued = st === 'Issued';
   const closed = st === 'Cancelled' || st === 'Closed';
-  const lifecycle = (label: string, sub: string, perm: string, description?: string): ReactNode =>
-    can(perm) ? (
-      <Button
-        onClick={() =>
-          setAction({
-            title: `${label} ${po.poNumber}`,
-            description,
-            schema: 'PurchaseOrderConcurrencyRequest',
-            include: [],
-            extra: { concurrencyStamp: po.concurrencyStamp, reason: null },
-            path: poPath(id, sub),
-            submitLabel: label,
-            done: `Purchase order ${po.poNumber}: ${label.toLowerCase()} done`,
-          })
-        }
-      >
-        {label}
-      </Button>
-    ) : null;
-
-  const headerActions = (
-    <div className="flex flex-wrap gap-2">
-      <PrintExportActions
-        documents={[{ code: 'PURCHASE_ORDER', label: 'Purchase order' }]}
-        sourceResourceId={po.id}
-        sourceLabel={po.poNumber}
-      />
-      {issued ? (
-        <Button variant="secondary" onClick={() => setDialog({ kind: 'preview' })}>
-          Vendor copy
-        </Button>
-      ) : null}
-      {draft && can('po_manage') ? (
-        <Button
-          variant="secondary"
-          onClick={() =>
+  const lifecycle = (
+    label: string,
+    sub: string,
+    perm: string,
+    description?: string,
+  ): HeaderAction | undefined =>
+    can(perm)
+      ? {
+          label,
+          onClick: () =>
             setAction({
-              title: 'Edit draft purchase order',
-              schema: 'UpdateDraftPurchaseOrderRequest',
-              include: [
-                'plannedServiceStartUtc',
-                'plannedServiceEndUtc',
-                'deliveryLocation',
-                'vatCode',
-                'remarks',
-              ],
-              extra: {
-                concurrencyStamp: po.concurrencyStamp,
-                vendorContactId: po.vendorContactId,
-                vendorAddressId: po.vendorAddressId,
-                commercialTermsId: po.commercialTermsId,
-                paymentTermsId: po.paymentTermsId,
-              },
-              initial: po,
-              method: 'put',
-              path: poPath(id),
-              submitLabel: 'Save draft',
-              done: 'Draft saved',
-            })
-          }
-        >
-          Edit
-        </Button>
-      ) : null}
-      {issued && can('vendor_replace') ? (
-        <Button
-          variant="secondary"
-          onClick={() =>
-            setAction({
-              title: `Replace vendor on ${po.poNumber}`,
-              description:
-                'The unfulfilled balance moves to a new draft purchase order for the new vendor. Leave the cost blank to keep the current buying cost.',
-              schema: 'PrepareVendorReplacementRequest',
-              autoNumber: { field: 'newPoNumber', prefix: 'PO' },
-              include: [
-                'newVendorId',
-                'newPoNumber',
-                'reason',
-                'evidenceReference',
-                'rateSourceType',
-                'agreedUnitBuyingCost',
-                'manualCostReason',
-              ],
-              required: ['newVendorId', 'newPoNumber', 'reason'],
-              extra: {
-                concurrencyStamp: po.concurrencyStamp,
-                buyingRateCardId: null,
-                buyingRateLineId: null,
-                buyingRateVersion: null,
-              },
-              lookups: { newVendorId: VENDOR_LOOKUP },
-              choices: { rateSourceType: ['Manual'] },
-              path: poPath(id, '/replace-vendor'),
-              submitLabel: 'Replace vendor',
-              done: 'Vendor replacement prepared',
-              check: (b) => (b.newVendorId === po.vendorId ? 'Choose a different vendor' : undefined),
-            })
-          }
-        >
-          Replace vendor
-        </Button>
-      ) : null}
-      {!closed && can('po_cancel') ? (
-        <Button
-          variant="danger"
-          onClick={() =>
-            setAction({
-              title: `Cancel balance of ${po.poNumber}`,
-              description:
-                'Cancels everything not yet fulfilled. Fulfilled quantities and their costs are kept.',
+              title: `${label} ${po.poNumber}`,
+              description,
               schema: 'PurchaseOrderConcurrencyRequest',
-              include: ['reason'],
-              required: ['reason'],
-              extra: { concurrencyStamp: po.concurrencyStamp },
-              path: poPath(id, '/cancel-balance'),
-              submitLabel: 'Cancel balance',
-              tone: 'danger',
-              cancelLabel: 'Keep order',
-              done: 'Balance cancelled',
-            })
-          }
-        >
-          Cancel balance
-        </Button>
-      ) : null}
-      {draft
-        ? lifecycle(
-            'Submit',
-            '/submit',
-            'po_submit',
-            'Sends the draft for approval. Lines can no longer change.',
-          )
-        : null}
-      {st === 'Submitted'
-        ? lifecycle('Approve', '/approve', 'po_approve', 'The person who submitted cannot approve it.')
-        : null}
-      {st === 'Approved'
+              include: [],
+              extra: { concurrencyStamp: po.concurrencyStamp, reason: null },
+              path: poPath(id, sub),
+              submitLabel: label,
+              done: `Purchase order ${po.poNumber}: ${label.toLowerCase()} done`,
+            }),
+        }
+      : undefined;
+  // One primary workflow action for the current status (UX-002-C); the rules are unchanged.
+  const primary = draft
+    ? lifecycle('Submit', '/submit', 'po_submit', 'Sends the draft for approval. Lines can no longer change.')
+    : st === 'Submitted'
+      ? lifecycle('Approve', '/approve', 'po_approve', 'The person who submitted cannot approve it.')
+      : st === 'Approved'
         ? lifecycle(
             'Issue',
             '/issue',
             'po_issue',
             'Issues this version to the vendor. Its content is fingerprinted.',
           )
-        : null}
-    </div>
-  );
+        : undefined;
 
   const lineOptions: Option[] = po.lines.map((l) => ({
     value: l.id,
@@ -247,21 +142,114 @@ export function PoDetailPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DocumentHeader
+        back={{ to: '/ops/purchase-orders', label: 'Purchase orders' }}
         title={po.poNumber}
-        crumbs={[{ label: 'Purchase orders', to: '/ops/purchase-orders' }, { label: po.poNumber }]}
-        meta={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={poTone(st)}>{statusLabel(st)}</Badge>
+        status={<Badge tone={poTone(st)}>{statusLabel(st)}</Badge>}
+        badges={
+          <>
             <Badge tone={poTone(po.vendorResponseStatus)}>
               Vendor: {statusLabel(po.vendorResponseStatus)}
             </Badge>
             <Badge tone={poTone(po.fulfillmentStatus)}>{statusLabel(po.fulfillmentStatus)}</Badge>
             <Badge tone={poTone(po.matchingStatus)}>Matching: {statusLabel(po.matchingStatus)}</Badge>
-          </div>
+          </>
         }
-        actions={headerActions}
+        subtitle={po.vendorName ?? po.vendorCode ?? undefined}
+        edit={
+          draft && can('po_manage')
+            ? {
+                label: 'Edit',
+                onClick: () =>
+                  setAction({
+                    title: 'Edit draft purchase order',
+                    schema: 'UpdateDraftPurchaseOrderRequest',
+                    include: [
+                      'plannedServiceStartUtc',
+                      'plannedServiceEndUtc',
+                      'deliveryLocation',
+                      'vatCode',
+                      'remarks',
+                    ],
+                    extra: {
+                      concurrencyStamp: po.concurrencyStamp,
+                      vendorContactId: po.vendorContactId,
+                      vendorAddressId: po.vendorAddressId,
+                      commercialTermsId: po.commercialTermsId,
+                      paymentTermsId: po.paymentTermsId,
+                    },
+                    initial: po,
+                    method: 'put',
+                    path: poPath(id),
+                    submitLabel: 'Save draft',
+                    done: 'Draft saved',
+                  }),
+              }
+            : undefined
+        }
+        print={pe.printButton}
+        primary={primary}
+        moreBusy={pe.busy}
+        more={[
+          issued && { label: 'Vendor copy', onSelect: () => setDialog({ kind: 'preview' }) },
+          issued &&
+            can('vendor_replace') && {
+              label: 'Replace vendor',
+              onSelect: () =>
+                setAction({
+                  title: `Replace vendor on ${po.poNumber}`,
+                  description:
+                    'The unfulfilled balance moves to a new draft purchase order for the new vendor. Leave the cost blank to keep the current buying cost.',
+                  schema: 'PrepareVendorReplacementRequest',
+                  autoNumber: { field: 'newPoNumber', prefix: 'PO' },
+                  include: [
+                    'newVendorId',
+                    'newPoNumber',
+                    'reason',
+                    'evidenceReference',
+                    'rateSourceType',
+                    'agreedUnitBuyingCost',
+                    'manualCostReason',
+                  ],
+                  required: ['newVendorId', 'newPoNumber', 'reason'],
+                  extra: {
+                    concurrencyStamp: po.concurrencyStamp,
+                    buyingRateCardId: null,
+                    buyingRateLineId: null,
+                    buyingRateVersion: null,
+                  },
+                  lookups: { newVendorId: VENDOR_LOOKUP },
+                  choices: { rateSourceType: ['Manual'] },
+                  path: poPath(id, '/replace-vendor'),
+                  submitLabel: 'Replace vendor',
+                  done: 'Vendor replacement prepared',
+                  check: (b) => (b.newVendorId === po.vendorId ? 'Choose a different vendor' : undefined),
+                }),
+            },
+          ...pe.menuItems,
+          !closed &&
+            can('po_cancel') && {
+              label: 'Cancel balance',
+              danger: true,
+              onSelect: () =>
+                setAction({
+                  title: `Cancel balance of ${po.poNumber}`,
+                  description:
+                    'Cancels everything not yet fulfilled. Fulfilled quantities and their costs are kept.',
+                  schema: 'PurchaseOrderConcurrencyRequest',
+                  include: ['reason'],
+                  required: ['reason'],
+                  extra: { concurrencyStamp: po.concurrencyStamp },
+                  path: poPath(id, '/cancel-balance'),
+                  submitLabel: 'Cancel balance',
+                  tone: 'danger',
+                  cancelLabel: 'Keep order',
+                  done: 'Balance cancelled',
+                }),
+            },
+        ]}
       />
+      {pe.node}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
