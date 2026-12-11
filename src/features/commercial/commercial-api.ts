@@ -226,6 +226,12 @@ export interface QuoteLine extends Row {
   lineAmount: number;
   rateSourceType: string;
   isUnpriced: boolean;
+  rateCardId?: string | null;
+  rateLineId?: string | null;
+  rateVersion?: number | null;
+  pricingOverrideAuditId?: string | null;
+  remarks?: string | null;
+  manualPriceReason?: string | null;
 }
 
 /** QuotationDto (CD:127-154). */

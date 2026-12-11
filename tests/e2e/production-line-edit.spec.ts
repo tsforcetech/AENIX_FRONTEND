@@ -4,8 +4,9 @@ import { mockApi, signInReal, type MockState, type MockUser } from './mock-api';
 
 /**
  * FE-INT-07-G: one way to edit and remove lines on every transaction — a pencil and a bin per line,
- * a confirmation before removing, server refusals shown in place, and an honest explanation (plus
- * "Copy to new quotation") where the API has no line update/delete.
+ * a confirmation before removing, server refusals shown in place, and an honest explanation where the
+ * API has no line update/delete. Quotations gained line edit/remove in FE-INT-08 and keep "Copy to new
+ * quotation".
  */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
 
@@ -425,7 +426,7 @@ test('finance draft: line edit and remove send the full line set through the dra
   expect(state.posts.filter((p) => /\/(post|reverse)$/.test(p.url))).toEqual([]);
 });
 
-test('quotation: lines explained, Copy to new quotation prefills a new draft; list hides unpriced totals', async ({
+test('quotation: line actions enabled, Copy to new quotation prefills a new draft; list hides unpriced totals', async ({
   page,
 }) => {
   const state = await mockApi(page, editor);
@@ -440,15 +441,13 @@ test('quotation: lines explained, Copy to new quotation prefills a new draft; li
   await expect(row('QT-0003').getByText('Not priced yet')).toBeVisible();
 
   await page.goto('/crm/quotations/qt-1');
-  const pencil = page.getByRole('button', { name: 'Edit line 2 – Handling in' });
-  await expect(pencil).toHaveAttribute('aria-disabled', 'true');
-  await expect(pencil).toHaveAccessibleDescription(
-    "Changing or removing a line on a quotation isn't available yet. To correct it, cancel this draft and create a new quotation.",
-  );
-  await expect(page.getByRole('button', { name: 'Remove line 2 – Handling in' })).toHaveAttribute(
+  // Quotation lines can now be edited and removed (FE-INT-08); the pencil and bin are enabled.
+  await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).not.toHaveAttribute(
     'aria-disabled',
     'true',
   );
+  await expect(page.getByRole('button', { name: 'Remove line 2 – Handling in' })).toBeEnabled();
   await expect(page.getByRole('note').filter({ hasText: '1 line is not priced yet' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 

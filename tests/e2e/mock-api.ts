@@ -1801,6 +1801,36 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         bump();
         return json(route, 201, l);
       }
+      // FE-INT-08 (handoff v1.7 §6.1): PUT …/lines/{lineId} → QuotationLineDto; DELETE → QuotationDto.
+      const lm = sub.match(/^\/lines\/([^/]+)$/);
+      if (lm && x.status !== 'Draft')
+        return json(route, 422, { title: 'UnprocessableEntity', status: 422, detail: 'Not a draft.' });
+      if (lm && method === 'PUT') {
+        const i = lines.findIndex((l) => l.id === lm[1]);
+        if (i < 0) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (body!.rateSourceType === 'Manual' && !String(body!.manualPriceReason ?? '').trim())
+          return json(route, 400, { title: 'BadRequest', status: 400, detail: 'Manual reason required.' });
+        const { concurrencyStamp: _s, ...fields } = body!;
+        void _s;
+        const l = {
+          ...lines[i],
+          ...fields,
+          lineAmount: Number(body!.quantity) * Number(body!.unitSellingPrice),
+        };
+        lines[i] = l;
+        x.subtotalAmount = lines.reduce((t, r) => t + Number(r.lineAmount), 0);
+        bump();
+        return json(route, 200, l);
+      }
+      if (lm && method === 'DELETE') {
+        x.lines = lines.filter((l) => l.id !== lm[1]);
+        x.subtotalAmount = (x.lines as Record<string, unknown>[]).reduce(
+          (t, r) => t + Number(r.lineAmount),
+          0,
+        );
+        bump();
+        return json(route, 200, x);
+      }
       if (sub === '/submit') {
         if (lines.some((l) => l.isUnpriced))
           return json(route, 400, { title: 'BadRequest', status: 400, detail: 'Unpriced lines.' });
