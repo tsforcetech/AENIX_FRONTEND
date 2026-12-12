@@ -125,7 +125,7 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole('link', { name: 'Jobs', exact: true }).first().click();
-  await expect(page.getByRole('cell', { name: /JOB-261209-143005/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'JOB-261209-143005', exact: true })).toBeVisible();
 });
 
 test('jobs: cancel needs a reason; without job rights the list is denied', async ({ page }) => {

@@ -14,13 +14,19 @@ import { QuotationsPage } from './QuotationsPage';
 import { SalesOrderEditorPage } from './SalesOrderEditorPage';
 import { SalesOrderPage } from './SalesOrderPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
+import { validateEditSearch } from '@/shared/ui/edit-link';
 
 /** Live (API) commercial: enquiries, quotations, enquiry pipelines (FE-INT-04-A); sales orders (04-B); contracts, projects (04-C). */
 export function commercialRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries', component: EnquiriesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/new', component: NewEnquiryPage }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/$id', component: EnquiryPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/enquiries/$id',
+      component: EnquiryPage,
+      validateSearch: validateEditSearch,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
     createRoute({
       getParentRoute: () => parent,
@@ -30,7 +36,12 @@ export function commercialRoutes(parent: AppParentRoute) {
       validateSearch: (s: Record<string, unknown>): { copyFrom?: string } =>
         typeof s.copyFrom === 'string' && s.copyFrom ? { copyFrom: s.copyFrom } : {},
     }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/quotations/$id', component: QuotationPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotations/$id',
+      component: QuotationPage,
+      validateSearch: validateEditSearch,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),
     createRoute({
@@ -38,10 +49,25 @@ export function commercialRoutes(parent: AppParentRoute) {
       path: 'crm/sales-orders/new',
       component: SalesOrderEditorPage,
     }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders/$id', component: SalesOrderPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/sales-orders/$id',
+      component: SalesOrderPage,
+      validateSearch: validateEditSearch,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/contracts', component: ContractsPage }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/contracts/$id', component: ContractPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/contracts/$id',
+      component: ContractPage,
+      validateSearch: validateEditSearch,
+    }),
     createRoute({ getParentRoute: () => parent, path: 'crm/projects', component: ProjectsPage }),
-    createRoute({ getParentRoute: () => parent, path: 'crm/projects/$id', component: ProjectPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/projects/$id',
+      component: ProjectPage,
+      validateSearch: validateEditSearch,
+    }),
   ];
 }

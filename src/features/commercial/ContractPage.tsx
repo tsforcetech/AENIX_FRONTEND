@@ -51,6 +51,7 @@ import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/
 import { Plus } from 'lucide-react';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 type Can = (p: string) => boolean;
 
@@ -211,8 +212,11 @@ export function ContractPage() {
       : amend
         ? { label: 'New amendment', onClick: () => setDialog('amend') }
         : undefined;
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit = manage ? () => setDialog('edit') : undefined;
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/crm/contracts', label: 'Customer contracts' }}
         title={`Contract ${c.contractNumber}`}
@@ -224,7 +228,7 @@ export function ContractPage() {
           </>
         }
         subtitle={`${c.contractName} · ${c.customerName ?? c.customerCode ?? ''}`}
-        edit={manage ? { label: 'Edit', onClick: () => setDialog('edit') } : undefined}
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}

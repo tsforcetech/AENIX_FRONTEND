@@ -44,6 +44,7 @@ import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { useToast } from '@/shared/ui/Toast';
 import { Plus } from 'lucide-react';
 import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
 
@@ -159,10 +160,27 @@ export function QuotationPage() {
                 }),
             }
           : undefined;
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit =
+    draft && can('quotation.manage')
+      ? () =>
+          setAction({
+            title: 'Edit quotation',
+            schema: 'UpdateQuotationRequest',
+            method: 'put',
+            initial: { ...x },
+            lookups: { currency: CURRENCY },
+            extra: { concurrencyStamp: stamp },
+            path: self,
+            submitLabel: 'Save',
+            done: 'Quotation saved',
+          })
+      : undefined;
   const canAddLine = draft && can('quotation.manage');
   const canAddPackage = draft && can('quotation.package_manage');
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/crm/quotations', label: 'Quotations' }}
         title={`Quotation ${x.quotationNumber}`}
@@ -174,25 +192,7 @@ export function QuotationPage() {
           </>
         }
         subtitle={x.customerName ?? x.customerCode ?? undefined}
-        edit={
-          draft && can('quotation.manage')
-            ? {
-                label: 'Edit',
-                onClick: () =>
-                  setAction({
-                    title: 'Edit quotation',
-                    schema: 'UpdateQuotationRequest',
-                    method: 'put',
-                    initial: { ...x },
-                    lookups: { currency: CURRENCY },
-                    extra: { concurrencyStamp: stamp },
-                    path: self,
-                    submitLabel: 'Save',
-                    done: 'Quotation saved',
-                  }),
-              }
-            : undefined
-        }
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}

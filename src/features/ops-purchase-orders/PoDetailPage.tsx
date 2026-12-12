@@ -45,6 +45,7 @@ import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader, type HeaderAction } from '@/shared/ui/DocumentHeader';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /**
  * OP008 purchase-order detail (live). Stamps the server checks (ProcurementService*.cs):
@@ -141,8 +142,37 @@ export function PoDetailPage() {
     label: `${l.serviceCode ?? ''} ${l.description}`.trim(),
   }));
 
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit =
+    draft && can('po_manage')
+      ? () =>
+          setAction({
+            title: 'Edit draft purchase order',
+            schema: 'UpdateDraftPurchaseOrderRequest',
+            include: [
+              'plannedServiceStartUtc',
+              'plannedServiceEndUtc',
+              'deliveryLocation',
+              'vatCode',
+              'remarks',
+            ],
+            extra: {
+              concurrencyStamp: po.concurrencyStamp,
+              vendorContactId: po.vendorContactId,
+              vendorAddressId: po.vendorAddressId,
+              commercialTermsId: po.commercialTermsId,
+              paymentTermsId: po.paymentTermsId,
+            },
+            initial: po,
+            method: 'put',
+            path: poPath(id),
+            submitLabel: 'Save draft',
+            done: 'Draft saved',
+          })
+      : undefined;
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/ops/purchase-orders', label: 'Purchase orders' }}
         title={po.poNumber}
@@ -157,37 +187,7 @@ export function PoDetailPage() {
           </>
         }
         subtitle={po.vendorName ?? po.vendorCode ?? undefined}
-        edit={
-          draft && can('po_manage')
-            ? {
-                label: 'Edit',
-                onClick: () =>
-                  setAction({
-                    title: 'Edit draft purchase order',
-                    schema: 'UpdateDraftPurchaseOrderRequest',
-                    include: [
-                      'plannedServiceStartUtc',
-                      'plannedServiceEndUtc',
-                      'deliveryLocation',
-                      'vatCode',
-                      'remarks',
-                    ],
-                    extra: {
-                      concurrencyStamp: po.concurrencyStamp,
-                      vendorContactId: po.vendorContactId,
-                      vendorAddressId: po.vendorAddressId,
-                      commercialTermsId: po.commercialTermsId,
-                      paymentTermsId: po.paymentTermsId,
-                    },
-                    initial: po,
-                    method: 'put',
-                    path: poPath(id),
-                    submitLabel: 'Save draft',
-                    done: 'Draft saved',
-                  }),
-              }
-            : undefined
-        }
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}

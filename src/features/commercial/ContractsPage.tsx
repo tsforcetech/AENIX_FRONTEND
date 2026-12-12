@@ -21,7 +21,9 @@ import {
 } from './commercial-api';
 import { CONTRACTS, CONTRACT_STATUSES, type Contract } from './contract-api';
 import { ContractHeaderDialog, type ContractDialogMode } from './ContractHeaderDialog';
-import { usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -49,7 +51,7 @@ export function ContractsPage() {
     withQuery(`${CONTRACTS}/renewals-due`, { daysAhead: String(Number(days) || 30) }),
     allowed && view === 'due',
   );
-  const printCol = usePrintColumn<Contract>(
+  const printAction = usePrintRowAction<Contract>(
     'CONTRACT',
     (r) => r.id,
     (r) => r.contractNumber,
@@ -150,12 +152,7 @@ export function ContractsPage() {
               header: 'Contract',
               cell: (r) => (
                 <div>
-                  <Link
-                    to="/crm/contracts/$id"
-                    params={{ id: r.id }}
-                    className={numberLinkClass}
-                    aria-label={`Open ${r.contractNumber}`}
-                  >
+                  <Link to="/crm/contracts/$id" params={{ id: r.id }} className={numberLinkClass}>
                     {r.contractNumber}
                   </Link>
                   <span className="block text-caption text-fg-muted">{r.contractName}</span>
@@ -192,7 +189,21 @@ export function ContractsPage() {
               align: 'right',
               cell: (r) => String(r.currentVersionNumber),
             },
-            ...printCol,
+            actionsColumn<Contract>(
+              (r) => r.contractNumber,
+              (r) => [
+                { kind: 'open', to: '/crm/contracts/$id', params: { id: r.id } },
+                // Same rule as the detail page's Edit button (draft contract + commercial.contract.manage).
+                r.status === 'Draft' &&
+                  create && {
+                    kind: 'edit',
+                    to: '/crm/contracts/$id',
+                    params: { id: r.id },
+                    search: EDIT_SEARCH,
+                  },
+                printAction(r),
+              ],
+            ),
           ]}
           footer={
             view === 'all' && list.data ? (

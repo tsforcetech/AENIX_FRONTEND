@@ -13,6 +13,9 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { ID, USER_CATEGORIES, categoryLabel, useAdminWrite, useUsers, type AdminUser } from './admin-api';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
+import { activateUser, deactivateUser } from './UserDetailPage';
 
 const PAGE_SIZE = 25;
 
@@ -163,7 +166,29 @@ export function UsersPage() {
         ) : (
           <DataTable
             caption="Users"
-            columns={columns}
+            columns={[
+              ...columns,
+              actionsColumn<AdminUser>(
+                (u) => u.userName,
+                (u) => [
+                  { kind: 'open', to: '/admin/users/$userId', params: { userId: u.id } },
+                  // Same rules as the user page: identity.users.manage; nobody deactivates themselves.
+                  canManage && {
+                    kind: 'edit',
+                    to: '/admin/users/$userId',
+                    params: { userId: u.id },
+                    search: EDIT_SEARCH,
+                  },
+                  canManage &&
+                    (u.isActive
+                      ? principal?.userId !== u.id && {
+                          kind: 'deactivate',
+                          onClick: () => setAction(deactivateUser(u.id)),
+                        }
+                      : { kind: 'activate', onClick: () => setAction(activateUser(u.id)) }),
+                ],
+              ),
+            ]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(u) => u.id}

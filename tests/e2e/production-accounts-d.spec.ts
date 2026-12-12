@@ -509,7 +509,7 @@ test('customer refund: amount is capped by the advance; approval warns the prepa
     body: { concurrencyStamp: 'rf-s1', reason: null },
   });
   await page.goto('/finance/customer-refunds');
-  await expect(main(page).getByRole('link', { name: 'ACME · Acme Trading' })).toBeVisible();
+  await expect(main(page).getByRole('link', { name: 'ACME · Acme Trading', exact: true })).toBeVisible();
   neverPosted(state);
 });
 
@@ -754,12 +754,12 @@ test('cheques and advances are read only', async ({ page }) => {
     .toMatch(/search=PDC/);
 
   await page.goto('/finance/customer-advances');
-  await main(page).getByRole('link', { name: 'ACME · Acme Trading' }).click();
+  await main(page).getByRole('link', { name: 'ACME · Acme Trading', exact: true }).click();
   await expect(main(page).getByRole('heading', { level: 1, name: /Customer advance/ })).toBeVisible();
   await expect(main(page).getByRole('button', { name: /Allocate|Apply|Transfer/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.goto('/finance/vendor-advances');
-  await expect(main(page).getByRole('link', { name: 'HAUL · Gulf Haulage' })).toBeVisible();
+  await expect(main(page).getByRole('link', { name: 'HAUL · Gulf Haulage', exact: true })).toBeVisible();
   expect(state.posts).toEqual([]);
 });

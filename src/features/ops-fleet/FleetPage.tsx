@@ -34,6 +34,7 @@ import {
   DRIVER,
   FLEET,
   FLEET_PERM,
+  TRIP_EDITABLE,
   TRIP_STATUSES,
   VEHICLE,
   fleetTone,
@@ -45,7 +46,9 @@ import {
   type FleetOverview,
   type TripListItem,
 } from './fleet-api';
-import { usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE_SIZE = 25;
 
@@ -65,12 +68,7 @@ const tripColumns: Column<TripListItem>[] = [
     header: 'Trip',
     cell: (r) => (
       <div>
-        <Link
-          to="/ops/fleet/trips/$tripId"
-          params={{ tripId: r.id }}
-          className={numberLinkClass}
-          aria-label={`Open ${r.tripNumber}`}
-        >
+        <Link to="/ops/fleet/trips/$tripId" params={{ tripId: r.id }} className={numberLinkClass}>
           {r.tripNumber}
         </Link>
         <MobileMeta>
@@ -264,7 +262,9 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const list = useTrips({ search, status, page, pageSize: PAGE_SIZE });
-  const printCol = usePrintColumn<TripListItem>(
+  const { principal } = useSession();
+  const canEditTrip = hasPermission(principal, FLEET_PERM('trip_manage'));
+  const printAction = usePrintRowAction<TripListItem>(
     'FLEET_TRIP_SHEET',
     (r) => r.id,
     (r) => r.tripNumber,
@@ -294,7 +294,24 @@ function TripsTab({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <DataTable
           caption="Trips"
-          columns={[...tripColumns, ...printCol]}
+          columns={[
+            ...tripColumns,
+            actionsColumn<TripListItem>(
+              (r) => r.tripNumber,
+              (r) => [
+                { kind: 'open', to: '/ops/fleet/trips/$tripId', params: { tripId: r.id } },
+                // Same rule as the trip page's Edit button.
+                TRIP_EDITABLE.includes(r.operationalStatus) &&
+                  canEditTrip && {
+                    kind: 'edit',
+                    to: '/ops/fleet/trips/$tripId',
+                    params: { tripId: r.id },
+                    search: EDIT_SEARCH,
+                  },
+                printAction(r),
+              ],
+            ),
+          ]}
           rows={list.data?.items}
           loading={list.isPending}
           rowKey={(r) => r.id}

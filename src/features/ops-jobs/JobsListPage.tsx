@@ -12,7 +12,9 @@ import { formatDate } from '@/shared/utils/format';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { JobCreateForm } from './JobCreateForm';
 import { OPERATIONAL_STATUSES, statusLabel, statusTone, useJobs, type JobListItem } from './jobs-api';
-import { usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE_SIZE = 25;
 
@@ -33,12 +35,7 @@ const columns: Column<JobListItem>[] = [
     header: 'Job',
     cell: (r) => (
       <div>
-        <Link
-          to="/ops/jobs/$jobId"
-          params={{ jobId: r.id }}
-          className={numberLinkClass}
-          aria-label={`Open ${r.jobNumber}`}
-        >
+        <Link to="/ops/jobs/$jobId" params={{ jobId: r.id }} className={numberLinkClass}>
           {r.jobNumber}
         </Link>
         <MobileMeta>
@@ -100,7 +97,7 @@ export function JobsListPage() {
   const [creating, setCreating] = useState(false);
   const list = useJobs({ search, status, page, pageSize: PAGE_SIZE });
   const canCreate = hasPermission(principal, 'operations.job.manage');
-  const printCol = usePrintColumn<JobListItem>(
+  const printAction = usePrintRowAction<JobListItem>(
     'JOB_CARD',
     (r) => r.id,
     (r) => r.jobNumber,
@@ -136,7 +133,24 @@ export function JobsListPage() {
         {list.error ? null : (
           <DataTable
             caption="Jobs"
-            columns={[...columns, ...printCol]}
+            columns={[
+              ...columns,
+              actionsColumn<JobListItem>(
+                (r) => r.jobNumber,
+                (r) => [
+                  { kind: 'open', to: '/ops/jobs/$jobId', params: { jobId: r.id } },
+                  // Same rule as the detail page's Edit button (draft + manage permission).
+                  r.operationalStatus === 'Draft' &&
+                    canCreate && {
+                      kind: 'edit',
+                      to: '/ops/jobs/$jobId',
+                      params: { jobId: r.id },
+                      search: EDIT_SEARCH,
+                    },
+                  printAction(r),
+                ],
+              ),
+            ]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}

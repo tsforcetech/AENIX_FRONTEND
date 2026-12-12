@@ -45,6 +45,7 @@ import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -195,8 +196,11 @@ export function SalesOrderPage() {
       : so.commercialStatus === 'Confirmed' && can('sales_order.amend')
         ? { label: 'New amendment', onClick: () => setAmending(true) }
         : undefined;
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit = manage ? () => setAction(editSpec) : undefined;
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/crm/sales-orders', label: 'Sales orders' }}
         title={`Sales order ${so.orderNumber}`}
@@ -209,7 +213,7 @@ export function SalesOrderPage() {
           </>
         }
         subtitle={so.customerName ?? so.customerCode ?? undefined}
-        edit={manage ? { label: 'Edit', onClick: () => setAction(editSpec) } : undefined}
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}

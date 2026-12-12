@@ -29,6 +29,7 @@ import { CONTRACTS, EMPLOYEE, PROJECT_MOVES, type Contract, type ProjectOverview
 import { NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 import { projectForm } from './ProjectsPage';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /** OP005.02–.06 — project overview (CEE:595), edit, lifecycle (CES:2936-2983), milestones (CEE:607-623). */
 export function ProjectPage() {
@@ -96,15 +97,18 @@ export function ProjectPage() {
       submitLabel: 'Add milestone',
       done: 'Milestone added',
     });
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit = manage ? () => setAction(editSpec()) : undefined;
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/crm/projects', label: 'Customer projects' }}
         title={`Project ${p.projectCode}`}
         status={<StatusBadge s={p.status} />}
         badges={<Badge tone="neutral">{span(p.startDate, p.endDate)}</Badge>}
         subtitle={`${p.projectName} · ${p.customerName ?? p.customerCode ?? ''}`}
-        edit={manage ? { label: 'Edit', onClick: () => setAction(editSpec()) } : undefined}
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={
           moves.length

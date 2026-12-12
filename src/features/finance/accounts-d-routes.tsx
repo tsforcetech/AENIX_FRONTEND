@@ -15,6 +15,7 @@ import { ContraListPage, ContraPage } from './ContraPages';
 import { OpeningListPage, OpeningPage } from './OpeningBalancePages';
 import { CustomerRefundPage, CustomerRefundsPage, VendorRefundPage, VendorRefundsPage } from './RefundPages';
 import { VendorBankAccountsPage } from './VendorBankAccountsPage';
+import { validateEditSearch } from '@/shared/ui/edit-link';
 
 /** Accounts part 4 (FE-INT-05-D): banking, refunds, opening balances and read-only cheque/advance registers. */
 export function accountsDRoutes(parent: AppParentRoute) {
@@ -29,6 +30,7 @@ export function accountsDRoutes(parent: AppParentRoute) {
     createRoute({
       getParentRoute: () => parent,
       path: 'finance/opening-balances/$id',
+      validateSearch: validateEditSearch,
       component: OpeningPage,
     }),
     createRoute({

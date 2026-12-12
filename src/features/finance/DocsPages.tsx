@@ -33,9 +33,12 @@ import {
   type KindSpec,
   type Preview,
 } from './docs-api';
-import { usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader, DocumentSummary } from '@/shared/ui/DocumentHeader';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH, OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 const STATUSES = [
@@ -125,7 +128,7 @@ export function DocsListPage() {
     `${k?.path ?? FIN}?${qs(params)}`,
     allowed && !badDates,
   );
-  const printCol = usePrintColumn<FinDoc>(
+  const printAction = usePrintRowAction<FinDoc>(
     (x) => finDocPrint(k?.kind, x).documents[0]?.code,
     (x) => finDocPrint(k?.kind, x).sourceId ?? '',
     (x) => docNo(x),
@@ -231,7 +234,6 @@ export function DocsListPage() {
                     to="/finance/docs/$kind/$id"
                     params={{ kind: k.kind, id: x.id }}
                     className={numberLinkClass}
-                    aria-label={`Open ${docNo(x)}`}
                   >
                     {docNo(x)}
                   </Link>
@@ -268,7 +270,22 @@ export function DocsListPage() {
                 </>
               ),
             },
-            ...printCol,
+            actionsColumn<FinDoc>(
+              (x) => docNo(x),
+              (x) => [
+                { kind: 'open', to: '/finance/docs/$kind/$id', params: { kind: k.kind, id: x.id } },
+                // Same status and permission rule as the detail page's Edit (the detail also honours the
+                // server's permittedActions before it opens the editor).
+                k.from.edit.includes(x.documentStatus) &&
+                  can(k.perm.edit) && {
+                    kind: 'edit',
+                    to: '/finance/docs/$kind/$id',
+                    params: { kind: k.kind, id: x.id },
+                    search: EDIT_SEARCH,
+                  },
+                printAction(x),
+              ],
+            ),
           ]}
           footer={
             q.data && q.data.totalCount > PAGE ? (
@@ -429,6 +446,7 @@ export function DocPage() {
           });
           return (
             <>
+              <OpenEditorFromLink onOpen={may('edit') ? () => setEditing(true) : undefined} />
               <DocumentHeader
                 back={{ to: `/finance/docs/${k.kind}`, label: k.title }}
                 // FE-07: a bill is known by the vendor's own invoice number; ours stays in the subtitle.

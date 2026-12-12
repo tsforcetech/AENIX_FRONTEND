@@ -13,7 +13,7 @@ import { ListPage, numberLinkClass } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
-import { RowActions } from '@/shared/ui/RowActions';
+import { RowActions, actionsColumn } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
@@ -57,6 +57,36 @@ function useKind(): KindDef | undefined {
   return isKind(kind) ? KINDS[kind] : undefined;
 }
 
+/** PUT {card}/{id} — header edit (the same editor on the list row and the detail page). */
+export function editCardSpec(def: KindDef, c: Card): ActionSpec {
+  return {
+    title: `Edit ${def.one.toLowerCase()}`,
+    description: 'Saving creates a new version; the previous one stays in the history.',
+    schema: def.update,
+    method: 'put',
+    initial: { ...c },
+    choices: { status: CARD_STATUSES },
+    lookups: { currency: CURRENCY },
+    extra: { concurrencyStamp: c.concurrencyStamp },
+    path: `${def.path}/${encodeURIComponent(c.id)}`,
+    submitLabel: 'Save',
+    done: 'Saved',
+  };
+}
+
+/** POST {card}/{id}/deactivate?concurrencyStamp — confirmed; offered while the card is not Inactive. */
+export function deactivateCardSpec(def: KindDef, c: Card): QueryAction {
+  return {
+    title: `Deactivate ${def.one.toLowerCase()}`,
+    description: 'Its rates stop being offered by rate lookup. You can set it Active again with Edit.',
+    path: `${def.path}/${encodeURIComponent(c.id)}/deactivate`,
+    query: { concurrencyStamp: c.concurrencyStamp },
+    danger: true,
+    confirmLabel: 'Deactivate',
+    done: def.deactivated,
+  };
+}
+
 /** GET {cards}?customerId|vendorId&status&page — M031 / M032 lists. */
 export function RateCardsPage() {
   const def = useKind();
@@ -67,6 +97,7 @@ export function RateCardsPage() {
   const [status, setStatus] = useState('Active');
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<ActionSpec>();
+  const [qa, setQa] = useState<QueryAction>();
   const q = usePricingGet<CardPage>(
     withQuery(def?.path ?? '', {
       ...(def?.party === 'customer'
@@ -192,7 +223,6 @@ export function RateCardsPage() {
                     to="/pricing/$kind/$id"
                     params={{ kind: def.kind, id: c.id }}
                     className={numberLinkClass}
-                    aria-label={`Open ${c.code}`}
                   >
                     {c.code}
                   </Link>
@@ -219,6 +249,18 @@ export function RateCardsPage() {
             { key: 'l', header: 'Rates', align: 'right', cell: (c) => String(c.lines?.length ?? 0) },
             { key: 'v', header: 'Version', hideOnMobile: true, cell: (c) => `v${c.version}` },
             { key: 's', header: 'Status', cell: (c) => <Status s={c.status} /> },
+            actionsColumn<Card>(
+              (c) => c.code,
+              (c) => [
+                { kind: 'open', to: '/pricing/$kind/$id', params: { kind: def.kind, id: c.id } },
+                canManage && { kind: 'edit', onClick: () => setAction(editCardSpec(def, c)) },
+                canManage &&
+                  c.status !== 'Inactive' && {
+                    kind: 'deactivate',
+                    onClick: () => setQa(deactivateCardSpec(def, c)),
+                  },
+              ],
+            ),
           ]}
           footer={
             q.data ? (
@@ -228,6 +270,7 @@ export function RateCardsPage() {
         />
       </ListPage>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      <QueryActionDialog action={qa} onClose={() => setQa(undefined)} write={write} />
     </>
   );
 }
@@ -300,24 +343,7 @@ export function RateCardPage() {
                   Add rate
                 </Button>
               ) : null}
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: `Edit ${def.one.toLowerCase()}`,
-                    description: 'Saving creates a new version; the previous one stays in the history.',
-                    schema: def.update,
-                    method: 'put',
-                    initial: { ...c },
-                    choices: { status: CARD_STATUSES },
-                    lookups: { currency: CURRENCY },
-                    extra: { concurrencyStamp: c.concurrencyStamp },
-                    path: self,
-                    submitLabel: 'Save',
-                    done: 'Saved',
-                  })
-                }
-              >
+              <Button variant="secondary" onClick={() => setAction(editCardSpec(def, c))}>
                 Edit
               </Button>
               {def.kind === 'price-lists' ? (
@@ -339,21 +365,7 @@ export function RateCardPage() {
                 </Button>
               ) : null}
               {c.status !== 'Inactive' ? (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setQa({
-                      title: `Deactivate ${def.one.toLowerCase()}`,
-                      description:
-                        'Its rates stop being offered by rate lookup. You can set it Active again with Edit.',
-                      path: `${self}/deactivate`,
-                      query: { concurrencyStamp: c.concurrencyStamp },
-                      danger: true,
-                      confirmLabel: 'Deactivate',
-                      done: def.deactivated,
-                    })
-                  }
-                >
+                <Button variant="secondary" onClick={() => setQa(deactivateCardSpec(def, c))}>
                   Deactivate
                 </Button>
               ) : null}

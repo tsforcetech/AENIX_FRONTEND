@@ -20,7 +20,9 @@ import {
   usePurchaseOrders,
   type PurchaseOrderListItem,
 } from './po-api';
-import { usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE_SIZE = 25;
 
@@ -41,12 +43,7 @@ const columns: Column<PurchaseOrderListItem>[] = [
     header: 'Purchase order',
     cell: (r) => (
       <div>
-        <Link
-          to="/ops/purchase-orders/$poId"
-          params={{ poId: r.id }}
-          className={numberLinkClass}
-          aria-label={`Open ${r.poNumber}`}
-        >
+        <Link to="/ops/purchase-orders/$poId" params={{ poId: r.id }} className={numberLinkClass}>
           {r.poNumber}
         </Link>
         <MobileMeta>
@@ -110,7 +107,7 @@ export function PoListPage() {
   const list = usePurchaseOrders({ search, status, page, pageSize: PAGE_SIZE });
   const canDirect = hasPermission(principal, PO_PERM('po_manage'));
   const canConvert = hasPermission(principal, PO_PERM('po_convert'));
-  const printCol = usePrintColumn<PurchaseOrderListItem>(
+  const printAction = usePrintRowAction<PurchaseOrderListItem>(
     'PURCHASE_ORDER',
     (r) => r.id,
     (r) => r.poNumber,
@@ -147,7 +144,24 @@ export function PoListPage() {
         ) : (
           <DataTable
             caption="Purchase orders"
-            columns={[...columns, ...printCol]}
+            columns={[
+              ...columns,
+              actionsColumn<PurchaseOrderListItem>(
+                (r) => r.poNumber,
+                (r) => [
+                  { kind: 'open', to: '/ops/purchase-orders/$poId', params: { poId: r.id } },
+                  // Same rule as the detail page's Edit button (draft + manage permission).
+                  r.commercialStatus === 'Draft' &&
+                    canDirect && {
+                      kind: 'edit',
+                      to: '/ops/purchase-orders/$poId',
+                      params: { poId: r.id },
+                      search: EDIT_SEARCH,
+                    },
+                  printAction(r),
+                ],
+              ),
+            ]}
             rows={list.data?.items}
             loading={list.isPending}
             rowKey={(r) => r.id}

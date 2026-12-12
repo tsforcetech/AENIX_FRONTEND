@@ -30,7 +30,9 @@ import {
   type Quotation,
 } from './commercial-api';
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
-import { usePrintColumn } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -60,7 +62,7 @@ export function SalesOrdersPage() {
     }),
     allowed,
   );
-  const printCol = usePrintColumn<SoListItem>(
+  const printAction = usePrintRowAction<SoListItem>(
     'SALES_ORDER',
     (r) => r.id,
     (r) => r.orderNumber,
@@ -157,12 +159,7 @@ export function SalesOrdersPage() {
               header: 'Order',
               cell: (r) => (
                 <div>
-                  <Link
-                    to="/crm/sales-orders/$id"
-                    params={{ id: r.id }}
-                    className={numberLinkClass}
-                    aria-label={`Open ${r.orderNumber}`}
-                  >
+                  <Link to="/crm/sales-orders/$id" params={{ id: r.id }} className={numberLinkClass}>
                     {r.orderNumber}
                   </Link>
                   <MobileMeta>
@@ -208,7 +205,21 @@ export function SalesOrdersPage() {
                 </>
               ),
             },
-            ...printCol,
+            actionsColumn<SoListItem>(
+              (r) => r.orderNumber,
+              (r) => [
+                { kind: 'open', to: '/crm/sales-orders/$id', params: { id: r.id } },
+                // Same rule as the detail page's Edit button (draft order + commercial.sales_order.manage).
+                r.commercialStatus === 'Draft' &&
+                  can('sales_order.manage') && {
+                    kind: 'edit',
+                    to: '/crm/sales-orders/$id',
+                    params: { id: r.id },
+                    search: EDIT_SEARCH,
+                  },
+                printAction(r),
+              ],
+            ),
           ]}
           footer={
             q.data ? (

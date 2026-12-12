@@ -15,14 +15,76 @@ import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, Loadable, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { ID, rolePath, useAdminWrite, useIdGet, type Permission, type Role } from './admin-api';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 /** M077 roles (live): GET/POST /identity/roles (RoleDto, CreateRoleRequest). */
+/** PUT /roles/{id} — rename/describe a custom role (list row and role page). */
+const editRoleSpec = (r: Role): ActionSpec => ({
+  title: `Edit ${r.name}`,
+  schema: 'UpdateRoleRequest',
+  required: ['name'],
+  initial: { ...r },
+  method: 'put',
+  path: rolePath(r.id),
+  submitLabel: 'Save',
+  done: 'Role saved',
+});
+
+/** DELETE /roles/{id}, confirmed. The server refuses a role that active users still hold. */
+function DeleteRoleDialog({
+  role,
+  onClose,
+  onDeleted,
+}: {
+  role: Role;
+  onClose: () => void;
+  onDeleted?: () => void;
+}) {
+  const write = useAdminWrite();
+  const toast = useToast();
+  return (
+    <Dialog open onClose={onClose} title={`Delete role ${role.name}?`}>
+      <div className="space-y-4">
+        <p className="text-body-s">
+          This cannot be undone. The server refuses to delete a role that active users still hold.
+        </p>
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        <div className="flex gap-2">
+          <Button
+            variant="danger"
+            disabled={write.isPending}
+            onClick={() =>
+              write.mutate(
+                { method: 'delete', path: rolePath(role.id) },
+                {
+                  onSuccess: () => {
+                    toast({ title: 'Role deleted' });
+                    onClose();
+                    onDeleted?.();
+                  },
+                },
+              )
+            }
+          >
+            Delete role
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Keep role
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function RolesPage() {
   const { principal } = useSession();
   const navigate = useNavigate();
   const q = useIdGet<Role[]>(`${ID}/roles`, hasPermission(principal, 'identity.roles.view'));
   const write = useAdminWrite();
   const [action, setAction] = useState<ActionSpec>();
+  const [deleting, setDeleting] = useState<Role>();
+  const canManage = hasPermission(principal, 'identity.roles.manage');
   if (!hasPermission(principal, 'identity.roles.view'))
     return (
       <div>
@@ -78,12 +140,22 @@ export function RolesPage() {
                     <Badge tone={r.isSystem ? 'info' : 'neutral'}>{r.isSystem ? 'System' : 'Custom'}</Badge>
                   ),
                 },
+                actionsColumn<Role>(
+                  (r) => r.name,
+                  (r) => [
+                    { kind: 'open', to: '/admin/roles/$roleId', params: { roleId: r.id } },
+                    // Same rule as the role page: custom roles only, identity.roles.manage.
+                    canManage && !r.isSystem && { kind: 'edit', onClick: () => setAction(editRoleSpec(r)) },
+                    canManage && !r.isSystem && { kind: 'delete', onClick: () => setDeleting(r) },
+                  ],
+                ),
               ]}
             />
           )}
         </Loadable>
       </Card>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      {deleting ? <DeleteRoleDialog role={deleting} onClose={() => setDeleting(undefined)} /> : null}
     </div>
   );
 }
@@ -123,21 +195,7 @@ export function RoleDetailPage() {
         actions={
           canManage && !r.isSystem ? (
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: `Edit ${r.name}`,
-                    schema: 'UpdateRoleRequest',
-                    required: ['name'],
-                    initial: { ...r },
-                    method: 'put',
-                    path: rolePath(id),
-                    submitLabel: 'Save',
-                    done: 'Role saved',
-                  })
-                }
-              >
+              <Button variant="secondary" onClick={() => setAction(editRoleSpec(r))}>
                 Edit
               </Button>
               <Button
@@ -154,31 +212,13 @@ export function RoleDetailPage() {
           ) : null
         }
       />
-      <Dialog open={deleting} onClose={() => setDeleting(false)} title={`Delete role ${r.name}?`}>
-        <div className="space-y-4">
-          <p className="text-body-s">
-            This cannot be undone. The server refuses to delete a role that active users still hold.
-          </p>
-          {write.error ? <ErrorNote error={write.error} /> : null}
-          <div className="flex gap-2">
-            <Button
-              variant="danger"
-              disabled={write.isPending}
-              onClick={() =>
-                write.mutate(
-                  { method: 'delete', path: rolePath(id) },
-                  { onSuccess: () => void navigate({ to: '/admin/roles' }) },
-                )
-              }
-            >
-              Delete role
-            </Button>
-            <Button variant="secondary" onClick={() => setDeleting(false)}>
-              Keep role
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      {deleting ? (
+        <DeleteRoleDialog
+          role={r}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => void navigate({ to: '/admin/roles' })}
+        />
+      ) : null}
       <PermissionMatrix roleId={id} canManage={canManage} />
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>

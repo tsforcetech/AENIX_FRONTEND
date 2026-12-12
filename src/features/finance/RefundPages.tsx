@@ -42,6 +42,7 @@ import {
   type ConfirmSpec,
 } from './accounts-d-ui';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 /**
  * Customer refunds (CSE:258-316, CRS) and vendor refunds (VSE:252-313, VRS): prepare, approve, cancel. The
@@ -210,6 +211,11 @@ function RefundListPage({ side }: { side: Side }) {
             },
             { key: 'st', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
             { key: 'c', header: 'Prepared', cell: (r) => dt(r.createdAtUtc), hideOnMobile: true },
+            // No edit or delete endpoint for refunds; submit/approve/cancel stay on the detail page.
+            actionsColumn<RefundRow>(
+              (r) => `refund to ${partyName(side === 'customer' ? r.customerId : r.vendorId)}`,
+              (r) => [{ kind: 'open', to: `${k.route}/$id`, params: { id: r.refundDocumentId } }],
+            ),
           ]}
         />
       </ListPage>

@@ -36,6 +36,7 @@ import {
   type Role,
   type UserScope,
 } from './admin-api';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /** GET /users/{id} (IdentityEndpoints.cs L753–L766): the user plus roles and scopes. */
 type UserDetail = AdminUser & { scopes: UserScope[]; createdAtUtc: string };
@@ -45,6 +46,29 @@ const isHighRiskRefusal = (e: unknown) =>
   typeof e === 'object' &&
   'problem' in e &&
   /RequiresApproval/.test(String((e as { problem: { code?: string } }).problem.code));
+
+/** A no-body user action (POST users/{id}/activate|deactivate|revoke-sessions), confirmed in a dialog. */
+export const userAction = (
+  id: string,
+  title: string,
+  sub: string,
+  done: string,
+  description: string,
+): ActionSpec => ({
+  title,
+  description,
+  schema: 'RevokePartyBindingRequest', // no body is read; an empty object is sent
+  include: [],
+  extra: {},
+  path: userPath(id, sub),
+  submitLabel: title.split(' ')[0] ?? title,
+  done,
+});
+
+export const deactivateUser = (id: string) =>
+  userAction(id, 'Deactivate user', '/deactivate', 'User deactivated', 'The user can no longer sign in.');
+export const activateUser = (id: string) =>
+  userAction(id, 'Activate user', '/activate', 'User activated', 'The user can sign in again.');
 
 export function UserDetailPage() {
   const { userId } = useParams({ strict: false });
@@ -68,19 +92,29 @@ export function UserDetailPage() {
   const self = principal?.userId === u.id;
   const name = `${u.firstName} ${u.lastName}`.trim() || u.userName;
   const portal = u.userCategory === 'CustomerPortal' || u.userCategory === 'VendorPortal';
-  const simple = (title: string, sub: string, done: string, description: string): ActionSpec => ({
-    title,
-    description,
-    schema: 'RevokePartyBindingRequest', // no body is read; an empty object is sent
-    include: [],
-    extra: {},
-    path: userPath(id, sub),
-    submitLabel: title.split(' ')[0] ?? title,
-    done,
-  });
+  const simple = (title: string, sub: string, done: string, description: string) =>
+    userAction(id, title, sub, done, description);
+  // The Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit = can('identity.users.manage')
+    ? () =>
+        setAction({
+          title: `Edit ${name}`,
+          description:
+            'The server does not return the current phone number, so saving replaces it with what you enter here (blank clears it).',
+          schema: 'UpdateUserRequest',
+          required: ['firstName', 'lastName'],
+          initial: { ...u, phoneNumber: '' },
+          method: 'put',
+          path: userPath(id),
+          submitLabel: 'Save',
+          done: 'User saved',
+          check: (b) => (self && b.isActive === false ? 'You cannot deactivate your own account' : undefined),
+        })
+    : undefined;
 
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <PageHeader
         title={name}
         crumbs={[{ label: 'Users', to: '/admin/users' }, { label: name }]}
@@ -94,25 +128,7 @@ export function UserDetailPage() {
         actions={
           can('identity.users.manage') ? (
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setAction({
-                    title: `Edit ${name}`,
-                    description:
-                      'The server does not return the current phone number, so saving replaces it with what you enter here (blank clears it).',
-                    schema: 'UpdateUserRequest',
-                    required: ['firstName', 'lastName'],
-                    initial: { ...u, phoneNumber: '' },
-                    method: 'put',
-                    path: userPath(id),
-                    submitLabel: 'Save',
-                    done: 'User saved',
-                    check: (b) =>
-                      self && b.isActive === false ? 'You cannot deactivate your own account' : undefined,
-                  })
-                }
-              >
+              <Button variant="secondary" onClick={() => openEdit?.()}>
                 Edit
               </Button>
               <Button

@@ -21,8 +21,11 @@ import {
   type Paged,
   type Quotation,
 } from './commercial-api';
-import { usePrintColumn } from '@/features/documents/PrintButton';
 import { priceState } from '@/shared/ui/line-items';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
+import { quoteLinesEditable } from './quote-lines';
 
 const PAGE = 25;
 
@@ -61,7 +64,7 @@ export function QuotationsPage() {
     withQuery(`${COM}/quotations`, { customerId, status, page: String(page), pageSize: String(PAGE) }),
     allowed,
   );
-  const printCol = usePrintColumn<Quotation>(
+  const printAction = usePrintRowAction<Quotation>(
     'QUOTATION',
     (r) => r.id,
     (r) => r.quotationNumber,
@@ -120,12 +123,7 @@ export function QuotationsPage() {
             header: 'Quotation',
             cell: (r) => (
               <div>
-                <Link
-                  to="/crm/quotations/$id"
-                  params={{ id: r.id }}
-                  className={numberLinkClass}
-                  aria-label={`Open ${r.quotationNumber}`}
-                >
+                <Link to="/crm/quotations/$id" params={{ id: r.id }} className={numberLinkClass}>
                   {r.quotationNumber}
                 </Link>
                 {r.currentRevisionNumber > 1 ? (
@@ -164,7 +162,21 @@ export function QuotationsPage() {
               </>
             ),
           },
-          ...printCol,
+          actionsColumn<Quotation>(
+            (r) => r.quotationNumber,
+            (r) => [
+              { kind: 'open', to: '/crm/quotations/$id', params: { id: r.id } },
+              // Same rule as the detail page's Edit button (draft quotation + commercial.quotation.manage).
+              quoteLinesEditable(r.status) &&
+                can('quotation.manage') && {
+                  kind: 'edit',
+                  to: '/crm/quotations/$id',
+                  params: { id: r.id },
+                  search: EDIT_SEARCH,
+                },
+              printAction(r),
+            ],
+          ),
         ]}
         footer={
           q.data ? (

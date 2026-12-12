@@ -50,6 +50,7 @@ import {
   inboundRowKey,
 } from './wh-api';
 import { PrintButton } from '@/features/documents/PrintButton';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 type Tab = 'inbound' | 'outbound' | 'stock' | 'movements' | 'discrepancies' | 'documents' | 'setup' | 'usage';
 const PAGE = 25;
@@ -318,6 +319,17 @@ function InboundTab({ ctx }: { ctx: Ctx }) {
                 </div>
               ),
             },
+            // No edit or delete endpoint for product lists; receipt and verification stay on the page.
+            actionsColumn<InboundRow>(
+              (r) => d(r.plNumber),
+              (r) => [
+                r.productListId && {
+                  kind: 'open',
+                  to: '/ops/warehouse/product-lists/$id',
+                  params: { id: r.productListId },
+                },
+              ],
+            ),
           ]}
           footer={
             q.data ? (
@@ -409,6 +421,13 @@ function OutboundTab({ ctx }: { ctx: Ctx }) {
               ),
             },
             { key: 't', header: 'Last activity', hideOnMobile: true, cell: (r) => dt(r.lastActivityAtUtc) },
+            // No edit or delete endpoint for outbound requests; decisions stay on the request page.
+            actionsColumn<OutboundRow>(
+              (r) => r.requestNumber,
+              (r) => [
+                { kind: 'open', to: '/ops/warehouse/outbound/$id', params: { id: r.outboundRequestId } },
+              ],
+            ),
           ]}
           footer={
             q.data ? (

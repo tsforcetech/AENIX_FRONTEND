@@ -104,7 +104,7 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('main').getByRole('link', { name: 'Users', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: /acme\.portal/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /acme\.portal · / })).toBeVisible();
 
   await page.getByRole('button', { name: 'Invite user' }).click();
   const dlg = page.getByRole('dialog');
