@@ -1,11 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, Download, Printer } from 'lucide-react';
-import clsx from 'clsx';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Download, Eye, EyeOff, Printer } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ApiFile } from '@/shared/api/http';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
-import { inputClasses, SelectField } from '@/shared/ui/Field';
+import { SelectField } from '@/shared/ui/Field';
 import {
   AUDIENCE_LABEL,
   AUDIENCES,
@@ -103,7 +102,6 @@ function PrintForm({
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<unknown>();
   const formRef = useRef<HTMLFormElement>(null);
-  const audienceId = useId();
 
   const type = types.data?.find((t) => t.code.toUpperCase() === documentTypeCode.toUpperCase());
   const audiences: string[] = type?.supportedAudiences.length
@@ -184,7 +182,6 @@ function PrintForm({
     }
   };
 
-  const layoutLabel = options.find((o) => o.value === layout)?.label ?? 'Company default layout';
   return (
     <form
       ref={formRef}
@@ -196,8 +193,9 @@ function PrintForm({
         else if (canPreview) void showPreview();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        {options.length > 1 ? (
+      {/* One consistent form: every choice is the same labelled select, aligned on one grid. */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
           <SelectField
             label="Layout"
             value={layout}
@@ -207,16 +205,9 @@ function PrintForm({
               changed();
               setTemplate(e.target.value);
             }}
-            options={options}
+            options={templates.isLoading ? [{ value: layout, label: 'Loading layouts…' }] : options}
           />
-        ) : (
-          <div className="space-y-1.5">
-            <p className="text-body-s font-medium">Layout</p>
-            <p className="flex h-10 items-center text-body-s" data-testid="print-layout">
-              {templates.isLoading ? 'Loading…' : layoutLabel}
-            </p>
-          </div>
-        )}
+        </div>
         <SelectField
           label="Language"
           value={language}
@@ -227,46 +218,16 @@ function PrintForm({
           }}
           options={LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
         />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {audiences.length > 1 ? (
-          <div className="flex items-center gap-2">
-            <label htmlFor={audienceId} className="whitespace-nowrap text-caption text-fg-muted">
-              Copy for
-            </label>
-            <select
-              id={audienceId}
-              className={clsx(inputClasses, 'h-8 w-auto pr-8 text-caption')}
-              value={audience}
-              onKeyDown={onKeyDown}
-              onChange={(e) => {
-                changed();
-                setAudience(e.target.value);
-              }}
-            >
-              {audiences.map((a) => (
-                <option key={a} value={a}>
-                  {AUDIENCE_LABEL[a] ?? a}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <p className="text-caption text-fg-muted">{AUDIENCE_LABEL[audience] ?? audience}</p>
-        )}
-        {canPreview && canFinal ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            busy={previewBusy}
-            aria-expanded={previewOpen}
-            icon={previewOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-            onClick={togglePreview}
-          >
-            Preview (watermarked draft)
-          </Button>
-        ) : null}
+        <SelectField
+          label="Copy for"
+          value={audience}
+          onKeyDown={onKeyDown}
+          onChange={(e) => {
+            changed();
+            setAudience(e.target.value);
+          }}
+          options={audiences.map((a) => ({ value: a, label: AUDIENCE_LABEL[a] ?? a }))}
+        />
       </div>
 
       {!canFinal ? (
@@ -276,10 +237,29 @@ function PrintForm({
         </Hint>
       ) : null}
       {previewOpen && previewError ? <DocError error={previewError} /> : null}
-      {previewOpen && preview ? <PreviewFrame file={preview} title="Document preview" /> : null}
+      {previewOpen && preview ? (
+        <div className="space-y-2">
+          <p className="text-caption text-fg-muted">Draft preview — the printed copy has no watermark.</p>
+          <PreviewFrame file={preview} title="Document preview" />
+        </div>
+      ) : null}
       {error ? <DocError error={error} /> : null}
 
-      <div className="flex flex-col-reverse gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
+      <div className="flex flex-col-reverse gap-2 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
+        {canPreview && canFinal ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="sm:mr-auto"
+            busy={previewBusy}
+            aria-expanded={previewOpen}
+            title="Shows a draft with a watermark; the printed copy has none."
+            icon={previewOpen ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            onClick={togglePreview}
+          >
+            {previewOpen ? 'Hide preview' : 'Preview'}
+          </Button>
+        ) : null}
         <Button type="button" variant="secondary" onClick={onClose}>
           {canFinal ? 'Cancel' : 'Close'}
         </Button>
@@ -306,8 +286,14 @@ function PrintForm({
             </Button>
           </>
         ) : canPreview ? (
-          <Button type="submit" data-print-primary="" busy={previewBusy} disabled={loading}>
-            Preview (watermarked draft)
+          <Button
+            type="submit"
+            data-print-primary=""
+            icon={<Eye aria-hidden="true" />}
+            busy={previewBusy}
+            disabled={loading}
+          >
+            Preview
           </Button>
         ) : null}
       </div>

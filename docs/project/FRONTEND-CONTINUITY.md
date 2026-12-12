@@ -707,3 +707,10 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Phone width: lists show a compact table with the actions column kept visible, not cards. Screenshots (desktop + 390px) were reviewed and not committed.
 - Tests: unit `RowActions.test.tsx` (+3: node slot, actionsColumn, validateEditSearch); new e2e `production-row-actions.spec.ts` (buying rate card Edit opens the existing editor and saves with the stamp; Deactivate confirms, and Back sends nothing; a viewer sees Open only; quotations Edit only on Draft and it opens the detail editor; master Deactivate confirms; axe). The mock adds a `rowActions` block (buying-rate-card PUT and deactivate). Exact locators were updated in `production-accounts-d`, `production-identity-admin` and `production-jobs`.
 - Next gate: owner UX review. Ask for the matching AENIX ledger/continuity entry for UX-006.
+
+### UX-005b — print dialog layout fix (2026-12-12)
+
+- Owner feedback: the dialog mixed plain text (Layout), a large select (Language), a small inline select (Copy for) and a floating preview link.
+- Now one consistent form. Layout, Language and Copy for are the same labelled `SelectField` on one grid: Layout spans the full width, and Language and Copy for share the second row. Layout is always a select, even when only the company default exists.
+- Preview is a ghost button at the footer's left, with Cancel, Download PDF and Print on the right. On phones the buttons stack with Print first.
+- `src/features/documents/PrintDialog.tsx`; `production-print.spec.ts` locators updated.
