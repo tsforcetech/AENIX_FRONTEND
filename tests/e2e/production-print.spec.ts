@@ -417,7 +417,9 @@ test('print: a row Print opens one dialog (layout, language); Print prints and c
     await page.getByRole('button', { name }).click();
     await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toBeVisible();
     // No layouts for this type: the company default is shown as text.
-    await expect(printDialog(page).getByTestId('print-layout')).toHaveText('Company default layout');
+    await expect(
+      printDialog(page).getByRole('combobox', { name: 'Layout' }).locator('option:checked'),
+    ).toHaveText('Company default layout');
     expect(await printFromDialog(page, state)).toMatchObject({
       sourceResourceId: sourceId,
       templateId: null,
@@ -464,7 +466,7 @@ test('print: detail Print opens the same dialog; preview, Download PDF and other
   await page.getByRole('button', { name: 'Print', exact: true }).click();
   const d = printDialog(page);
   await d.getByRole('combobox', { name: 'Layout' }).selectOption('tpl-brand');
-  await d.getByRole('button', { name: 'Preview (watermarked draft)' }).click();
+  await d.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     sourceResourceId: 'qt-1',
@@ -509,17 +511,19 @@ test('print: preview-only users get the dialog with Preview only and a note', as
   const d = printDialog(page);
   await expect(d.getByText(/You can preview this document/)).toBeVisible();
   // Without the layouts permission the company default layout is used.
-  await expect(d.getByTestId('print-layout')).toHaveText('Company default layout');
+  await expect(d.getByRole('combobox', { name: 'Layout' }).locator('option:checked')).toHaveText(
+    'Company default layout',
+  );
   await expect(d.getByRole('button', { name: 'Print', exact: true })).toHaveCount(0);
   await expect(d.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
-  await d.getByRole('button', { name: 'Preview (watermarked draft)' }).click();
+  await d.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
   await expect(page).toHaveURL(/\/crm\/quotations$/);
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await d.getByRole('button', { name: 'Close', exact: true }).click();
   await page.goto('/crm/quotations/qt-1');
   await page.getByRole('button', { name: 'Print', exact: true }).click();
-  await expect(printDialog(page).getByRole('button', { name: 'Preview (watermarked draft)' })).toBeVisible();
+  await expect(printDialog(page).getByRole('button', { name: 'Preview', exact: true })).toBeVisible();
   expect(generated(state)).toEqual([]);
 });
 
