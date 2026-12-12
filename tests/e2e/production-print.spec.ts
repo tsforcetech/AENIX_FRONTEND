@@ -51,6 +51,24 @@ const type = (code: string, name: string) => ({
   concurrencyStamp: 'ts',
 });
 
+const template = (id: string, name: string, language: string, isDefault: boolean) => ({
+  id,
+  code: id.toUpperCase(),
+  name,
+  documentTypeCode: 'QUOTATION',
+  audience: 'Customer',
+  language,
+  pageSize: 'A4',
+  orientation: 'Portrait',
+  activeVersionId: `${id}-v1`,
+  currentVersionNumber: 1,
+  status: 'Active',
+  isDefault,
+  concurrencyStamp: 't',
+  createdAtUtc: '2026-12-01T08:00:00Z',
+  updatedAtUtc: '2026-12-01T08:00:00Z',
+});
+
 const customer = {
   id: 'cust-1',
   code: 'ACME',
@@ -271,23 +289,10 @@ function seed(state: MockState) {
     ],
     branding: [],
     templates: [
-      {
-        id: 'tpl-q',
-        code: 'QT-STD',
-        name: 'Standard quotation',
-        documentTypeCode: 'QUOTATION',
-        audience: 'Internal',
-        language: 'en',
-        pageSize: 'A4',
-        orientation: 'Portrait',
-        activeVersionId: 'v1',
-        currentVersionNumber: 1,
-        status: 'Active',
-        isDefault: false,
-        concurrencyStamp: 't',
-        createdAtUtc: '2026-12-01T08:00:00Z',
-        updatedAtUtc: '2026-12-01T08:00:00Z',
-      },
+      template('tpl-std', 'Standard quotation', 'en', true),
+      template('tpl-brand', 'Branded quotation', 'en', false),
+      template('tpl-ar', 'Arabic quotation', 'ar', false),
+      { ...template('tpl-int', 'Internal quotation', 'en', false), audience: 'Internal' },
     ],
     versions: [],
     artifacts: [],
@@ -322,31 +327,84 @@ const generated = (state: MockState) =>
     .map((p) => p.body as Record<string, unknown>);
 const quickFrame = (page: Page) => page.locator('iframe[data-quick-print]');
 
-test('print: one click on a row prints the final PDF (no dialog, no preview)', async ({ page }) => {
+const printDialog = (page: Page) => page.getByRole('dialog');
+
+/** Print in the open dialog: the final PDF goes to the print window and the dialog closes. */
+async function printFromDialog(page: Page, state: MockState, how: 'click' | 'enter' = 'click') {
+  const before = generated(state).length;
+  if (how === 'enter') await page.keyboard.press('Enter');
+  else await printDialog(page).getByRole('button', { name: 'Print', exact: true }).click();
+  await expect.poll(() => generated(state).length).toBe(before + 1);
+  await expect(quickFrame(page)).toBeAttached();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return generated(state).at(-1)!;
+}
+
+test('print: a row Print opens one dialog (layout, language); Print prints and closes it', async ({
+  page,
+}) => {
   const state = await start(page, printer);
   await page.goto('/crm/quotations');
-  const rowPrint = page.getByRole('button', { name: 'Print QT-261209-143005' });
-  await expect(rowPrint).toBeVisible();
-  await rowPrint.click();
-  await expect(quickFrame(page)).toBeAttached();
+  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
   await expect(page).toHaveURL(/\/crm\/quotations$/);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(generated(state)).toHaveLength(1);
-  expect(generated(state)[0]).toMatchObject({
+  const d = printDialog(page);
+  await expect(d.getByRole('heading', { name: 'Print QT-261209-143005' })).toBeVisible();
+  // The company default layout is preselected; the copy defaults to the customer's.
+  const layout = d.getByRole('combobox', { name: 'Layout' });
+  await expect(layout).toHaveValue('');
+  await expect(layout.locator('option')).toHaveText(['Standard quotation (default)', 'Branded quotation']);
+  await expect(d.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+  await expect(d.getByRole('combobox', { name: 'Copy for' })).toHaveValue('Customer');
+  await expect(d.getByRole('button', { name: 'Print', exact: true })).toBeFocused();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  // Clicks inside the dialog never open the row.
+  await d.getByText('Layout').click();
+  await expect(page).toHaveURL(/\/crm\/quotations$/);
+
+  // Arabic lists the Arabic layouts; choose one and print.
+  await d.getByRole('combobox', { name: 'Language' }).selectOption('ar');
+  await expect(layout.locator('option')).toHaveText(['Company default layout', 'Arabic quotation']);
+  await layout.selectOption('tpl-ar');
+  const body = await printFromDialog(page, state);
+  expect(body).toMatchObject({
     documentTypeCode: 'QUOTATION',
     sourceResourceId: 'qt-1',
     audience: 'Customer',
     outputFormat: 'PDF',
-    language: 'en',
-    templateId: null,
+    language: 'ar',
+    templateId: 'tpl-ar',
     isDraftPreview: false,
   });
-  expect(String(generated(state)[0]!.idempotencyKey)).toMatch(/.{8,}/);
+  expect(String(body.idempotencyKey)).toMatch(/.{8,}/);
   expect(state.documents!.calls).toContain('GET /artifacts/art-1/download');
   expect(state.documents!.calls.filter((c) => c.endsWith('/preview'))).toEqual([]);
+  await expect(page).toHaveURL(/\/crm\/quotations$/);
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
-  // Every transaction list has the one-click row action; clicking it never opens the row.
+  // Reopening preselects the remembered layout and language: the second print is Print → Enter.
+  await page.reload();
+  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toHaveValue('ar');
+  await expect(printDialog(page).getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-ar');
+  await expect(printDialog(page).getByRole('button', { name: 'Print', exact: true })).toBeFocused();
+  const again = await printFromDialog(page, state, 'enter');
+  expect(again).toMatchObject({ language: 'ar', templateId: 'tpl-ar', isDraftPreview: false });
+  expect(again.idempotencyKey).not.toBe(body.idempotencyKey);
+  const stored = await page.evaluate(() => globalThis.localStorage.getItem('aenix.print.QUOTATION'));
+  expect(JSON.parse(stored!)).toEqual({ templateId: 'tpl-ar', language: 'ar', audience: 'Customer' });
+
+  // A remembered layout that no longer exists falls back to the company default.
+  await page.evaluate(() =>
+    globalThis.localStorage.setItem(
+      'aenix.print.QUOTATION',
+      JSON.stringify({ templateId: 'tpl-gone', language: 'en', audience: 'Customer' }),
+    ),
+  );
+  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  await expect(printDialog(page).getByRole('combobox', { name: 'Layout' })).toHaveValue('');
+  expect(await printFromDialog(page, state)).toMatchObject({ templateId: null, language: 'en' });
+
+  // Every transaction list opens the same dialog; Print never opens the row.
   const lists: [string, string, string, RegExp][] = [
     ['/crm/sales-orders', 'Print SO-261209-143005', 'so-1', /\/crm\/sales-orders$/],
     ['/ops/jobs', 'Print JOB-261209-143005', 'job-1', /\/ops\/jobs$/],
@@ -356,20 +414,22 @@ test('print: one click on a row prints the final PDF (no dialog, no preview)', a
   ];
   for (const [path, name, sourceId, stay] of lists) {
     await page.goto(path);
-    const before = generated(state).length;
     await page.getByRole('button', { name }).click();
-    await expect.poll(() => generated(state).length).toBe(before + 1);
-    expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: sourceId, isDraftPreview: false });
-    await expect(quickFrame(page)).toBeAttached();
+    await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toBeVisible();
+    // No layouts for this type: the company default is shown as text.
+    await expect(printDialog(page).getByTestId('print-layout')).toHaveText('Company default layout');
+    expect(await printFromDialog(page, state)).toMatchObject({
+      sourceResourceId: sourceId,
+      templateId: null,
+      isDraftPreview: false,
+    });
     await expect(page).toHaveURL(stay);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
   }
-  // Each click is its own document (a fresh idempotency key).
+  // Each print is its own document (a fresh idempotency key).
   expect(new Set(generated(state).map((g) => g.idempotencyKey)).size).toBe(generated(state).length);
-  await expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test('print: detail pages print in one click; Print options… and Download PDF sit in its menu', async ({
+test('print: detail Print opens the same dialog; preview, Download PDF and other documents', async ({
   page,
 }) => {
   const state = await start(page, printer);
@@ -384,68 +444,61 @@ test('print: detail pages print in one click; Print options… and Download PDF 
   for (const [path, heading, code, sourceId] of details) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    const before = generated(state).length;
     await page.getByRole('button', { name: 'Print', exact: true }).click();
-    await expect.poll(() => generated(state).length).toBe(before + 1);
-    expect(generated(state).at(-1)).toMatchObject({
+    await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(await printFromDialog(page, state)).toMatchObject({
       documentTypeCode: code,
       sourceResourceId: sourceId,
       isDraftPreview: false,
-      templateId: null,
     });
-    await expect(quickFrame(page)).toBeAttached();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
 
-  // Print options… opens the dialog (copy, language, layout, preview); Generate prints and closes it.
+  // The chevron menu has only the other documents and "Print this page".
   await page.goto('/crm/quotations/qt-1');
   await page.getByRole('button', { name: 'More print options' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Print options…' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Download PDF' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Print this page' })).toBeVisible();
-  await expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.getByRole('menuitem', { name: 'Print options…' }).click();
-  const d = page.getByRole('dialog');
-  await expect(d.getByText('Quotation', { exact: true })).toBeVisible();
-  // The only active layout is preselected.
-  await expect(d.getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-q');
-  await d.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Print this page']);
+  await page.keyboard.press('Escape');
+
+  // Optional watermarked preview, then Download PDF saves the same final document and closes.
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  const d = printDialog(page);
+  await d.getByRole('combobox', { name: 'Layout' }).selectOption('tpl-brand');
+  await d.getByRole('button', { name: 'Preview (watermarked draft)' }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({ sourceResourceId: 'qt-1', isDraftPreview: true });
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    sourceResourceId: 'qt-1',
+    templateId: 'tpl-brand',
+    isDraftPreview: true,
+  });
   await expect((await axe(page).analyze()).violations).toEqual([]);
   const before = generated(state).length;
-  await d.getByRole('button', { name: 'Generate and print' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(generated(state)).toHaveLength(before + 1);
-  expect(generated(state).at(-1)).toMatchObject({ templateId: 'tpl-q', isDraftPreview: false });
-  await expect(quickFrame(page)).toBeAttached();
-
-  // Download PDF: the same final document, saved instead of printed.
-  await page.getByRole('button', { name: 'More print options' }).click();
   const [pdf] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'Download PDF' }).click(),
+    d.getByRole('button', { name: 'Download PDF' }).click(),
   ]);
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
   expect((await saved(pdf)).subarray(0, 4).toString()).toBe('%PDF');
-  expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: 'qt-1', isDraftPreview: false });
+  expect(generated(state)).toHaveLength(before + 1);
+  expect(generated(state).at(-1)).toMatchObject({ templateId: 'tpl-brand', isDraftPreview: false });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // A completed job also offers the completion certificate (one click); an invoice with VAT the tax invoice.
+  // A completed job also offers the completion certificate (same dialog); an invoice the tax invoice.
   await page.goto('/ops/jobs/job-1');
   await page.getByRole('button', { name: 'More print options' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Print completion certificate' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Print completion certificate' }).click();
-  await expect.poll(() => generated(state).at(-1)?.documentTypeCode).toBe('JOB_COMPLETION_CERTIFICATE');
-  expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: 'job-1' });
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(printDialog(page)).toContainText('Job completion certificate');
+  expect(await printFromDialog(page, state)).toMatchObject({
+    documentTypeCode: 'JOB_COMPLETION_CERTIFICATE',
+    sourceResourceId: 'job-1',
+  });
   await page.goto('/finance/docs/sales-invoices/si-1');
   await page.getByRole('button', { name: 'More print options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Print tax invoice' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Print this page' })).toBeVisible();
 });
 
-test('print: preview-only users get the Print dialog instead of one-click print', async ({ page }) => {
+test('print: preview-only users get the dialog with Preview only and a note', async ({ page }) => {
   const state = await start(page, {
     userCategory: 'Internal',
     mfa: 'none',
@@ -453,17 +506,20 @@ test('print: preview-only users get the Print dialog instead of one-click print'
   });
   await page.goto('/crm/quotations');
   await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
-  const d = page.getByRole('dialog');
-  await expect(d.getByText('QT-261209-143005', { exact: true })).toBeVisible();
-  await d.getByText('QT-261209-143005', { exact: true }).click();
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
-  await expect(d.getByRole('button', { name: 'Generate' })).toHaveCount(0);
-  await d.getByRole('button', { name: 'Preview' }).click();
+  const d = printDialog(page);
+  await expect(d.getByText(/You can preview this document/)).toBeVisible();
+  // Without the layouts permission the company default layout is used.
+  await expect(d.getByTestId('print-layout')).toHaveText('Company default layout');
+  await expect(d.getByRole('button', { name: 'Print', exact: true })).toHaveCount(0);
+  await expect(d.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+  await d.getByRole('button', { name: 'Preview (watermarked draft)' }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
-  await d.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  await d.getByRole('button', { name: 'Close', exact: true }).click();
   await page.goto('/crm/quotations/qt-1');
   await page.getByRole('button', { name: 'Print', exact: true }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Preview' })).toBeVisible();
+  await expect(printDialog(page).getByRole('button', { name: 'Preview (watermarked draft)' })).toBeVisible();
   expect(generated(state)).toEqual([]);
 });
 
