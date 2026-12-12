@@ -19,7 +19,7 @@ import { api } from '@/shared/api/http';
 import type { SessionPrincipal } from '@/shared/auth/session';
 import { PrintHeader } from '@/shared/export/print';
 import { hasPermission } from '@/shared/permissions/permissions';
-import { CommandPalette, type PaletteAction } from './CommandPalette';
+import { CommandPalette, paletteEntries, type PaletteAction } from './CommandPalette';
 import { PrototypeBanner } from './PrototypeBanner';
 import { activeNavTarget, Sidebar } from './Sidebar';
 import { Topbar, type QuickCreate } from './Topbar';
@@ -174,6 +174,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
             onOpenMenu={() => setMobileOpen(true)}
             onOpenPalette={(query) => setPalette({ open: true, query: query ?? '' })}
             quickCreate={quickCreate}
+            searchEntries={paletteEntries(groups, paletteActions)}
             scope={scope}
             companyName={companyName}
             showSettings={staff}

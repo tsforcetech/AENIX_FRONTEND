@@ -11,6 +11,28 @@ export interface PaletteAction {
   hint?: string;
 }
 
+/** Everything the search can jump to: actions first, then every visible menu screen. */
+export function paletteEntries(groups: NavGroup[], actions: PaletteAction[]): PaletteAction[] {
+  return [
+    ...actions,
+    ...groups.flatMap((g) =>
+      g.items
+        .filter((i) => !i.pending)
+        .map((i) => ({ label: i.label, to: i.to, group: `Go to · ${g.label}` })),
+    ),
+  ];
+}
+
+/** Entries matching every typed word (label or group). */
+export function matchEntries(all: PaletteAction[], query: string): PaletteAction[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return all;
+  return all.filter((a) => {
+    const hay = `${a.label} ${a.group}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
 /** ⌘K / Ctrl K command palette — jump to any module or quick action. */
 export function CommandPalette({
   open,
@@ -31,21 +53,8 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
 
-  const all = useMemo<PaletteAction[]>(
-    () => [
-      ...actions,
-      ...groups.flatMap((g) =>
-        g.items
-          .filter((i) => !i.pending)
-          .map((i) => ({ label: i.label, to: i.to, group: `Go to · ${g.label}` })),
-      ),
-    ],
-    [groups, actions],
-  );
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? all.filter((a) => `${a.label} ${a.group}`.toLowerCase().includes(q)) : all;
-  }, [all, query]);
+  const all = useMemo(() => paletteEntries(groups, actions), [groups, actions]);
+  const results = useMemo(() => matchEntries(all, query), [all, query]);
 
   useEffect(() => {
     const el = dialogRef.current;

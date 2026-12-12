@@ -90,6 +90,31 @@ test('top bar: quick add menu by module, settings gear, company name, account me
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('top search: one click opens the results panel; typing shows matches; a click opens the screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page);
+  const top = page.getByRole('combobox', { name: /^Search/ });
+  await top.click();
+  const panel = page.getByRole('listbox', { name: 'Search results' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('option').first()).toBeVisible();
+  await top.pressSequentially('sales ord');
+  await expect(panel.getByRole('option', { name: /Sales orders/ }).first()).toBeVisible();
+  await panel
+    .getByRole('option', { name: /Sales orders/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/crm\/sales-orders$/);
+  await expect(panel).toHaveCount(0);
+  // Clicking elsewhere closes it.
+  await top.click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('main').click({ position: { x: 5, y: 5 } });
+  await expect(panel).toHaveCount(0);
+});
+
 test('settings hub: grouped, searchable, permission-filtered; the top search filters it', async ({
   page,
 }) => {
@@ -110,10 +135,16 @@ test('settings hub: grouped, searchable, permission-filtered; the top search fil
 
   // "/" focuses the top search, which searches in this page.
   await page.keyboard.press('/');
-  const top = page.getByRole('searchbox', { name: 'Search in Settings' });
+  const top = page.getByRole('combobox', { name: 'Search in Settings' });
   await expect(top).toBeFocused();
+  // Focusing it opens the results panel at once — no Enter needed.
+  await expect(top).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('listbox', { name: 'Search results' })).toBeVisible();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
   await top.fill('vat');
   await expect(main.getByRole('link', { name: 'VAT rates' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveCount(0);
   await expect(main.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
   await main.getByRole('searchbox', { name: 'Search settings' }).fill('nothing-like-this');
   await expect(page.getByText('No settings match your search')).toBeVisible();

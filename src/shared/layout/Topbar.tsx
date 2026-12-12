@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import clsx from 'clsx';
 import {
   Bell,
+  CornerDownLeft,
   ChevronDown,
   LogOut,
   Menu,
@@ -12,7 +13,7 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import { useSignOut, type SessionPrincipal } from '@/shared/auth/session';
 import { Avatar } from '@/shared/ui/Avatar';
@@ -20,6 +21,7 @@ import { formatRelative } from '@/shared/utils/format';
 import { protoDb, useProtoDb } from '@/prototype/store';
 import { PROTO_TODAY } from '@/prototype/seed';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { matchEntries, type PaletteAction } from './CommandPalette';
 import { usePopover } from './usePopover';
 
 export interface QuickCreate {
@@ -240,17 +242,26 @@ function typeInto(input: HTMLInputElement, value: string) {
 }
 
 /**
- * Module-scoped search: on a list page it filters that list (through the page's own search box); anywhere
- * else Enter opens "jump to" with the words typed. "/" focuses it; Ctrl K opens jump-to directly.
+ * Top bar search (UX-007). Clicking or focusing it opens a results panel straight away — no Enter needed:
+ * - on a list page, what you type filters that list live (through the page's own search box);
+ * - below, matching screens and actions update as you type; click one (or ↑↓ then Enter) to open it.
+ * "/" focuses it; Esc closes the panel; Ctrl K still opens the full "jump to" palette.
  */
-function ScopedSearch({ scope, onJump }: { scope?: string; onJump: (q: string) => void }) {
+function ScopedSearch({ scope, entries }: { scope?: string; entries: PaletteAction[] }) {
+  const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [hasList, setHasList] = useState(false);
   const path = useRouterState({ select: (st) => st.location.pathname });
   const [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) {
     setSeenPath(path);
     setValue('');
+    setOpen(false);
+    setActive(-1);
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,9 +273,33 @@ function ScopedSearch({ scope, onJump }: { scope?: string; onJump: (q: string) =
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  const results = useMemo(() => matchEntries(entries, value).slice(0, 8), [entries, value]);
+  const show = () => {
+    setHasList(!!pageSearchBox());
+    setOpen(true);
+  };
+  const go = (a: PaletteAction | undefined) => {
+    if (!a) return;
+    setOpen(false);
+    setValue('');
+    const box = pageSearchBox();
+    if (box) typeInto(box, '');
+    input.current?.blur();
+    void navigate({ to: a.to });
+  };
   const label = scope ? `Search in ${scope}` : 'Search or jump to';
+  const listId = 'topbar-search-results';
   return (
-    <div className="relative min-w-0 flex-1 sm:max-w-md">
+    <div ref={wrap} className="relative min-w-0 flex-1 sm:max-w-md">
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
@@ -272,31 +307,108 @@ function ScopedSearch({ scope, onJump }: { scope?: string; onJump: (q: string) =
       <input
         ref={input}
         type="text"
-        role="searchbox"
+        role="combobox"
         aria-label={label}
         aria-keyshortcuts="/"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+        autoComplete="off"
         value={value}
         placeholder={`${label} ( / )`}
+        onFocus={show}
+        onClick={show}
         onChange={(e) => {
           setValue(e.target.value);
+          setActive(-1);
+          if (!open) show();
           const box = pageSearchBox();
           if (box) typeInto(box, e.target.value);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          if (e.key === 'ArrowDown') {
             e.preventDefault();
-            const box = pageSearchBox();
-            if (box) box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-            else onJump(value);
-          } else if (e.key === 'Escape' && value) {
+            if (!open) show();
+            setActive((i) => Math.min(i + 1, results.length - 1));
+          } else if (e.key === 'ArrowUp') {
             e.preventDefault();
-            setValue('');
+            setActive((i) => Math.max(i - 1, -1));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (active >= 0) {
+              go(results[active]);
+              return;
+            }
             const box = pageSearchBox();
-            if (box) typeInto(box, '');
-          }
+            if (box) {
+              box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+              setOpen(false);
+            } else go(results[0]);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            if (open) setOpen(false);
+            else if (value) {
+              setValue('');
+              const box = pageSearchBox();
+              if (box) typeInto(box, '');
+            }
+          } else if (e.key === 'Tab') setOpen(false);
         }}
         className="h-9 w-full rounded-lg border border-border bg-canvas pl-9 pr-3 text-body-s text-fg outline-none transition-colors placeholder:truncate placeholder:text-fg-muted hover:border-border-strong focus:border-brand focus:bg-surface"
       />
+      {open ? (
+        <div
+          data-search-panel=""
+          className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-border-subtle bg-surface text-left shadow-xl sm:min-w-[22rem]"
+        >
+          {hasList && scope ? (
+            <p className="border-b border-border-subtle px-4 py-2.5 text-caption text-fg-muted">
+              {value.trim()
+                ? `Showing matches for “${value.trim()}” in ${scope} below.`
+                : `Type to filter ${scope} — the list updates as you type.`}
+            </p>
+          ) : null}
+          <p className="px-4 pb-1 pt-2.5 text-caption font-semibold uppercase tracking-wide text-fg-muted">
+            {value.trim() ? 'Go to' : 'Quick links'}
+          </p>
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Search results"
+            className="max-h-80 overflow-y-auto px-2 pb-2"
+          >
+            {results.length === 0 ? (
+              <li className="px-3 py-4 text-center text-body-s text-fg-muted">
+                No screens match “{value.trim()}”
+              </li>
+            ) : null}
+            {results.map((a, i) => (
+              // Keyboard selection is handled by the combobox input (aria-activedescendant pattern).
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+              <li
+                key={`${a.group}-${a.to}-${a.label}`}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => go(a)}
+                className={clsx(
+                  'flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2',
+                  i === active && 'bg-surface-muted',
+                )}
+              >
+                <span className="truncate text-body-s font-medium">{a.label}</span>
+                <span className="flex shrink-0 items-center gap-2 text-caption text-fg-muted">
+                  {a.group}
+                  {i === active ? <CornerDownLeft aria-hidden="true" className="size-3.5" /> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -308,6 +420,7 @@ export function Topbar({
   onOpenMenu,
   onOpenPalette,
   quickCreate,
+  searchEntries,
   scope,
   companyName,
   showSettings,
@@ -319,6 +432,8 @@ export function Topbar({
   onOpenMenu: () => void;
   onOpenPalette: (query?: string) => void;
   quickCreate: QuickCreate[];
+  /** Screens and actions the top search offers (same list as the Ctrl K palette). */
+  searchEntries: PaletteAction[];
   /** Name of the screen the search box searches in (e.g. "Quotations"). */
   scope?: string;
   companyName?: string;
@@ -351,7 +466,7 @@ export function Topbar({
           <PanelLeftClose aria-hidden="true" className="size-[18px]" />
         )}
       </button>
-      <ScopedSearch scope={scope} onJump={(q) => onOpenPalette(q)} />
+      <ScopedSearch scope={scope} entries={searchEntries} />
       <button
         type="button"
         onClick={() => onOpenPalette()}

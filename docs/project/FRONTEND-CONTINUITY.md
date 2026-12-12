@@ -664,3 +664,9 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Tests: unit `quick-print.test.ts`, `RowActions.test.tsx`, `PrintButton.test.tsx` (one-click case); e2e `production-print.spec.ts` rewritten (one-click row and header print assert generate with `isDraftPreview: false`, artifact download and the print iframe; Print options… dialog with preview; Download PDF; preview-only fallback); `production-accounts.spec.ts` exact locators.
 - Checks (2026-12-12, PW_PORT_BASE=4340): format:check, lint, typecheck clean; unit 61 files / 370 tests passed; build OK; e2e 280 passed, 2 skipped (existing mobile-only skips), 0 failed (6.7m); EXIT 0.
 - Next gate: owner review of one-click print on a real printer (browser PDF viewer required; otherwise the PDF opens in a new tab). Ask for the matching AENIX ledger/continuity entry for UX-003.
+
+### UX-007 — top search opens its results panel on click (2026-12-12)
+
+- User feedback: the top search needed typing and Enter. Now clicking or focusing it (or "/") opens a results panel at once. On a list page, typing filters that list live, and matching screens and actions show below as you type. Click a result, or ↑↓ then Enter; Esc or a click outside closes the panel.
+- `src/shared/layout/Topbar.tsx` (ScopedSearch is now an ARIA combobox with a listbox) and `CommandPalette.tsx` (`paletteEntries` / `matchEntries` shared with the Ctrl K palette; all typed words must match).
+- e2e: `production-ux-shell.spec.ts` gains a top-search test, and the settings test asserts the panel opens on focus (axe clean).
