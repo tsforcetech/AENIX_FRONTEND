@@ -130,7 +130,7 @@ test('years & periods: create a year and a month, check, soft-close, reopen with
   await yd.getByLabel(/^Start date/).fill('2027-01-01');
   await yd.getByLabel(/^End date/).fill('2027-12-31');
   await yd.getByRole('button', { name: 'Create year' }).click();
-  await expect(page.getByRole('button', { name: 'FY2027' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'FY2027', exact: true })).toBeVisible();
   expect(state.posts.at(-1)).toMatchObject({
     url: '/api/v1/accounts/financial-years',
     body: { yearCode: 'FY2027', startDate: '2027-01-01', endDate: '2027-12-31' },
@@ -138,7 +138,7 @@ test('years & periods: create a year and a month, check, soft-close, reopen with
   // The first period is suggested from the year: number 1, January.
   await page.getByRole('button', { name: 'New period' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create period' }).click();
-  await expect(page.getByRole('cell', { name: 'FY2027-01' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'FY2027-01', exact: true })).toBeVisible();
   expect(state.posts.at(-1)).toMatchObject({
     url: '/api/v1/accounts/financial-periods',
     body: {

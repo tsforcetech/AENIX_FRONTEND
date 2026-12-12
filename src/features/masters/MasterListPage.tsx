@@ -12,6 +12,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { SpreadsheetImport, type ImportField } from '@/shared/ui/SpreadsheetImport';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import {
   getConfig,
   useDeleteMaster,
@@ -183,48 +184,23 @@ function MasterList({ masterKey }: { masterKey: ConfigKey }) {
       cell: (r) => {
         const label = String(r.row[cfg.nameKey]);
         return (
-          <div className="flex justify-end gap-1.5 whitespace-nowrap">
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`Edit ${label}`}
-              onClick={() => setDlg({ kind: 'form', row: r })}
-            >
-              Edit
-            </Button>
-            {cfg.hasActive ? (
-              r.row.active ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Deactivate ${label}`}
-                  onClick={() => setDlg({ kind: 'deactivate', row: r })}
-                >
-                  Deactivate
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Reactivate ${label}`}
-                  busy={setActive.isPending && setActive.variables?.id === r.row.id}
-                  onClick={() => toggle(r, true)}
-                >
-                  Reactivate
-                </Button>
-              )
-            ) : null}
-            {cfg.canDelete && !r.row.system ? (
-              <Button
-                size="sm"
-                variant="danger"
-                aria-label={`Delete ${label}`}
-                onClick={() => setDlg({ kind: 'delete', row: r })}
-              >
-                Delete
-              </Button>
-            ) : null}
-          </div>
+          <RowActions
+            record={label}
+            actions={[
+              { kind: 'edit', onClick: () => setDlg({ kind: 'form', row: r }) },
+              cfg.hasActive &&
+                (r.row.active
+                  ? { kind: 'deactivate', onClick: () => setDlg({ kind: 'deactivate', row: r }) }
+                  : {
+                      kind: 'activate',
+                      verb: 'Reactivate',
+                      busy: setActive.isPending && setActive.variables?.id === r.row.id,
+                      onClick: () => toggle(r, true),
+                    }),
+              cfg.canDelete &&
+                !r.row.system && { kind: 'delete', onClick: () => setDlg({ kind: 'delete', row: r }) },
+            ]}
+          />
         );
       },
     },

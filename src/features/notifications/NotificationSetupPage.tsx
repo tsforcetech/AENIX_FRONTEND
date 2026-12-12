@@ -10,6 +10,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatDateTime } from '@/shared/utils/format';
 import { useOpsWrite } from '@/features/ops-shared/ops-ui';
 import { FormDialog, Problem, formGrid } from '@/features/finance/accounts-d-ui';
@@ -460,15 +461,10 @@ function RulesTab() {
               align: 'right',
               cell: (r) =>
                 canManage ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Pencil aria-hidden="true" />}
-                    aria-label={`Edit ${r.ruleCode}`}
-                    onClick={() => setEditing(r)}
-                  >
-                    Edit
-                  </Button>
+                  <RowActions
+                    record={r.ruleCode}
+                    actions={[{ kind: 'edit', onClick: () => setEditing(r) }]}
+                  />
                 ) : null,
             },
           ]}

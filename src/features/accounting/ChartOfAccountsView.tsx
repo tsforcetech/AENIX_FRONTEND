@@ -9,6 +9,7 @@ import { SelectField, TextField } from '@/shared/ui/Field';
 import { Money } from '@/shared/ui/Money';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { useChartOfAccounts, useCreateLedger, useSetLedgerActive, type AccountNode } from './api';
 
 const GROUPS: AccountGroup[] = ['Assets', 'Liabilities', 'Equity', 'Income', 'Expenses'];
@@ -112,22 +113,24 @@ export function ChartOfAccountsView() {
                 </td>
                 <td className="whitespace-nowrap px-5 py-2.5 text-right">
                   {!a.system && !a.party ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      busy={toggle.isPending && toggle.variables?.id === a.id}
-                      onClick={() =>
-                        toggle.mutate(
-                          { id: a.id, active: !a.active },
-                          {
-                            onSuccess: () =>
-                              toast({ title: `${a.code} ${a.active ? 'deactivated' : 'reactivated'}` }),
-                          },
-                        )
-                      }
-                    >
-                      {a.active ? 'Deactivate' : 'Reactivate'}
-                    </Button>
+                    <RowActions
+                      record={a.code}
+                      actions={[
+                        {
+                          kind: a.active ? 'deactivate' : 'activate',
+                          verb: a.active ? 'Deactivate' : 'Reactivate',
+                          busy: toggle.isPending && toggle.variables?.id === a.id,
+                          onClick: () =>
+                            toggle.mutate(
+                              { id: a.id, active: !a.active },
+                              {
+                                onSuccess: () =>
+                                  toast({ title: `${a.code} ${a.active ? 'deactivated' : 'reactivated'}` }),
+                              },
+                            ),
+                        },
+                      ]}
+                    />
                   ) : null}
                 </td>
               </tr>

@@ -13,6 +13,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatNumber } from '@/shared/utils/format';
 import {
   LOCATION_ZONES,
@@ -96,31 +97,33 @@ export function LocationsPage() {
       cell: (r) => (
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={r.location.active ? 'Active' : 'Inactive'} />
-          <Button
-            size="sm"
-            variant="ghost"
-            busy={action.isPending && busyId === r.id}
-            aria-label={`${r.location.active ? 'Deactivate' : 'Reactivate'} ${r.location.code}`}
-            onClick={() => {
-              setBusyId(r.id);
-              action.mutate(
-                { kind: 'setActive', id: r.id, active: !r.location.active },
-                {
-                  onSuccess: () =>
-                    toast({
-                      title: `${r.location.code} ${r.location.active ? 'deactivated' : 'reactivated'}`,
-                    }),
-                  onError: (e) =>
-                    toast({
-                      title: 'Not changed',
-                      body: e instanceof Error ? e.message : 'Please try again.',
-                    }),
+          <RowActions
+            record={r.location.code}
+            actions={[
+              {
+                kind: r.location.active ? 'deactivate' : 'activate',
+                verb: r.location.active ? 'Deactivate' : 'Reactivate',
+                busy: action.isPending && busyId === r.id,
+                onClick: () => {
+                  setBusyId(r.id);
+                  action.mutate(
+                    { kind: 'setActive', id: r.id, active: !r.location.active },
+                    {
+                      onSuccess: () =>
+                        toast({
+                          title: `${r.location.code} ${r.location.active ? 'deactivated' : 'reactivated'}`,
+                        }),
+                      onError: (e) =>
+                        toast({
+                          title: 'Not changed',
+                          body: e instanceof Error ? e.message : 'Please try again.',
+                        }),
+                    },
+                  );
                 },
-              );
-            }}
-          >
-            {r.location.active ? 'Deactivate' : 'Reactivate'}
-          </Button>
+              },
+            ]}
+          />
         </div>
       ),
     },

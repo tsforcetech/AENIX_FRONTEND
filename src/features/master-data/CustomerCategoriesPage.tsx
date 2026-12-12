@@ -9,6 +9,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { RowActions } from '@/shared/ui/RowActions';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import {
@@ -92,19 +93,16 @@ export function CustomerCategoriesPage() {
             key: 'actions',
             header: <span className="sr-only">Actions</span>,
             cell: (r: PartyCategoryMaster) => (
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" aria-label={`Edit ${r.code}`} onClick={() => setEditing(r)}>
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`${r.isActive ? 'Deactivate' : 'Activate'} ${r.code}`}
-                  onClick={() => setLifecycle({ row: r, action: r.isActive ? 'deactivate' : 'activate' })}
-                >
-                  {r.isActive ? 'Deactivate' : 'Activate'}
-                </Button>
-              </div>
+              <RowActions
+                record={r.code}
+                actions={[
+                  { kind: 'edit', onClick: () => setEditing(r) },
+                  {
+                    kind: r.isActive ? 'deactivate' : 'activate',
+                    onClick: () => setLifecycle({ row: r, action: r.isActive ? 'deactivate' : 'activate' }),
+                  },
+                ]}
+              />
             ),
           },
         ]

@@ -316,95 +316,155 @@ async function start(page: Page, user: MockUser) {
 
 const saved = async (d: Download) => readFileSync((await d.path())!);
 
-test('print: row Print opens the dialog preset with the record, previews and generates', async ({ page }) => {
+const generated = (state: MockState) =>
+  state.posts
+    .filter((p) => p.url.endsWith('/documents/generate'))
+    .map((p) => p.body as Record<string, unknown>);
+const quickFrame = (page: Page) => page.locator('iframe[data-quick-print]');
+
+test('print: one click on a row prints the final PDF (no dialog, no preview)', async ({ page }) => {
   const state = await start(page, printer);
   await page.goto('/crm/quotations');
   const rowPrint = page.getByRole('button', { name: 'Print QT-261209-143005' });
   await expect(rowPrint).toBeVisible();
   await rowPrint.click();
+  await expect(quickFrame(page)).toBeAttached();
   await expect(page).toHaveURL(/\/crm\/quotations$/);
-  const d = page.getByRole('dialog');
-  await expect(d.getByText('Quotation', { exact: true })).toBeVisible();
-  await expect(d.getByText('QT-261209-143005', { exact: true })).toBeVisible();
-  // The only active layout is preselected.
-  await expect(d.getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-q');
-  await expect((await axe(page).analyze()).violations).toEqual([]);
-  await d.getByRole('button', { name: 'Preview' }).click();
-  await expect(d.getByTestId('document-preview')).toBeVisible();
-  await d.getByRole('button', { name: 'Generate' }).click();
-  await expect(d.getByText(/is ready/)).toBeVisible();
-  const gen = state.posts.find((p) => p.url.endsWith('/documents/generate'))!.body as Record<string, unknown>;
-  expect(gen).toMatchObject({
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(generated(state)).toHaveLength(1);
+  expect(generated(state)[0]).toMatchObject({
     documentTypeCode: 'QUOTATION',
     sourceResourceId: 'qt-1',
-    templateId: 'tpl-q',
+    audience: 'Customer',
+    outputFormat: 'PDF',
+    language: 'en',
+    templateId: null,
     isDraftPreview: false,
   });
-  await d.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
-
-  // Every transaction list has the row action; clicking it never opens the row.
-  const lists: [string, string, RegExp][] = [
-    ['/crm/sales-orders', 'Print SO-261209-143005', /\/crm\/sales-orders$/],
-    ['/ops/jobs', 'Print JOB-261209-143005', /\/ops\/jobs$/],
-    ['/ops/purchase-orders', 'Print PO-0007', /\/ops\/purchase-orders$/],
-    ['/finance/docs/sales-invoices', 'Print SI-261209-0001', /\/finance\/docs\/sales-invoices$/],
-    ['/finance/docs/journal-vouchers', 'Print JV-261209-0001', /\/finance\/docs\/journal-vouchers$/],
-  ];
-  for (const [path, name, stay] of lists) {
-    await page.goto(path);
-    await page.getByRole('button', { name }).click();
-    const dlg = page.getByRole('dialog');
-    await expect(dlg.getByText(name.replace('Print ', ''), { exact: true })).toBeVisible();
-    await dlg.getByText(name.replace('Print ', ''), { exact: true }).click();
-    await expect(page).toHaveURL(stay);
-    await dlg.getByRole('button', { name: 'Cancel' }).click();
-  }
+  expect(String(generated(state)[0]!.idempotencyKey)).toMatch(/.{8,}/);
+  expect(state.documents!.calls).toContain('GET /artifacts/art-1/download');
+  expect(state.documents!.calls.filter((c) => c.endsWith('/preview'))).toEqual([]);
   await expect((await axe(page).analyze()).violations).toEqual([]);
-  expect(
-    state.posts.filter((p) => p.url.endsWith('/documents/generate') || p.url.endsWith('/documents/preview')),
-  ).toHaveLength(2);
+
+  // Every transaction list has the one-click row action; clicking it never opens the row.
+  const lists: [string, string, string, RegExp][] = [
+    ['/crm/sales-orders', 'Print SO-261209-143005', 'so-1', /\/crm\/sales-orders$/],
+    ['/ops/jobs', 'Print JOB-261209-143005', 'job-1', /\/ops\/jobs$/],
+    ['/ops/purchase-orders', 'Print PO-0007', 'po-7', /\/ops\/purchase-orders$/],
+    ['/finance/docs/sales-invoices', 'Print SI-261209-0001', 'si-1', /\/finance\/docs\/sales-invoices$/],
+    ['/finance/docs/journal-vouchers', 'Print JV-261209-0001', 'jr-1', /\/finance\/docs\/journal-vouchers$/],
+  ];
+  for (const [path, name, sourceId, stay] of lists) {
+    await page.goto(path);
+    const before = generated(state).length;
+    await page.getByRole('button', { name }).click();
+    await expect.poll(() => generated(state).length).toBe(before + 1);
+    expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: sourceId, isDraftPreview: false });
+    await expect(quickFrame(page)).toBeAttached();
+    await expect(page).toHaveURL(stay);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  // Each click is its own document (a fresh idempotency key).
+  expect(new Set(generated(state).map((g) => g.idempotencyKey)).size).toBe(generated(state).length);
+  await expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test('print: detail pages print the server document from their own action bar', async ({ page }) => {
+test('print: detail pages print in one click; Print options… and Download PDF sit in its menu', async ({
+  page,
+}) => {
   const state = await start(page, printer);
   const details: [string, string, string, string][] = [
-    ['/crm/quotations/qt-1', 'Quotation QT-261209-143005', 'Quotation', 'qt-1'],
-    ['/crm/sales-orders/so-1', 'Sales order SO-261209-143005', 'Sales order', 'so-1'],
-    ['/ops/jobs/job-1', 'JOB-261209-143005', 'Job card', 'job-1'],
-    ['/ops/purchase-orders/po-7', 'PO-0007', 'Purchase order', 'po-7'],
-    ['/finance/docs/sales-invoices/si-1', 'Sales invoice SI-261209-0001', 'Sales invoice', 'si-1'],
-    ['/finance/docs/journal-vouchers/jv-1', 'Journal voucher JV-261209-0001', 'Journal voucher', 'jr-1'],
+    ['/crm/quotations/qt-1', 'Quotation QT-261209-143005', 'QUOTATION', 'qt-1'],
+    ['/crm/sales-orders/so-1', 'Sales order SO-261209-143005', 'SALES_ORDER', 'so-1'],
+    ['/ops/jobs/job-1', 'JOB-261209-143005', 'JOB_CARD', 'job-1'],
+    ['/ops/purchase-orders/po-7', 'PO-0007', 'PURCHASE_ORDER', 'po-7'],
+    ['/finance/docs/sales-invoices/si-1', 'Sales invoice SI-261209-0001', 'SALES_INVOICE', 'si-1'],
+    ['/finance/docs/journal-vouchers/jv-1', 'Journal voucher JV-261209-0001', 'JOURNAL_VOUCHER', 'jr-1'],
   ];
-  for (const [path, heading, docName, sourceId] of details) {
+  for (const [path, heading, code, sourceId] of details) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    const before = generated(state).length;
     await page.getByRole('button', { name: 'Print', exact: true }).click();
-    const d = page.getByRole('dialog');
-    await expect(d.getByText(docName, { exact: true })).toBeVisible();
-    await d.getByRole('button', { name: 'Preview' }).click();
-    await expect(d.getByTestId('document-preview')).toBeVisible();
-    expect(state.posts.at(-1)!.body).toMatchObject({ sourceResourceId: sourceId, isDraftPreview: true });
-    await d.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => generated(state).length).toBe(before + 1);
+    expect(generated(state).at(-1)).toMatchObject({
+      documentTypeCode: code,
+      sourceResourceId: sourceId,
+      isDraftPreview: false,
+      templateId: null,
+    });
+    await expect(quickFrame(page)).toBeAttached();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
-  // A completed job also offers the completion certificate; an invoice with VAT the tax invoice.
-  await page.goto('/ops/jobs/job-1');
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Print completion certificate' })).toBeVisible();
+
+  // Print options… opens the dialog (copy, language, layout, preview); Generate prints and closes it.
+  await page.goto('/crm/quotations/qt-1');
+  await page.getByRole('button', { name: 'More print options' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Print options…' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Download PDF' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Print this page' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
+  await page.getByRole('menuitem', { name: 'Print options…' }).click();
+  const d = page.getByRole('dialog');
+  await expect(d.getByText('Quotation', { exact: true })).toBeVisible();
+  // The only active layout is preselected.
+  await expect(d.getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-q');
+  await d.getByRole('button', { name: 'Preview' }).click();
+  await expect(d.getByTestId('document-preview')).toBeVisible();
+  expect(state.posts.at(-1)!.body).toMatchObject({ sourceResourceId: 'qt-1', isDraftPreview: true });
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  const before = generated(state).length;
+  await d.getByRole('button', { name: 'Generate and print' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(generated(state)).toHaveLength(before + 1);
+  expect(generated(state).at(-1)).toMatchObject({ templateId: 'tpl-q', isDraftPreview: false });
+  await expect(quickFrame(page)).toBeAttached();
+
+  // Download PDF: the same final document, saved instead of printed.
+  await page.getByRole('button', { name: 'More print options' }).click();
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: 'Download PDF' }).click(),
+  ]);
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+  expect((await saved(pdf)).subarray(0, 4).toString()).toBe('%PDF');
+  expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: 'qt-1', isDraftPreview: false });
+
+  // A completed job also offers the completion certificate (one click); an invoice with VAT the tax invoice.
+  await page.goto('/ops/jobs/job-1');
+  await page.getByRole('button', { name: 'More print options' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Print completion certificate' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Print completion certificate' }).click();
-  await expect(page.getByRole('dialog').getByText('Job completion certificate')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Generate' }).click();
-  await expect(page.getByRole('dialog').getByText(/is ready/)).toBeVisible();
-  expect(state.posts.at(-1)!.body).toMatchObject({
-    documentTypeCode: 'JOB_COMPLETION_CERTIFICATE',
-    sourceResourceId: 'job-1',
-  });
+  await expect.poll(() => generated(state).at(-1)?.documentTypeCode).toBe('JOB_COMPLETION_CERTIFICATE');
+  expect(generated(state).at(-1)).toMatchObject({ sourceResourceId: 'job-1' });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/finance/docs/sales-invoices/si-1');
-  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'More print options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Print tax invoice' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Print this page' })).toBeVisible();
+});
+
+test('print: preview-only users get the Print dialog instead of one-click print', async ({ page }) => {
+  const state = await start(page, {
+    userCategory: 'Internal',
+    mfa: 'none',
+    permissions: [...VIEW, 'documents.preview', 'documents.type.view'],
+  });
+  await page.goto('/crm/quotations');
+  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  const d = page.getByRole('dialog');
+  await expect(d.getByText('QT-261209-143005', { exact: true })).toBeVisible();
+  await d.getByText('QT-261209-143005', { exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  await expect(d.getByRole('button', { name: 'Generate' })).toHaveCount(0);
+  await d.getByRole('button', { name: 'Preview' }).click();
+  await expect(d.getByTestId('document-preview')).toBeVisible();
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/crm/quotations/qt-1');
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Preview' })).toBeVisible();
+  expect(generated(state)).toEqual([]);
 });
 
 test('print: an enquiry prints on the same page with a clean print layout', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { PencilLine, Plus, Power, RotateCcw } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -10,6 +10,7 @@ import { DocRef } from '@/shared/ui/Money';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatMoney } from '@/shared/utils/format';
 import { useServices, useSetServiceActive, type ServiceRow } from './api';
 import { BuyingRatesTab } from './BuyingRatesTab';
@@ -90,27 +91,21 @@ const serviceColumns = (
     header: <span className="sr-only">Actions</span>,
     align: 'right',
     cell: (s) => (
-      <span className="flex justify-end gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<PencilLine aria-hidden="true" />}
-          aria-label={`Edit ${s.name}`}
-          onClick={() => onEdit(s)}
-        >
-          Edit
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          busy={busyId === s.id}
-          icon={s.isActive ? <Power aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
-          aria-label={`${s.isActive ? 'Deactivate' : 'Reactivate'} ${s.name}`}
-          onClick={() => onToggle(s)}
-        >
-          {s.isActive ? 'Deactivate' : 'Reactivate'}
-        </Button>
-      </span>
+      <RowActions
+        record={s.name}
+        actions={[
+          { kind: 'edit', onClick: () => onEdit(s) },
+          s.isActive
+            ? { kind: 'deactivate', busy: busyId === s.id, onClick: () => onToggle(s) }
+            : {
+                kind: 'activate',
+                verb: 'Reactivate',
+                icon: <RotateCcw />,
+                busy: busyId === s.id,
+                onClick: () => onToggle(s),
+              },
+        ]}
+      />
     ),
   },
 ];

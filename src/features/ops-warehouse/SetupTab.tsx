@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/Button';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { RowActions } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import { useQuery } from '@tanstack/react-query';
@@ -237,23 +238,24 @@ export function SetupTab({ ctx }: { ctx: Ctx }) {
               )),
               col('x', '', (r) =>
                 r.isActive && can('manage') ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setQa({
-                        title: `Deactivate ${d(r.code)}`,
-                        description: 'A location that still holds stock cannot be deactivated.',
-                        path: whPath('masters/locations', String(r.id), '/deactivate'),
-                        query: { concurrencyStamp: String(r.concurrencyStamp) },
-                        confirmLabel: 'Deactivate',
-                        danger: true,
-                        done: 'Location deactivated',
-                      })
-                    }
-                  >
-                    Deactivate
-                  </Button>
+                  <RowActions
+                    record={d(r.code)}
+                    actions={[
+                      {
+                        kind: 'deactivate',
+                        onClick: () =>
+                          setQa({
+                            title: `Deactivate ${d(r.code)}`,
+                            description: 'A location that still holds stock cannot be deactivated.',
+                            path: whPath('masters/locations', String(r.id), '/deactivate'),
+                            query: { concurrencyStamp: String(r.concurrencyStamp) },
+                            confirmLabel: 'Deactivate',
+                            danger: true,
+                            done: 'Location deactivated',
+                          }),
+                      },
+                    ]}
+                  />
                 ) : null,
               ),
             ]}

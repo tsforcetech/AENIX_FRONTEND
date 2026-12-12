@@ -1,4 +1,4 @@
-import { FileDown, Printer } from 'lucide-react';
+import { ChevronDown, FileDown, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { downloadRows } from '@/shared/export/download';
 import { exportFileName, sheetRows } from '@/shared/export/export-data';
@@ -6,10 +6,12 @@ import { printPage } from '@/shared/export/print';
 import { scrapePage } from '@/shared/export/scrape';
 import { Button } from '@/shared/ui/Button';
 import { MenuButton, type MenuItem } from '@/shared/ui/MenuButton';
+import { IconAction } from '@/shared/ui/RowActions';
 import { useToast } from '@/shared/ui/Toast';
 import { docMessage, fetchFile, PERM, useDocCan } from './documents-api';
 import { saveBlob, sanitizeFileName } from './files';
 import { GenerateDocumentDialog } from './GenerateDocumentDialog';
+import { useQuickPrint } from './quick-print';
 
 /**
  * Print everywhere (FE-INT-07-F). Document type codes are the renderer's (DocumentSourceResolver.cs:87-190);
@@ -42,8 +44,10 @@ export function useCanPrint() {
 }
 
 /**
- * Printer button that opens the Print dialog with the document type and record already chosen.
- * `icon` is the compact list-row form (named "Print <number>"); clicks never reach the row.
+ * Printer button for one record (UX-003): one click prints the final PDF (company default layout) through
+ * the browser's print dialog. Users who may only preview (no documents.generate + documents.download) get
+ * the Print dialog instead. `icon` is the compact list-row form (named "Print <number>"); clicks never
+ * reach the row.
  */
 export function PrintButton({
   documentTypeCode,
@@ -60,23 +64,22 @@ export function PrintButton({
   label?: string;
 }) {
   const canPrint = useCanPrint();
+  const quick = useQuickPrint();
   const [open, setOpen] = useState(false);
   if (!canPrint(documentTypeCode) || !sourceResourceId) return null;
+  const busy = !!quick.busy;
+  const onPrint = () => {
+    if (busy) return;
+    if (quick.enabled) void quick.print({ documentTypeCode, sourceResourceId, sourceLabel });
+    else setOpen(true);
+  };
   return (
     // The dialog renders inside the row in React's tree: keep its clicks from opening the row.
     <div role="presentation" className="contents" onClick={(e) => e.stopPropagation()} data-print-hide="">
       {variant === 'icon' ? (
-        <button
-          type="button"
-          aria-label={`Print ${sourceLabel}`}
-          title={`Print ${sourceLabel}`}
-          onClick={() => setOpen(true)}
-          className="grid size-8 place-items-center rounded-lg text-fg-muted hover:bg-surface-muted hover:text-fg"
-        >
-          <Printer aria-hidden="true" className="size-4" />
-        </button>
+        <IconAction icon={<Printer />} label={`Print ${sourceLabel}`} busy={busy} onClick={onPrint} />
       ) : (
-        <Button variant="secondary" icon={<Printer aria-hidden="true" />} onClick={() => setOpen(true)}>
+        <Button variant="secondary" icon={<Printer aria-hidden="true" />} busy={busy} onClick={onPrint}>
           {label}
         </Button>
       )}
@@ -155,6 +158,7 @@ export function usePrintExport({
 }: PrintExportProps) {
   const can = useDocCan();
   const toast = useToast();
+  const quick = useQuickPrint();
   const [openCode, setOpenCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const printable = sourceResourceId ? documents.filter((d) => canPrintDocument(can, d.code)) : [];
@@ -206,11 +210,33 @@ export function usePrintExport({
     }
   };
 
+  const target = (d: PrintableDocument) => ({
+    documentTypeCode: d.code,
+    sourceResourceId: sourceResourceId ?? '',
+    sourceLabel,
+  });
+  /** One click: the final PDF straight to the print dialog; preview-only users get the options dialog. */
+  const printDoc = (d: PrintableDocument) => {
+    if (quick.busy) return;
+    if (quick.enabled) void quick.print(target(d));
+    else setOpenCode(d.code);
+  };
+
   const printItems: MenuItem[] = [
-    ...printable
-      .slice(1)
-      .map((d) => ({ label: `Print ${d.label.toLowerCase()}`, onSelect: () => setOpenCode(d.code) })),
-    { label: 'Print this page', onSelect: printThisPage },
+    ...(primary
+      ? [
+          { label: 'Print options…', onSelect: () => setOpenCode(primary.code) },
+          ...(quick.enabled
+            ? [{ label: 'Download PDF', onSelect: () => void quick.download(target(primary)) }]
+            : []),
+        ]
+      : []),
+    ...printable.slice(1).map((d, i) => ({
+      label: `Print ${d.label.toLowerCase()}`,
+      onSelect: () => printDoc(d),
+      divider: i === 0,
+    })),
+    { label: 'Print this page', onSelect: printThisPage, divider: true },
   ];
   const exportItems: MenuItem[] = [
     { label: 'Excel (.xlsx)', onSelect: () => void exportAs('xlsx') },
@@ -218,15 +244,33 @@ export function usePrintExport({
     { label: pdfFromServer ? 'PDF' : 'PDF (via print)', onSelect: () => void exportPdf() },
   ];
   const open = printable.find((d) => d.code === openCode);
-  const printButton = (
+  const button = (
     <Button
       variant="secondary"
       icon={<Printer aria-hidden="true" />}
-      onClick={primary ? () => setOpenCode(primary.code) : printThisPage}
+      busy={!!quick.busy}
+      onClick={primary ? () => printDoc(primary) : printThisPage}
       data-print-hide=""
     >
       Print
     </Button>
+  );
+  /** Print, plus a small chevron menu with the print options (only when there is a server document). */
+  const printButton = primary ? (
+    <div className="inline-flex items-center gap-1" data-print-hide="">
+      {button}
+      <MenuButton
+        iconOnly
+        label="Print options"
+        ariaLabel="More print options"
+        chevron={false}
+        icon={<ChevronDown aria-hidden="true" />}
+        busy={!!quick.busy}
+        items={printItems}
+      />
+    </div>
+  ) : (
+    button
   );
   const node = (
     <>
@@ -247,20 +291,21 @@ export function usePrintExport({
     printButton,
     printItems,
     exportItems,
-    /** For a "More" menu: the other print choices, then "Export as …". */
-    menuItems: [
-      ...(primary ? printItems : []),
-      ...exportItems.map((it, i) => ({ ...it, label: `Export as ${it.label}`, divider: i === 0 })),
-    ] as MenuItem[],
+    /** For a "More" menu: "Export as …" (print choices sit in the Print button's own menu). */
+    menuItems: exportItems.map((it, i) => ({
+      ...it,
+      label: `Export as ${it.label}`,
+      divider: i === 0,
+    })) as MenuItem[],
     node,
   };
 }
 
 /**
  * Same-page Print and Export for a detail screen's action bar.
- * - Print: the server document (first of `documents` the user may print) in the Print dialog, with the
- *   other documents and "Print this page" under "More print options". Without a server document (or the
- *   permission) Print prints this page.
+ * - Print: one click prints the server document (first of `documents` the user may print); "More print
+ *   options" holds Print options…, Download PDF, the other documents and "Print this page". Without a
+ *   server document (or the permission) Print prints this page.
  * - Export: Excel / CSV of what the page shows (header fields, lines, totals) and PDF — the server preview
  *   when there is a document type, otherwise the browser's print to PDF.
  */
@@ -268,19 +313,7 @@ export function PrintExportActions(props: PrintExportProps) {
   const p = usePrintExport(props);
   return (
     <>
-      {p.hasServerDocument ? (
-        <div className="inline-flex items-center gap-1" data-print-hide="">
-          {p.printButton}
-          <MenuButton
-            iconOnly
-            label="More print options"
-            ariaLabel="More print options"
-            items={p.printItems}
-          />
-        </div>
-      ) : (
-        p.printButton
-      )}
+      {p.printButton}
       <MenuButton
         label="Export"
         icon={<FileDown aria-hidden="true" className="size-4" />}
