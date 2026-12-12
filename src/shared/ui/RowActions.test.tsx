@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { RowActions, sortRowActions, type RowAction } from './RowActions';
+import { RowActions, actionsColumn, sortRowActions, type RowAction } from './RowActions';
+import { validateEditSearch } from './edit-link';
 
 describe('RowActions', () => {
   it('names every icon button with the action and the record, in the standard order', () => {
@@ -86,5 +87,45 @@ describe('RowActions', () => {
     expect(b).toHaveAttribute('aria-busy', 'true');
     await userEvent.click(b);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('renders a ready-made control (Print) in its place and never moves it into the menu', () => {
+    render(
+      <RowActions
+        record="X-1"
+        actions={[
+          { kind: 'delete', onClick: () => undefined },
+          { kind: 'print', node: <button type="button">Print X-1</button> },
+          { kind: 'open', onClick: () => undefined },
+          { kind: 'edit', onClick: () => undefined },
+          { kind: 'deactivate', onClick: () => undefined },
+        ]}
+      />,
+    );
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(names).toEqual(['Open X-1', 'Edit X-1', 'Print X-1', 'More actions for X-1']);
+  });
+});
+
+describe('actionsColumn', () => {
+  it('is the trailing Actions column and renders nothing for a row without actions', () => {
+    const col = actionsColumn<{ n: string; ok: boolean }>(
+      (r) => r.n,
+      (r) => [r.ok && { kind: 'edit', onClick: () => undefined }],
+    );
+    expect(col.key).toBe('actions');
+    expect(col.cell({ n: 'A', ok: false })).toBeNull();
+    render(<>{col.cell({ n: 'B', ok: true })}</>);
+    expect(screen.getByRole('button', { name: 'Edit B' })).toBeInTheDocument();
+  });
+});
+
+describe('validateEditSearch', () => {
+  it('accepts only an explicit edit flag', () => {
+    expect(validateEditSearch({ edit: true })).toEqual({ edit: true });
+    expect(validateEditSearch({ edit: 1 })).toEqual({ edit: true });
+    expect(validateEditSearch({ edit: 'true' })).toEqual({ edit: true });
+    expect(validateEditSearch({ edit: 'no' })).toEqual({});
+    expect(validateEditSearch({})).toEqual({});
   });
 });

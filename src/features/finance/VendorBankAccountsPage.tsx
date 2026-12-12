@@ -25,6 +25,7 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 /**
  * Vendor bank accounts (VSE:18-68, VBP): list, add, change, verify (maker-checker: neither the creator nor the
@@ -41,6 +42,20 @@ function VerifiedBadge({ b }: { b: VendorBank }) {
 
 const label = (b: VendorBank) => `${b.bankName} ${b.maskedAccountNumber}`;
 
+/** POST vendor-bank-accounts/{id}/deactivate with a reason — confirmed (list row and account dialog). */
+const deactivateSpec = (b: VendorBank, onDone?: () => void): ConfirmSpec => ({
+  title: `Deactivate ${label(b)}`,
+  description:
+    'The account can no longer be used for payments. This cannot be undone; add the account again if needed.',
+  confirm: 'Deactivate',
+  path: `${P.vendorBanks}/${encodeURIComponent(b.id)}/deactivate`,
+  body: (reason) => ({ concurrencyStamp: b.concurrencyStamp, reason }),
+  done: 'Bank account deactivated',
+  danger: true,
+  reason: 'required',
+  onDone,
+});
+
 export function VendorBankAccountsPage() {
   const can = useFinCan();
   const allowed = can(PERM.vendorBank.view);
@@ -48,6 +63,8 @@ export function VendorBankAccountsPage() {
   const [showInactive, setShowInactive] = useState(false);
   const [form, setForm] = useState<{ edit?: VendorBank } | undefined>();
   const [openId, setOpenId] = useState<string>();
+  const [act, setAct] = useState<ConfirmSpec>();
+  const w = useFinWrite();
   const vendorName = useNames('vendors', allowed);
   const q = useFinGet<VendorBank[]>(
     `${P.vendorBanks}?${qs({ vendorId, activeOnly: showInactive ? 'false' : '' })}`,
@@ -99,7 +116,6 @@ export function VendorBankAccountsPage() {
                 <button
                   type="button"
                   className="text-left font-medium text-brand hover:underline"
-                  aria-label={`Open ${label(b)}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setOpenId(b.id);
@@ -127,6 +143,18 @@ export function VendorBankAccountsPage() {
                 </span>
               ),
             },
+            actionsColumn<VendorBank>(
+              (b) => label(b),
+              (b) => {
+                // Same rule as the account dialog: active accounts, finance vendor-bank manage permission.
+                const mayManage = b.isActive && can(PERM.vendorBank.manage);
+                return [
+                  { kind: 'open', onClick: () => setOpenId(b.id) },
+                  mayManage && { kind: 'edit', onClick: () => setForm({ edit: b }) },
+                  mayManage && { kind: 'deactivate', onClick: () => setAct(deactivateSpec(b)) },
+                ];
+              },
+            ),
           ]}
         />
       </ListPage>
@@ -142,6 +170,7 @@ export function VendorBankAccountsPage() {
         />
       ) : null}
       {form ? <BankForm edit={form.edit} onClose={() => setForm(undefined)} /> : null}
+      <ConfirmDialog spec={act} onClose={() => setAct(undefined)} write={w} />
     </>
   );
 }
@@ -163,7 +192,6 @@ function AccountDialog({
   const w = useFinWrite();
   const [act, setAct] = useState<ConfirmSpec>();
   const [verifying, setVerifying] = useState(false);
-  const path = (a: string) => `${P.vendorBanks}/${encodeURIComponent(b.id)}/${a}`;
   const maker = isMe(b.createdByUserId, b.updatedByUserId);
   const mayVerify = b.isActive && can(PERM.vendorBank.verify);
   const mayManage = b.isActive && can(PERM.vendorBank.manage);
@@ -203,23 +231,7 @@ function AccountDialog({
               <Button onClick={() => setVerifying(true)}>{b.isVerified ? 'Verification…' : 'Verify'}</Button>
             ) : null}
             {mayManage ? (
-              <Button
-                variant="danger"
-                onClick={() =>
-                  setAct({
-                    title: `Deactivate ${label(b)}`,
-                    description:
-                      'The account can no longer be used for payments. This cannot be undone; add the account again if needed.',
-                    confirm: 'Deactivate',
-                    path: path('deactivate'),
-                    body: (reason) => ({ concurrencyStamp: b.concurrencyStamp, reason }),
-                    done: 'Bank account deactivated',
-                    danger: true,
-                    reason: 'required',
-                    onDone: onClose,
-                  })
-                }
-              >
+              <Button variant="danger" onClick={() => setAct(deactivateSpec(b, onClose))}>
                 Deactivate
               </Button>
             ) : null}

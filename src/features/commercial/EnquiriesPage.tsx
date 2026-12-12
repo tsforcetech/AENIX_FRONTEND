@@ -25,6 +25,8 @@ import {
   type Paged,
   type Pipeline,
 } from './commercial-api';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -205,12 +207,7 @@ export function EnquiriesPage() {
               header: 'Enquiry',
               cell: (e) => (
                 <div>
-                  <Link
-                    to="/crm/enquiries/$id"
-                    params={{ id: e.id }}
-                    className={numberLinkClass}
-                    aria-label={`Open ${e.enquiryNumber}`}
-                  >
+                  <Link to="/crm/enquiries/$id" params={{ id: e.id }} className={numberLinkClass}>
                     {e.enquiryNumber}
                   </Link>
                   <span className="block text-caption text-fg-muted">{e.subject}</span>
@@ -229,6 +226,19 @@ export function EnquiriesPage() {
               cell: followUp,
             },
             { key: 's', header: 'Status', cell: (e) => <EnquiryStatus s={e.status} /> },
+            actionsColumn<Enquiry>(
+              (e) => e.enquiryNumber,
+              (e) => [
+                { kind: 'open', to: '/crm/enquiries/$id', params: { id: e.id } },
+                // Same rule as the detail page's Edit button (commercial.enquiry.manage).
+                can('enquiry.manage') && {
+                  kind: 'edit',
+                  to: '/crm/enquiries/$id',
+                  params: { id: e.id },
+                  search: EDIT_SEARCH,
+                },
+              ],
+            ),
           ]}
           footer={
             q.data ? (

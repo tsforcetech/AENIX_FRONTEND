@@ -54,7 +54,10 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
-import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
+import { PrintExportActions } from '@/features/documents/PrintButton';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH, OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /**
  * Opening balances (GLE:141-234, OBS): batches of balances brought in from the previous system. Create, edit
@@ -78,7 +81,7 @@ export function OpeningListPage() {
   const [status, setStatus] = useState('');
   const [creating, setCreating] = useState(false);
   const q = useFinGet<OpeningBatch[]>(`${P.opening}?${qs({ status })}`, allowed);
-  const printCol = usePrintColumn<OpeningBatch>(
+  const printAction = usePrintRowAction<OpeningBatch>(
     'OPENING_BALANCE',
     (b) => b.id,
     (b) => ref(b),
@@ -136,7 +139,21 @@ export function OpeningListPage() {
               hideOnMobile: true,
             },
             { key: 'st', header: 'Status', cell: (b) => <StatusBadge s={b.status} /> },
-            ...printCol,
+            actionsColumn<OpeningBatch>(
+              (b) => ref(b),
+              (b) => [
+                { kind: 'open', to: '/finance/opening-balances/$id', params: { id: b.id } },
+                // Same rule as the detail page's Edit button.
+                EDITABLE.includes(b.status) &&
+                  can(PERM.opening.prepare) && {
+                    kind: 'edit',
+                    to: '/finance/opening-balances/$id',
+                    params: { id: b.id },
+                    search: EDIT_SEARCH,
+                  },
+                printAction(b),
+              ],
+            ),
           ]}
         />
       </ListPage>
@@ -442,6 +459,7 @@ export function OpeningPage() {
           const unbalancedText = `Debits ${aed(b.totalDebitAed)} and credits ${aed(b.totalCreditAed)} (AED) must be equal and more than zero before the batch can be submitted.`;
           return (
             <>
+              <OpenEditorFromLink onOpen={canEdit ? () => setEditing(true) : undefined} />
               <PageHeader
                 title={`Opening balance ${ref(b)}`}
                 crumbs={listCrumbs}

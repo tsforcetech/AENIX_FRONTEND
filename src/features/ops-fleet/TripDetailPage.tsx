@@ -42,13 +42,14 @@ import {
   type TripDetail,
 } from './fleet-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { TRIP_EDITABLE } from './fleet-api';
 
 /**
  * OP009.03–.05, .10 trip workspace — GET /fleet/trips/{id} (FleetTripDetailDto) and every trip
  * action in FleetEndpoints.cs L174–L327. Buttons follow the server's state rules
  * (FleetService.cs / FleetService.AllocationAndDispatch.cs); the server still decides.
  */
-const EDITABLE = ['Draft', 'Scheduled'];
 const ALLOCATABLE = ['Draft', 'Scheduled', 'Allocated'];
 const DISPATCHABLE = ['Scheduled', 'Allocated'];
 const TRACKABLE = ['Dispatched', 'InTransit', 'Arrived', 'PartiallyDelivered'];
@@ -84,6 +85,21 @@ export function TripDetailPage() {
     label: `Leg ${d(l.sequenceNumber)}: ${d(l.pickupPoint)} → ${d(l.deliveryPoint)}`,
   }));
   const open = (a: ActionSpec) => setAction(a);
+  // The Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const canEditTrip = TRIP_EDITABLE.includes(st) && can('trip_manage');
+  const editSpec = (): ActionSpec => ({
+    title: `Edit trip ${trip.tripNumber}`,
+    schema: 'UpdateFleetTripRequest',
+    exclude: ['concurrencyStamp'],
+    required: ['plannedDepartureUtc', 'plannedArrivalUtc', 'cargoQuantity'],
+    extra: { concurrencyStamp: stamp },
+    initial: trip,
+    lookups: { routeId: ROUTE, requiredCapacityUom: UOM },
+    method: 'put',
+    path: tripPath(id),
+    submitLabel: 'Save trip',
+    done: 'Trip saved',
+  });
   const btn = (
     label: string,
     show: boolean,
@@ -103,19 +119,7 @@ export function TripDetailPage() {
         sourceResourceId={trip.id}
         sourceLabel={trip.tripNumber}
       />
-      {btn('Edit', EDITABLE.includes(st) && can('trip_manage'), () => ({
-        title: `Edit trip ${trip.tripNumber}`,
-        schema: 'UpdateFleetTripRequest',
-        exclude: ['concurrencyStamp'],
-        required: ['plannedDepartureUtc', 'plannedArrivalUtc', 'cargoQuantity'],
-        extra: { concurrencyStamp: stamp },
-        initial: trip,
-        lookups: { routeId: ROUTE, requiredCapacityUom: UOM },
-        method: 'put',
-        path: tripPath(id),
-        submitLabel: 'Save trip',
-        done: 'Trip saved',
-      }))}
+      {btn('Edit', canEditTrip, editSpec)}
       {btn('Schedule', st === 'Draft' && can('trip_schedule'), () => ({
         title: `Schedule ${trip.tripNumber}`,
         description: 'Moves the draft trip to Scheduled so resources can be allocated.',
@@ -476,6 +480,7 @@ export function TripDetailPage() {
 
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={canEditTrip ? () => open(editSpec()) : undefined} />
       <PageHeader
         title={trip.tripNumber}
         crumbs={[{ label: 'Fleet', to: '/ops/fleet' }, { label: trip.tripNumber }]}

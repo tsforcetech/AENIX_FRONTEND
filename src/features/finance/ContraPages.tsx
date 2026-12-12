@@ -30,8 +30,10 @@ import {
   useIsMe,
   type ConfirmSpec,
 } from './accounts-d-ui';
-import { usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader } from '@/shared/ui/DocumentHeader';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 /**
  * Contra vouchers (GLE:348-431, CVS): transfers between the company's own bank and cash accounts. Create,
@@ -54,7 +56,7 @@ export function ContraListPage() {
     `${P.contra}?${qs({ ...f, page, pageSize: PAGE })}`,
     allowed && !badDates,
   );
-  const printCol = usePrintColumn<ContraDetail>(
+  const printAction = usePrintRowAction<ContraDetail>(
     'CONTRA_VOUCHER',
     (x) => x.transfer.id,
     (x) => docNo(x.document),
@@ -144,7 +146,14 @@ export function ContraListPage() {
               cell: (x) => <Money v={x.transfer.sourceAmount} cur={x.transfer.sourceCurrencyCode} />,
             },
             { key: 'st', header: 'Status', cell: (x) => <StatusBadge s={x.document.documentStatus} /> },
-            ...printCol,
+            // No edit or delete endpoint for contra vouchers: Open and Print only.
+            actionsColumn<ContraDetail>(
+              (x) => docNo(x.document),
+              (x) => [
+                { kind: 'open', to: '/finance/contra-vouchers/$id', params: { id: x.document.id } },
+                printAction(x),
+              ],
+            ),
           ]}
           footer={
             q.data && q.data.totalCount > PAGE ? (

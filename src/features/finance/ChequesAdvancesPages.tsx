@@ -21,8 +21,10 @@ import {
   type ChequeEvent,
 } from './accounts-d-api';
 import { Denied, Money, RowLink, StatusBadge, crumbs, useCompanyBanks } from './accounts-d-ui';
-import { PrintExportActions, usePrintColumn, usePrintExport } from '@/features/documents/PrintButton';
+import { PrintExportActions, usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader } from '@/shared/ui/DocumentHeader';
+import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 /**
  * Read-only registers (FE-INT-05-D): received cheques (CSE:320-337), issued cheques (VSE:318-336), customer
@@ -421,7 +423,7 @@ function AdvancesPage({ side }: { side: AdvSide }) {
     `${k.path}?${qs({ [k.partyKey]: f.party, [k.scopeParam]: f.scope })}`,
     allowed,
   );
-  const printCol = usePrintColumn<AdvanceRow>(
+  const printAction = usePrintRowAction<AdvanceRow>(
     side === 'customer' ? 'CUSTOMER_ADVANCE_VOUCHER' : 'VENDOR_ADVANCE_VOUCHER',
     (a) => a.id,
     (a) => `${k.one.toLowerCase()} ${party(side === 'customer' ? a.customerId : a.vendorId)}`,
@@ -504,7 +506,11 @@ function AdvancesPage({ side }: { side: AdvSide }) {
               cell: (a) => <Money v={a.remainingAmount} cur={a.currencyCode} />,
             },
             { key: 's', header: 'Status', cell: (a) => <StatusBadge s={a.status} /> },
-            ...printCol,
+            // Advances are read only here (no edit endpoint): Open and Print.
+            actionsColumn<AdvanceRow>(
+              (a) => `${k.one.toLowerCase()} ${party(side === 'customer' ? a.customerId : a.vendorId)}`,
+              (a) => [{ kind: 'open', to: `${k.route}/$id`, params: { id: a.id } }, printAction(a)],
+            ),
           ]}
         />
       </ListPage>

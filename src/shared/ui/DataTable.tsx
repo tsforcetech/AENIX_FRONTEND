@@ -121,7 +121,9 @@ export function DataTable<T>({
     );
   }
   const lead = !!list?.filters;
-  const lastIsPrint = columns[columns.length - 1]?.key === 'print';
+  // A trailing Print or Actions column (UX-003/UX-006) also hosts the search button in its header cell.
+  const isUtilityCol = (c?: Column<T>) => c?.key === 'print' || c?.key === 'actions';
+  const lastIsPrint = isUtilityCol(columns[columns.length - 1]);
   const tail = !!list && !lastIsPrint;
   const span = columns.length + (lead ? 1 : 0) + (tail ? 1 : 0);
   const searchButton = list ? (
@@ -195,9 +197,10 @@ export function DataTable<T>({
                       c.align === 'right' && 'text-right',
                       c.hideOnMobile && 'hidden md:table-cell',
                       list && c.key === 'print' && 'w-12 py-1.5 pr-3',
+                      list && c.key === 'actions' && 'w-px py-1.5 pr-3',
                     )}
                   >
-                    {list && c.key === 'print' ? (
+                    {list && isUtilityCol(c) ? (
                       <span className="flex items-center justify-end">
                         {c.header}
                         {searchButton}

@@ -32,6 +32,7 @@ import {
   type MappingVersion,
 } from './imports-api';
 import { ColumnMapper, Section, useCan, useCapabilities } from './imports-ui';
+import { actionsColumn } from '@/shared/ui/RowActions';
 
 const crumbs = (last?: string) => [
   { label: 'Data imports', to: '/imports' },
@@ -92,6 +93,7 @@ export function MappingsPage() {
   const caps = useCapabilities();
   const [docType, setDocType] = useState('');
   const [status, setStatus] = useState('');
+  const [deactivating, setDeactivating] = useState<MappingProfile>();
   const customers = useNames(CUSTOMER);
   const q = useQuery({
     queryKey: [...importsKey, 'mappings', docType || 'all', status || 'all'],
@@ -124,6 +126,15 @@ export function MappingsPage() {
     },
     { key: 'status', header: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
     { key: 'at', header: 'Updated', hideOnMobile: true, cell: (p) => formatDateTime(p.updatedAtUtc) },
+    actionsColumn<MappingProfile>(
+      (p) => p.name,
+      (p) => [
+        { kind: 'open', to: '/imports/mappings/$profileId', params: { profileId: p.id } },
+        // Same rule as the profile page's "Deactivate profile" (POST mappings/{id}/deactivate).
+        p.status !== 'Deactivated' &&
+          can(PERM.mappingsManage) && { kind: 'deactivate', onClick: () => setDeactivating(p) },
+      ],
+    ),
   ];
   return (
     <div>
@@ -178,7 +189,49 @@ export function MappingsPage() {
           emptyDescription="Create one from a sample file, or tick “save this matching” during an import."
         />
       </Card>
+      {deactivating ? (
+        <DeactivateMappingDialog profile={deactivating} onClose={() => setDeactivating(undefined)} />
+      ) : null}
     </div>
+  );
+}
+
+/** POST /imports/mappings/{id}/deactivate from a list row — the profile page's confirmation, same wording. */
+function DeactivateMappingDialog({ profile: p, onClose }: { profile: MappingProfile; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const deactivate = useMutation({
+    mutationFn: () => importsApi.deactivateMapping(p.id, p.concurrencyStamp),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [...importsKey] });
+      toast({ title: 'Profile deactivated' });
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="sm"
+      title={`Deactivate “${p.name}”?`}
+      description="It will no longer be offered for new imports. Past imports keep the version they used."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Keep profile
+          </Button>
+          <Button variant="danger" busy={deactivate.isPending} onClick={() => deactivate.mutate()}>
+            Deactivate
+          </Button>
+        </>
+      }
+    >
+      {deactivate.isError ? (
+        <ErrorNote error={deactivate.error} />
+      ) : (
+        <p className="text-body-s">This cannot be undone here.</p>
+      )}
+    </Dialog>
   );
 }
 

@@ -70,10 +70,17 @@ export interface RowAction {
   /** Navigate instead (TanStack route path + params). */
   to?: string;
   params?: Record<string, string>;
+  /** Search parameters for `to`, e.g. `{ edit: true }` to open the detail page's editor (UX-006). */
+  search?: Record<string, unknown>;
   busy?: boolean;
   disabled?: boolean;
   /** Overrides the red-on-hover default of destructive kinds. */
   danger?: boolean;
+  /**
+   * A ready-made control rendered in this action's place (e.g. the row's Print button, which carries its
+   * own permission check and dialog). Never moved into the "More" menu.
+   */
+  node?: ReactNode;
 }
 
 const iconClasses = (danger?: boolean) =>
@@ -102,6 +109,7 @@ export function IconAction({
   onClick,
   to,
   params,
+  search,
   busy,
   disabled,
   danger,
@@ -111,6 +119,7 @@ export function IconAction({
   onClick?: () => void;
   to?: string;
   params?: Record<string, string>;
+  search?: Record<string, unknown>;
   busy?: boolean;
   disabled?: boolean;
   danger?: boolean;
@@ -121,6 +130,7 @@ export function IconAction({
       <Link
         to={to as never}
         params={params as never}
+        search={search as never}
         aria-label={label}
         title={label}
         data-tip={label}
@@ -171,8 +181,10 @@ export function RowActions({
 }) {
   const list = sortRowActions(actions.filter(Boolean) as RowAction[]);
   const name = (a: RowAction) => a.label ?? `${a.verb ?? META[a.kind].verb} ${record}`;
-  const visible = list.length > 4 ? list.slice(0, 3) : list;
-  const overflow = list.length > 4 ? list.slice(3) : [];
+  // A ready-made control (Print) cannot live in a menu: it always stays visible (its rank keeps it in front).
+  const cut = Math.max(3, list.filter((a) => a.node).length);
+  const visible = list.length > 4 ? list.slice(0, cut) : list;
+  const overflow = list.length > 4 ? list.slice(cut) : [];
   const items: MenuItem[] = overflow.map((a) => ({
     label: a.verb ?? META[a.kind].verb,
     onSelect: () => a.onClick?.(),
@@ -187,19 +199,26 @@ export function RowActions({
       data-print-hide=""
       data-export-ignore=""
     >
-      {visible.map((a) => (
-        <IconAction
-          key={`${a.kind}-${name(a)}`}
-          icon={a.icon ?? META[a.kind].icon}
-          label={name(a)}
-          onClick={a.onClick}
-          to={a.to}
-          params={a.params}
-          busy={a.busy}
-          disabled={a.disabled}
-          danger={a.danger ?? META[a.kind].danger}
-        />
-      ))}
+      {visible.map((a, i) =>
+        a.node ? (
+          <span key={`${a.kind}-node-${i}`} className="contents">
+            {a.node}
+          </span>
+        ) : (
+          <IconAction
+            key={`${a.kind}-${name(a)}`}
+            icon={a.icon ?? META[a.kind].icon}
+            label={name(a)}
+            onClick={a.onClick}
+            to={a.to}
+            params={a.params}
+            search={a.search}
+            busy={a.busy}
+            disabled={a.disabled}
+            danger={a.danger ?? META[a.kind].danger}
+          />
+        ),
+      )}
       {children}
       {items.length ? (
         <MenuButton
@@ -215,4 +234,28 @@ export function RowActions({
       ) : null}
     </div>
   );
+}
+
+/**
+ * The standard trailing "Actions" column of a list (UX-006): every row's actions in one RowActions cluster.
+ * Always visible (also on phones, where the other columns collapse), never part of the row's click target.
+ */
+export function actionsColumn<T>(
+  record: (row: T) => string,
+  actions: (row: T) => readonly (RowAction | false | null | undefined | '' | 0)[],
+) {
+  return {
+    key: 'actions',
+    header: (
+      <span className="sr-only" data-export-ignore="">
+        Actions
+      </span>
+    ),
+    align: 'right' as const,
+    className: 'w-px whitespace-nowrap py-2',
+    cell: (row: T) => {
+      const list = actions(row).filter(Boolean);
+      return list.length ? <RowActions record={record(row)} actions={list} /> : null;
+    },
+  };
 }

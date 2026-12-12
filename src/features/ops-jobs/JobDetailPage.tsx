@@ -39,6 +39,7 @@ import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 import { LineActions } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /**
  * OP007.02–OP007.12 Job detail (live). Every action sends the stamp the server checks:
@@ -125,15 +126,18 @@ export function JobDetailPage() {
     done: 'Draft saved',
   };
 
+  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  const openEdit = draft && can('manage') ? () => setAction(editSpec) : undefined;
   return (
     <div className="space-y-5">
+      <OpenEditorFromLink onOpen={openEdit} />
       <DocumentHeader
         back={{ to: '/ops/jobs', label: 'Jobs' }}
         title={j.jobNumber}
         status={<Badge tone={statusTone(j.operationalStatus)}>{statusLabel(j.operationalStatus)}</Badge>}
         badges={<Badge tone={statusTone(j.billingStatus)}>Billing: {statusLabel(j.billingStatus)}</Badge>}
         subtitle={j.customerName ?? j.customerCode ?? undefined}
-        edit={draft && can('manage') ? { label: 'Edit', onClick: () => setAction(editSpec) } : undefined}
+        edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
         print={pe.printButton}
         primary={
           draft && can('execute')

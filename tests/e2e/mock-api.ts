@@ -64,6 +64,8 @@ export interface MockState {
   };
   /** Portal API (FE-INT-07-E); served only when seeded. */
   portal?: PortalMockState;
+  /** UX-006 row actions: buying rate card header edit (PUT) and deactivate; served only when set. */
+  rowActions?: boolean;
   /** FE-INT-07-G line edit/remove; `rejectNext` makes the next line PUT/DELETE fail with that detail. */
   lineEdit?: { rejectNext?: string };
   /** UX-002-A: setup-readiness report to serve instead of the default one. */
@@ -2535,6 +2537,21 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         status: 'Requested',
         message: 'Override request recorded. Approval workflow is not yet available.',
       });
+    }
+    // UX-006: PUT buying-rate-cards/{id} and POST …/{id}/deactivate?concurrencyStamp (PricingEndpoints).
+    const ra = path.match(/^\/api\/v1\/pricing\/buying-rate-cards\/([^/]+)(\/deactivate)?$/);
+    if (state.rowActions && ra && method !== 'GET') {
+      const card = (state.masters['buying-rate-cards'] ?? []).find((c) => c.id === ra[1]);
+      if (!card) return json(route, 404, { title: 'NotFound', status: 404 });
+      const body = ra[2] ? null : (req.postDataJSON() as Record<string, unknown>);
+      state.posts.push({ url: `${path}${url.search}`, body, csrf });
+      const stamp = ra[2] ? url.searchParams.get('concurrencyStamp') : body?.concurrencyStamp;
+      if (stamp !== card.concurrencyStamp)
+        return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      if (ra[2]) card.status = 'Inactive';
+      else Object.assign(card, { ...body, concurrencyStamp: undefined });
+      Object.assign(card, { concurrencyStamp: `${String(stamp)}+`, version: Number(card.version) + 1 });
+      return json(route, 200, ra[2] ? { message: 'Rate card deactivated successfully.' } : card);
     }
     const rc = path.match(/^\/api\/v1\/pricing\/buying-rate-cards(?:\/([^/]+))?$/);
     if (rc && method === 'GET') {

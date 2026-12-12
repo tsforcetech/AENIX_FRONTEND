@@ -38,6 +38,9 @@ export interface FleetOverview {
 }
 
 /** FleetTripListItemDto (FleetDtos.cs L33). */
+/** Trip statuses whose header can still be edited (PUT trips/{id}); the detail page and the list share it. */
+export const TRIP_EDITABLE: readonly string[] = ['Draft', 'Scheduled'];
+
 export interface TripListItem {
   id: string;
   tripNumber: string;

@@ -32,6 +32,8 @@ import {
   type Project,
 } from './contract-api';
 import { StatusBadge } from './ContractsPage';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -187,12 +189,7 @@ export function ProjectsPage() {
               header: 'Project',
               cell: (r) => (
                 <div>
-                  <Link
-                    to="/crm/projects/$id"
-                    params={{ id: r.id }}
-                    className={numberLinkClass}
-                    aria-label={`Open ${r.projectCode}`}
-                  >
+                  <Link to="/crm/projects/$id" params={{ id: r.id }} className={numberLinkClass}>
                     {r.projectCode}
                   </Link>
                   <span className="block text-caption text-fg-muted">{r.projectName}</span>
@@ -234,6 +231,19 @@ export function ProjectsPage() {
                   },
                 ]
               : []),
+            actionsColumn<Project>(
+              (r) => r.projectCode,
+              (r) => [
+                { kind: 'open', to: '/crm/projects/$id', params: { id: r.id } },
+                // Same rule as the detail page's Edit button (commercial.project.manage).
+                can('project.manage') && {
+                  kind: 'edit',
+                  to: '/crm/projects/$id',
+                  params: { id: r.id },
+                  search: EDIT_SEARCH,
+                },
+              ],
+            ),
           ]}
           footer={
             q.data ? (
