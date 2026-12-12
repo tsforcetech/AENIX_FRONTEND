@@ -4,7 +4,6 @@ import {
   ArrowUpFromLine,
   Boxes,
   CalendarClock,
-  ClipboardCheck,
   ClipboardList,
   MapPin,
   PackageCheck,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, StatusBadge, type Tone } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -581,10 +581,9 @@ function MovementsView() {
         r.status === 'Draft' ? (
           <div className="flex items-center gap-2">
             <StatusBadge status="Draft" />
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<ClipboardCheck aria-hidden="true" />}
+            <DecisionButton
+              kind="post"
+              record={r.number}
               busy={post.isPending && postingId === r.id}
               onClick={() => {
                 setPostingId(r.id);
@@ -597,9 +596,7 @@ function MovementsView() {
                     }),
                 });
               }}
-            >
-              Post
-            </Button>
+            />
           </div>
         ) : (
           <StatusBadge status={r.status} />

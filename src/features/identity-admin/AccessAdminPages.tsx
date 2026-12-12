@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge, type Tone } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
+import { RowActions } from '@/shared/ui/RowActions';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
@@ -140,29 +142,45 @@ export function PrivilegeRequestsPage() {
                 {
                   key: 'x',
                   header: '',
-                  cell: (r) =>
-                    r.status === 'Pending' ? (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        {r.requesterUserId === me || r.targetUserId === me ? (
-                          <span className="text-caption text-fg-muted">
-                            {r.targetUserId === me ? 'About you' : 'Raised by you'} — another administrator
-                            decides
-                          </span>
-                        ) : (
-                          <>
-                            <Button size="sm" onClick={() => setAction(decide(r, true))}>
-                              Approve
-                            </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setAction(decide(r, false))}>
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        <Button size="sm" variant="ghost" onClick={() => setAction(cancel(r))}>
-                          Cancel request
-                        </Button>
-                      </div>
-                    ) : null,
+                  cell: (r) => (
+                    <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                      <RowActions
+                        record={r.targetUserName}
+                        actions={[
+                          { kind: 'open', to: '/admin/users/$userId', params: { userId: r.targetUserId } },
+                        ]}
+                      />
+                      {r.status === 'Pending' ? (
+                        <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                          {r.requesterUserId === me || r.targetUserId === me ? (
+                            <span className="max-w-56 text-caption text-fg-muted">
+                              {r.targetUserId === me ? 'About you' : 'Raised by you'} — another administrator
+                              decides
+                            </span>
+                          ) : (
+                            <>
+                              <DecisionButton
+                                kind="approve"
+                                label={`Approve request for ${r.targetUserName}`}
+                                onClick={() => setAction(decide(r, true))}
+                              />
+                              <DecisionButton
+                                kind="reject"
+                                label={`Reject request for ${r.targetUserName}`}
+                                onClick={() => setAction(decide(r, false))}
+                              />
+                            </>
+                          )}
+                          <DecisionButton
+                            kind="cancel"
+                            verb="Cancel request"
+                            label={`Cancel request for ${r.targetUserName}`}
+                            onClick={() => setAction(cancel(r))}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  ),
                 },
               ]}
             />

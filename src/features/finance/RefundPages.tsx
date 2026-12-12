@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import { decisionIcon } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ComboboxField } from '@/shared/ui/Combobox';
@@ -563,6 +564,7 @@ function RefundPage({ side }: { side: Side }) {
                     <PrintExportActions sourceLabel={no} />
                     {canApprove && !(k.sod && mine) ? (
                       <Button
+                        icon={decisionIcon('approve')}
                         onClick={() =>
                           setAct({
                             title: `Approve ${no}`,

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { DataTable } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -363,10 +364,9 @@ export function EnquiryPage() {
               header: 'Complete',
               cell: (r) =>
                 manage && scheduled.includes(String(r.id)) ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Complete ${words(r.activityType)}`}
+                  <DecisionButton
+                    kind="complete"
+                    label={`Complete ${words(r.activityType)}`}
                     onClick={() =>
                       setAction({
                         title: 'Complete the activity',
@@ -386,9 +386,7 @@ export function EnquiryPage() {
                         },
                       })
                     }
-                  >
-                    Complete
-                  </Button>
+                  />
                 ) : null,
             },
           ]}

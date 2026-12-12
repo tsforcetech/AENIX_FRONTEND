@@ -1,6 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import {
@@ -636,10 +637,9 @@ function Amendments({ so, q }: { so: SalesOrder; q: ReturnType<typeof useComGet<
               const s = String(a.status);
               if (s === 'Draft' && can('sales_order.amend'))
                 return (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Submit ${String(a.amendmentNumber)}`}
+                  <DecisionButton
+                    kind="submit"
+                    label={`Submit ${String(a.amendmentNumber)}`}
                     onClick={() =>
                       setAction({
                         title: `Submit ${String(a.amendmentNumber)}`,
@@ -652,16 +652,14 @@ function Amendments({ so, q }: { so: SalesOrder; q: ReturnType<typeof useComGet<
                         done: 'Amendment submitted',
                       })
                     }
-                  >
-                    Submit
-                  </Button>
+                  />
                 );
               if (s === 'Submitted' && can('sales_order.amend_approve'))
                 return (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Approve or reject ${String(a.amendmentNumber)}`}
+                  <DecisionButton
+                    kind="approve"
+                    verb="Approve / reject"
+                    label={`Approve or reject ${String(a.amendmentNumber)}`}
                     onClick={() =>
                       setAction({
                         title: `Decide ${String(a.amendmentNumber)}`,
@@ -679,9 +677,7 @@ function Amendments({ so, q }: { so: SalesOrder; q: ReturnType<typeof useComGet<
                         done: 'Decision recorded',
                       })
                     }
-                  >
-                    Approve / reject
-                  </Button>
+                  />
                 );
               if (s === 'Approved' && can('sales_order.amend_approve'))
                 return (

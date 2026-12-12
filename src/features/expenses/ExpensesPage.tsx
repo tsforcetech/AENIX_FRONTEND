@@ -3,6 +3,7 @@ import { Plus, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import type { Expense } from '@/domain/types';
 import { StatusBadge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
@@ -90,9 +91,9 @@ export function ExpensesPage() {
       header: <span className="sr-only">Actions</span>,
       cell: (r) =>
         r.status === 'Draft' ? (
-          <Button
-            size="sm"
-            variant="secondary"
+          <DecisionButton
+            kind="post"
+            record={r.number}
             busy={post.isPending}
             onClick={() =>
               post.mutate(r.id, {
@@ -103,9 +104,7 @@ export function ExpensesPage() {
                 onError: (e) => toast({ title: 'Not posted', body: errText(e) }),
               })
             }
-          >
-            Post
-          </Button>
+          />
         ) : null,
     },
   ];

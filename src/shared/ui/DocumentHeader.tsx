@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { ArrowLeft, MoreHorizontal, PencilLine } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Button, ButtonLink } from './Button';
+import { decisionIcon } from './DecisionButton';
 import { MenuButton, type MenuItem } from './MenuButton';
 
 /**
@@ -103,6 +104,7 @@ function HeaderButton({
   variant: 'primary' | 'secondary';
   icon?: ReactNode;
 }) {
+  const shown = a.icon ?? icon ?? headerDecisionIcon(a.label);
   if (a.to && !a.disabled)
     return (
       <ButtonLink
@@ -110,7 +112,7 @@ function HeaderButton({
         params={a.params as never}
         search={a.search as never}
         variant={variant}
-        icon={a.icon ?? icon}
+        icon={shown}
       >
         {a.label}
       </ButtonLink>
@@ -118,7 +120,7 @@ function HeaderButton({
   return (
     <Button
       variant={variant}
-      icon={a.icon ?? icon}
+      icon={shown}
       busy={a.busy}
       disabled={a.disabled}
       title={a.title}
@@ -220,4 +222,11 @@ export function DocumentSection({
       {children}
     </section>
   );
+}
+
+/** UX-004: header Approve / Reject use the same icons as the row decision buttons. */
+function headerDecisionIcon(label: string) {
+  if (/^Approve\b/.test(label)) return decisionIcon('approve');
+  if (/^Reject\b/.test(label)) return decisionIcon('reject');
+  return undefined;
 }

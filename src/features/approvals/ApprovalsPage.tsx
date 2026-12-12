@@ -1,8 +1,8 @@
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ApprovalRequest } from '@/domain/types';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -93,23 +93,16 @@ export function ApprovalsPage() {
           align: 'right',
           cell: (r) => (
             <div className="flex justify-end gap-2">
-              <Button
-                size="sm"
-                icon={<Check aria-hidden="true" />}
-                aria-label={`Approve ${r.entityRef}`}
+              <DecisionButton
+                kind="approve"
+                record={r.entityRef}
                 onClick={() => setDeciding({ request: r, decision: 'Approved' })}
-              >
-                Approve
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<X aria-hidden="true" />}
-                aria-label={`Reject ${r.entityRef}`}
+              />
+              <DecisionButton
+                kind="reject"
+                record={r.entityRef}
                 onClick={() => setDeciding({ request: r, decision: 'Rejected' })}
-              >
-                Reject
-              </Button>
+              />
             </div>
           ),
         }

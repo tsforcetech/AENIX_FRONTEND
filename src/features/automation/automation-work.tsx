@@ -1,8 +1,9 @@
-import { History, RotateCcw, XCircle } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { StatusBadge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
@@ -185,11 +186,9 @@ export function ExecutionsTab({
                       finance ? (
                         <span className="text-caption text-fg-muted">{FINANCE_NOTE}</span>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          icon={<RotateCcw aria-hidden="true" />}
-                          aria-label={`Retry ${r.jobCode} run`}
+                        <DecisionButton
+                          kind="retry"
+                          label={`Retry ${r.jobCode} run`}
                           onClick={() =>
                             setConfirm({
                               title: `Retry this ${r.jobCode} run?`,
@@ -200,17 +199,13 @@ export function ExecutionsTab({
                               done: 'Run queued again',
                             })
                           }
-                        >
-                          Retry
-                        </Button>
+                        />
                       )
                     ) : null}
                     {CANCELLABLE.includes(r.status) && can(PERM.executionsCancel) ? (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        icon={<XCircle aria-hidden="true" />}
-                        aria-label={`Cancel ${r.jobCode} run`}
+                      <DecisionButton
+                        kind="cancel"
+                        label={`Cancel ${r.jobCode} run`}
                         onClick={() =>
                           setConfirm({
                             title: `Cancel this ${r.jobCode} run?`,
@@ -225,9 +220,7 @@ export function ExecutionsTab({
                             done: 'Run cancelled',
                           })
                         }
-                      >
-                        Cancel
-                      </Button>
+                      />
                     ) : null}
                   </span>
                 );
@@ -479,11 +472,9 @@ export function DeadLettersTab() {
                   isFinanceHandler(d.handlerKey) ? (
                     <span className="text-caption text-fg-muted">{FINANCE_NOTE}</span>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={<RotateCcw aria-hidden="true" />}
-                      aria-label={`Retry failed ${d.jobCode}`}
+                    <DecisionButton
+                      kind="retry"
+                      label={`Retry failed ${d.jobCode}`}
                       onClick={() =>
                         setConfirm({
                           title: `Retry the failed ${d.jobCode} work?`,
@@ -497,9 +488,7 @@ export function DeadLettersTab() {
                           done: 'Work queued again',
                         })
                       }
-                    >
-                      Retry
-                    </Button>
+                    />
                   )
                 ) : null,
             },

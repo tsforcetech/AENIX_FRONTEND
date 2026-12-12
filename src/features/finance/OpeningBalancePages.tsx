@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { decisionIcon } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ComboboxField, type ComboOption } from '@/shared/ui/Combobox';
@@ -476,6 +477,7 @@ export function OpeningPage() {
                     ) : null}
                     {canApprove && !mine ? (
                       <Button
+                        icon={decisionIcon('approve')}
                         disabled={!balanced}
                         onClick={() =>
                           setAct({

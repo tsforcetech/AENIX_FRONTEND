@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { decisionIcon } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ComboboxField } from '@/shared/ui/Combobox';
@@ -647,6 +648,7 @@ export function BankRecSessionPage() {
                     />
                     {canApprove && !mine ? (
                       <Button
+                        icon={decisionIcon('approve')}
                         onClick={() =>
                           setAct({
                             title: `Approve ${s.sessionNumber}`,

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -359,9 +360,8 @@ export function TripDetailPage() {
     )),
     col('act', '', (r) =>
       ['Reserved', 'Active'].includes(String(r.bookingStatus)) && can('resource_allocate') ? (
-        <Button
-          size="sm"
-          variant="secondary"
+        <DecisionButton
+          kind="release"
           onClick={() =>
             open({
               title: 'Release booking',
@@ -374,9 +374,7 @@ export function TripDetailPage() {
               done: 'Booking released',
             })
           }
-        >
-          Release
-        </Button>
+        />
       ) : null,
     ),
   ];
@@ -397,11 +395,11 @@ export function TripDetailPage() {
       </div>
     )),
     col('act', '', (r) => (
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-nowrap items-center justify-end gap-1.5">
         {r.verificationStatus === 'Pending' && can('pod_verify') ? (
           <>
-            <Button
-              size="sm"
+            <DecisionButton
+              kind="verify"
               onClick={() =>
                 open({
                   title: 'Verify proof of delivery',
@@ -419,12 +417,9 @@ export function TripDetailPage() {
                   done: 'Proof of delivery verified',
                 })
               }
-            >
-              Verify
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
+            />
+            <DecisionButton
+              kind="reject"
               onClick={() =>
                 open({
                   title: 'Reject proof of delivery',
@@ -444,9 +439,7 @@ export function TripDetailPage() {
                   done: 'Proof of delivery rejected',
                 })
               }
-            >
-              Reject
-            </Button>
+            />
           </>
         ) : null}
         {r.completionRecordId && can('trip_correct') ? (
