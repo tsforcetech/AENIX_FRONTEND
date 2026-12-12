@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
@@ -96,31 +97,23 @@ export function expenseColumns(can: Can, open: Open, names: Names, costVisible =
     col('act', '', (r) => {
       const st = String(r.approvalStatus);
       return (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-nowrap items-center justify-end gap-1.5">
           {st === 'Draft' && can('expense_manage') ? (
-            <Button
-              size="sm"
-              variant="secondary"
+            <DecisionButton
+              kind="submit"
               onClick={() => open(simple('Submit expense', '/submit', r, 'Expense submitted'))}
-            >
-              Submit
-            </Button>
+            />
           ) : null}
           {st === 'Submitted' && can('expense_approve') ? (
             <>
-              <Button
-                size="sm"
+              <DecisionButton
+                kind="approve"
                 onClick={() => open(simple('Approve expense', '/approve', r, 'Expense approved'))}
-              >
-                Approve
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
+              />
+              <DecisionButton
+                kind="reject"
                 onClick={() => open(simple('Reject expense', '/reject', r, 'Expense rejected', true))}
-              >
-                Reject
-              </Button>
+              />
             </>
           ) : null}
           {st === 'Approved' && can('cost_verify') ? (
@@ -529,28 +522,25 @@ export function MaintenanceRegister({ can, open, names }: { can: Can; open: Open
                 col('act', '', (r) => {
                   const st = String(r.operationalStatus);
                   return (
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex flex-nowrap items-center justify-end gap-1.5">
                       {['Draft', 'Scheduled'].includes(st) && can('maintenance_manage') ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
+                        <DecisionButton
+                          kind="start"
+                          record={d(r.maintenanceNumber)}
                           onClick={() => open(step(r, 'Start', '/start', 'Maintenance started'))}
-                        >
-                          Start
-                        </Button>
+                        />
                       ) : null}
                       {st === 'InProgress' && can('maintenance_manage') ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
+                        <DecisionButton
+                          kind="complete"
+                          record={d(r.maintenanceNumber)}
                           onClick={() => open(step(r, 'Complete', '/complete', 'Maintenance completed'))}
-                        >
-                          Complete
-                        </Button>
+                        />
                       ) : null}
                       {['InProgress', 'Completed'].includes(st) && can('maintenance_close') ? (
-                        <Button
-                          size="sm"
+                        <DecisionButton
+                          kind="close"
+                          record={d(r.maintenanceNumber)}
                           onClick={() =>
                             open({
                               title: `Close ${d(r.maintenanceNumber)}`,
@@ -570,9 +560,7 @@ export function MaintenanceRegister({ can, open, names }: { can: Can; open: Open
                                   : undefined,
                             })
                           }
-                        >
-                          Close
-                        </Button>
+                        />
                       ) : null}
                     </div>
                   );
@@ -688,11 +676,12 @@ export function DocumentsRegister({ can, open, names }: { can: Can; open: Open; 
                 </div>
               )),
               col('act', '', (r) => (
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-nowrap items-center justify-end gap-1.5">
                   {r.verificationStatus === 'Pending' && can('document_verify') ? (
                     <>
-                      <Button
-                        size="sm"
+                      <DecisionButton
+                        kind="verify"
+                        record={d(r.documentNumber)}
                         onClick={() =>
                           open({
                             title: `Verify ${d(r.documentNumber)}`,
@@ -708,12 +697,10 @@ export function DocumentsRegister({ can, open, names }: { can: Can; open: Open; 
                             done: 'Document verified',
                           })
                         }
-                      >
-                        Verify
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
+                      />
+                      <DecisionButton
+                        kind="reject"
+                        record={d(r.documentNumber)}
                         onClick={() =>
                           open({
                             title: `Reject ${d(r.documentNumber)}`,
@@ -728,9 +715,7 @@ export function DocumentsRegister({ can, open, names }: { can: Can; open: Open; 
                             done: 'Document rejected',
                           })
                         }
-                      >
-                        Reject
-                      </Button>
+                      />
                     </>
                   ) : null}
                   {can('document_manage') ? (

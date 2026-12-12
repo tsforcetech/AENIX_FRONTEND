@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
@@ -558,17 +559,18 @@ function AmendmentsTab({
       cell: (r) => (
         <div className="flex justify-end gap-2">
           {r.status === 'Draft' && can('amendment_manage') ? (
-            <Button size="sm" onClick={() => step(r, 'Submit', 'submit')}>
-              Submit
-            </Button>
+            <DecisionButton
+              kind="submit"
+              record={`A${d(r.amendmentNumber)}`}
+              onClick={() => step(r, 'Submit', 'submit')}
+            />
           ) : null}
           {r.status === 'Submitted' && can('amendment_approve') ? (
-            <Button
-              size="sm"
+            <DecisionButton
+              kind="approve"
+              record={`A${d(r.amendmentNumber)}`}
               onClick={() => step(r, 'Approve', 'approve', 'The person who requested it cannot approve it.')}
-            >
-              Approve
-            </Button>
+            />
           ) : null}
           {r.status === 'Approved' && can('amendment_approve') ? (
             <Button
@@ -674,8 +676,8 @@ function FulfillmentsTab({
       cell: (r) => (
         <div className="flex justify-end gap-2">
           {r.verificationStatus === 'Pending' && can('fulfillment_verify') ? (
-            <Button
-              size="sm"
+            <DecisionButton
+              kind="verify"
               onClick={() =>
                 onAction({
                   title: 'Verify fulfillment',
@@ -696,9 +698,7 @@ function FulfillmentsTab({
                   done: 'Fulfillment verification saved',
                 })
               }
-            >
-              Verify
-            </Button>
+            />
           ) : null}
           {can('fulfillment_manage') ? (
             <Button

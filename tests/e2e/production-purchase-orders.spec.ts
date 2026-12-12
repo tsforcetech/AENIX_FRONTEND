@@ -283,7 +283,7 @@ test('purchase orders: vendor acceptance, fulfillment, verification and a rate a
     agreedUnitBuyingCost: 275,
     rateSourceType: 'Manual',
   });
-  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit A1', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByText('Amendment 1: submit done')).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/am-1/submit'))?.body).toEqual({

@@ -242,7 +242,19 @@ test('roles, approvals, portal link and audit: permission matrix, delete refusal
   await expect(
     page.getByRole('cell', { name: /operations\.fleet\.trip_view on Customer cu-1/ }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Approve' }).click();
+  // UX-004: decisions are coloured buttons with an icon and a visible word, named after the record.
+  const requests = page.getByRole('region', { name: 'Privilege requests' });
+  const approve = requests.getByRole('button', { name: 'Approve request for acme.portal' });
+  const reject = requests.getByRole('button', { name: 'Reject request for acme.portal' });
+  const cancelReq = requests.getByRole('button', { name: 'Cancel request for acme.portal' });
+  await expect(approve).toHaveText('Approve');
+  await expect(reject).toHaveText('Reject');
+  await expect(cancelReq).toHaveText('Cancel request');
+  for (const b of [approve, reject, cancelReq]) await expect(b.locator('svg')).toBeVisible();
+  await expect(approve).toHaveAttribute('data-decision', 'approve');
+  await expect(reject).toHaveAttribute('data-decision', 'reject');
+  expect((await axe(page).include('main').analyze()).violations).toEqual([]);
+  await approve.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await expect(
     page.getByRole('region', { name: 'Privilege requests' }).getByText('Approved', { exact: true }),

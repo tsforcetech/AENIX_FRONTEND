@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -434,9 +435,9 @@ export function OutboundRequestPage() {
                   col('s', 'Status', (r) => <StatusBadge s={r.status} />),
                   col('x', '', (r) =>
                     ['Active', 'PartiallyConsumed'].includes(String(r.status)) && can('reserve') ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
+                      <DecisionButton
+                        kind="release"
+                        record={d(r.reservationNumber)}
                         onClick={() =>
                           setAction({
                             title: `Release reservation ${d(r.reservationNumber)}`,
@@ -454,9 +455,7 @@ export function OutboundRequestPage() {
                             done: 'Reservation released',
                           })
                         }
-                      >
-                        Release
-                      </Button>
+                      />
                     ) : null,
                   ),
                 ]}

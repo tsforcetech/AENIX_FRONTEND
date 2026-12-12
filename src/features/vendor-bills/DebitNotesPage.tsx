@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { DebitNote } from '@/domain/types';
 import { Badge, type Tone } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
@@ -91,9 +92,9 @@ export function DebitNotesPage() {
       header: <span className="sr-only">Actions</span>,
       cell: (r) =>
         r.status === 'Draft' ? (
-          <Button
-            size="sm"
-            variant="secondary"
+          <DecisionButton
+            kind="post"
+            record={r.number}
             busy={post.isPending}
             onClick={() =>
               post.mutate(r.id, {
@@ -109,9 +110,7 @@ export function DebitNotesPage() {
                   toast({ title: 'Not posted', body: e instanceof Error ? e.message : 'Try again.' }),
               })
             }
-          >
-            Post
-          </Button>
+          />
         ) : null,
     },
   ];

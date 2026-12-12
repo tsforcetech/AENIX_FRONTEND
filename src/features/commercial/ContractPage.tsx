@@ -1,6 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
@@ -617,10 +618,9 @@ export function ContractPage() {
                 cell: (r) =>
                   can('contract.document_verify') &&
                   !['Verified', 'Rejected'].includes(String(r.verificationStatus)) ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Verify ${d(r.documentNumber)}`}
+                    <DecisionButton
+                      kind="verify"
+                      label={`Verify ${d(r.documentNumber)}`}
                       onClick={() =>
                         setAction({
                           title: `Verify ${d(r.documentNumber)}`,
@@ -639,9 +639,7 @@ export function ContractPage() {
                           done: 'Document checked',
                         })
                       }
-                    >
-                      Verify
-                    </Button>
+                    />
                   ) : null,
               },
             ]}

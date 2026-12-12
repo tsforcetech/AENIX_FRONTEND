@@ -5,6 +5,7 @@ import { useSession } from '@/shared/auth/session';
 import { humanize, type FormValues } from '@/shared/contract/schema';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
+import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
@@ -480,9 +481,9 @@ function ServicesTab({
             onEdit={() => onAction(editService(l, n))}
           >
             {startable && can('execute') ? (
-              <Button
-                size="sm"
-                aria-label={`Start ${label}`}
+              <DecisionButton
+                kind="start"
+                label={`Start ${label}`}
                 onClick={() =>
                   onAction({
                     title: `Start ${label}`,
@@ -494,14 +495,12 @@ function ServicesTab({
                     done: `${label} started`,
                   })
                 }
-              >
-                Start
-              </Button>
+              />
             ) : null}
             {completable && can('complete') ? (
-              <Button
-                size="sm"
-                aria-label={`Complete ${label}`}
+              <DecisionButton
+                kind="complete"
+                label={`Complete ${label}`}
                 onClick={() =>
                   onAction({
                     title: `Record completion · ${label}`,
@@ -524,9 +523,7 @@ function ServicesTab({
                     done: `Completion recorded for ${label}`,
                   })
                 }
-              >
-                Complete
-              </Button>
+              />
             ) : null}
             <Button
               size="sm"

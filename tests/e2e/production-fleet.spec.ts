@@ -264,7 +264,7 @@ test('fleet registers: expenses approve, document add and verify, maintenance cl
 
   await page.getByRole('tab', { name: 'Maintenance' }).click();
   await expect(page.getByText(/cannot be created here yet/)).toBeVisible();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close MNT-0001', exact: true }).click();
   const close = page.getByRole('dialog');
   await close.getByRole('textbox', { name: 'Meter reading' }).fill('121000');
   await close.getByRole('button', { name: 'Close', exact: true }).click();
@@ -283,7 +283,7 @@ test('fleet registers: expenses approve, document add and verify, maintenance cl
   await expect(page.getByText('Choose the vehicle this document belongs to')).toBeVisible();
   await pick(doc.getByRole('combobox', { name: 'Vehicle' }), 'veh-1');
   await doc.getByRole('button', { name: 'Add document' }).click();
-  await expect(page.getByRole('cell', { name: /MULKIYA-2027/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /^MULKIYA-2027/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Vehicle: TRK-01 (DXB 12345)' })).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/fleet/documents'))?.body).toMatchObject({
     resourceType: 'Vehicle',
@@ -291,7 +291,7 @@ test('fleet registers: expenses approve, document add and verify, maintenance cl
     attachmentVerified: false,
     attachmentId: null,
   });
-  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+  await page.getByRole('button', { name: 'Verify MULKIYA-2027', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByText('Verified', { exact: true })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
