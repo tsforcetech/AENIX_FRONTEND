@@ -670,4 +670,3 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - User feedback: the top search needed typing and Enter. Now clicking or focusing it (or "/") opens a results panel at once. On a list page, typing filters that list live, and matching screens and actions show below as you type. Click a result, or ↑↓ then Enter; Esc or a click outside closes the panel.
 - `src/shared/layout/Topbar.tsx` (ScopedSearch is now an ARIA combobox with a listbox) and `CommandPalette.tsx` (`paletteEntries` / `matchEntries` shared with the Ctrl K palette; all typed words must match).
 - e2e: `production-ux-shell.spec.ts` gains a top-search test, and the settings test asserts the panel opens on focus (axe clean).
-
