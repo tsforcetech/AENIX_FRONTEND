@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { FileText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ApiFile } from '@/shared/api/http';
 import { Button } from '@/shared/ui/Button';
@@ -24,90 +23,46 @@ import {
   type GenerateRequest,
 } from './documents-api';
 import { DocError, Hint, PreviewFrame, RecordPicker, useFileDownload } from './docs-ui';
-import { printPdfBlob } from './quick-print';
 import { recordSourceFor } from './source-records';
 
 /**
- * Reusable "Print / generate" dialog (FE-INT-07-B). Other screens open it with the record they show:
- *
- *   <GenerateDocumentDialog open={open} onClose={…} documentTypeCode="JOB_CARD"
- *     sourceResourceId={job.id} sourceLabel={job.jobNumber} />
- *
- * Without a record it lets the user search one (only for document types with a searchable list).
- * Preview → POST /documents/preview (PDF shown in the app); Generate → POST /documents/generate
- * (stored, numbered output with an idempotency key), then the PDF opens straight in the print dialog
- * and the dialog closes (UX-003); "Prepare in background" → POST /generation-jobs.
+ * The Documents centre's "Print / generate" dialog (FE-INT-07-B): choose what to print and the record
+ * (only document types with a searchable list), preview it, then generate it. A record's own Print button
+ * uses PrintDialog instead (UX-005). Preview → POST /documents/preview; Generate → POST
+ * /documents/generate (stored, numbered output with an idempotency key), then the ready step offers
+ * Download; "Prepare in background" → POST /generation-jobs.
  */
-export function GenerateDocumentDialog({
-  open,
-  onClose,
-  documentTypeCode,
-  sourceResourceId,
-  sourceLabel,
-  onGenerated,
-}: {
-  open: boolean;
-  onClose: () => void;
-  documentTypeCode?: string;
-  sourceResourceId?: string;
-  sourceLabel?: string;
-  onGenerated?: (artifact: DocumentArtifact) => void;
-}) {
+export function GenerateDocumentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={sourceLabel ? `Print ${sourceLabel}` : 'Print or generate a document'}
-      description={
-        sourceLabel
-          ? 'Choose the copy, language and layout. Preview it, or generate and print it.'
-          : 'Choose what to print, preview it, then generate and print it.'
-      }
-      size={sourceResourceId ? 'lg' : 'xl'}
+      title="Print or generate a document"
+      description="Choose what to print, preview it, then generate and print it."
+      size="xl"
     >
-      {open ? (
-        <GenerateForm
-          onClose={onClose}
-          fixedType={documentTypeCode}
-          fixedSource={sourceResourceId}
-          fixedSourceLabel={sourceLabel}
-          onGenerated={onGenerated}
-        />
-      ) : null}
+      {open ? <GenerateForm onClose={onClose} /> : null}
     </Dialog>
   );
 }
 
-function GenerateForm({
-  onClose,
-  fixedType,
-  fixedSource,
-  fixedSourceLabel,
-  onGenerated,
-}: {
-  onClose: () => void;
-  fixedType?: string;
-  fixedSource?: string;
-  fixedSourceLabel?: string;
-  onGenerated?: (artifact: DocumentArtifact) => void;
-}) {
+function GenerateForm({ onClose }: { onClose: () => void }) {
   const can = useDocCan();
   const toast = useToast();
   const types = useDocumentTypes(can(PERM.typeView));
-  const [typeCode, setTypeCode] = useState(fixedType ?? '');
+  const [typeCode, setTypeCode] = useState('');
   const [audience, setAudience] = useState<string>('Internal');
   const [language, setLanguage] = useState('en');
   // undefined = not chosen yet: the only active layout is then preselected.
   const [templateChoice, setTemplateId] = useState<string>();
-  const [sourceId, setSourceId] = useState(fixedSource ?? '');
-  const [sourceName, setSourceName] = useState(fixedSourceLabel ?? '');
+  const [sourceId, setSourceId] = useState('');
+  const [sourceName, setSourceName] = useState('');
   const [key] = useState(newKey);
   const [preview, setPreview] = useState<ApiFile>();
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<unknown>();
   const [done, setDone] = useState<DocumentArtifact>();
   const [problem, setProblem] = useState<string>();
-  const [printing, setPrinting] = useState(false);
   const write = useDocWrite<DocumentArtifact>();
   const queue = useDocWrite<{ id: string; status: string }>();
   const download = useFileDownload();
@@ -180,23 +135,7 @@ function GenerateForm({
     write.mutate(
       { method: 'post', path: docPaths.generate, body: b },
       {
-        onSuccess: async (art) => {
-          if (art) onGenerated?.(art);
-          // UX-003: printed from a record → straight to the print dialog, no "ready" step (Download PDF
-          // is in that record's Print menu). The Documents centre keeps the ready step with Download.
-          if (art && fixedSource && can(PERM.download)) {
-            setPrinting(true);
-            try {
-              const f = await fetchFile.artifact(art.id);
-              printPdfBlob(new Blob([f.blob], { type: 'application/pdf' }));
-              onClose();
-              return;
-            } catch {
-              // Fall through to the ready step, which offers Download.
-            } finally {
-              setPrinting(false);
-            }
-          }
+        onSuccess: (art) => {
           setDone(art);
           toast({ title: 'Document generated' });
         },
@@ -272,25 +211,11 @@ function GenerateForm({
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!write.isPending && !printing) generate();
+        if (!write.isPending) generate();
       }}
     >
-      {fixedType && fixedSource ? (
-        <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface-muted px-4 py-3">
-          <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
-          <div className="min-w-0">
-            <p className="text-body-s font-semibold">{type?.name ?? words(fixedType)}</p>
-            <p className="truncate text-caption text-fg-muted">{fixedSourceLabel ?? 'This record'}</p>
-          </div>
-        </div>
-      ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
-        {fixedType && fixedSource ? null : fixedType ? (
-          <div>
-            <p className="text-body-s font-medium">Document</p>
-            <p className="mt-2 text-body-s">{type?.name ?? words(fixedType)}</p>
-          </div>
-        ) : !canTypes ? (
+        {!canTypes ? (
           <StatusMessage
             kind="denied"
             title="You cannot see the list of documents"
@@ -306,10 +231,8 @@ function GenerateForm({
               reset();
               setTypeCode(e.target.value);
               setTemplateId(undefined);
-              if (!fixedSource) {
-                setSourceId('');
-                setSourceName('');
-              }
+              setSourceId('');
+              setSourceName('');
               const t = activeTypes.find((x) => x.code === e.target.value);
               if (t?.supportedAudiences.length && !t.supportedAudiences.includes(audience))
                 setAudience(t.supportedAudiences[0]!);
@@ -350,16 +273,9 @@ function GenerateForm({
           />
         ) : null}
       </div>
-      {types.error && !fixedType ? <DocError error={types.error} /> : null}
+      {types.error ? <DocError error={types.error} /> : null}
 
-      {fixedSource ? (
-        fixedType ? null : (
-          <div>
-            <p className="text-body-s font-medium">Record</p>
-            <p className="mt-1 text-body-s">{fixedSourceLabel ?? 'This record'}</p>
-          </div>
-        )
-      ) : typeCode && source ? (
+      {typeCode && source ? (
         <RecordPicker
           source={source}
           legend={`Which ${source.noun}?`}
@@ -414,8 +330,8 @@ function GenerateForm({
             </Button>
           ) : null}
           {can(PERM.generate) ? (
-            <Button type="submit" busy={write.isPending || printing}>
-              {fixedSource && can(PERM.download) ? 'Generate and print' : 'Generate PDF'}
+            <Button type="submit" busy={write.isPending}>
+              Generate PDF
             </Button>
           ) : null}
         </div>

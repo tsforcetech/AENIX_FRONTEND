@@ -10,8 +10,7 @@ import { IconAction } from '@/shared/ui/RowActions';
 import { useToast } from '@/shared/ui/Toast';
 import { docMessage, fetchFile, PERM, useDocCan } from './documents-api';
 import { saveBlob, sanitizeFileName } from './files';
-import { GenerateDocumentDialog } from './GenerateDocumentDialog';
-import { useQuickPrint } from './quick-print';
+import { PrintDialog } from './PrintDialog';
 
 /**
  * Print everywhere (FE-INT-07-F). Document type codes are the renderer's (DocumentSourceResolver.cs:87-190);
@@ -44,10 +43,8 @@ export function useCanPrint() {
 }
 
 /**
- * Printer button for one record (UX-003): one click prints the final PDF (company default layout) through
- * the browser's print dialog. Users who may only preview (no documents.generate + documents.download) get
- * the Print dialog instead. `icon` is the compact list-row form (named "Print <number>"); clicks never
- * reach the row.
+ * Printer button for one record (UX-005): opens the one Print dialog (layout, language, Print). `icon` is
+ * the compact list-row form (named "Print <number>"); clicks never reach the row.
  */
 export function PrintButton({
   documentTypeCode,
@@ -64,26 +61,19 @@ export function PrintButton({
   label?: string;
 }) {
   const canPrint = useCanPrint();
-  const quick = useQuickPrint();
   const [open, setOpen] = useState(false);
   if (!canPrint(documentTypeCode) || !sourceResourceId) return null;
-  const busy = !!quick.busy;
-  const onPrint = () => {
-    if (busy) return;
-    if (quick.enabled) void quick.print({ documentTypeCode, sourceResourceId, sourceLabel });
-    else setOpen(true);
-  };
   return (
     // The dialog renders inside the row in React's tree: keep its clicks from opening the row.
     <div role="presentation" className="contents" onClick={(e) => e.stopPropagation()} data-print-hide="">
       {variant === 'icon' ? (
-        <IconAction icon={<Printer />} label={`Print ${sourceLabel}`} busy={busy} onClick={onPrint} />
+        <IconAction icon={<Printer />} label={`Print ${sourceLabel}`} onClick={() => setOpen(true)} />
       ) : (
-        <Button variant="secondary" icon={<Printer aria-hidden="true" />} busy={busy} onClick={onPrint}>
+        <Button variant="secondary" icon={<Printer aria-hidden="true" />} onClick={() => setOpen(true)}>
           {label}
         </Button>
       )}
-      <GenerateDocumentDialog
+      <PrintDialog
         open={open}
         onClose={() => setOpen(false)}
         documentTypeCode={documentTypeCode}
@@ -158,7 +148,6 @@ export function usePrintExport({
 }: PrintExportProps) {
   const can = useDocCan();
   const toast = useToast();
-  const quick = useQuickPrint();
   const [openCode, setOpenCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const printable = sourceResourceId ? documents.filter((d) => canPrintDocument(can, d.code)) : [];
@@ -210,33 +199,15 @@ export function usePrintExport({
     }
   };
 
-  const target = (d: PrintableDocument) => ({
-    documentTypeCode: d.code,
-    sourceResourceId: sourceResourceId ?? '',
-    sourceLabel,
-  });
-  /** One click: the final PDF straight to the print dialog; preview-only users get the options dialog. */
-  const printDoc = (d: PrintableDocument) => {
-    if (quick.busy) return;
-    if (quick.enabled) void quick.print(target(d));
-    else setOpenCode(d.code);
-  };
+  /** Print opens the one Print dialog for that document (layout, language, Print). */
+  const printDoc = (d: PrintableDocument) => setOpenCode(d.code);
 
   const printItems: MenuItem[] = [
-    ...(primary
-      ? [
-          { label: 'Print options…', onSelect: () => setOpenCode(primary.code) },
-          ...(quick.enabled
-            ? [{ label: 'Download PDF', onSelect: () => void quick.download(target(primary)) }]
-            : []),
-        ]
-      : []),
-    ...printable.slice(1).map((d, i) => ({
+    ...printable.slice(1).map((d) => ({
       label: `Print ${d.label.toLowerCase()}`,
       onSelect: () => printDoc(d),
-      divider: i === 0,
     })),
-    { label: 'Print this page', onSelect: printThisPage, divider: true },
+    { label: 'Print this page', onSelect: printThisPage, divider: printable.length > 1 },
   ];
   const exportItems: MenuItem[] = [
     { label: 'Excel (.xlsx)', onSelect: () => void exportAs('xlsx') },
@@ -244,11 +215,11 @@ export function usePrintExport({
     { label: pdfFromServer ? 'PDF' : 'PDF (via print)', onSelect: () => void exportPdf() },
   ];
   const open = printable.find((d) => d.code === openCode);
+  const dialogDoc = open ?? primary;
   const button = (
     <Button
       variant="secondary"
       icon={<Printer aria-hidden="true" />}
-      busy={!!quick.busy}
       onClick={primary ? () => printDoc(primary) : printThisPage}
       data-print-hide=""
     >
@@ -265,7 +236,6 @@ export function usePrintExport({
         ariaLabel="More print options"
         chevron={false}
         icon={<ChevronDown aria-hidden="true" />}
-        busy={!!quick.busy}
         items={printItems}
       />
     </div>
@@ -274,11 +244,11 @@ export function usePrintExport({
   );
   const node = (
     <>
-      {sourceResourceId ? (
-        <GenerateDocumentDialog
+      {sourceResourceId && dialogDoc ? (
+        <PrintDialog
           open={!!open}
           onClose={() => setOpenCode(undefined)}
-          documentTypeCode={open?.code ?? primary?.code}
+          documentTypeCode={dialogDoc.code}
           sourceResourceId={sourceResourceId}
           sourceLabel={sourceLabel}
         />
@@ -303,9 +273,9 @@ export function usePrintExport({
 
 /**
  * Same-page Print and Export for a detail screen's action bar.
- * - Print: one click prints the server document (first of `documents` the user may print); "More print
- *   options" holds Print options…, Download PDF, the other documents and "Print this page". Without a
- *   server document (or the permission) Print prints this page.
+ * - Print: opens the Print dialog for the server document (first of `documents` the user may print);
+ *   "More print options" holds the other documents and "Print this page". Without a server document (or
+ *   the permission) Print prints this page.
  * - Export: Excel / CSV of what the page shows (header fields, lines, totals) and PDF — the server preview
  *   when there is a document type, otherwise the browser's print to PDF.
  */

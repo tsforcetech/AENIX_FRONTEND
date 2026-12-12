@@ -8,13 +8,13 @@ vi.mock('@/shared/api/http', () => ({
   apiFile: (...a: unknown[]) => apiFile(...a),
 }));
 
-const { canQuickPrint, chooseAudience, generatePdf, printPdfBlob, quickRequest } =
-  await import('./quick-print');
+const { chooseAudience, generatePdf, printPdfBlob } = await import('./quick-print');
+const { printRequest } = await import('./print-choice');
 
 const type = (code: string, supportedAudiences: string[]) =>
   ({ code, supportedAudiences }) as unknown as DocumentTypeConfig;
 
-describe('chooseAudience (which copy one-click Print makes)', () => {
+describe('chooseAudience (which copy Print preselects)', () => {
   it('prefers the customer copy, then the vendor copy, else internal', () => {
     expect(chooseAudience([type('QUOTATION', ['Internal', 'Customer'])], 'QUOTATION')).toBe('Customer');
     expect(chooseAudience([type('PURCHASE_ORDER', ['Vendor', 'Internal'])], 'PURCHASE_ORDER')).toBe('Vendor');
@@ -32,50 +32,14 @@ describe('chooseAudience (which copy one-click Print makes)', () => {
   });
 });
 
-describe('quickRequest', () => {
-  it('asks for the final PDF in English with the company default layout', () => {
-    expect(
-      quickRequest(
-        { documentTypeCode: 'QUOTATION', sourceResourceId: 'q1', sourceLabel: 'QT-1' },
-        'Customer',
-        'k1',
-      ),
-    ).toEqual({
-      documentTypeCode: 'QUOTATION',
-      sourceResourceId: 'q1',
-      audience: 'Customer',
-      outputFormat: 'PDF',
-      language: 'en',
-      templateId: null,
-      isDraftPreview: false,
-      idempotencyKey: 'k1',
-    });
-  });
-  it('uses a fresh idempotency key for every click', () => {
-    const t = { documentTypeCode: 'QUOTATION', sourceResourceId: 'q1', sourceLabel: 'QT-1' };
-    const a = quickRequest(t, 'Internal').idempotencyKey;
-    const b = quickRequest(t, 'Internal').idempotencyKey;
-    expect(a).toBeTruthy();
-    expect(a).not.toBe(b);
-  });
-});
-
-describe('canQuickPrint', () => {
-  const can = (granted: string[]) => (c: string) => granted.includes(c);
-  it('needs both documents.generate and documents.download', () => {
-    expect(canQuickPrint(can(['documents.generate', 'documents.download']))).toBe(true);
-    expect(canQuickPrint(can(['documents.generate']))).toBe(false);
-    expect(canQuickPrint(can(['documents.preview', 'documents.download']))).toBe(false);
-  });
-});
-
 describe('generatePdf', () => {
   it('generates, then downloads the stored artifact (never the watermarked preview)', async () => {
     post.mockResolvedValueOnce({ id: 'art 1', fileName: 'QT-1.pdf' });
     apiFile.mockResolvedValueOnce({ blob: new Blob(['%PDF']), contentType: 'application/pdf' });
-    const body = quickRequest(
-      { documentTypeCode: 'QUOTATION', sourceResourceId: 'q1', sourceLabel: 'QT-1' },
-      'Customer',
+    const body = printRequest(
+      { documentTypeCode: 'QUOTATION', sourceResourceId: 'q1' },
+      { templateId: null, language: 'en', audience: 'Customer' },
+      false,
     );
     const r = await generatePdf(body);
     expect(post).toHaveBeenCalledWith('/api/v1/documents/generate', body);

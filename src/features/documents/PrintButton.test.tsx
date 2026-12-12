@@ -19,17 +19,6 @@ vi.mock('@/shared/auth/session', () => ({
   }),
 }));
 
-const quickPrint = vi.fn();
-vi.mock('./quick-print', async (orig) => ({
-  ...(await orig<typeof import('./quick-print')>()),
-  useQuickPrint: () => ({
-    enabled: permissions.includes('documents.generate') && permissions.includes('documents.download'),
-    busy: undefined,
-    print: quickPrint,
-    download: vi.fn(),
-  }),
-}));
-
 const can = (granted: string[]) => (code: string) => granted.includes(code);
 
 describe('canPrintDocument (print permission gating)', () => {
@@ -81,29 +70,9 @@ describe('PrintButton', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Print QT-1' }));
     expect(onRow).not.toHaveBeenCalled();
-    // The dialog opens with the document and record already chosen.
-    expect(screen.getByText('QT-1')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('QT-1'));
-    expect(onRow).not.toHaveBeenCalled();
-  });
-
-  it('prints in one click when the user may generate and download', async () => {
-    permissions = ['documents.generate', 'documents.download'];
-    const onRow = vi.fn();
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <div role="presentation" onClick={onRow}>
-          <PrintButton variant="icon" documentTypeCode="QUOTATION" sourceResourceId="q1" sourceLabel="QT-1" />
-        </div>
-      </QueryClientProvider>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Print QT-1' }));
-    expect(quickPrint).toHaveBeenCalledWith({
-      documentTypeCode: 'QUOTATION',
-      sourceResourceId: 'q1',
-      sourceLabel: 'QT-1',
-    });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // The one Print dialog opens for this record; clicks inside it never reach the row.
+    expect(screen.getByText('Print QT-1')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Layout'));
     expect(onRow).not.toHaveBeenCalled();
   });
 
