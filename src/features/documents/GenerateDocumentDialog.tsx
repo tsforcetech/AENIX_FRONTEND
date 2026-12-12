@@ -24,6 +24,7 @@ import {
   type GenerateRequest,
 } from './documents-api';
 import { DocError, Hint, PreviewFrame, RecordPicker, useFileDownload } from './docs-ui';
+import { printPdfBlob } from './quick-print';
 import { recordSourceFor } from './source-records';
 
 /**
@@ -34,7 +35,8 @@ import { recordSourceFor } from './source-records';
  *
  * Without a record it lets the user search one (only for document types with a searchable list).
  * Preview → POST /documents/preview (PDF shown in the app); Generate → POST /documents/generate
- * (stored, numbered output with an idempotency key); "Prepare in background" → POST /generation-jobs.
+ * (stored, numbered output with an idempotency key), then the PDF opens straight in the print dialog
+ * and the dialog closes (UX-003); "Prepare in background" → POST /generation-jobs.
  */
 export function GenerateDocumentDialog({
   open,
@@ -58,8 +60,8 @@ export function GenerateDocumentDialog({
       title={sourceLabel ? `Print ${sourceLabel}` : 'Print or generate a document'}
       description={
         sourceLabel
-          ? 'Check the options, preview it, then generate the PDF to download or print.'
-          : 'Choose what to print, preview it, then generate the PDF.'
+          ? 'Choose the copy, language and layout. Preview it, or generate and print it.'
+          : 'Choose what to print, preview it, then generate and print it.'
       }
       size={sourceResourceId ? 'lg' : 'xl'}
     >
@@ -105,6 +107,7 @@ function GenerateForm({
   const [previewError, setPreviewError] = useState<unknown>();
   const [done, setDone] = useState<DocumentArtifact>();
   const [problem, setProblem] = useState<string>();
+  const [printing, setPrinting] = useState(false);
   const write = useDocWrite<DocumentArtifact>();
   const queue = useDocWrite<{ id: string; status: string }>();
   const download = useFileDownload();
@@ -177,10 +180,25 @@ function GenerateForm({
     write.mutate(
       { method: 'post', path: docPaths.generate, body: b },
       {
-        onSuccess: (art) => {
+        onSuccess: async (art) => {
+          if (art) onGenerated?.(art);
+          // UX-003: printed from a record → straight to the print dialog, no "ready" step (Download PDF
+          // is in that record's Print menu). The Documents centre keeps the ready step with Download.
+          if (art && fixedSource && can(PERM.download)) {
+            setPrinting(true);
+            try {
+              const f = await fetchFile.artifact(art.id);
+              printPdfBlob(new Blob([f.blob], { type: 'application/pdf' }));
+              onClose();
+              return;
+            } catch {
+              // Fall through to the ready step, which offers Download.
+            } finally {
+              setPrinting(false);
+            }
+          }
           setDone(art);
           toast({ title: 'Document generated' });
-          if (art) onGenerated?.(art);
         },
       },
     );
@@ -254,7 +272,7 @@ function GenerateForm({
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!write.isPending) generate();
+        if (!write.isPending && !printing) generate();
       }}
     >
       {fixedType && fixedSource ? (
@@ -396,8 +414,8 @@ function GenerateForm({
             </Button>
           ) : null}
           {can(PERM.generate) ? (
-            <Button type="submit" busy={write.isPending}>
-              Generate PDF
+            <Button type="submit" busy={write.isPending || printing}>
+              {fixedSource && can(PERM.download) ? 'Generate and print' : 'Generate PDF'}
             </Button>
           ) : null}
         </div>

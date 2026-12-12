@@ -18,6 +18,7 @@ import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { CustomerCreditPolicies } from '@/features/finance/CreditPoliciesPage';
 import type { MasterRow } from './master-api';
 import {
@@ -108,14 +109,10 @@ function PartyDetail({ r, id }: { r: MasterResource; id: string }) {
   const addresses = ((p.addresses as Row[] | undefined) ?? []).filter((a) => a.status !== 'Inactive');
   const removeBtn = (kind: 'contacts' | 'addresses', c: Row, label: string) =>
     canManage ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-label={`Remove ${label}`}
-        onClick={() => setRemoving({ kind, id: String(c.id), label })}
-      >
-        Remove
-      </Button>
+      <RowActions
+        record={label}
+        actions={[{ kind: 'remove', onClick: () => setRemoving({ kind, id: String(c.id), label }) }]}
+      />
     ) : null;
   const contactCols: Column<Row>[] = [
     { key: 'fullName', header: 'Name', cell: (c) => display(c.fullName) },
@@ -388,30 +385,21 @@ function ServiceDetail({ r, id, canEdit }: { r: MasterResource; id: string; canE
         const label = String(d.documentCode ?? d.documentName ?? 'document');
         const action = d.isActive === false ? 'activate' : 'deactivate';
         return (
-          <div className="flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`Edit mapping ${label}`}
-              onClick={() => setEditingDoc(d)}
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`${action === 'activate' ? 'Activate' : 'Deactivate'} mapping ${label}`}
-              busy={lifecycle.isPending && lifecycle.variables?.docId === d.id}
-              onClick={() =>
-                lifecycle.mutate(
-                  { docId: String(d.id), action, stamp: String(d.concurrencyStamp) },
-                  { onSuccess: () => toast({ title: `Mapping ${label} ${action}d` }) },
-                )
-              }
-            >
-              {action === 'activate' ? 'Activate' : 'Deactivate'}
-            </Button>
-          </div>
+          <RowActions
+            record={`mapping ${label}`}
+            actions={[
+              { kind: 'edit', onClick: () => setEditingDoc(d) },
+              {
+                kind: action,
+                busy: lifecycle.isPending && lifecycle.variables?.docId === d.id,
+                onClick: () =>
+                  lifecycle.mutate(
+                    { docId: String(d.id), action, stamp: String(d.concurrencyStamp) },
+                    { onSuccess: () => toast({ title: `Mapping ${label} ${action}d` }) },
+                  ),
+              },
+            ]}
+          />
         );
       },
     },

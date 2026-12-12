@@ -13,6 +13,7 @@ import { ListPage, numberLinkClass } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
@@ -432,23 +433,27 @@ export function RateCardPage() {
               { key: 'c', header: 'Customer', cell: (r) => customers[String(r.id)] ?? String(r.id) },
               {
                 key: 'x',
-                header: 'Remove',
+                header: <span className="sr-only">Actions</span>,
+                align: 'right',
                 cell: (r) =>
                   canManage ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remove ${customers[String(r.id)] ?? String(r.id)}`}
-                      disabled={write.isPending}
-                      onClick={() =>
-                        write.mutate(
-                          { method: 'delete', path: `${self}/customers/${encodeURIComponent(String(r.id))}` },
-                          { onSuccess: () => toast({ title: 'Customer removed' }) },
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
+                    <RowActions
+                      record={customers[String(r.id)] ?? String(r.id)}
+                      actions={[
+                        {
+                          kind: 'remove',
+                          disabled: write.isPending,
+                          onClick: () =>
+                            write.mutate(
+                              {
+                                method: 'delete',
+                                path: `${self}/customers/${encodeURIComponent(String(r.id))}`,
+                              },
+                              { onSuccess: () => toast({ title: 'Customer removed' }) },
+                            ),
+                        },
+                      ]}
+                    />
                   ) : null,
               },
             ]}

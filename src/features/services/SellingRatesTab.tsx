@@ -1,4 +1,4 @@
-import { CalendarX, FileSpreadsheet, PencilLine, Plus } from 'lucide-react';
+import { CalendarX, FileSpreadsheet, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { Currency } from '@/domain/types';
 import { formatInCurrency } from '@/features/sales-orders/commercial-api';
@@ -12,6 +12,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { inputClasses, SelectField, TextField } from '@/shared/ui/Field';
 import { SpreadsheetImport, type ImportField } from '@/shared/ui/SpreadsheetImport';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatDate } from '@/shared/utils/format';
 import {
   RATES_TODAY,
@@ -82,29 +83,19 @@ const columns = (
     header: <span className="sr-only">Actions</span>,
     align: 'right',
     cell: (r) => (
-      <span className="flex justify-end gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<PencilLine aria-hidden="true" />}
-          aria-label={`Edit selling rate of ${r.customerName} for ${r.serviceName}`}
-          onClick={() => onEdit(r)}
-        >
-          Edit
-        </Button>
-        {r.status !== 'Expired' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            busy={busyId === r.id}
-            icon={<CalendarX aria-hidden="true" />}
-            aria-label={`Expire selling rate of ${r.customerName} for ${r.serviceName}`}
-            onClick={() => onExpire(r)}
-          >
-            Expire
-          </Button>
-        ) : null}
-      </span>
+      <RowActions
+        record={`selling rate of ${r.customerName} for ${r.serviceName}`}
+        actions={[
+          { kind: 'edit', onClick: () => onEdit(r) },
+          r.status !== 'Expired' && {
+            kind: 'cancel',
+            verb: 'Expire',
+            icon: <CalendarX />,
+            busy: busyId === r.id,
+            onClick: () => onExpire(r),
+          },
+        ]}
+      />
     ),
   },
 ];

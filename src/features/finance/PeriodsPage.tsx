@@ -1,4 +1,4 @@
-import { CalendarPlus, ClipboardCheck, Lock, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { CalendarPlus, ClipboardCheck, Lock, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { formatDate } from '@/shared/utils/format';
@@ -8,6 +8,7 @@ import { DataTable } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { RowActions } from '@/shared/ui/RowActions';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import {
   FIN,
@@ -229,28 +230,18 @@ export function PeriodsPage() {
               align: 'right',
               cell: (y) =>
                 y.status === 'HardClosed' ? null : (
-                  <div className="flex justify-end gap-1">
-                    {manage ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<Pencil className="size-4" />}
-                        onClick={() => setAction(yearForm(y))}
-                      >
-                        Edit
-                      </Button>
-                    ) : null}
-                    {can('finance.period.close') ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<Lock className="size-4" />}
-                        onClick={() => setAction(closeYear(y))}
-                      >
-                        Close year
-                      </Button>
-                    ) : null}
-                  </div>
+                  <RowActions
+                    record={y.yearCode}
+                    actions={[
+                      manage && { kind: 'edit', onClick: () => setAction(yearForm(y)) },
+                      can('finance.period.close') && {
+                        kind: 'other',
+                        verb: 'Close year',
+                        icon: <Lock />,
+                        onClick: () => setAction(closeYear(y)),
+                      },
+                    ]}
+                  />
                 ),
             },
           ]}
@@ -308,28 +299,24 @@ export function PeriodsPage() {
                 header: <span className="sr-only">Actions</span>,
                 align: 'right',
                 cell: (p) => (
-                  <div className="flex justify-end gap-1">
-                    {manage ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<ClipboardCheck className="size-4" />}
-                        onClick={() => setCheck(p)}
-                      >
-                        Closing check
-                      </Button>
-                    ) : null}
-                    {manage && PERIOD_MOVES[p.status]?.length ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<RefreshCw className="size-4" />}
-                        onClick={() => setAction(statusForm(p))}
-                      >
-                        Change status
-                      </Button>
-                    ) : null}
-                  </div>
+                  <RowActions
+                    record={p.periodCode}
+                    actions={[
+                      manage && {
+                        kind: 'other',
+                        verb: 'Closing check',
+                        icon: <ClipboardCheck />,
+                        onClick: () => setCheck(p),
+                      },
+                      manage &&
+                        !!PERIOD_MOVES[p.status]?.length && {
+                          kind: 'other',
+                          verb: 'Change status',
+                          icon: <RefreshCw />,
+                          onClick: () => setAction(statusForm(p)),
+                        },
+                    ]}
+                  />
                 ),
               },
             ]}

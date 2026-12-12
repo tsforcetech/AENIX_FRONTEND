@@ -7,6 +7,7 @@ import { TextField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LineGrid, checkLines, toLines, type GridCol, type GridValue } from '@/features/ops-shared/LineGrid';
 import { DocDialog } from '@/features/ops-warehouse/WhForms';
@@ -160,25 +161,17 @@ export function PipelinesPage() {
             header: 'Actions',
             cell: (p) =>
               manage ? (
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Edit ${p.pipeline.code}`}
-                    onClick={() => setEdit(p)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`${p.pipeline.isActive ? 'Deactivate' : 'Activate'} ${p.pipeline.code}`}
-                    disabled={write.isPending}
-                    onClick={() => (p.pipeline.isActive ? setOff(p) : toggle(p))}
-                  >
-                    {p.pipeline.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
-                </div>
+                <RowActions
+                  record={p.pipeline.code}
+                  actions={[
+                    { kind: 'edit', onClick: () => setEdit(p) },
+                    {
+                      kind: p.pipeline.isActive ? 'deactivate' : 'activate',
+                      disabled: write.isPending,
+                      onClick: () => (p.pipeline.isActive ? setOff(p) : toggle(p)),
+                    },
+                  ]}
+                />
               ) : null,
           },
         ]}

@@ -4,12 +4,12 @@ import { useSession } from '@/shared/auth/session';
 import { humanize } from '@/shared/contract/schema';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { StatusBadge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination, type Column } from '@/shared/ui/DataTable';
 import { Dialog } from '@/shared/ui/Dialog';
 import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { RowActions } from '@/shared/ui/RowActions';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import {
   filterRows,
@@ -141,38 +141,17 @@ function MasterScreen({ r }: { r: MasterResource }) {
               const label = display(row[r.codeField]);
               const act = lifecycleFor(row);
               return (
-                <div className="flex justify-end gap-2">
-                  {r.detail && row.id ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Open ${label}`}
-                      onClick={() => setOpened(row)}
-                    >
-                      Open
-                    </Button>
-                  ) : null}
-                  {canEdit && row.id ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Edit ${label}`}
-                      onClick={() => setEditing(row)}
-                    >
-                      Edit
-                    </Button>
-                  ) : null}
-                  {act ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${act === 'activate' ? 'Activate' : 'Deactivate'} ${label}`}
-                      onClick={() => setLifecycle({ row, action: act })}
-                    >
-                      {act === 'activate' ? 'Activate' : 'Deactivate'}
-                    </Button>
-                  ) : null}
-                </div>
+                <RowActions
+                  record={label}
+                  actions={[
+                    r.detail && row.id && { kind: 'open', onClick: () => setOpened(row) },
+                    canEdit && row.id && { kind: 'edit', onClick: () => setEditing(row) },
+                    act && {
+                      kind: act === 'activate' ? 'activate' : 'deactivate',
+                      onClick: () => setLifecycle({ row, action: act }),
+                    },
+                  ]}
+                />
               );
             },
           },

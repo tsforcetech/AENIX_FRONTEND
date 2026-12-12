@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { MailPlus, Share2 } from 'lucide-react';
+import { MailPlus, PauseCircle, Send, Share2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
@@ -16,6 +16,7 @@ import { SearchInput } from '@/shared/ui/SearchInput';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatDate, formatDateTime } from '@/shared/utils/format';
 import { newIdempotencyKey, useOpsWrite } from '@/features/ops-shared/ops-ui';
 import { PickField } from '@/features/master-data/master-ui';
@@ -317,44 +318,39 @@ function InvitationsTab() {
               align: 'right',
               cell: (i) =>
                 manage && i.status === 'Pending' ? (
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-label={`Resend invitation to ${i.invitedName}`}
-                      onClick={() =>
-                        setSpec({
-                          title: `Resend the invitation to ${i.invitedName}?`,
-                          description: `A new invitation email goes to ${i.invitedEmail}. The earlier link stops working.`,
-                          confirm: 'Resend invitation',
-                          path: `${A}/invitations/${encodeURIComponent(i.id)}/resend`,
-                          body: () => undefined,
-                          done: 'Invitation sent again',
-                        })
-                      }
-                    >
-                      Resend
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Cancel invitation to ${i.invitedName}`}
-                      onClick={() =>
-                        setSpec({
-                          title: `Cancel the invitation to ${i.invitedName}?`,
-                          description: 'The invitation link will stop working. This cannot be undone.',
-                          confirm: 'Cancel invitation',
-                          danger: true,
-                          note: 'required',
-                          path: `${A}/invitations/${encodeURIComponent(i.id)}/cancel`,
-                          body: (reason) => ({ reason }),
-                          done: 'Invitation cancelled',
-                        })
-                      }
-                    >
-                      Cancel
-                    </Button>
-                  </div>
+                  <RowActions
+                    record={`invitation to ${i.invitedName}`}
+                    actions={[
+                      {
+                        kind: 'other',
+                        verb: 'Resend',
+                        icon: <Send />,
+                        onClick: () =>
+                          setSpec({
+                            title: `Resend the invitation to ${i.invitedName}?`,
+                            description: `A new invitation email goes to ${i.invitedEmail}. The earlier link stops working.`,
+                            confirm: 'Resend invitation',
+                            path: `${A}/invitations/${encodeURIComponent(i.id)}/resend`,
+                            body: () => undefined,
+                            done: 'Invitation sent again',
+                          }),
+                      },
+                      {
+                        kind: 'cancel',
+                        onClick: () =>
+                          setSpec({
+                            title: `Cancel the invitation to ${i.invitedName}?`,
+                            description: 'The invitation link will stop working. This cannot be undone.',
+                            confirm: 'Cancel invitation',
+                            danger: true,
+                            note: 'required',
+                            path: `${A}/invitations/${encodeURIComponent(i.id)}/cancel`,
+                            body: (reason) => ({ reason }),
+                            done: 'Invitation cancelled',
+                          }),
+                      },
+                    ]}
+                  />
                 ) : null,
             },
           ]}
@@ -629,34 +625,27 @@ function MembershipsTab() {
               align: 'right',
               cell: (m) =>
                 manage ? (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {m.isActive ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Remove access of ${m.userFullName}`}
-                        onClick={() => setSpec(confirm(m, 'revoke'))}
-                      >
-                        Remove access
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Suspend ${m.userFullName}`}
-                      onClick={() => setSpec(confirm(m, 'suspend'))}
-                    >
-                      Suspend
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Reactivate ${m.userFullName}`}
-                      onClick={() => setSpec(confirm(m, 'reactivate'))}
-                    >
-                      Reactivate
-                    </Button>
-                  </div>
+                  <RowActions
+                    record={m.userFullName}
+                    actions={[
+                      m.isActive && {
+                        kind: 'remove',
+                        label: `Remove access of ${m.userFullName}`,
+                        onClick: () => setSpec(confirm(m, 'revoke')),
+                      },
+                      {
+                        kind: 'other',
+                        verb: 'Suspend',
+                        icon: <PauseCircle />,
+                        onClick: () => setSpec(confirm(m, 'suspend')),
+                      },
+                      {
+                        kind: 'activate',
+                        verb: 'Reactivate',
+                        onClick: () => setSpec(confirm(m, 'reactivate')),
+                      },
+                    ]}
+                  />
                 ) : null,
             },
           ]}

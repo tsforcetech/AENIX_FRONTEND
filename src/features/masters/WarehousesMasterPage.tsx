@@ -11,6 +11,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { formatNumber } from '@/shared/utils/format';
 import {
   useAddWarehouse,
@@ -103,36 +104,20 @@ export function WarehousesMasterPage() {
       header: <span className="sr-only">Actions</span>,
       align: 'right',
       cell: (r) => (
-        <div className="flex justify-end gap-1.5 whitespace-nowrap">
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-label={`Edit ${r.site.name}`}
-            onClick={() => setForm({ row: r })}
-          >
-            Edit
-          </Button>
-          {r.site.active ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Deactivate ${r.site.name}`}
-              onClick={() => setConfirm(r)}
-            >
-              Deactivate
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Reactivate ${r.site.name}`}
-              busy={setActive.isPending && setActive.variables?.id === r.site.id}
-              onClick={() => toggle(r, true)}
-            >
-              Reactivate
-            </Button>
-          )}
-        </div>
+        <RowActions
+          record={r.site.name}
+          actions={[
+            { kind: 'edit', onClick: () => setForm({ row: r }) },
+            r.site.active
+              ? { kind: 'deactivate', onClick: () => setConfirm(r) }
+              : {
+                  kind: 'activate',
+                  verb: 'Reactivate',
+                  busy: setActive.isPending && setActive.variables?.id === r.site.id,
+                  onClick: () => toggle(r, true),
+                },
+          ]}
+        />
       ),
     },
   ];

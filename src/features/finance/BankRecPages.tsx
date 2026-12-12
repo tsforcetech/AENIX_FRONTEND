@@ -11,6 +11,7 @@ import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { today } from '@/features/commercial/commercial-api';
 import { LineGrid, checkLines, type GridCol, type GridValue } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
@@ -449,18 +450,19 @@ export function BankRecPage() {
                 key: 'x',
                 header: <span className="sr-only">Remove</span>,
                 cell: (s) => (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Remove ${s.sessionNumber} from this list`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      forgetSession(s.id);
-                      setList(rememberedSessions());
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  <RowActions
+                    record={s.sessionNumber}
+                    actions={[
+                      {
+                        kind: 'remove',
+                        label: `Remove ${s.sessionNumber} from this list`,
+                        onClick: () => {
+                          forgetSession(s.id);
+                          setList(rememberedSessions());
+                        },
+                      },
+                    ]}
+                  />
                 ),
               },
               ...printCol,

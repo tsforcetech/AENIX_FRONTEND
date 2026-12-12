@@ -12,6 +12,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { RowActions } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { InlineForm, RequestApproval, ResourceName, ResourceValueField } from './AccessForms';
@@ -374,14 +375,16 @@ function ScopesTab({ user, self }: { user: UserDetail; self: boolean }) {
             header: '',
             cell: (s) =>
               canManage ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={write.isPending}
-                  onClick={() => save(rows.filter((r) => r !== s))}
-                >
-                  Remove
-                </Button>
+                <RowActions
+                  record={`${s.scopeType} scope`}
+                  actions={[
+                    {
+                      kind: 'remove',
+                      disabled: write.isPending,
+                      onClick: () => save(rows.filter((r) => r !== s)),
+                    },
+                  ]}
+                />
               ) : null,
           },
         ]}
@@ -471,9 +474,10 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
       header: '',
       cell: (r) =>
         r.isActive && canManage ? (
-          <Button size="sm" variant="ghost" onClick={() => setRevoking(r)}>
-            Revoke
-          </Button>
+          <RowActions
+            record={`${r.resourceType} assignment`}
+            actions={[{ kind: 'cancel', verb: 'Revoke', onClick: () => setRevoking(r) }]}
+          />
         ) : null,
     },
   ];
@@ -662,14 +666,10 @@ function GrantsTab({ user }: { user: UserDetail }) {
                 header: <span className="sr-only">Actions</span>,
                 cell: (r) =>
                   r.isActive && canManage ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setRevoking(r)}
-                      aria-label={`Revoke ${r.permissionCode}`}
-                    >
-                      Revoke
-                    </Button>
+                    <RowActions
+                      record={r.permissionCode}
+                      actions={[{ kind: 'cancel', verb: 'Revoke', onClick: () => setRevoking(r) }]}
+                    />
                   ) : null,
               },
             ]}
@@ -771,9 +771,10 @@ function PortalTab({ user }: { user: UserDetail }) {
             header: '',
             cell: (b) =>
               b.isActive && canBind ? (
-                <Button size="sm" variant="ghost" onClick={() => setRevoking(b)}>
-                  Revoke
-                </Button>
+                <RowActions
+                  record={`${b.partyType} link`}
+                  actions={[{ kind: 'cancel', verb: 'Revoke', onClick: () => setRevoking(b) }]}
+                />
               ) : null,
           },
         ]}
