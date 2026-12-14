@@ -65,7 +65,7 @@ test('jobs: create a draft with a standard-priced line, confirm, start and compl
   await page.getByRole('button', { name: 'New job' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Create draft job' }).click();
-  await expect(dialog.getByText('Choose a service')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Line 1: choose a service' })).toBeVisible();
   await pick(dialog.getByRole('combobox', { name: 'Customer' }), 'cu-1');
   await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-1');
   await expect(dialog.getByRole('textbox', { name: 'Unit selling price' })).toHaveValue('200.00');

@@ -2,7 +2,9 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { contractFields, initialValues, toRequestBody, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
-import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { FormFooter, FormGrid } from '@/shared/ui/DocumentForm';
+import { MarkOptional } from '@/shared/ui/Field';
+import { FormErrorSummary, useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
@@ -37,6 +39,30 @@ export const JOB_LOOKUPS: Record<string, LookupSpec> = {
   executionMethodCode: { resource: 'execution-methods', value: 'code' },
 };
 
+/** Line checks as validation rules: `lines.<i>.<field>` → "Line 2: choose a service". */
+export function lineRulesOf(errs: Record<string, string>[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  errs.forEach((e, i) => {
+    for (const [k, m] of Object.entries(e))
+      out[`lines.${i}.${k}`] = `Line ${i + 1}: ${m.charAt(0).toLowerCase()}${m.slice(1)}`;
+  });
+  return out;
+}
+
+/** The messages for one line card's fields, from the form's validation. */
+export function lineErrorsOf(
+  i: number,
+  keys: string[],
+  error: (name: string) => string | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of keys) {
+    const m = error(`lines.${i}.${k}`);
+    if (m) out[k] = m;
+  }
+  return out;
+}
+
 export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   const toast = useToast();
   const write = useJobWrite();
@@ -49,25 +75,29 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
     currency: 'AED',
   }));
   const [lines, setLines] = useState<FormValues[]>(() => [emptyLine()]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [lineErrors, setLineErrors] = useState<Record<string, string>[]>([]);
-  const [formError, setFormError] = useState<string>();
+  // The form's checks (unchanged) as validation rules: shown as you go and in the error summary.
+  const header = opsValidate(fields, v);
+  if (!v.customerId) header.customerId = 'Choose a customer';
+  if (String(v.currency ?? '').trim().length !== 3) header.currency = 'Enter a 3-letter currency code';
+  const lineErrs = lines.map(validateLine);
+  const val = useFormValidation(
+    {
+      ...header,
+      lines: !lines.length && 'Add at least one service line.',
+      ...lineRulesOf(lineErrs),
+    },
+    { serverError: write.error },
+  );
+  const dirty = useDirty({ v, lines });
   return (
     <form
       noValidate
       className="doc-form space-y-5"
+      {...val.formProps}
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = opsValidate(fields, v);
-        if (!v.customerId) errs.customerId = 'Choose a customer';
-        if (String(v.currency ?? '').trim().length !== 3) errs.currency = 'Enter a 3-letter currency code';
-        const lerrs = lines.map(validateLine);
-        const fe = lines.length ? undefined : 'Add at least one service line.';
-        setErrors(errs);
-        setLineErrors(lerrs);
-        setFormError(fe);
-        if (fe || Object.keys(errs).length || lerrs.some((x) => Object.keys(x).length)) return;
+        if (!val.validate()) return;
         const body = toRequestBody(all, v, {
           assignedEmployeeIds: null,
           idempotencyKey: idem,
@@ -86,64 +116,72 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="max-w-2xl space-y-3.5">
-        <AutoNumberField label="Job number" />
-        {fields.map((f) => (
-          <OpsFieldInput
-            key={f.name}
-            r={{ lookups: JOB_LOOKUPS }}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={errors[f.name]}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-      </div>
-      <fieldset className="space-y-3">
-        <legend className="mb-2 font-semibold">Service lines</legend>
-        {lines.map((line, i) => (
-          <div key={i} className="space-y-3 rounded-md border border-border-subtle p-3">
-            <p className="text-caption font-semibold text-fg-muted">Line {i + 1}</p>
-            <JobLineFields
-              value={line}
-              errors={lineErrors[i] ?? {}}
-              onChange={(nv) => setLines((all) => all.map((x, j) => (j === i ? nv : x)))}
+      <FormErrorSummary {...val.summary} />
+      <MarkOptional>
+        <FormGrid>
+          <AutoNumberField label="Job number" />
+          {fields.map((f) => (
+            <OpsFieldInput
+              key={f.name}
+              r={{ lookups: JOB_LOOKUPS }}
+              f={f}
+              value={v[f.name] ?? ''}
+              error={val.error(f.name)}
+              onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
             />
-            {lines.length > 1 ? (
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Remove line ${i + 1}`}
-                  onClick={() => setLines((all) => all.filter((_, j) => j !== i))}
-                >
-                  Remove
-                </Button>
+          ))}
+        </FormGrid>
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-semibold">Service lines</legend>
+          {lines.map((line, i) => (
+            <div
+              key={i}
+              data-field-scope={`lines.${i}`}
+              className="space-y-3 rounded-xl border border-border-subtle p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-caption font-semibold text-fg-muted">Line {i + 1}</p>
+                {lines.length > 1 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove line ${i + 1}`}
+                    onClick={() => setLines((all) => all.filter((_, j) => j !== i))}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        ))}
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          icon={<Plus aria-hidden="true" />}
-          onClick={() => setLines((all) => [...all, emptyLine()])}
-        >
-          Add service line
-        </Button>
-      </fieldset>
-      {formError ? <StatusMessage kind="error" title={formError} /> : null}
-      {isConflict(write.error) ? <ConflictNote /> : write.error ? <ErrorNote error={write.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={() => onDone()}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={write.isPending}>
-          Create draft job
-        </Button>
-      </div>
+              <JobLineFields
+                value={line}
+                errors={lineErrorsOf(i, Object.keys(lineErrs[i] ?? {}), val.error)}
+                onChange={(nv) => setLines((all) => all.map((x, j) => (j === i ? nv : x)))}
+              />
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            icon={<Plus aria-hidden="true" />}
+            onClick={() => setLines((all) => [...all, emptyLine()])}
+          >
+            Add service line
+          </Button>
+        </fieldset>
+      </MarkOptional>
+      {isConflict(write.error) ? (
+        <ConflictNote />
+      ) : write.error && !val.items.length ? (
+        <ErrorNote error={write.error} />
+      ) : null}
+      <FormFooter
+        sticky={false}
+        dirty={dirty && !write.isSuccess}
+        saveDraft={{ label: 'Create draft job', submit: true, busy: write.isPending }}
+        cancel={{ onClick: () => onDone() }}
+      />
     </form>
   );
 }

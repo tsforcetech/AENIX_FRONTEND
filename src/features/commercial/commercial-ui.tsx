@@ -1,8 +1,9 @@
 import { ArrowRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { Button } from '@/shared/ui/Button';
-import { Dialog } from '@/shared/ui/Dialog';
-import { ErrorNote } from '@/features/master-data/master-ui';
+import { ConfirmDialog as SharedConfirmDialog } from '@/shared/ui/ConfirmDialog';
 
 /**
  * Small presentation helpers for the live commercial screens (local to this area; candidates for
@@ -55,39 +56,20 @@ export function emptyText({
 }
 
 /** Confirmation for an action that cannot be undone from this screen (remove, deactivate). */
-export function ConfirmDialog({
-  open,
-  title,
-  message,
-  confirmLabel,
-  pending,
-  error,
-  onConfirm,
-  onClose,
-}: {
-  open: boolean;
-  title: string;
-  message: ReactNode;
-  confirmLabel: string;
-  pending?: boolean;
-  error?: unknown;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open={open} onClose={onClose} title={title}>
-      <div className="space-y-4">
-        <p className="text-body-s">{message}</p>
-        {error ? <ErrorNote error={error} /> : null}
-        <div className="flex gap-2">
-          <Button variant="danger" busy={pending} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Keep it
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
+export const ConfirmDialog = SharedConfirmDialog;
+
+/**
+ * A list row's "Edit" link (`?edit=true`, UX-006) on a record whose editor is its own page (UX-008-B):
+ * opens that page in place of the detail entry when the user may edit; otherwise just drops the parameter.
+ */
+export function EditLinkToPage({ allowed, open }: { allowed: boolean; open: () => void }) {
+  const search = useSearch({ strict: false }) as { edit?: unknown };
+  const done = useRef(false);
+  const wanted = !!search.edit && allowed;
+  useEffect(() => {
+    if (!wanted || done.current) return;
+    done.current = true;
+    open();
+  }, [wanted, open]);
+  return allowed ? null : <OpenEditorFromLink />;
 }

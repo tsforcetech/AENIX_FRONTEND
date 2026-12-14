@@ -11,6 +11,21 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 export const MOD = isMac ? '⌘' : 'Ctrl';
 
 /**
+ * A FormFooter with keyboard shortcuts owns Ctrl/⌘+S and Ctrl/⌘+Enter while it is mounted, so a page
+ * that also passes onSave/onPrimary here does not save twice. Returns the release function.
+ */
+let footerKeyOwners = 0;
+export function claimFormKeys(): () => void {
+  footerKeyOwners += 1;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    footerKeyOwners -= 1;
+  };
+}
+
+/**
  * Form-level keyboard shortcuts for fast entry screens:
  * Ctrl/⌘+S save draft · Ctrl/⌘+Enter primary action · Alt+N add line · ? shortcut help.
  */
@@ -29,10 +44,11 @@ export function useFormShortcuts(handlers: {
       const h = ref.current;
       const mod = e.ctrlKey || e.metaKey;
       const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
-      if (mod && e.key.toLowerCase() === 's' && h.onSave) {
+      const footerOwns = footerKeyOwners > 0;
+      if (mod && e.key.toLowerCase() === 's' && h.onSave && !footerOwns) {
         e.preventDefault();
         h.onSave();
-      } else if (mod && e.key === 'Enter' && h.onPrimary) {
+      } else if (mod && e.key === 'Enter' && h.onPrimary && !footerOwns) {
         e.preventDefault();
         h.onPrimary();
       } else if (e.altKey && e.key.toLowerCase() === 'n' && h.onAddLine) {
@@ -103,6 +119,21 @@ export const ENTRY_SHORTCUTS: Shortcut[] = [
   { keys: ['↓'], label: 'Line below (same column)' },
   { keys: [MOD, 'Delete'], label: 'Remove the current line' },
   { keys: ['Type'], label: 'Search customers and services, then Enter or Tab to pick' },
+  { keys: ['?'], label: 'Show this help' },
+];
+
+/** Shortcuts of the document forms and dialogs that use FormFooter and the editing item table. */
+export const DOCUMENT_SHORTCUTS: Shortcut[] = [
+  { keys: [MOD, 'S'], label: 'Save as draft' },
+  { keys: [MOD, 'Enter'], label: 'Save and submit (or the main action)' },
+  { keys: ['Esc'], label: 'Cancel (asks first if you changed something)' },
+  { keys: ['Tab'], label: 'Next cell of the line' },
+  { keys: ['Enter'], label: 'Next cell; on the last cell of the last line, a new line' },
+  { keys: ['Shift', 'Enter'], label: 'New line below the current one' },
+  { keys: ['Alt', '↑'], label: 'Move the line up (where lines can be reordered)' },
+  { keys: ['Alt', '↓'], label: 'Move the line down, or a new line below' },
+  { keys: [MOD, 'Backspace'], label: 'Remove the current line when it is empty' },
+  { keys: [MOD, 'V'], label: 'Paste cells copied from Excel: fills across and down' },
   { keys: ['?'], label: 'Show this help' },
 ];
 

@@ -2,8 +2,11 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { contractFields, initialValues, toRequestBody, type FormValues } from '@/shared/contract/schema';
 import { Button } from '@/shared/ui/Button';
-import { SelectField } from '@/shared/ui/Field';
+import { FormFooter, FormGrid } from '@/shared/ui/DocumentForm';
+import { MarkOptional, SelectField } from '@/shared/ui/Field';
+import { FormErrorSummary, useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { lineErrorsOf, lineRulesOf } from '@/features/ops-jobs/JobCreateForm';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -71,6 +74,7 @@ function JobSelect({
     <PickField
       searchable
       label="Job"
+      name="jobId"
       required={required}
       error={error}
       placeholder={jobs.isPending ? 'Loading jobs…' : required ? 'Choose…' : 'No job (stand-alone purchase)'}
@@ -124,28 +128,27 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
   const [v, setV] = useState<FormValues>(() => ({ ...initialValues(all), poDate: today(), currency: 'AED' }));
   const [jobId, setJobId] = useState('');
   const [lines, setLines] = useState<FormValues[]>(() => [emptyPoLine()]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [lineErrors, setLineErrors] = useState<Record<string, string>[]>([]);
-  const [formError, setFormError] = useState<string>();
   const vendorId = typeof v.vendorId === 'string' ? v.vendorId : '';
+  // The form's checks (unchanged) as validation rules: shown as you go and in the error summary.
+  const header = opsValidate(fields, v);
+  if (!vendorId) header.vendorId = 'Choose a vendor';
+  if (!String(v.procurementPurpose ?? '').trim()) header.procurementPurpose = 'Enter the procurement purpose';
+  if (String(v.currency ?? '').trim().length !== 3) header.currency = 'Enter a 3-letter currency code';
+  const lineErrs = lines.map(validatePoLine);
+  const val = useFormValidation(
+    { ...header, lines: !lines.length && 'Add at least one line.', ...lineRulesOf(lineErrs) },
+    { serverError: write.error },
+  );
+  const dirty = useDirty({ v, jobId, lines });
   return (
     <form
       noValidate
       className="doc-form space-y-5"
+      {...val.formProps}
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = opsValidate(fields, v);
-        if (!vendorId) errs.vendorId = 'Choose a vendor';
-        if (!String(v.procurementPurpose ?? '').trim())
-          errs.procurementPurpose = 'Enter the procurement purpose';
-        if (String(v.currency ?? '').trim().length !== 3) errs.currency = 'Enter a 3-letter currency code';
-        const lerrs = lines.map(validatePoLine);
-        const fe = lines.length ? undefined : 'Add at least one line.';
-        setErrors(errs);
-        setLineErrors(lerrs);
-        setFormError(fe);
-        if (fe || Object.keys(errs).length || lerrs.some((x) => Object.keys(x).length)) return;
+        if (!val.validate()) return;
         const body = toRequestBody(all, v, {
           ...NULLS,
           jobId: jobId || null,
@@ -166,67 +169,75 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="max-w-2xl space-y-3.5">
-        <AutoNumberField label="PO number" />
-        {fields.map((f) => (
-          <OpsFieldInput
-            key={f.name}
-            r={{ lookups: PO_LOOKUPS }}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={errors[f.name]}
-            hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-        <JobSelect value={jobId} onChange={setJobId} />
-      </div>
-      <fieldset className="space-y-3">
-        <legend className="mb-2 font-semibold">Lines</legend>
-        {lines.map((line, i) => (
-          <div key={i} className="space-y-3 rounded-md border border-border-subtle p-3">
-            <p className="text-caption font-semibold text-fg-muted">Line {i + 1}</p>
-            <PoLineFields
-              vendorId={vendorId}
-              value={line}
-              errors={lineErrors[i] ?? {}}
-              onChange={(nv) => setLines((ls) => ls.map((x, j) => (j === i ? nv : x)))}
+      <FormErrorSummary {...val.summary} />
+      <MarkOptional>
+        <FormGrid>
+          <AutoNumberField label="PO number" />
+          {fields.map((f) => (
+            <OpsFieldInput
+              key={f.name}
+              r={{ lookups: PO_LOOKUPS }}
+              f={f}
+              value={v[f.name] ?? ''}
+              error={val.error(f.name)}
+              hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
+              onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
             />
-            {lines.length > 1 ? (
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Remove line ${i + 1}`}
-                  onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
-                >
-                  Remove
-                </Button>
+          ))}
+          <JobSelect value={jobId} onChange={setJobId} />
+        </FormGrid>
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-semibold">Lines</legend>
+          {lines.map((line, i) => (
+            <div
+              key={i}
+              data-field-scope={`lines.${i}`}
+              className="space-y-3 rounded-xl border border-border-subtle p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-caption font-semibold text-fg-muted">Line {i + 1}</p>
+                {lines.length > 1 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove line ${i + 1}`}
+                    onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        ))}
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          icon={<Plus aria-hidden="true" />}
-          onClick={() => setLines((ls) => [...ls, emptyPoLine()])}
-        >
-          Add line
-        </Button>
-      </fieldset>
-      {formError ? <StatusMessage kind="error" title={formError} /> : null}
-      {isConflict(write.error) ? <ConflictNote /> : write.error ? <ErrorNote error={write.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={() => onDone()}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={write.isPending}>
-          Create draft PO
-        </Button>
-      </div>
+              <PoLineFields
+                vendorId={vendorId}
+                value={line}
+                errors={lineErrorsOf(i, Object.keys(lineErrs[i] ?? {}), val.error)}
+                onChange={(nv) => setLines((ls) => ls.map((x, j) => (j === i ? nv : x)))}
+              />
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            icon={<Plus aria-hidden="true" />}
+            onClick={() => setLines((ls) => [...ls, emptyPoLine()])}
+          >
+            Add line
+          </Button>
+        </fieldset>
+      </MarkOptional>
+      {isConflict(write.error) ? (
+        <ConflictNote />
+      ) : write.error && !val.items.length ? (
+        <ErrorNote error={write.error} />
+      ) : null}
+      <FormFooter
+        sticky={false}
+        dirty={dirty && !write.isSuccess}
+        saveDraft={{ label: 'Create draft PO', submit: true, busy: write.isPending }}
+        cancel={{ onClick: () => onDone() }}
+      />
     </form>
   );
 }
@@ -240,26 +251,29 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
   const [v, setV] = useState<FormValues>(() => ({ ...initialValues(all), poDate: today() }));
   const [jobId, setJobId] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const assignments = useJobGet<Row[]>(jobId, '/vendor-assignments', !!jobId);
   const eligible = (assignments.data ?? []).filter(
     (a) => a.assignmentStatus === 'Active' && !a.futurePurchaseOrderId,
   );
   const vendorOf = (id: string) => eligible.find((a) => a.id === id)?.vendorId;
+  // The form's checks (unchanged) as validation rules: shown as you go and in the error summary.
+  const rules = opsValidate(fields, v);
+  if (!jobId) rules.jobId = 'Choose a job';
+  if (!picked.length) rules.assignments = 'Choose at least one vendor assignment';
+  else if (new Set(picked.map(vendorOf)).size > 1)
+    rules.assignments = 'One purchase order covers one vendor. Choose assignments of the same vendor.';
+  const val = useFormValidation(rules, { serverError: write.error });
+  const errors = { assignments: val.error('assignments') };
+  const dirty = useDirty({ v, jobId, picked });
   return (
     <form
       noValidate
       className="doc-form space-y-5"
+      {...val.formProps}
       onSubmit={(e) => {
         e.preventDefault();
         if (write.isPending) return;
-        const errs = opsValidate(fields, v);
-        if (!jobId) errs.jobId = 'Choose a job';
-        if (!picked.length) errs.assignments = 'Choose at least one vendor assignment';
-        else if (new Set(picked.map(vendorOf)).size > 1)
-          errs.assignments = 'One purchase order covers one vendor. Choose assignments of the same vendor.';
-        setErrors(errs);
-        if (Object.keys(errs).length) return;
+        if (!val.validate()) return;
         const body = toRequestBody(all, v, {
           ...NULLS,
           vendorAssignmentIds: picked,
@@ -278,30 +292,33 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
         );
       }}
     >
-      <div className="max-w-2xl space-y-3.5">
-        <AutoNumberField label="PO number" />
-        <JobSelect
-          required
-          value={jobId}
-          error={errors.jobId}
-          onChange={(id) => {
-            setJobId(id);
-            setPicked([]);
-          }}
-        />
-        {fields.map((f) => (
-          <OpsFieldInput
-            key={f.name}
-            r={{}}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={errors[f.name]}
-            hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
+      <FormErrorSummary {...val.summary} />
+      <MarkOptional>
+        <FormGrid>
+          <AutoNumberField label="PO number" />
+          <JobSelect
+            required
+            value={jobId}
+            error={val.error('jobId')}
+            onChange={(id) => {
+              setJobId(id);
+              setPicked([]);
+            }}
           />
-        ))}
-      </div>
-      <fieldset className="space-y-2">
+          {fields.map((f) => (
+            <OpsFieldInput
+              key={f.name}
+              r={{}}
+              f={f}
+              value={v[f.name] ?? ''}
+              error={val.error(f.name)}
+              hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
+              onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
+            />
+          ))}
+        </FormGrid>
+      </MarkOptional>
+      <fieldset className="space-y-2" data-field-name="assignments">
         <legend className="mb-2 font-semibold">Vendor assignments</legend>
         {!jobId ? (
           <p className="text-body-s text-fg-muted">Choose a job to see its active vendor assignments.</p>
@@ -335,17 +352,23 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
             );
           })
         )}
-        {errors.assignments ? <StatusMessage kind="error" title={errors.assignments} /> : null}
+        {errors.assignments ? (
+          <p role="alert" className="text-caption font-medium text-danger">
+            {errors.assignments}
+          </p>
+        ) : null}
       </fieldset>
-      {isConflict(write.error) ? <ConflictNote /> : write.error ? <ErrorNote error={write.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={() => onDone()}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={write.isPending}>
-          Create draft PO
-        </Button>
-      </div>
+      {isConflict(write.error) ? (
+        <ConflictNote />
+      ) : write.error && !val.items.length ? (
+        <ErrorNote error={write.error} />
+      ) : null}
+      <FormFooter
+        sticky={false}
+        dirty={dirty && !write.isSuccess}
+        saveDraft={{ label: 'Create draft PO', submit: true, busy: write.isPending }}
+        cancel={{ onClick: () => onDone() }}
+      />
     </form>
   );
 }

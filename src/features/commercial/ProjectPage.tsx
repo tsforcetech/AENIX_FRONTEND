@@ -1,4 +1,4 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -13,40 +13,23 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
-import {
-  comPath,
-  day,
-  money,
-  span,
-  useComCan,
-  useComGet,
-  useComWrite,
-  withQuery,
-  words,
-  type Paged,
-} from './commercial-api';
-import { CONTRACTS, EMPLOYEE, PROJECT_MOVES, type Contract, type ProjectOverview } from './contract-api';
-import { NextStep } from './commercial-ui';
+import { comPath, day, money, span, useComCan, useComGet, useComWrite, words } from './commercial-api';
+import { EMPLOYEE, PROJECT_MOVES, type ProjectOverview } from './contract-api';
+import { EditLinkToPage, NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
-import { projectForm } from './ProjectsPage';
-import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /** OP005.02–.06 — project overview (CEE:595), edit, lifecycle (CES:2936-2983), milestones (CEE:607-623). */
 export function ProjectPage() {
   const { id } = useParams({ strict: false });
   const pid = String(id ?? '');
   const can = useComCan();
+  const navigate = useNavigate();
   const write = useComWrite();
   const self = comPath('projects', pid);
   const q = useComGet<ProjectOverview>(`${self}/overview`, !!pid && can('project.view'));
   const [tab, setTab] = useState('milestones');
   const [action, setAction] = useState<ActionSpec>();
   const pe = usePrintExport({ sourceLabel: q.data?.project.projectCode ?? 'Project' });
-  const editing = action?.method === 'put' && action.path === self;
-  const contracts = useComGet<Paged<Contract>>(
-    withQuery(CONTRACTS, { page: '1', pageSize: '100' }),
-    editing && can('contract.view'),
-  );
   const crumbs = [{ label: 'Customer projects', to: '/crm/projects' }];
   if (!can('project.view'))
     return (
@@ -69,23 +52,6 @@ export function ProjectPage() {
   const manage = can('project.manage');
   const moves = can('project.lifecycle') ? (PROJECT_MOVES[p.status] ?? []) : [];
   const costs = can('project.cost_view');
-  const editSpec = (): ActionSpec => {
-    const form = projectForm(can, contracts.data?.items ?? []);
-    return {
-      title: 'Edit project',
-      schema: 'UpdateCustomerProjectRequest',
-      method: 'put',
-      ...form,
-      include: form.include!.filter((k) => k !== 'projectCode' && k !== 'customerId'),
-      required: ['projectName', 'startDate', 'currency'],
-      initial: { ...p },
-      extra: { ...form.extra, concurrencyStamp: stamp },
-      check: (b) => form.check!({ ...b, customerId: p.customerId }),
-      path: self,
-      submitLabel: 'Save',
-      done: 'Project saved',
-    };
-  };
   const addMilestone = () =>
     setAction({
       title: 'Add a milestone',
@@ -98,10 +64,15 @@ export function ProjectPage() {
       done: 'Milestone added',
     });
   // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
-  const openEdit = manage ? () => setAction(editSpec()) : undefined;
+  const openEdit = manage
+    ? () => void navigate({ to: '/crm/projects/$id/edit', params: { id: p.id } })
+    : undefined;
   return (
     <div className="space-y-5">
-      <OpenEditorFromLink onOpen={openEdit} />
+      <EditLinkToPage
+        allowed={manage}
+        open={() => void navigate({ to: '/crm/projects/$id/edit', params: { id: p.id }, replace: true })}
+      />
       <DocumentHeader
         back={{ to: '/crm/projects', label: 'Customer projects' }}
         title={`Project ${p.projectCode}`}
@@ -263,11 +234,7 @@ export function ProjectPage() {
           ]}
         />
       )}
-      <ActionDialog
-        action={editing ? editSpec() : action}
-        onClose={() => setAction(undefined)}
-        write={write}
-      />
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>
   );
 }

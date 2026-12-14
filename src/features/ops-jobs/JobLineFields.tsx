@@ -115,10 +115,11 @@ export function JobLineFields({
       !(f.name === 'unitSellingPrice' && value.rateSourceType === 'UnpricedDraft'),
   );
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="form-grid">
       <PickField
         searchable
         label="Service"
+        name="serviceId"
         required
         error={errors.serviceId}
         placeholder={services.isPending ? 'Loading services…' : 'Choose…'}
@@ -129,6 +130,7 @@ export function JobLineFields({
       />
       <SelectField
         label="Price source"
+        name="rateSourceType"
         required
         options={RATE_SOURCES.map((s) => ({
           value: s,

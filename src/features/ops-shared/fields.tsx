@@ -178,6 +178,7 @@ export function OpsFieldInput({
     extra?: { searchable?: boolean; hint?: ReactNode; placeholder?: string },
   ) => (
     <PickField
+      name={f.name}
       label={label}
       required={f.mustFill}
       error={error}
@@ -217,6 +218,7 @@ export function OpsFieldInput({
   if (f.kind === 'json') {
     return (
       <TextareaField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -230,6 +232,7 @@ export function OpsFieldInput({
   if (f.kind === 'text' && isLongText(f.name)) {
     return (
       <TextareaField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -251,6 +254,7 @@ export function OpsFieldInput({
           : 'text';
   return (
     <TextField
+      name={f.name}
       label={label}
       required={f.mustFill}
       error={error}

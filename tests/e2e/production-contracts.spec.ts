@@ -71,10 +71,11 @@ test('contracts: create, price a service, activate, amend the price, add and ver
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contracts' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Customer contracts' })).toBeVisible();
   await page.getByRole('button', { name: 'New contract' }).first().click();
-  const nd = page.getByRole('dialog');
+  await expect(page.getByRole('heading', { level: 1, name: 'New contract' })).toBeVisible();
+  const nd = page.getByRole('main');
   await nd.getByRole('textbox', { name: 'Contract name' }).fill('Storage 2027');
   await pick(nd.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
-  await nd.getByRole('button', { name: 'Create' }).click();
+  await nd.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Contract CT-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     contractNumber: 'CT-261209-143005',
@@ -204,10 +205,10 @@ test('contracts: from an accepted quotation, then renew with a new price', async
   await page.goto('/crm/contracts');
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'New contract from a quotation' }).click();
-  const fd = page.getByRole('dialog');
-  await pick(fd.getByLabel(/^Quotation/), 'qt-9');
+  const fd = page.getByRole('main');
+  await pick(fd.getByRole('combobox', { name: /^Quotation/ }), 'qt-9');
   await fd.getByRole('textbox', { name: 'Contract name' }).fill('From QT-9');
-  await fd.getByRole('button', { name: 'Create contract' }).click();
+  await fd.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Contract CT-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     quotationId: 'qt-9',
@@ -266,18 +267,19 @@ test('projects: create without cost rights, add and complete a milestone, activa
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Customer projects' })).toBeVisible();
   await page.getByRole('button', { name: 'New project' }).first().click();
-  const nd = page.getByRole('dialog');
+  await expect(page.getByRole('heading', { level: 1, name: 'New project' })).toBeVisible();
+  const nd = page.getByRole('main');
   await expect(nd.getByRole('textbox', { name: /Estimated cost/ })).toHaveCount(0);
   await nd.getByRole('textbox', { name: 'Project name' }).fill('Expo fit-out');
   await pick(nd.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
-  await nd.getByRole('textbox', { name: 'Estimated revenue' }).fill('50000');
+  await nd.getByRole('textbox', { name: /^Estimated revenue/ }).fill('50000');
   await expect((await axe(page).analyze()).violations).toEqual([]);
-  await nd.getByRole('button', { name: 'Create' }).click();
+  await nd.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Project PRJ-261209-143005' })).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     projectCode: 'PRJ-261209-143005',
     customerId: 'cust-1',
-    estimatedRevenue: '50000',
+    estimatedRevenue: 50000,
     estimatedCost: null,
     contractId: null,
   });

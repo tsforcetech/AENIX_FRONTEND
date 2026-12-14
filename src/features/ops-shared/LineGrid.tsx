@@ -3,6 +3,7 @@ import { hasPermission } from '@/shared/permissions/permissions';
 import { ItemTable } from '@/shared/ui/ItemTable';
 import { Combobox, type ComboOption } from '@/shared/ui/Combobox';
 import { inputClasses } from '@/shared/ui/Field';
+import { pasteIntoRows, type PasteField } from '@/shared/ui/grid-paste';
 import { PickField } from '@/features/master-data/master-ui';
 import { useLookup } from '@/features/master-data/master-api';
 import { masterResource, type LookupSpec } from '@/features/master-data/registry';
@@ -23,6 +24,8 @@ export interface GridCol {
   /** Read-only cell (e.g. the SKU of a line being verified). */
   readOnly?: boolean;
   width?: string;
+  /** Narrowest the column may get (e.g. "9rem"): on narrow screens the grid scrolls instead. */
+  minWidth?: string;
   hint?: string;
 }
 
@@ -36,6 +39,9 @@ export function LineGrid({
   fixed = false,
   addLabel = 'Add line',
   amount,
+  listErrors = true,
+  fieldScope,
+  minWidth = 640,
 }: {
   caption: string;
   cols: GridCol[];
@@ -50,9 +56,25 @@ export function LineGrid({
   addLabel?: string;
   /** A read-only Amount column worked out from the row (e.g. quantity × rate − discount). */
   amount?: (row: GridValue) => string;
+  /** List line problems under the grid (off where the form's error summary lists them). */
+  listErrors?: boolean;
+  /** Validation scope of the lines (`<scope>.<i>`); default `lines`. Give each grid of a form its own. */
+  fieldScope?: string;
+  /** The table's narrowest width in px; below it the grid scrolls sideways inside its card. */
+  minWidth?: number;
 }) {
   const set = (i: number, key: string, v: string) =>
     onChange(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  const editable = cols.filter((c) => !c.readOnly);
+  // Spreadsheet paste (UX-008-A): the editable columns in screen order.
+  const pasteFields: PasteField<GridValue>[] = editable.map((c) => ({
+    key: c.key,
+    kind: c.kind ?? 'text',
+    options: c.options,
+    set: (r, v) => ({ ...r, [c.key]: v }),
+  }));
+  const isEmpty = (r: GridValue) =>
+    editable.every((c) => (r[c.key] ?? '').trim() === '' || (blank && r[c.key] === blank[c.key]));
   // Rows have no id of their own; their position is their key (as before).
   return (
     <div className="space-y-2">
@@ -60,13 +82,15 @@ export function LineGrid({
         caption={caption}
         rows={rows}
         rowKey={(_, i) => i}
-        minWidth={640}
+        minWidth={minWidth}
+        fieldScope={fieldScope}
         invalid={(i) => !!errors?.[i]}
         columns={[
           ...cols.map((c) => ({
             key: c.key,
             header: c.label,
             width: c.width,
+            minWidth: c.minWidth,
             required: c.required && !c.readOnly,
             align: c.kind === 'number' ? ('right' as const) : undefined,
           })),
@@ -83,9 +107,10 @@ export function LineGrid({
               {v || '—'}
             </span>
           ) : c.kind === 'pick' ? (
-            <div className="text-left">
+            <div className="text-left" data-field-name={c.key} data-paste-field={c.key}>
               <Combobox
                 ariaLabel={name}
+                placeholder={c.hint ?? 'Search…'}
                 options={c.options ?? []}
                 value={v}
                 onChange={(nv) => set(i, c.key, nv)}
@@ -93,6 +118,8 @@ export function LineGrid({
             </div>
           ) : (
             <input
+              data-field-name={c.key}
+              data-paste-field={c.key}
               aria-label={name}
               aria-invalid={errors?.[i] ? true : undefined}
               className={`${inputClasses} h-9 ${c.kind === 'number' ? 'text-right tabular-nums' : ''}`}
@@ -107,17 +134,33 @@ export function LineGrid({
         onRemove={fixed ? undefined : (i) => onChange(rows.filter((_, j) => j !== i))}
         canRemove={() => rows.length > 1}
         onAdd={fixed || !blank ? undefined : () => onChange([...rows, { ...blank }])}
+        onInsert={
+          fixed || !blank
+            ? undefined
+            : (i) => onChange([...rows.slice(0, i + 1), { ...blank }, ...rows.slice(i + 1)])
+        }
+        isRowEmpty={fixed ? undefined : isEmpty}
+        // Rows are keyed by position, and line order has no field of its own here: no reordering.
+        onPaste={
+          fixed || !blank
+            ? undefined
+            : ({ row, field, cells }) => {
+                const start = /^\d+$/.test(field) ? (editable[Number(field)]?.key ?? '') : field;
+                const r = pasteIntoRows(rows, row, start, cells, pasteFields, () => ({ ...blank }));
+                onChange(r.rows);
+                return r.count;
+              }
+        }
         addLabel={addLabel}
         below={
           fixed || !blank ? undefined : (
             <span className="text-caption text-fg-muted">
-              {rows.length} {rows.length === 1 ? 'line' : 'lines'}
-              {cols.some((c) => c.required && !c.readOnly) ? ' · columns marked * are required' : ''}
+              {rows.length} {rows.length === 1 ? 'line' : 'lines'} · paste cells from Excel to fill lines
             </span>
           )
         }
       />
-      {errors && Object.keys(errors).length ? (
+      {listErrors && errors && Object.keys(errors).length ? (
         <div role="alert">
           <ul className="space-y-1 text-body-s text-danger">
             {Object.entries(errors).map(([i, m]) => (
@@ -185,6 +228,8 @@ export function LookupPick({
   required,
   hint,
   allLabel,
+  name,
+  error,
 }: {
   label: string;
   spec: LookupSpec;
@@ -192,6 +237,9 @@ export function LookupPick({
   onChange: (v: string) => void;
   required?: boolean;
   hint?: string;
+  /** Field name for validation (error summary links, blur checks). */
+  name?: string;
+  error?: string;
   /** Shown as the empty choice in filters (e.g. "All warehouses"). */
   allLabel?: string;
 }) {
@@ -206,6 +254,8 @@ export function LookupPick({
     <PickField
       searchable
       label={label}
+      name={name}
+      error={error}
       required={required && !allLabel}
       hint={!allowed || q.isError ? 'List unavailable for your account.' : hint}
       placeholder={q.isPending && allowed ? 'Loading…' : (allLabel ?? 'Type to search…')}

@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { Loader2 } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 
 type Variant = 'primary' | 'brand' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md';
@@ -69,13 +69,14 @@ export function ButtonLink({
   icon,
   children,
   ...rest
-}: LinkProps & {
-  variant?: Variant;
-  size?: Size;
-  className?: string;
-  icon?: ReactNode;
-  children: ReactNode;
-}) {
+}: LinkProps &
+  Pick<AnchorHTMLAttributes<HTMLAnchorElement>, 'title' | 'onClick' | 'aria-keyshortcuts'> & {
+    variant?: Variant;
+    size?: Size;
+    className?: string;
+    icon?: ReactNode;
+    children: ReactNode;
+  }) {
   return (
     <Link className={buttonClasses(variant, size, className)} {...rest}>
       {icon}

@@ -79,7 +79,7 @@ test('sales orders: create a direct order, price a line, confirm, check billing,
   await page.getByRole('button', { name: 'New sales order' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'New sales order' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and confirm' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose the customer.');
+  await expect(page.locator('[data-error-summary]')).toContainText('Choose the customer.');
   await pick(page.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   // The customer's primary contact and default address are filled in.
   await expect(page.getByRole('combobox', { name: 'Contact person' })).toHaveValue('ct-1');

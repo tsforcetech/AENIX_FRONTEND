@@ -52,7 +52,7 @@ test('generic master: paged branches with server status filter, create, edit and
   // Create: contract-required fields are enforced before sending.
   await page.getByRole('button', { name: 'New' }).click();
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByText('Enter code')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Enter code' })).toBeVisible();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Code', exact: true }).fill('AUH');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Abu Dhabi');

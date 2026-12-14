@@ -39,6 +39,7 @@ export function Combobox({
   inputProps,
   required,
   disabled,
+  action,
 }: {
   options: ComboOption[];
   value: string;
@@ -50,9 +51,11 @@ export function Combobox({
   describedBy?: string;
   className?: string;
   inputProps?: Record<string, string | number | undefined>;
-  /** Announced to assistive technology (the visible "*" comes from the field label). */
+  /** Announced to assistive technology. */
   required?: boolean;
   disabled?: boolean;
+  /** An extra entry at the end of the list (e.g. "+ Create new customer"); Enter or a click runs it. */
+  action?: { label: string; onSelect: () => void };
 }) {
   const autoId = useId();
   const inputId = id ?? `${autoId}-input`;
@@ -61,7 +64,12 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState<string | null>(null); // null = show selected label
   const [active, setActive] = useState(0);
-  const [rect, setRect] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [rect, setRect] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
 
   const selected = options.find((o) => o.value === value);
   const filtered = useMemo(() => {
@@ -95,7 +103,12 @@ export function Combobox({
     if (!open || !inputRef.current) return;
     const place = () => {
       const r = inputRef.current!.getBoundingClientRect();
-      setRect({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 260) });
+      const width = Math.max(r.width, 260);
+      // Open upwards when the list (max 18rem) would run off the bottom of the window.
+      const below = window.innerHeight - r.bottom;
+      if (below < 300 && r.top > below)
+        setRect({ left: r.left, bottom: window.innerHeight - r.top + 4, width });
+      else setRect({ left: r.left, top: r.bottom + 4, width });
     };
     place();
     window.addEventListener('scroll', place, true);
@@ -106,6 +119,13 @@ export function Combobox({
     };
   }, [open]);
 
+  // The action entry follows the options; `active === filtered.length` highlights it.
+  const count = filtered.length + (action ? 1 : 0);
+  const runAction = () => {
+    setQuery(null);
+    setOpen(false);
+    action?.onSelect();
+  };
   const pick = (o: ComboOption | undefined) => {
     if (o) onChange(o.value);
     setQuery(null);
@@ -117,7 +137,7 @@ export function Combobox({
       e.preventDefault();
       e.stopPropagation();
       if (!open) setOpen(true);
-      else setActive((i) => Math.min(i + 1, filtered.length - 1));
+      else setActive((i) => Math.min(i + 1, count - 1));
     } else if (e.key === 'ArrowUp' && open) {
       e.preventDefault();
       e.stopPropagation();
@@ -125,7 +145,8 @@ export function Combobox({
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
       e.stopPropagation();
-      pick(filtered[active]);
+      if (action && active === filtered.length) runAction();
+      else pick(filtered[active]);
     } else if (e.key === 'Tab' && open && query) {
       pick(filtered[active]); // typing then Tab picks the highlighted match and moves on
     } else if (e.key === 'Escape' && open) {
@@ -146,7 +167,7 @@ export function Combobox({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
+        aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         aria-required={required || undefined}
@@ -188,7 +209,13 @@ export function Combobox({
           id={listId}
           role="listbox"
           aria-label={ariaLabel ?? 'Options'}
-          style={{ position: 'fixed', left: rect.left, top: rect.top, width: rect.width }}
+          style={{
+            position: 'fixed',
+            left: rect.left,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+          }}
           className="z-50 max-h-72 overflow-y-auto rounded-xl border border-border-subtle bg-surface p-1 shadow-2xl"
         >
           {filtered.length === 0 ? (
@@ -225,6 +252,28 @@ export function Combobox({
               </span>
             </li>
           ))}
+          {action ? (
+            <li role="presentation" aria-hidden="true" className="mx-2 my-1 border-t border-border-subtle" />
+          ) : null}
+          {action ? (
+            <li
+              id={`${listId}-${filtered.length}`}
+              role="option"
+              aria-selected={false}
+              data-action=""
+              onMouseDown={(e) => {
+                e.preventDefault();
+                runAction();
+              }}
+              onMouseEnter={() => setActive(filtered.length)}
+              className={clsx(
+                'flex cursor-pointer items-center rounded-lg py-2 pl-9 pr-3 text-body-s font-medium text-brand',
+                active === filtered.length && 'bg-surface-muted',
+              )}
+            >
+              {action.label}
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </div>
@@ -238,15 +287,32 @@ export function ComboboxField({
   hint,
   required,
   className,
+  name,
+  optional,
+  labelAside,
   ...props
 }: Omit<Parameters<typeof Combobox>[0], 'id' | 'ariaLabel' | 'invalid' | 'describedBy'> & {
   label: string;
   error?: string;
   hint?: ReactNode;
   required?: boolean;
+  /** Field name for validation (error summary links, blur checks). */
+  name?: string;
+  optional?: boolean;
+  labelAside?: ReactNode;
 }) {
   return (
-    <FieldShell label={label} error={error} hint={hint} required={required} className={className}>
+    <FieldShell
+      label={label}
+      error={error}
+      hint={hint}
+      required={required}
+      className={className}
+      name={name}
+      optional={optional}
+      inactive={props.disabled}
+      labelAside={labelAside}
+    >
       {({ id, describedBy }) => (
         <Combobox id={id} invalid={!!error} describedBy={describedBy} required={required} {...props} />
       )}

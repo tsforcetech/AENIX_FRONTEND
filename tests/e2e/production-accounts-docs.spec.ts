@@ -112,7 +112,7 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
   await page.getByRole('button', { name: 'New sales invoice' }).click();
   const dlg = page.getByRole('dialog', { name: 'New sales invoice' });
   await dlg.getByRole('button', { name: 'Save as draft' }).click();
-  await expect(dlg.getByText('Choose the customer.')).toBeVisible();
+  await expect(dlg.getByRole('link', { name: 'Choose the customer.' })).toBeVisible();
   await pick(dlg.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await dlg.getByRole('textbox', { name: /^Evidence reference/ }).fill('PO-7781');
   await dlg.getByRole('textbox', { name: /^Reason/ }).fill('Ad-hoc trip billed on signed delivery note');
