@@ -24,6 +24,8 @@ export interface GridCol {
   /** Read-only cell (e.g. the SKU of a line being verified). */
   readOnly?: boolean;
   width?: string;
+  /** Narrowest the column may get (e.g. "9rem"): on narrow screens the grid scrolls instead. */
+  minWidth?: string;
   hint?: string;
 }
 
@@ -39,6 +41,7 @@ export function LineGrid({
   amount,
   listErrors = true,
   fieldScope,
+  minWidth = 640,
 }: {
   caption: string;
   cols: GridCol[];
@@ -57,6 +60,8 @@ export function LineGrid({
   listErrors?: boolean;
   /** Validation scope of the lines (`<scope>.<i>`); default `lines`. Give each grid of a form its own. */
   fieldScope?: string;
+  /** The table's narrowest width in px; below it the grid scrolls sideways inside its card. */
+  minWidth?: number;
 }) {
   const set = (i: number, key: string, v: string) =>
     onChange(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
@@ -77,7 +82,7 @@ export function LineGrid({
         caption={caption}
         rows={rows}
         rowKey={(_, i) => i}
-        minWidth={640}
+        minWidth={minWidth}
         fieldScope={fieldScope}
         invalid={(i) => !!errors?.[i]}
         columns={[
@@ -85,6 +90,7 @@ export function LineGrid({
             key: c.key,
             header: c.label,
             width: c.width,
+            minWidth: c.minWidth,
             required: c.required && !c.readOnly,
             align: c.kind === 'number' ? ('right' as const) : undefined,
           })),
@@ -104,6 +110,7 @@ export function LineGrid({
             <div className="text-left" data-field-name={c.key} data-paste-field={c.key}>
               <Combobox
                 ariaLabel={name}
+                placeholder={c.hint ?? 'Search…'}
                 options={c.options ?? []}
                 value={v}
                 onChange={(nv) => set(i, c.key, nv)}

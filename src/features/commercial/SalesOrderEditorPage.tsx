@@ -1,7 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { DocumentForm, FormFooter, FormSection, fullRow } from '@/shared/ui/DocumentForm';
+import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
+import { DateField, NumberedSection, numberedForm } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -12,7 +13,9 @@ import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
-import { COM, CURRENCY, CUSTOMER, money, today, useComCan, useComWrite } from './commercial-api';
+import { COM, CURRENCY, money, today, useComCan, useComWrite } from './commercial-api';
+import { CustomerPick } from './CustomerPick';
+import { billingAddress, primaryContact, useCompanyCurrency } from './entry-defaults';
 import {
   CustomerCard,
   LinesTotals,
@@ -42,6 +45,7 @@ export function SalesOrderEditorPage() {
   const write = useComWrite();
   const allowed = can('sales_order.manage');
   const canConfirm = can('sales_order.confirm');
+  const companyCurrency = useCompanyCurrency();
   const [h, setH] = useState({
     orderDate: today(),
     customerId: '',
@@ -49,7 +53,7 @@ export function SalesOrderEditorPage() {
     customerAddressId: '',
     customerPoRef: '',
     customerExternalRef: '',
-    currency: 'AED',
+    currency: '',
     expectedServiceDate: '',
     transportMode: '',
     originLocation: '',
@@ -60,14 +64,16 @@ export function SalesOrderEditorPage() {
   const [confirmAfter, setConfirmAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const currency = h.currency || companyCurrency;
 
   const customer = useCustomerDetail(h.customerId, allowed);
-  // When a newly chosen customer loads, default the primary contact and default address (once per customer).
+  // When a newly chosen customer loads, default the primary contact and the default billing address
+  // (CustomerDto.contacts / addresses; once per customer). CustomerDto has no currency or salesperson.
   const c = customer.data;
   if (c && filledFor !== c.id) {
     setFilledFor(c.id);
-    const contact = customer.contacts.find((x) => x.isPrimary) ?? customer.contacts[0];
-    const address = customer.addresses.find((x) => x.isDefault) ?? customer.addresses[0];
+    const contact = primaryContact(customer.contacts);
+    const address = billingAddress(customer.addresses);
     setH((o) => ({ ...o, customerContactId: contact?.id ?? '', customerAddressId: address?.id ?? '' }));
   }
 
@@ -76,7 +82,7 @@ export function SalesOrderEditorPage() {
   // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
   const rules = (andConfirm: boolean) => ({
     customerId: !h.customerId && 'Choose the customer.',
-    currency: !h.currency && 'Choose the currency.',
+    currency: !currency && 'Choose the currency.',
     expectedServiceDate:
       !!h.expectedServiceDate &&
       h.expectedServiceDate < h.orderDate &&
@@ -111,7 +117,7 @@ export function SalesOrderEditorPage() {
       customerExternalRef: h.customerExternalRef.trim() || null,
       contractId: null,
       projectId: null,
-      currency: h.currency,
+      currency,
       divisionId: null,
       ownerUserId: null,
       expectedServiceDate: h.expectedServiceDate || null,
@@ -128,7 +134,7 @@ export function SalesOrderEditorPage() {
         description: l.description.trim(),
         orderedQuantity: Number(l.quantity),
         unitOfMeasure: l.uom,
-        currency: h.currency,
+        currency,
         ...linePricing(l),
         billingProfileId: null,
         executionMethodCode: null,
@@ -178,12 +184,13 @@ export function SalesOrderEditorPage() {
       </div>
     );
 
-  const cur = h.currency || 'AED';
+  const cur = currency;
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader title="New sales order" crumbs={[{ label: 'Sales orders', to: '/crm/sales-orders' }]} />
       <DocumentForm
         aria-label="New sales order"
+        className={numberedForm}
         {...v.formProps}
         errorSummary={v.summary}
         onSubmit={(e) => {
@@ -224,26 +231,14 @@ export function SalesOrderEditorPage() {
           </div>
         }
       >
-        <FormSection title="Customer">
-          <div className={fullRow}>
-            <LookupPick
-              label="Customer"
-              name="customerId"
-              required
-              spec={CUSTOMER}
-              value={h.customerId}
-              error={v.error('customerId')}
-              onChange={(x) =>
-                setH((o) => ({ ...o, customerId: x, customerContactId: '', customerAddressId: '' }))
-              }
-            />
-          </div>
-          <TextField
-            label="Customer PO reference"
-            name="customerPoRef"
-            placeholder="e.g. PO-44821"
-            value={h.customerPoRef}
-            onChange={(e) => set('customerPoRef')(e.target.value)}
+        <NumberedSection title="Customer">
+          <CustomerPick
+            required
+            value={h.customerId}
+            error={v.error('customerId')}
+            onChange={(x) =>
+              setH((o) => ({ ...o, customerId: x, customerContactId: '', customerAddressId: '' }))
+            }
           />
           {customer.data ? (
             <div className={fullRow}>
@@ -277,44 +272,49 @@ export function SalesOrderEditorPage() {
               ]}
             />
           ) : null}
-          <TextField
-            label="Customer’s own reference"
-            name="customerExternalRef"
-            value={h.customerExternalRef}
-            onChange={(e) => set('customerExternalRef')(e.target.value)}
-          />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection title="Order details">
+        <NumberedSection title="Details">
           <AutoNumberField label="Order number" />
-          <TextField
+          <DateField
             label="Order date"
             name="orderDate"
-            type="date"
             required
             value={h.orderDate}
-            onChange={(e) => set('orderDate')(e.target.value)}
+            onChange={set('orderDate')}
           />
           <LookupPick
             label="Currency"
             name="currency"
             required
             spec={CURRENCY}
-            value={h.currency}
+            value={currency}
             error={v.error('currency')}
             onChange={set('currency')}
           />
-          <TextField
+          <DateField
             label="Expected service date"
             name="expectedServiceDate"
-            type="date"
             value={h.expectedServiceDate}
-            onChange={(e) => set('expectedServiceDate')(e.target.value)}
+            onChange={set('expectedServiceDate')}
             error={v.error('expectedServiceDate')}
           />
-        </FormSection>
+          <TextField
+            label="Customer PO reference"
+            name="customerPoRef"
+            placeholder="e.g. PO-44821"
+            value={h.customerPoRef}
+            onChange={(e) => set('customerPoRef')(e.target.value)}
+          />
+          <TextField
+            label="Customer’s own reference"
+            name="customerExternalRef"
+            value={h.customerExternalRef}
+            onChange={(e) => set('customerExternalRef')(e.target.value)}
+          />
+        </NumberedSection>
 
-        <FormSection
+        <NumberedSection
           title="Route"
           description="Where the work happens. The transport mode applies only to transport services."
         >
@@ -341,11 +341,11 @@ export function SalesOrderEditorPage() {
             value={h.destinationLocation}
             onChange={(e) => set('destinationLocation')(e.target.value)}
           />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection
+        <NumberedSection
           wide
-          title="Item table"
+          title="Items"
           description={`One order can combine transport, warehouse and other services. The price comes from the customer’s agreed rates. Amounts in ${cur}.`}
         >
           <PricedLinesTable
@@ -353,7 +353,7 @@ export function SalesOrderEditorPage() {
             lines={lines}
             setLines={setLines}
             customerId={h.customerId}
-            currency={h.currency}
+            currency={currency}
             date={h.orderDate}
             manualAllowed={can('sales_order.manual_price')}
             rateLookup={can('quotation.view')}
@@ -361,9 +361,9 @@ export function SalesOrderEditorPage() {
             fieldError={v.error}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection title="Notes">
+        <NumberedSection title="Notes">
           <TextareaField
             label="Internal notes"
             name="notes"
@@ -371,7 +371,7 @@ export function SalesOrderEditorPage() {
             value={h.notes}
             onChange={(e) => set('notes')(e.target.value)}
           />
-        </FormSection>
+        </NumberedSection>
       </DocumentForm>
     </div>
   );

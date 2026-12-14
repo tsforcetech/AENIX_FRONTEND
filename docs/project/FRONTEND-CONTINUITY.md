@@ -733,3 +733,43 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - **Screenshots** (quotation editor desktop + 390px, error summary, finance dialog, master form) were reviewed and not committed.
 - Checks (2026-12-14, PW_PORT_BASE=4300): format:check, lint, typecheck clean; unit 66 files / 414 tests passed; build OK; e2e 292 passed, 2 skipped (existing mobile-only skips), 0 failed (7.3m); EXIT 0.
 - **Next gate:** owner UX review of the entry screens; then UX-008-B. Ask for the matching AENIX ledger/continuity entry for UX-008-A.
+
+### 2026-12-14 — UX-008-B: entry screens, step 1 (branch `feature/entry-fb`, merged with UX-008-A on `release/entry-step1`)
+
+- Based on `main` (`c8ab6d4`). SHAs are in the commits that carry this entry. No new endpoints, DTO fields or permission codes. On `release/entry-step1` it sits on top of UX-008-A (`83f2de7`).
+- **Merge with UX-008-A** (`release/entry-step1`):
+  - The quotation and sales-order editors keep A's field names, validation, error summary, keyboard footer and spreadsheet lines. They add B's `CustomerPick`, smart defaults, numbered sections and the validity chips. "Valid until" starts empty, so it is now a validation rule ("Choose how long the quotation is valid").
+  - B's screens use A's layout: enquiry new/edit, contract new/from-quotation/edit and project new/edit.
+    - Labels sit above fields on the `.form-grid` 2-column grid. The primary choice (customer, quotation, subject, contract/project name) takes the full row.
+    - "(optional)" is shown and there are no asterisks.
+    - A's `FormFooter` gives Ctrl+S, Ctrl+Enter and Esc with "Discard changes?". The forms use `useDirty`.
+    - Validation uses `useFormValidation`, with the error summary and per-field messages. The old single-message alerts were removed.
+  - `FormExtras`:
+    - `DateField` and `ReadOnlyField` pass `name`, `optional` and `inactive`.
+    - `MoreDetails` lays its fields on the form grid.
+    - `Segmented` takes the field-column width. No label-left classes remain.
+  - The enquiry "Services requested" grid has column minimum widths: Service 13rem, What is needed 12rem, Quantity 6.5rem, Unit 9rem and Needed on 10rem. These come from the new `minWidth` on `GridCol`/`ItemColumn` and the `LineGrid` table minimum width. Below that the grid scrolls sideways inside its card. Grid pickers say "Search…" instead of the truncated "Type to search…".
+- Standard document layout (numbered sections, sticky `FormFooter`) on the screens that still used the old style:
+  - The new enquiry form (`/crm/enquiries/new`) is in the new layout. Its sections are 1 Customer (an "Existing customer / New prospect" segmented switch), 2 Details, 3 Services requested, 4 Follow-up, plus a collapsed "More details" (source, enquiry type, branch). Enquiries have no draft status, so the footer has a single "Save enquiry".
+  - Enquiry edit is now a page (`/crm/enquiries/$id/edit`, `PUT /enquiries/{id}`, UpdateEnquiryRequest; owner and branch kept).
+  - Contract new, contract from a quotation and draft edit are now one page (`/crm/contracts/new[?from=quotation]`, `/crm/contracts/$id/edit`), with the same three calls as before. `ContractHeaderDialog` was removed.
+  - Project new and edit are now a page (`/crm/projects/new`, `/crm/projects/$id/edit`, Create/UpdateCustomerProjectRequest), replacing the generated dialog. The estimated cost is shown only with `project.cost_manage`, as before. The contract list is filtered to the chosen customer.
+  - List-row Edit links point at the edit pages. Old `?edit=true` links redirect to them, or are dropped when the user may not edit.
+- The quotation and sales-order editors now use the same numbered sections. New shared helpers are in `src/shared/ui/FormExtras.tsx`: `NumberedSection`, `MoreDetails`, `Segmented`, `DateField` with preset chips and `ReadOnlyField`.
+- Smart defaults (`entry-defaults.ts`):
+  - Payment terms come from `CustomerDto.paymentTermsDays`, falling back to `creditDays`.
+  - The primary contact is prefilled.
+  - The sales order prefills the default billing address (`addressType = Billing`).
+  - The document currency comes from `CompanyDto.currencyCode`, with the earlier AED as fallback.
+  - "Valid until" starts empty, with 7/15/30-day chips, because no validity setting exists.
+  - The last branch chosen on an enquiry is remembered per user (localStorage, id only, try/catch).
+  - Gaps are recorded as API-ISS-030.
+- `CustomerPick` (enquiry, quotation, sales order, contract and project) shows code · name with a detail line (city, country, credit days). The user can choose "+ Create new customer", which opens the existing customer `MasterForm` in a dialog and selects the new customer once it is saved. The Combobox gained an optional `action` entry and now opens upwards near the bottom of the window. `MasterForm` gained an optional `onCreated`.
+- Tests:
+  - New unit test `entry-defaults.test.ts`.
+  - New e2e spec `production-entry-screens.spec.ts`. It covers the enquiry prospect switch, save and branch memory; the quotation customer prefill and company currency; the validity chips; "+ Create new customer"; and contract and project header editing on their pages. Axe is clean on each.
+  - Updated `production-commercial`, `production-contracts`, `production-ux-forms` and `production-line-edit` specs.
+- Checks on `feature/entry-fb` alone (2026-12-14, PW_PORT_BASE=4310): unit 64 files / 387 tests passed; e2e 289 passed, 2 skipped; EXIT 0.
+- Checks after the merge on `release/entry-step1` (2026-12-14, PW_PORT_BASE=4310): format:check, lint and typecheck clean; unit 67 files / 419 tests passed; build OK; e2e 297 passed, 2 skipped (existing mobile-only skips), 0 failed (7.6m); EXIT 0. A new e2e test covers the enquiry's labels above fields, the error summary, the Unit column width and the sideways scroll on a phone. `production-entry-forms` now expects 5 problems, because "Valid until" is empty, and picks a validity chip before Ctrl+S.
+- Screenshots after the merge, desktop 1280 and 390px at 2×: enquiry new, quotation new with a customer, the error summary, contract edit and project new. They were reviewed against the form consistency rules and not committed.
+- Next gate: owner UX review (screenshots at 1280 and 390px). Merged with UX-008-A on `release/entry-step1`; owner review of that branch, then a PR to `main`. Ask for the matching AENIX ledger/continuity entry for UX-008-B.

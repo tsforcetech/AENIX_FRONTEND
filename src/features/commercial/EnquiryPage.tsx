@@ -40,13 +40,12 @@ import {
   type Enquiry,
   type Pipeline,
 } from './commercial-api';
-import { NextStep } from './commercial-ui';
+import { EditLinkToPage, NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/DocumentHeader';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
-import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /** Activities this browser scheduled (ids only): the activity list does not say which are open (API-ISS-016). */
 const SCHEDULED = 'aenix.commercial.scheduled-activities';
@@ -157,26 +156,14 @@ export function EnquiryPage() {
   const primary = convert ?? move;
   // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
   const openEdit = manage
-    ? () =>
-        setAction({
-          title: 'Edit enquiry',
-          schema: 'UpdateEnquiryRequest',
-          method: 'put',
-          exclude: ['assignedUserId', 'branchId'],
-          initial: { ...e },
-          extra: {
-            assignedUserId: e.assignedUserId,
-            branchId: e.branchId,
-            concurrencyStamp: stamp,
-          },
-          path: self,
-          submitLabel: 'Save',
-          done: 'Enquiry saved',
-        })
+    ? () => void navigate({ to: '/crm/enquiries/$id/edit', params: { id: e.id } })
     : undefined;
   return (
     <div className="space-y-5">
-      <OpenEditorFromLink onOpen={openEdit} />
+      <EditLinkToPage
+        allowed={manage}
+        open={() => void navigate({ to: '/crm/enquiries/$id/edit', params: { id: e.id }, replace: true })}
+      />
       <DocumentHeader
         back={{ to: '/crm/enquiries', label: 'Enquiries' }}
         title={`${e.enquiryNumber} · ${e.subject}`}

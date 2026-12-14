@@ -93,6 +93,7 @@ test('ux forms: new quotation is a labels-above document form with item table, t
 
   // Totals panel: Sub total and a VAT note; no client-side VAT rule is invented.
   await pick(customer, 'cust-1');
+  await page.getByRole('button', { name: 'Valid for 30 days' }).click();
   await pick(page.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');
   await pick(page.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');

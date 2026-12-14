@@ -20,10 +20,8 @@ import {
   type Paged,
 } from './commercial-api';
 import { CONTRACTS, CONTRACT_STATUSES, type Contract } from './contract-api';
-import { ContractHeaderDialog, type ContractDialogMode } from './ContractHeaderDialog';
 import { usePrintRowAction } from '@/features/ops-shared/row-print';
 import { actionsColumn } from '@/shared/ui/RowActions';
-import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -41,7 +39,6 @@ export function ContractsPage() {
   const [status, setStatus] = useState('');
   const [days, setDays] = useState('30');
   const [page, setPage] = useState(1);
-  const [dialog, setDialog] = useState<ContractDialogMode>();
   const allowed = can('contract.view');
   const list = useComGet<Paged<Contract>>(
     withQuery(CONTRACTS, { customerId, status, page: String(page), pageSize: String(PAGE) }),
@@ -91,10 +88,15 @@ export function ContractsPage() {
         view={viewValue}
         onView={setViewValue}
         newLabel="New contract"
-        onNew={create ? () => setDialog({ kind: 'new' }) : undefined}
+        onNew={create ? () => void navigate({ to: '/crm/contracts/new' }) : undefined}
         moreItems={
           fromQuote
-            ? [{ label: 'New contract from a quotation', onSelect: () => setDialog({ kind: 'quote' }) }]
+            ? [
+                {
+                  label: 'New contract from a quotation',
+                  onSelect: () => void navigate({ to: '/crm/contracts/new', search: { from: 'quotation' } }),
+                },
+              ]
             : []
         }
         exportName={view === 'due' ? 'Contract renewals due' : 'Contracts'}
@@ -197,9 +199,8 @@ export function ContractsPage() {
                 r.status === 'Draft' &&
                   create && {
                     kind: 'edit',
-                    to: '/crm/contracts/$id',
+                    to: '/crm/contracts/$id/edit',
                     params: { id: r.id },
-                    search: EDIT_SEARCH,
                   },
                 printAction(r),
               ],
@@ -212,9 +213,6 @@ export function ContractsPage() {
           }
         />
       </ListPage>
-      {dialog ? (
-        <ContractHeaderDialog mode={dialog} onClose={() => setDialog(undefined)} onDone={open} />
-      ) : null}
     </>
   );
 }

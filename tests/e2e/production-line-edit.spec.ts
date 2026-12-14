@@ -461,6 +461,7 @@ test('quotation: line actions enabled, Copy to new quotation prefills a new draf
   await expect(page.getByRole('textbox', { name: 'Attention' })).toHaveValue('Rana Haddad');
   // The user corrects the copy: remove the unpriced line, then save the new draft.
   await page.getByRole('button', { name: 'Remove line 2' }).click();
+  await page.getByRole('button', { name: 'Valid for 30 days' }).click();
   await expect(page.getByRole('cell', { name: '125.00', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();

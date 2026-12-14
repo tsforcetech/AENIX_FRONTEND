@@ -1,7 +1,8 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
-import { DocumentForm, FormFooter, FormSection, fullRow } from '@/shared/ui/DocumentForm';
+import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
+import { DateField, NumberedSection, numberedForm } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -16,8 +17,6 @@ import { LinesNote } from '@/shared/ui/LineItems';
 import {
   COM,
   CURRENCY,
-  CUSTOMER,
-  addDays,
   day,
   money,
   today,
@@ -41,6 +40,8 @@ import {
   useCustomerDetail,
   type PricedLine,
 } from './PricedLines';
+import { CustomerPick } from './CustomerPick';
+import { customerTermsDays, primaryContact, useCompanyCurrency, validityPresets } from './entry-defaults';
 
 /**
  * New quotation as one document (OP003.01), laid out like the prototype's quotation page: customer and
@@ -56,6 +57,7 @@ export function QuotationEditorPage() {
   const toast = useToast();
   const write = useComWrite();
   const allowed = can('quotation.manage');
+  const companyCurrency = useCompanyCurrency();
   const [h, setH] = useState({
     quotationDate: today(),
     customerId: '',
@@ -64,9 +66,10 @@ export function QuotationEditorPage() {
     contactPerson: '',
     contactEmail: '',
     contactPhone: '',
-    currency: 'AED',
+    currency: '',
     validFrom: today(),
-    validUntil: addDays(today(), 30),
+    // No company or commercial validity setting exists in the contract: empty, with 7/15/30-day chips.
+    validUntil: '',
     paymentTermsDays: '30',
     commercialTerms: DEFAULT_TERMS,
     remarks: '',
@@ -75,6 +78,7 @@ export function QuotationEditorPage() {
   const [submitAfter, setSubmitAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  const currency = h.currency || companyCurrency;
 
   // "Copy to new quotation" (FE-INT-07-G): prefill from an existing quotation; the user reviews and
   // saves, and the new draft gets its own number. Nothing is cancelled automatically.
@@ -110,14 +114,16 @@ export function QuotationEditorPage() {
     withQuery(`${COM}/enquiries`, { customerId: h.customerId, page: '1', pageSize: '50' }),
     allowed && !!h.customerId && can('enquiry.view'),
   );
-  // When a newly chosen customer loads, take its payment terms and primary contact (once per customer).
+  // When a newly chosen customer loads, take its payment terms (CustomerDto.paymentTermsDays, else
+  // creditDays) and primary contact (once per customer). CustomerDto has no currency: the document keeps
+  // the company currency unless the user changes it.
   const c = customer.data;
   if (c && filledFor !== c.id) {
     setFilledFor(c.id);
-    const primary = customer.contacts.find((x) => x.isPrimary) ?? customer.contacts[0];
+    const primary = primaryContact(customer.contacts);
     setH((o) => ({
       ...o,
-      paymentTermsDays: String(c.paymentTermsDays ?? c.creditDays ?? o.paymentTermsDays),
+      paymentTermsDays: customerTermsDays(c) ?? o.paymentTermsDays,
       contactId: primary?.id ?? '',
       contactPerson: primary?.fullName ?? '',
       contactEmail: primary?.email ?? '',
@@ -130,8 +136,10 @@ export function QuotationEditorPage() {
   // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
   const rules = (andSubmit: boolean) => ({
     customerId: !h.customerId && 'Choose the customer.',
-    currency: !h.currency && 'Choose the currency.',
-    validUntil: h.validUntil < h.validFrom && '“Valid until” cannot be before “Valid from”.',
+    currency: !currency && 'Choose the currency.',
+    validUntil: !h.validUntil
+      ? 'Choose how long the quotation is valid (“Valid until”).'
+      : h.validUntil < h.validFrom && '“Valid until” cannot be before “Valid from”.',
     ...lineRules(lines, andSubmit),
   });
   const v = useFormValidation(rules(submitAfter), { serverError: write.error });
@@ -160,7 +168,7 @@ export function QuotationEditorPage() {
       contactPerson: h.contactPerson.trim() || null,
       contactEmail: h.contactEmail.trim() || null,
       contactPhone: h.contactPhone.trim() || null,
-      currency: h.currency,
+      currency,
       validFrom: h.validFrom,
       validUntil: h.validUntil,
       paymentTermsDays: h.paymentTermsDays.trim() ? Number(h.paymentTermsDays) : null,
@@ -171,7 +179,7 @@ export function QuotationEditorPage() {
         description: l.description.trim(),
         quantity: Number(l.quantity),
         unitOfMeasure: l.uom,
-        currency: h.currency,
+        currency,
         remarks: l.remarks.trim() || null,
         ...linePricing(l),
       })),
@@ -224,7 +232,7 @@ export function QuotationEditorPage() {
       </div>
     );
 
-  const cur = h.currency || 'AED';
+  const cur = currency;
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader title="New quotation" crumbs={[{ label: 'Quotations', to: '/crm/quotations' }]} />
@@ -243,6 +251,7 @@ export function QuotationEditorPage() {
       ) : null}
       <DocumentForm
         aria-label="New quotation"
+        className={numberedForm}
         {...v.formProps}
         errorSummary={v.summary}
         onSubmit={(e) => {
@@ -283,18 +292,13 @@ export function QuotationEditorPage() {
           </div>
         }
       >
-        <FormSection title="Customer">
-          <div className={fullRow}>
-            <LookupPick
-              label="Customer"
-              name="customerId"
-              required
-              spec={CUSTOMER}
-              value={h.customerId}
-              error={v.error('customerId')}
-              onChange={(x) => setH((o) => ({ ...o, customerId: x, enquiryId: '' }))}
-            />
-          </div>
+        <NumberedSection title="Customer">
+          <CustomerPick
+            required
+            value={h.customerId}
+            error={v.error('customerId')}
+            onChange={(x) => setH((o) => ({ ...o, customerId: x, enquiryId: '' }))}
+          />
           {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
             <SelectField
               label="For enquiry"
@@ -361,24 +365,40 @@ export function QuotationEditorPage() {
             value={h.contactPhone}
             onChange={(e) => set('contactPhone')(e.target.value)}
           />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection title="Quotation details">
+        <NumberedSection title="Details">
           <AutoNumberField label="Quotation number" />
-          <TextField
+          <DateField
             label="Quotation date"
             name="quotationDate"
-            type="date"
             required
             value={h.quotationDate}
-            onChange={(e) => set('quotationDate')(e.target.value)}
+            onChange={set('quotationDate')}
+          />
+          <DateField
+            label="Valid from"
+            name="validFrom"
+            required
+            value={h.validFrom}
+            onChange={set('validFrom')}
+          />
+          <DateField
+            label="Valid until"
+            name="validUntil"
+            required
+            value={h.validUntil}
+            onChange={set('validUntil')}
+            error={v.error('validUntil')}
+            presetsLabel="Quick validity"
+            presets={validityPresets(h.validFrom)}
           />
           <LookupPick
             label="Currency"
             name="currency"
             required
             spec={CURRENCY}
-            value={h.currency}
+            value={currency}
             error={v.error('currency')}
             onChange={set('currency')}
           />
@@ -388,49 +408,13 @@ export function QuotationEditorPage() {
             inputMode="numeric"
             value={h.paymentTermsDays}
             onChange={(e) => set('paymentTermsDays')(e.target.value)}
-            hint="Taken from the customer; change if needed."
+            hint="Taken from the customer when you choose one; change if needed."
           />
-          <TextField
-            label="Valid from"
-            name="validFrom"
-            type="date"
-            required
-            value={h.validFrom}
-            onChange={(e) => set('validFrom')(e.target.value)}
-          />
-          <TextField
-            label="Valid until"
-            name="validUntil"
-            type="date"
-            required
-            value={h.validUntil}
-            onChange={(e) => set('validUntil')(e.target.value)}
-            error={v.error('validUntil')}
-            labelAside={
-              <span role="group" aria-label="Quick validity" className="flex items-center gap-0.5">
-                {[15, 30, 60, 90].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-label={`${n} days`}
-                    title={`Valid for ${n} days from “Valid from”`}
-                    onClick={() => set('validUntil')(addDays(h.validFrom, n))}
-                    className="rounded px-1.5 text-caption font-medium tabular-nums text-fg-muted hover:bg-surface-muted hover:text-fg"
-                  >
-                    {n}
-                  </button>
-                ))}
-                <span aria-hidden="true" className="pl-0.5 text-caption text-fg-muted">
-                  days
-                </span>
-              </span>
-            }
-          />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection
+        <NumberedSection
           wide
-          title="Item table"
+          title="Items"
           description={`Search a service — the price comes from the customer’s agreed rates. Amounts in ${cur}.`}
         >
           <PricedLinesTable
@@ -438,16 +422,16 @@ export function QuotationEditorPage() {
             lines={lines}
             setLines={setLines}
             customerId={h.customerId}
-            currency={h.currency}
+            currency={currency}
             date={h.quotationDate}
             manualAllowed={can('quotation.manual_price')}
             enabled={allowed}
             fieldError={v.error}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
-        </FormSection>
+        </NumberedSection>
 
-        <FormSection title="Terms and notes">
+        <NumberedSection title="Terms and notes">
           <TextareaField
             label="Terms and conditions"
             name="commercialTerms"
@@ -462,7 +446,7 @@ export function QuotationEditorPage() {
             value={h.remarks}
             onChange={(e) => set('remarks')(e.target.value)}
           />
-        </FormSection>
+        </NumberedSection>
       </DocumentForm>
     </div>
   );

@@ -29,6 +29,8 @@ export interface ItemColumn {
   align?: 'left' | 'right';
   /** CSS width (e.g. "8rem" or "30%"). */
   width?: string;
+  /** Narrowest the column may get (e.g. "9rem"); the table scrolls inside its card instead. */
+  minWidth?: string;
   /** Kept for callers; required columns are no longer marked with an asterisk (UX-008-A). */
   required?: boolean;
 }
@@ -232,7 +234,7 @@ export function ItemTable<T>({
                   key={c.key}
                   scope="col"
                   className={clsx(itemHeaderCell, c.align === 'right' && 'text-right')}
-                  style={{ width: c.width }}
+                  style={{ width: c.width, minWidth: c.minWidth }}
                 >
                   {c.header}
                 </th>

@@ -358,11 +358,14 @@ export function MasterForm({
   schema,
   row,
   onDone,
+  onCreated,
 }: {
   r: MasterResource;
   schema: string;
   row?: MasterRow;
   onDone: () => void;
+  /** Called with the created record (e.g. to select a customer created from a picker). */
+  onCreated?: (created: MasterRow | undefined) => void;
 }) {
   const { principal } = useSession();
   const fields = contractFields(schema)
@@ -404,8 +407,9 @@ export function MasterForm({
           );
         } else {
           create.mutate(toRequestBody(fields, v), {
-            onSuccess: () => {
+            onSuccess: (created) => {
               toast({ title: `${label} created` });
+              onCreated?.(created);
               onDone();
             },
           });

@@ -1,5 +1,7 @@
 import { ArrowRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog as SharedConfirmDialog } from '@/shared/ui/ConfirmDialog';
 
@@ -55,3 +57,19 @@ export function emptyText({
 
 /** Confirmation for an action that cannot be undone from this screen (remove, deactivate). */
 export const ConfirmDialog = SharedConfirmDialog;
+
+/**
+ * A list row's "Edit" link (`?edit=true`, UX-006) on a record whose editor is its own page (UX-008-B):
+ * opens that page in place of the detail entry when the user may edit; otherwise just drops the parameter.
+ */
+export function EditLinkToPage({ allowed, open }: { allowed: boolean; open: () => void }) {
+  const search = useSearch({ strict: false }) as { edit?: unknown };
+  const done = useRef(false);
+  const wanted = !!search.edit && allowed;
+  useEffect(() => {
+    if (!wanted || done.current) return;
+    done.current = true;
+    open();
+  }, [wanted, open]);
+  return allowed ? null : <OpenEditorFromLink />;
+}

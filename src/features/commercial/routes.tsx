@@ -3,7 +3,9 @@ import type { AppParentRoute } from '@/app/routes-base';
 import { ContractPage } from './ContractPage';
 import { ContractsPage } from './ContractsPage';
 import { EnquiriesPage } from './EnquiriesPage';
-import { NewEnquiryPage } from './EnquiryForm';
+import { EditEnquiryPage, NewEnquiryPage } from './EnquiryForm';
+import { EditContractPage, NewContractPage } from './ContractEditorPage';
+import { EditProjectPage, NewProjectPage } from './ProjectEditorPage';
 import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
 import { ProjectPage } from './ProjectPage';
@@ -27,6 +29,7 @@ export function commercialRoutes(parent: AppParentRoute) {
       component: EnquiryPage,
       validateSearch: validateEditSearch,
     }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/enquiries/$id/edit', component: EditEnquiryPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/quotations', component: QuotationsPage }),
     createRoute({
       getParentRoute: () => parent,
@@ -58,11 +61,26 @@ export function commercialRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'crm/contracts', component: ContractsPage }),
     createRoute({
       getParentRoute: () => parent,
+      path: 'crm/contracts/new',
+      component: NewContractPage,
+      // "New contract from a quotation" starts with the quotation picker.
+      validateSearch: (s: Record<string, unknown>): { from?: 'quotation' } =>
+        s.from === 'quotation' ? { from: 'quotation' } : {},
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/contracts/$id/edit',
+      component: EditContractPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
       path: 'crm/contracts/$id',
       component: ContractPage,
       validateSearch: validateEditSearch,
     }),
     createRoute({ getParentRoute: () => parent, path: 'crm/projects', component: ProjectsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/projects/new', component: NewProjectPage }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/projects/$id/edit', component: EditProjectPage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'crm/projects/$id',

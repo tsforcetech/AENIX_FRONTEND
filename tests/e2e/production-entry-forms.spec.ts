@@ -104,7 +104,7 @@ test('entry forms: saving with problems shows the summary, focuses it, and each 
   const summary = page.locator('[data-error-summary]');
   await expect(summary).toBeVisible();
   await expect(summary).toBeFocused();
-  await expect(summary).toContainText('4 things need fixing');
+  await expect(summary).toContainText('5 things need fixing');
   await expect(summary.getByRole('link', { name: 'Choose the customer.' })).toBeVisible();
   await expect(summary.getByRole('link', { name: 'Line 1: choose the service.' })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -125,6 +125,7 @@ test('entry forms: Ctrl+S saves as draft and never submits', async ({ page }) =>
     /Control\+S/,
   );
   await pick(page.getByRole('combobox', { name: 'Customer' }), 'cust-1');
+  await page.getByRole('button', { name: 'Valid for 30 days' }).click();
   await pick(page.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(page.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
   await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('40');

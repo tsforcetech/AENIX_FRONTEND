@@ -1,4 +1,4 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { DecisionButton } from '@/shared/ui/DecisionButton';
@@ -42,8 +42,7 @@ import {
   contractMovePerm,
   type Contract,
 } from './contract-api';
-import { NextStep } from './commercial-ui';
-import { ContractHeaderDialog } from './ContractHeaderDialog';
+import { EditLinkToPage, NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -51,7 +50,6 @@ import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/
 import { Plus } from 'lucide-react';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
-import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 type Can = (p: string) => boolean;
 
@@ -120,6 +118,7 @@ export function ContractPage() {
   const { id } = useParams({ strict: false });
   const cid = String(id ?? '');
   const can = useComCan();
+  const navigate = useNavigate();
   const write = useComWrite();
   const self = comPath('contracts', cid);
   const q = useComGet<Contract>(self, !!cid && can('contract.view'));
@@ -131,7 +130,7 @@ export function ContractPage() {
   const versions = useComGet<Row[]>(`${self}/versions`, tab === 'versions');
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const [action, setAction] = useState<ActionSpec>();
-  const [dialog, setDialog] = useState<'line' | 'amend' | 'renew' | 'edit'>();
+  const [dialog, setDialog] = useState<'line' | 'amend' | 'renew'>();
   const pe = usePrintExport({
     documents: [{ code: 'CONTRACT', label: 'Contract' }],
     sourceResourceId: q.data?.id,
@@ -213,10 +212,15 @@ export function ContractPage() {
         ? { label: 'New amendment', onClick: () => setDialog('amend') }
         : undefined;
   // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
-  const openEdit = manage ? () => setDialog('edit') : undefined;
+  const openEdit = manage
+    ? () => void navigate({ to: '/crm/contracts/$id/edit', params: { id: c.id } })
+    : undefined;
   return (
     <div className="space-y-5">
-      <OpenEditorFromLink onOpen={openEdit} />
+      <EditLinkToPage
+        allowed={manage}
+        open={() => void navigate({ to: '/crm/contracts/$id/edit', params: { id: c.id }, replace: true })}
+      />
       <DocumentHeader
         back={{ to: '/crm/contracts', label: 'Customer contracts' }}
         title={`Contract ${c.contractNumber}`}
@@ -710,9 +714,6 @@ export function ContractPage() {
             },
           })}
         />
-      ) : null}
-      {dialog === 'edit' ? (
-        <ContractHeaderDialog mode={{ kind: 'edit', contract: c }} onClose={() => setDialog(undefined)} />
       ) : null}
       {dialog === 'amend' ? <AmendmentDialog c={c} onClose={() => setDialog(undefined)} /> : null}
       {dialog === 'renew' ? <RenewalDialog c={c} onClose={() => setDialog(undefined)} /> : null}
