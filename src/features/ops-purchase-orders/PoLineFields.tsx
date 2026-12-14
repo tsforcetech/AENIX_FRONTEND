@@ -195,10 +195,11 @@ export function PoLineFields({
       !(useCard && (f.name === 'manualCostReason' || f.name === 'agreedUnitBuyingCost')),
   );
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="form-grid">
       <PickField
         searchable
         label="Service"
+        name="serviceId"
         required
         error={errors.serviceId}
         placeholder={services.isPending ? 'Loading services…' : 'Choose…'}
@@ -209,6 +210,7 @@ export function PoLineFields({
       />
       <SelectField
         label="Buying cost source"
+        name="rateSourceType"
         required
         options={PO_RATE_SOURCES.map((s) => ({
           value: s,
@@ -229,6 +231,7 @@ export function PoLineFields({
           <PickField
             searchable
             label="Buying rate card"
+            name="buyingRateCardId"
             required
             error={errors.buyingRateCardId}
             placeholder={!vendorId ? 'Choose the vendor first' : cards.isPending ? 'Loading…' : 'Choose…'}
@@ -242,6 +245,7 @@ export function PoLineFields({
           />
           <SelectField
             label="Rate line"
+            name="buyingRateLineId"
             required
             error={errors.buyingRateLineId}
             placeholder={!cardId ? 'Choose a card first' : card.isPending ? 'Loading…' : 'Choose…'}

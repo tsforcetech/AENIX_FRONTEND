@@ -1,12 +1,19 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@/shared/ui/Button';
 import type { ComboOption } from '@/shared/ui/Combobox';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
+import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
-import { TotalsPanel } from '@/shared/ui/DocumentForm';
+import { FormFooter, TotalsPanel, formGridClass } from '@/shared/ui/DocumentForm';
+import {
+  FormErrorSummary,
+  useDirty,
+  useFormValidation,
+  type FormValidation,
+} from '@/shared/ui/FormValidation';
+import { failing, type Rules } from '@/shared/ui/form-validation';
 import { RemoveLineDialog } from '@/shared/ui/LineItems';
 import { editLineLabel, errorsForLine, removeAt, replaceAt } from '@/shared/ui/line-items';
-import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { MarkOptional, SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { useLookup } from '@/features/master-data/master-api';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
@@ -77,6 +84,8 @@ function Shell({
   submit,
   onSubmit,
   andSubmit,
+  validation,
+  dirty = false,
   children,
 }: {
   open: boolean;
@@ -89,6 +98,10 @@ function Shell({
   onSubmit: () => void;
   /** "Save and submit": create the draft, then submit it (only where the user may submit). */
   andSubmit?: { label: string; busy: boolean; onClick: () => void };
+  /** Validation as you go and the error summary (UX-008-A). */
+  validation?: FormValidation;
+  /** Unsaved changes: Cancel, Esc and the close button ask "Discard changes?" first. */
+  dirty?: boolean;
   children: ReactNode;
 }) {
   const formId = useId();
@@ -99,53 +112,69 @@ function Shell({
       title={title}
       description={description}
       size="xl"
+      dirty={dirty}
       footer={
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <Button
-            type="submit"
-            form={formId}
-            variant={andSubmit ? 'secondary' : 'primary'}
-            busy={busy && !andSubmit?.busy}
-            disabled={busy}
-          >
-            {submit}
-          </Button>
-          {andSubmit ? (
-            <Button
-              type="button"
-              busy={andSubmit.busy}
-              disabled={busy}
-              onClick={() => {
-                if (!busy) andSubmit.onClick();
-              }}
-            >
-              {andSubmit.label}
-            </Button>
-          ) : null}
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
+        <FormFooter
+          plain
+          sticky={false}
+          dirty={dirty}
+          // Every save here keeps the document a draft: Ctrl/⌘+S runs it.
+          saveDraft={{
+            label: submit,
+            submit: true,
+            form: formId,
+            busy: busy && !andSubmit?.busy,
+            disabled: busy,
+          }}
+          primary={
+            andSubmit
+              ? {
+                  label: andSubmit.label,
+                  busy: andSubmit.busy,
+                  disabled: busy,
+                  onClick: () => {
+                    if (!busy) andSubmit.onClick();
+                  },
+                }
+              : undefined
+          }
+          cancel={{ onClick: onClose }}
+        />
       }
     >
       <form
         id={formId}
         noValidate
         className="doc-form space-y-5"
+        {...validation?.formProps}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) onSubmit();
         }}
       >
-        {children}
-        {error ? <ErrorNote error={error} /> : null}
+        {validation ? <FormErrorSummary {...validation.summary} /> : null}
+        <MarkOptional>{children}</MarkOptional>
+        {error && !validation?.items.length ? <ErrorNote error={error} /> : null}
       </form>
     </Dialog>
   );
 }
 
-/** Header fields: one label-left column (UX-002-C). */
-const grid = 'max-w-2xl space-y-3.5';
+/**
+ * The form's checks as validation rules: header rules by field name, and each line's first problem
+ * (the grid's own check) as `lines.<i>` so the summary link goes to that line.
+ */
+function useDocValidation(header: Rules, lineErrors: Record<number, string>, serverError: unknown) {
+  const rules: Rules = { ...header };
+  for (const [i, m] of Object.entries(lineErrors)) rules[`lines.${i}`] = `Line ${Number(i) + 1}: ${m}`;
+  return useFormValidation(rules, { serverError });
+}
+
+/** The first failing header rule (the line editor shows one message at a time). */
+const firstProblem = (rules: Rules) => Object.values(failing(rules))[0];
+
+/** Header fields on the two-column form grid (UX-008-A). */
+const grid = formGridClass;
 
 function Problem({ text }: { text?: string }) {
   return text ? (
@@ -420,22 +449,25 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
+  // The form's checks (unchanged), per field: shown as you go and in the error summary.
+  const rules = (rs: GridValue[]): Rules => ({
+    customerId: !edit && !h.customerId && 'Choose the customer.',
+    reason: !edit && !h.reason.trim() && 'Give the reason for this invoice.',
+    evidenceReference:
+      !edit &&
+      !h.evidenceReference.trim() &&
+      'Give the evidence reference (contract, order, job or signed document).',
+    transactionCurrencyCode: !h.transactionCurrencyCode && 'Choose the currency.',
+    lines: rs.some((r) => Number(r.unitRate) < 0) && 'Rates cannot be negative.',
+  });
+  const v = useDocValidation(rules(rows), checkLines(rows, cols, ['quantity']), w.error);
+  const dirty = useDirty({ h, rows });
   const submit = (rs: GridValue[] = rows) => {
     const errs = checkLines(rs, cols, ['quantity']);
     setErrors(errs);
-    const p =
-      !edit && !h.customerId
-        ? 'Choose the customer.'
-        : !edit && !h.reason.trim()
-          ? 'Give the reason for this invoice.'
-          : !edit && !h.evidenceReference.trim()
-            ? 'Give the evidence reference (contract, order, job or signed document).'
-            : !h.transactionCurrencyCode
-              ? 'Choose the currency.'
-              : rs.some((r) => Number(r.unitRate) < 0)
-                ? 'Rates cannot be negative.'
-                : undefined;
+    const p = firstProblem(rules(rs));
     setProblem(p);
+    v.validate();
     if (p || Object.keys(errs).length) return;
     const lines = toLines(
       rs,
@@ -519,15 +551,19 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
       submit={edit ? 'Save changes' : 'Save as draft'}
       onSubmit={plain(() => submit())}
       andSubmit={andSubmit?.(() => submit())}
+      validation={v}
+      dirty={dirty}
     >
       <div className={grid}>
         {edit ? null : (
           <>
             <LookupPick
               label="Customer"
+              name="customerId"
               required
               spec={CUSTOMER}
               value={h.customerId}
+              error={v.error('customerId')}
               onChange={set('customerId')}
             />
             <SelectField
@@ -542,9 +578,11 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             <AutoNumberField label="Invoice number" />
             <LookupPick
               label="Currency"
+              name="transactionCurrencyCode"
               required
               spec={CURRENCY}
               value={h.transactionCurrencyCode}
+              error={v.error('transactionCurrencyCode')}
               onChange={set('transactionCurrencyCode')}
             />
             <TextField
@@ -590,6 +628,8 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
           <>
             <TextField
               label="Evidence reference"
+              name="evidenceReference"
+              error={v.error('evidenceReference')}
               required
               value={h.evidenceReference}
               onChange={(e) => set('evidenceReference')(e.target.value)}
@@ -597,6 +637,8 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             />
             <TextField
               label="Reason"
+              name="reason"
+              error={v.error('reason')}
               required
               value={h.reason}
               onChange={(e) => set('reason')(e.target.value)}
@@ -611,12 +653,12 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
         rows={rows}
         blank={blank}
         errors={errors}
+        listErrors={false}
         onChange={setRows}
         addLabel="Add new row"
         amount={(r) => aed(lineNet(r))}
       />
       <Totals rows={rows} currency={h.transactionCurrencyCode} />
-      <Problem text={problem} />
     </Shell>
   );
 }
@@ -704,24 +746,29 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
   const nonPo = h.nonPo === 'yes';
+  // The form's checks (unchanged), per field: shown as you go and in the error summary.
+  const rules = (rs: GridValue[]): Rules => ({
+    vendorId: !edit && !h.vendorId && 'Choose the vendor.',
+    supplierExternalInvoiceRef:
+      !edit && !h.supplierExternalInvoiceRef.trim() && "Enter the vendor's invoice number.",
+    file: !edit && !file && "Attach the vendor's invoice (PDF or image).",
+    directExpenseReason:
+      nonPo && !h.directExpenseReason.trim() && 'Give the reason for an invoice without a purchase order.',
+    nonPo:
+      !edit &&
+      nonPo &&
+      !can('finance.invoice.non_po') &&
+      'You do not have permission to enter invoices without a purchase order.',
+    lines: rs.some((r) => Number(r.unitRate) < 0) && 'Rates cannot be negative.',
+  });
+  const v = useDocValidation(rules(rows), checkLines(rows, cols, ['quantity']), w.error);
+  const dirty = useDirty({ h, rows, file: file?.name });
   const submit = async (rs: GridValue[] = rows) => {
     const errs = checkLines(rs, cols, ['quantity']);
     setErrors(errs);
-    const p =
-      !edit && !h.vendorId
-        ? 'Choose the vendor.'
-        : !edit && !h.supplierExternalInvoiceRef.trim()
-          ? "Enter the vendor's invoice number."
-          : !edit && !file
-            ? "Attach the vendor's invoice (PDF or image)."
-            : nonPo && !h.directExpenseReason.trim()
-              ? 'Give the reason for an invoice without a purchase order.'
-              : !edit && nonPo && !can('finance.invoice.non_po')
-                ? 'You do not have permission to enter invoices without a purchase order.'
-                : rs.some((r) => Number(r.unitRate) < 0)
-                  ? 'Rates cannot be negative.'
-                  : undefined;
+    const p = firstProblem(rules(rs));
     setProblem(p);
+    v.validate();
     if (p || Object.keys(errs).length) return;
     const lines = toLines(
       rs,
@@ -810,22 +857,36 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
       submit={edit ? 'Save changes' : 'Save as draft'}
       onSubmit={plain(() => void submit())}
       andSubmit={andSubmit?.(() => void submit())}
+      validation={v}
+      dirty={dirty}
     >
       <div className={grid}>
         {edit ? null : (
           <>
-            <LookupPick label="Vendor" required spec={VENDOR} value={h.vendorId} onChange={set('vendorId')} />
+            <LookupPick
+              label="Vendor"
+              name="vendorId"
+              required
+              spec={VENDOR}
+              value={h.vendorId}
+              error={v.error('vendorId')}
+              onChange={set('vendorId')}
+            />
             <TextField
               label="Vendor invoice number"
+              name="supplierExternalInvoiceRef"
+              error={v.error('supplierExternalInvoiceRef')}
               required
               value={h.supplierExternalInvoiceRef}
               onChange={(e) => set('supplierExternalInvoiceRef')(e.target.value)}
             />
             <LookupPick
               label="Currency"
+              name="transactionCurrencyCode"
               required
               spec={CURRENCY}
               value={h.transactionCurrencyCode}
+              error={v.error('transactionCurrencyCode')}
               onChange={set('transactionCurrencyCode')}
             />
             <TextField
@@ -844,6 +905,8 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
             />
             <TextField
               label="Original invoice file"
+              name="file"
+              error={v.error('file')}
               type="file"
               required
               accept=".pdf,image/*"
@@ -851,6 +914,8 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
             />
             <SelectField
               label="Against a purchase order"
+              name="nonPo"
+              error={v.error('nonPo')}
               value={h.nonPo}
               onChange={(e) => set('nonPo')(e.target.value)}
               options={[
@@ -901,6 +966,8 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
         {nonPo ? (
           <TextField
             label="Reason (no purchase order)"
+            name="directExpenseReason"
+            error={v.error('directExpenseReason')}
             required
             value={h.directExpenseReason}
             onChange={(e) => set('directExpenseReason')(e.target.value)}
@@ -914,12 +981,12 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
         rows={rows}
         blank={blank}
         errors={errors}
+        listErrors={false}
         onChange={setRows}
         addLabel="Add new row"
         amount={(r) => aed(lineNet(r))}
       />
       <Totals rows={rows} currency={h.transactionCurrencyCode} />
-      <Problem text={problem} />
     </Shell>
   );
 }
@@ -1035,25 +1102,38 @@ export function SettlementForm({
   );
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [aerrors, setAerrors] = useState<Record<number, string>>({});
-  const [problem, setProblem] = useState<string>();
+  const [, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
   const total = funding.reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
   const allocated = allocs.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  // The form's checks (unchanged), per field and per line: shown as you go and in the error summary.
+  const header: Rules = {
+    partyId: !h.partyId && `Choose the ${ar ? 'customer' : 'vendor'}.`,
+    allocations:
+      allocated > total + 0.0001
+        ? 'Allocations are more than the amount received/paid.'
+        : new Set(allocs.map((a) => a.item)).size < allocs.length && 'The same invoice is allocated twice.',
+    excess:
+      !ar &&
+      h.excess === 'Reject' &&
+      total > allocated + 0.0001 &&
+      'The payment is more than the invoices allocated. Allocate the rest, or choose how to keep the excess.',
+  };
+  const lineRules: Rules = {};
+  for (const [i, m] of Object.entries(checkLines(funding, fcols, ['originalAmount'])))
+    lineRules[`funding.${i}`] = `Funding line ${Number(i) + 1}: ${m}`;
+  for (const [i, m] of Object.entries(checkLines(allocs, acols, ['amount'])))
+    lineRules[`allocations.${i}`] = `Invoice line ${Number(i) + 1}: ${m}`;
+  const v = useFormValidation({ ...header, ...lineRules }, { serverError: w.error });
+  const dirty = useDirty({ h, funding, allocs });
   const submit = () => {
     const e1 = checkLines(funding, fcols, ['originalAmount']);
     const e2 = checkLines(allocs, acols, ['amount']);
     setErrors(e1);
     setAerrors(e2);
-    const p = !h.partyId
-      ? `Choose the ${ar ? 'customer' : 'vendor'}.`
-      : allocated > total + 0.0001
-        ? 'Allocations are more than the amount received/paid.'
-        : !ar && h.excess === 'Reject' && total > allocated + 0.0001
-          ? 'The payment is more than the invoices allocated. Allocate the rest, or choose how to keep the excess.'
-          : new Set(allocs.map((a) => a.item)).size < allocs.length
-            ? 'The same invoice is allocated twice.'
-            : undefined;
+    const p = firstProblem(header);
     setProblem(p);
+    v.validate();
     if (p || Object.keys(e1).length || Object.keys(e2).length) return;
     const fl = funding.map((f) => ({
       paymentMethodId: f.paymentMethodId,
@@ -1124,12 +1204,16 @@ export function SettlementForm({
       submit={edit ? 'Save changes' : 'Save as draft'}
       onSubmit={plain(() => submit())}
       andSubmit={andSubmit?.(() => submit())}
+      validation={v}
+      dirty={dirty}
     >
       <div className={grid}>
         {edit ? null : (
           <>
             <LookupPick
               label={ar ? 'Customer' : 'Vendor'}
+              name="partyId"
+              error={v.error('partyId')}
               required
               spec={ar ? CUSTOMER : VENDOR}
               value={h.partyId}
@@ -1174,6 +1258,8 @@ export function SettlementForm({
         />
         <SelectField
           label="Amount not allocated"
+          name="excess"
+          error={v.error('excess')}
           value={h.excess}
           onChange={(e) => set('excess')(e.target.value)}
           options={excess}
@@ -1188,6 +1274,8 @@ export function SettlementForm({
         rows={funding}
         blank={fblank}
         errors={errors}
+        listErrors={false}
+        fieldScope="funding"
         onChange={setFunding}
       />
       <h3 className="text-body-s font-semibold">Invoices settled</h3>
@@ -1201,6 +1289,8 @@ export function SettlementForm({
         rows={allocs}
         blank={{ item: '', amount: '' }}
         errors={aerrors}
+        listErrors={false}
+        fieldScope="allocations"
         onChange={setAllocs}
       />
       {allocs.length === 0 ? (
@@ -1217,7 +1307,6 @@ export function SettlementForm({
         Total {aed(total)} · allocated {aed(allocated)} · not allocated {aed(Math.max(0, total - allocated))}
       </p>
       <TextareaField label="Notes" value={h.notes} onChange={(e) => set('notes')(e.target.value)} />
-      <Problem text={problem} />
     </Shell>
   );
 }
@@ -1307,15 +1396,19 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
   const cr = rows
     .filter((r) => r.direction === 'Credit')
     .reduce((s, r) => s + (Number(r.originalAmount) || 0), 0);
+  // The form's checks (unchanged), per field: shown as you go and in the error summary.
+  const rules = (rs: GridValue[]): Rules => ({
+    narration: !h.narration.trim() && 'Write the narration.',
+    lines: rs.length < 2 && 'A journal needs at least two lines.',
+  });
+  const v = useDocValidation(rules(rows), checkLines(rows, cols, ['originalAmount']), w.error);
+  const dirty = useDirty({ h, rows });
   const submit = (rs: GridValue[] = rows) => {
     const errs = checkLines(rs, cols, ['originalAmount']);
     setErrors(errs);
-    const p = !h.narration.trim()
-      ? 'Write the narration.'
-      : rs.length < 2
-        ? 'A journal needs at least two lines.'
-        : undefined;
+    const p = firstProblem(rules(rs));
     setProblem(p);
+    v.validate();
     if (p || Object.keys(errs).length) return;
     save({
       ...(edit ? { concurrencyStamp: edit.document.concurrencyStamp } : {}),
@@ -1355,6 +1448,8 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
       submit={edit ? 'Save changes' : 'Save as draft'}
       onSubmit={plain(() => submit())}
       andSubmit={andSubmit?.(() => submit())}
+      validation={v}
+      dirty={dirty}
     >
       <div className={grid}>
         <TextField
@@ -1374,13 +1469,15 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
           value={h.evidenceReference}
           onChange={(e) => set('evidenceReference')(e.target.value)}
         />
+        <TextareaField
+          label="Narration"
+          name="narration"
+          error={v.error('narration')}
+          required
+          value={h.narration}
+          onChange={(e) => set('narration')(e.target.value)}
+        />
       </div>
-      <TextareaField
-        label="Narration"
-        required
-        value={h.narration}
-        onChange={(e) => set('narration')(e.target.value)}
-      />
       <LineGrid
         caption="Journal lines"
         addLabel="Add new row"
@@ -1388,6 +1485,7 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
         rows={rows}
         blank={blank}
         errors={errors}
+        listErrors={false}
         onChange={setRows}
       />
       <p
@@ -1400,7 +1498,6 @@ export function JournalVoucherForm({ open, onClose, edit, onDone, line }: FormPr
             : ' · balanced'
           : ' · foreign-currency lines are converted to AED by the server'}
       </p>
-      <Problem text={problem} />
     </Shell>
   );
 }

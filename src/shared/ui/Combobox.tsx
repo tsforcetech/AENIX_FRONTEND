@@ -50,7 +50,7 @@ export function Combobox({
   describedBy?: string;
   className?: string;
   inputProps?: Record<string, string | number | undefined>;
-  /** Announced to assistive technology (the visible "*" comes from the field label). */
+  /** Announced to assistive technology. */
   required?: boolean;
   disabled?: boolean;
 }) {
@@ -238,15 +238,32 @@ export function ComboboxField({
   hint,
   required,
   className,
+  name,
+  optional,
+  labelAside,
   ...props
 }: Omit<Parameters<typeof Combobox>[0], 'id' | 'ariaLabel' | 'invalid' | 'describedBy'> & {
   label: string;
   error?: string;
   hint?: ReactNode;
   required?: boolean;
+  /** Field name for validation (error summary links, blur checks). */
+  name?: string;
+  optional?: boolean;
+  labelAside?: ReactNode;
 }) {
   return (
-    <FieldShell label={label} error={error} hint={hint} required={required} className={className}>
+    <FieldShell
+      label={label}
+      error={error}
+      hint={hint}
+      required={required}
+      className={className}
+      name={name}
+      optional={optional}
+      inactive={props.disabled}
+      labelAside={labelAside}
+    >
       {({ id, describedBy }) => (
         <Combobox id={id} invalid={!!error} describedBy={describedBy} required={required} {...props} />
       )}

@@ -1,10 +1,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { DocumentForm, FormFooter, FormSection, fieldColumn } from '@/shared/ui/DocumentForm';
+import { DocumentForm, FormFooter, FormSection, fullRow } from '@/shared/ui/DocumentForm';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { ENTRY_SHORTCUTS, Kbd, MOD, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
+import { DOCUMENT_SHORTCUTS, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
@@ -19,7 +20,7 @@ import {
   addressLabel,
   blankLine,
   linePricing,
-  linesProblem,
+  lineRules,
   summarise,
   useCustomerDetail,
   type PricedLine,
@@ -56,7 +57,6 @@ export function SalesOrderEditorPage() {
     notes: '',
   });
   const [lines, setLines] = useState<PricedLine[]>(() => [blankLine()]);
-  const [problem, setProblem] = useState<string>();
   const [confirmAfter, setConfirmAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
@@ -73,18 +73,35 @@ export function SalesOrderEditorPage() {
 
   const { subtotal, unpriced } = summarise(lines);
 
+  // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
+  const rules = (andConfirm: boolean) => ({
+    customerId: !h.customerId && 'Choose the customer.',
+    currency: !h.currency && 'Choose the currency.',
+    expectedServiceDate:
+      !!h.expectedServiceDate &&
+      h.expectedServiceDate < h.orderDate &&
+      'The expected service date cannot be before the order date.',
+    ...lineRules(lines, andConfirm),
+  });
+  const v = useFormValidation(rules(confirmAfter), { serverError: write.error });
+  const dirty = useDirty({
+    h,
+    lines: lines.map((l) => [
+      l.serviceId,
+      l.description,
+      l.quantity,
+      l.uom,
+      l.mode,
+      l.manualPrice,
+      l.reason,
+      l.remarks,
+    ]),
+  });
+
   const save = (andConfirm: boolean) => {
     if (write.isPending) return;
-    setProblem(undefined);
-    const p = !h.customerId
-      ? 'Choose the customer.'
-      : !h.currency
-        ? 'Choose the currency.'
-        : h.expectedServiceDate && h.expectedServiceDate < h.orderDate
-          ? 'The expected service date cannot be before the order date.'
-          : linesProblem(lines, andConfirm);
-    if (p) return setProblem(p);
     setConfirmAfter(andConfirm);
+    if (!v.validate(rules(andConfirm))) return;
     const body = {
       orderDate: h.orderDate,
       customerId: h.customerId,
@@ -150,11 +167,8 @@ export function SalesOrderEditorPage() {
     });
   };
 
-  useFormShortcuts({
-    onSave: () => save(false),
-    onPrimary: canConfirm ? () => save(true) : undefined,
-    onAddLine: () => setLines((ls) => [...ls, blankLine()]),
-  });
+  // Ctrl/⌘+S, Ctrl/⌘+Enter and Esc come from the footer; Alt+N still adds a line.
+  useFormShortcuts({ onAddLine: () => setLines((ls) => [...ls, blankLine()]) });
 
   if (!allowed)
     return (
@@ -170,19 +184,17 @@ export function SalesOrderEditorPage() {
       <PageHeader title="New sales order" crumbs={[{ label: 'Sales orders', to: '/crm/sales-orders' }]} />
       <DocumentForm
         aria-label="New sales order"
+        {...v.formProps}
+        errorSummary={v.summary}
         onSubmit={(e) => {
           e.preventDefault();
           save(false);
         }}
         footer={
           <div className="mt-5 space-y-3">
-            {problem ? (
-              <p role="alert" className="text-body-s font-medium text-danger">
-                {problem}
-              </p>
-            ) : null}
-            {write.error ? <ErrorNote error={write.error} /> : null}
+            {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
             <FormFooter
+              dirty={dirty && !write.isSuccess}
               saveDraft={{ label: 'Save as draft', submit: true, busy: write.isPending && !confirmAfter }}
               primary={
                 canConfirm
@@ -196,24 +208,15 @@ export function SalesOrderEditorPage() {
                   : undefined
               }
               cancel={{ to: '/crm/sales-orders' }}
-              extra={<ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />}
+              extra={<ShortcutsButton shortcuts={DOCUMENT_SHORTCUTS} />}
               summary={
-                <p className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
-                  <span className="text-fg-muted">
-                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
-                    {unpriced ? ` · ${unpriced} not priced` : ''}
-                  </span>
+                <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                   <span>
                     Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
                   </span>
-                  <span className="hidden items-center gap-1 text-caption text-fg-muted xl:flex">
-                    <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft
-                    {canConfirm ? (
-                      <>
-                        {' '}
-                        · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> confirm
-                      </>
-                    ) : null}
+                  <span className="text-fg-muted">
+                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+                    {unpriced ? ` · ${unpriced} not priced` : ''}
                   </span>
                 </p>
               }
@@ -221,24 +224,36 @@ export function SalesOrderEditorPage() {
           </div>
         }
       >
-        <FormSection>
-          <LookupPick
-            label="Customer"
-            required
-            spec={CUSTOMER}
-            value={h.customerId}
-            onChange={(v) =>
-              setH((o) => ({ ...o, customerId: v, customerContactId: '', customerAddressId: '' }))
-            }
+        <FormSection title="Customer">
+          <div className={fullRow}>
+            <LookupPick
+              label="Customer"
+              name="customerId"
+              required
+              spec={CUSTOMER}
+              value={h.customerId}
+              error={v.error('customerId')}
+              onChange={(x) =>
+                setH((o) => ({ ...o, customerId: x, customerContactId: '', customerAddressId: '' }))
+              }
+            />
+          </div>
+          <TextField
+            label="Customer PO reference"
+            name="customerPoRef"
+            placeholder="e.g. PO-44821"
+            value={h.customerPoRef}
+            onChange={(e) => set('customerPoRef')(e.target.value)}
           />
           {customer.data ? (
-            <div className={fieldColumn}>
+            <div className={fullRow}>
               <CustomerCard c={customer.data} />
             </div>
           ) : null}
           {customer.contacts.length ? (
             <SelectField
               label="Contact person"
+              name="customerContactId"
               value={h.customerContactId}
               onChange={(e) => set('customerContactId')(e.target.value)}
               options={[
@@ -253,6 +268,7 @@ export function SalesOrderEditorPage() {
           {customer.addresses.length ? (
             <SelectField
               label="Customer address"
+              name="customerAddressId"
               value={h.customerAddressId}
               onChange={(e) => set('customerAddressId')(e.target.value)}
               options={[
@@ -261,12 +277,19 @@ export function SalesOrderEditorPage() {
               ]}
             />
           ) : null}
+          <TextField
+            label="Customer’s own reference"
+            name="customerExternalRef"
+            value={h.customerExternalRef}
+            onChange={(e) => set('customerExternalRef')(e.target.value)}
+          />
         </FormSection>
 
-        <FormSection>
+        <FormSection title="Order details">
           <AutoNumberField label="Order number" />
           <TextField
             label="Order date"
+            name="orderDate"
             type="date"
             required
             value={h.orderDate}
@@ -274,32 +297,20 @@ export function SalesOrderEditorPage() {
           />
           <LookupPick
             label="Currency"
+            name="currency"
             required
             spec={CURRENCY}
             value={h.currency}
+            error={v.error('currency')}
             onChange={set('currency')}
           />
           <TextField
-            label="Customer PO reference"
-            placeholder="e.g. PO-44821"
-            value={h.customerPoRef}
-            onChange={(e) => set('customerPoRef')(e.target.value)}
-          />
-          <TextField
-            label="Customer’s own reference"
-            value={h.customerExternalRef}
-            onChange={(e) => set('customerExternalRef')(e.target.value)}
-          />
-          <TextField
             label="Expected service date"
+            name="expectedServiceDate"
             type="date"
             value={h.expectedServiceDate}
             onChange={(e) => set('expectedServiceDate')(e.target.value)}
-            error={
-              h.expectedServiceDate && h.expectedServiceDate < h.orderDate
-                ? 'Before the order date.'
-                : undefined
-            }
+            error={v.error('expectedServiceDate')}
           />
         </FormSection>
 
@@ -309,6 +320,8 @@ export function SalesOrderEditorPage() {
         >
           <SelectField
             label="Transport mode"
+            name="transportMode"
+            className={fullRow}
             value={h.transportMode}
             onChange={(e) => set('transportMode')(e.target.value)}
             options={[
@@ -318,11 +331,13 @@ export function SalesOrderEditorPage() {
           />
           <TextField
             label="Origin / location"
+            name="originLocation"
             value={h.originLocation}
             onChange={(e) => set('originLocation')(e.target.value)}
           />
           <TextField
             label="Destination"
+            name="destinationLocation"
             value={h.destinationLocation}
             onChange={(e) => set('destinationLocation')(e.target.value)}
           />
@@ -343,6 +358,7 @@ export function SalesOrderEditorPage() {
             manualAllowed={can('sales_order.manual_price')}
             rateLookup={can('quotation.view')}
             enabled={allowed}
+            fieldError={v.error}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
         </FormSection>
@@ -350,6 +366,7 @@ export function SalesOrderEditorPage() {
         <FormSection title="Notes">
           <TextareaField
             label="Internal notes"
+            name="notes"
             rows={3}
             value={h.notes}
             onChange={(e) => set('notes')(e.target.value)}

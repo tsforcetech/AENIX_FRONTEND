@@ -13,7 +13,9 @@ import {
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Button } from '@/shared/ui/Button';
 import { ComboboxField } from '@/shared/ui/Combobox';
-import { SelectField, TextareaField, TextField } from '@/shared/ui/Field';
+import { FormFooter, formGridClass } from '@/shared/ui/DocumentForm';
+import { MarkOptional, SelectField, TextareaField, TextField } from '@/shared/ui/Field';
+import { FormErrorSummary, useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { formatDate, formatDateTime } from '@/shared/utils/format';
@@ -43,8 +45,11 @@ export function PickField({
   onChange,
   searchable,
   placeholder,
+  name,
 }: {
   placeholder?: string;
+  /** Field name for validation (error summary links, blur checks). */
+  name?: string;
   label: string;
   required?: boolean;
   error?: string;
@@ -58,6 +63,7 @@ export function PickField({
     return (
       <ComboboxField
         label={label}
+        name={name}
         required={required}
         error={error}
         hint={hint}
@@ -74,6 +80,7 @@ export function PickField({
   return (
     <SelectField
       label={label}
+      name={name}
       required={required}
       error={error}
       hint={hint}
@@ -139,11 +146,13 @@ export function orderFields<F extends ContractField>(fields: F[]): F[] {
   return [...fields.filter((f) => f.kind !== 'boolean'), ...fields.filter((f) => f.kind === 'boolean')];
 }
 
-/** One-line legend for the red asterisk. */
-export function RequiredNote({ fields }: { fields: ContractField[] }) {
-  return fields.some((f) => f.mustFill) ? (
-    <p className="text-caption text-fg-muted">Fields marked * are required.</p>
-  ) : null;
+/**
+ * Formerly the legend for the red asterisk. UX-008-A: required fields carry no asterisk and optional
+ * ones say "(optional)", so there is nothing to explain. Kept for callers; renders nothing.
+ */
+export function RequiredNote(props: { fields: ContractField[] }) {
+  void props;
+  return null;
 }
 
 /** Shows a lookup id as its option label when the lookup is loaded. */
@@ -215,6 +224,7 @@ export function FieldInput({
   if (local) {
     return (
       <PickField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -228,6 +238,7 @@ export function FieldInput({
   if (choices) {
     return (
       <PickField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -241,6 +252,7 @@ export function FieldInput({
   if (spec && lookupAllowed && lookup.isLoading) {
     return (
       <ComboboxField
+        name={f.name}
         label={lookupLabel(f.name)}
         required={f.mustFill}
         hint="Loading the list…"
@@ -260,6 +272,7 @@ export function FieldInput({
       opts.push({ value: str, label: `${str} (current value, not in the list)` });
     return (
       <PickField
+        name={f.name}
         searchable
         label={lookupLabel(f.name)}
         required={f.mustFill}
@@ -279,6 +292,7 @@ export function FieldInput({
   if (f.kind === 'json' || f.name.endsWith('Json')) {
     return (
       <TextareaField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -292,6 +306,7 @@ export function FieldInput({
   if (f.kind === 'text' && LONG_TEXT.test(f.name) && !spec) {
     return (
       <TextareaField
+        name={f.name}
         label={label}
         required={f.mustFill}
         error={error}
@@ -325,6 +340,7 @@ export function FieldInput({
       : undefined;
   return (
     <TextField
+      name={f.name}
       label={label}
       required={f.mustFill}
       error={error}
@@ -361,21 +377,19 @@ export function MasterForm({
   const m = row ? update : create;
   const toast = useToast();
   const [v, setV] = useState<FormValues>(() => initialValues(fields, row));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const server = isProblemDetailsError(m.error) ? m.error.problem.errors : undefined;
-  const fieldError = (name: string) =>
-    errors[name] ?? server?.[name]?.[0] ?? server?.[name.charAt(0).toUpperCase() + name.slice(1)]?.[0];
+  // The contract checks as validation rules: shown as you go, in the summary, with server field errors.
+  const val = useFormValidation(validate(visible, v), { serverError: m.error });
+  const dirty = useDirty(v);
   const conflict = !!row && isConflict(update.error);
   return (
     <form
       noValidate
       className="space-y-4"
+      {...val.formProps}
       onSubmit={(e) => {
         e.preventDefault();
         if (m.isPending) return;
-        const errs = validate(visible, v);
-        setErrors(errs);
-        if (Object.keys(errs).length) return;
+        if (!val.validate()) return;
         const label = display(row?.[r.codeField] ?? v[r.codeField]);
         if (row) {
           const body = toRequestBody(fields, v, { concurrencyStamp: row.concurrencyStamp });
@@ -398,29 +412,34 @@ export function MasterForm({
         }
       }}
     >
-      <RequiredNote fields={visible} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {orderFields(visible).map((f) => (
-          <FieldInput
-            key={f.name}
-            r={r}
-            f={f}
-            value={v[f.name] ?? ''}
-            hint={row ? r.keepWhenBlank?.[f.name]?.(row) : undefined}
-            error={fieldError(f.name)}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-      </div>
-      {conflict ? <ConflictNote /> : m.error ? <ErrorNote error={m.error} /> : null}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-        <Button type="button" variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={m.isPending} disabled={conflict}>
-          {row ? 'Save changes' : 'Create'}
-        </Button>
-      </div>
+      <FormErrorSummary {...val.summary} />
+      <MarkOptional>
+        <div className={formGridClass}>
+          {orderFields(visible).map((f) => (
+            <FieldInput
+              key={f.name}
+              r={r}
+              f={f}
+              value={v[f.name] ?? ''}
+              hint={row ? r.keepWhenBlank?.[f.name]?.(row) : undefined}
+              error={val.error(f.name)}
+              onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
+            />
+          ))}
+        </div>
+      </MarkOptional>
+      {conflict ? <ConflictNote /> : m.error && !val.items.length ? <ErrorNote error={m.error} /> : null}
+      <FormFooter
+        sticky={false}
+        dirty={dirty && !m.isSuccess}
+        primary={{
+          label: row ? 'Save changes' : 'Create',
+          submit: true,
+          busy: m.isPending,
+          disabled: conflict,
+        }}
+        cancel={{ onClick: onDone }}
+      />
     </form>
   );
 }
@@ -532,42 +551,44 @@ export function ContractForm({
     )
     .map((f) => (required.includes(f.name) ? { ...f, mustFill: true } : f));
   const [v, setV] = useState<FormValues>(() => initialValues(all, initial));
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const val = useFormValidation(validate(fields, v), { serverError: error });
+  const dirty = useDirty(v);
   return (
     <form
       noValidate
-      className="space-y-3 rounded-md border border-border-subtle p-4"
+      className="space-y-4 rounded-xl border border-border-subtle p-4"
+      {...val.formProps}
       onSubmit={(e) => {
         e.preventDefault();
         if (pending) return;
-        const errs = validate(fields, v);
-        setErrors(errs);
-        if (Object.keys(errs).length) return;
+        if (!val.validate()) return;
         onSubmit(toRequestBody(all, v, extra));
       }}
     >
-      <RequiredNote fields={fields} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        {orderFields(fields).map((f) => (
-          <FieldInput
-            key={f.name}
-            r={{ lookups, choices, options }}
-            f={f}
-            value={v[f.name] ?? ''}
-            error={errors[f.name]}
-            onChange={(val) => setV((p) => ({ ...p, [f.name]: val }))}
-          />
-        ))}
-      </div>
-      {isConflict(error) ? <ConflictNote /> : error ? <ErrorNote error={error} /> : null}
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" busy={pending}>
-          {submitLabel}
-        </Button>
-      </div>
+      <FormErrorSummary {...val.summary} />
+      <MarkOptional>
+        <div className={formGridClass}>
+          {orderFields(fields).map((f) => (
+            <FieldInput
+              key={f.name}
+              r={{ lookups, choices, options }}
+              f={f}
+              value={v[f.name] ?? ''}
+              error={val.error(f.name)}
+              onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
+            />
+          ))}
+        </div>
+      </MarkOptional>
+      {isConflict(error) ? <ConflictNote /> : error && !val.items.length ? <ErrorNote error={error} /> : null}
+      <FormFooter
+        sticky={false}
+        // A sub-form on a record page: its keys would clash with the page, so no shortcuts here.
+        keyboard={false}
+        dirty={dirty}
+        primary={{ label: submitLabel, submit: true, busy: pending }}
+        cancel={{ onClick: onCancel }}
+      />
     </form>
   );
 }

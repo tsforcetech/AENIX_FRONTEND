@@ -1,11 +1,11 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/shared/ui/Button';
-import { DocumentForm, FormFooter, FormSection, fieldColumn } from '@/shared/ui/DocumentForm';
+import { DocumentForm, FormFooter, FormSection, fullRow } from '@/shared/ui/DocumentForm';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { ENTRY_SHORTCUTS, Kbd, MOD, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
+import { DOCUMENT_SHORTCUTS, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
@@ -36,7 +36,7 @@ import {
   blankLine,
   copyLine,
   linePricing,
-  linesProblem,
+  lineRules,
   summarise,
   useCustomerDetail,
   type PricedLine,
@@ -72,7 +72,6 @@ export function QuotationEditorPage() {
     remarks: '',
   });
   const [lines, setLines] = useState<PricedLine[]>(() => [blankLine()]);
-  const [problem, setProblem] = useState<string>();
   const [submitAfter, setSubmitAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
@@ -128,18 +127,32 @@ export function QuotationEditorPage() {
 
   const { subtotal, unpriced } = summarise(lines);
 
+  // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
+  const rules = (andSubmit: boolean) => ({
+    customerId: !h.customerId && 'Choose the customer.',
+    currency: !h.currency && 'Choose the currency.',
+    validUntil: h.validUntil < h.validFrom && '“Valid until” cannot be before “Valid from”.',
+    ...lineRules(lines, andSubmit),
+  });
+  const v = useFormValidation(rules(submitAfter), { serverError: write.error });
+  const dirty = useDirty({
+    h,
+    lines: lines.map((l) => [
+      l.serviceId,
+      l.description,
+      l.quantity,
+      l.uom,
+      l.mode,
+      l.manualPrice,
+      l.reason,
+      l.remarks,
+    ]),
+  });
+
   const save = (andSubmit: boolean) => {
     if (write.isPending) return;
-    setProblem(undefined);
-    const p = !h.customerId
-      ? 'Choose the customer.'
-      : !h.currency
-        ? 'Choose the currency.'
-        : h.validUntil < h.validFrom
-          ? '“Valid until” cannot be before “Valid from”.'
-          : linesProblem(lines, andSubmit);
-    if (p) return setProblem(p);
     setSubmitAfter(andSubmit);
+    if (!v.validate(rules(andSubmit))) return;
     const body = {
       quotationDate: h.quotationDate,
       customerId: h.customerId,
@@ -200,11 +213,8 @@ export function QuotationEditorPage() {
     );
   };
 
-  useFormShortcuts({
-    onSave: () => save(false),
-    onPrimary: () => save(true),
-    onAddLine: () => setLines((ls) => [...ls, blankLine()]),
-  });
+  // Ctrl/⌘+S, Ctrl/⌘+Enter and Esc come from the footer; Alt+N still adds a line.
+  useFormShortcuts({ onAddLine: () => setLines((ls) => [...ls, blankLine()]) });
 
   if (!allowed)
     return (
@@ -233,19 +243,17 @@ export function QuotationEditorPage() {
       ) : null}
       <DocumentForm
         aria-label="New quotation"
+        {...v.formProps}
+        errorSummary={v.summary}
         onSubmit={(e) => {
           e.preventDefault();
           save(false);
         }}
         footer={
           <div className="mt-5 space-y-3">
-            {problem ? (
-              <p role="alert" className="text-body-s font-medium text-danger">
-                {problem}
-              </p>
-            ) : null}
-            {write.error ? <ErrorNote error={write.error} /> : null}
+            {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
             <FormFooter
+              dirty={dirty && !write.isSuccess}
               saveDraft={{ label: 'Save as draft', submit: true, busy: write.isPending && !submitAfter }}
               primary={
                 can('quotation.submit')
@@ -259,18 +267,15 @@ export function QuotationEditorPage() {
                   : undefined
               }
               cancel={{ to: '/crm/quotations' }}
-              extra={<ShortcutsButton shortcuts={ENTRY_SHORTCUTS} />}
+              extra={<ShortcutsButton shortcuts={DOCUMENT_SHORTCUTS} />}
               summary={
-                <p className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
-                  <span className="text-fg-muted">
-                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
-                    {unpriced ? ` · ${unpriced} not priced` : ''}
-                  </span>
+                <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                   <span>
                     Total <strong className="tabular-nums">{money(subtotal, cur)}</strong>
                   </span>
-                  <span className="hidden items-center gap-1 text-caption text-fg-muted xl:flex">
-                    <Kbd>{MOD}</Kbd>+<Kbd>S</Kbd> draft · <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd> submit
+                  <span className="text-fg-muted">
+                    {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+                    {unpriced ? ` · ${unpriced} not priced` : ''}
                   </span>
                 </p>
               }
@@ -278,22 +283,44 @@ export function QuotationEditorPage() {
           </div>
         }
       >
-        <FormSection>
-          <LookupPick
-            label="Customer"
-            required
-            spec={CUSTOMER}
-            value={h.customerId}
-            onChange={(v) => setH((o) => ({ ...o, customerId: v, enquiryId: '' }))}
-          />
+        <FormSection title="Customer">
+          <div className={fullRow}>
+            <LookupPick
+              label="Customer"
+              name="customerId"
+              required
+              spec={CUSTOMER}
+              value={h.customerId}
+              error={v.error('customerId')}
+              onChange={(x) => setH((o) => ({ ...o, customerId: x, enquiryId: '' }))}
+            />
+          </div>
+          {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
+            <SelectField
+              label="For enquiry"
+              className={fullRow}
+              name="enquiryId"
+              value={h.enquiryId}
+              onChange={(e) => set('enquiryId')(e.target.value)}
+              options={[
+                { value: '', label: 'Not linked to an enquiry' },
+                ...(enquiries.data?.items ?? []).map((e) => ({
+                  value: e.id,
+                  label: `${e.enquiryNumber} · ${e.subject} · ${day(e.enquiryDate)}`,
+                })),
+              ]}
+            />
+          ) : null}
           {customer.data ? (
-            <div className={fieldColumn}>
+            <div className={fullRow}>
               <CustomerCard c={customer.data} />
             </div>
           ) : null}
           {customer.contacts.length ? (
             <SelectField
               label="Contact person"
+              name="contactId"
+              className={fullRow}
               value={h.contactId}
               onChange={(e) => {
                 const x = customer.contacts.find((k) => k.id === e.target.value);
@@ -316,41 +343,31 @@ export function QuotationEditorPage() {
           ) : null}
           <TextField
             label="Attention"
+            name="contactPerson"
             value={h.contactPerson}
             onChange={(e) => set('contactPerson')(e.target.value)}
           />
           <TextField
             label="Email"
+            name="contactEmail"
             type="email"
             value={h.contactEmail}
             onChange={(e) => set('contactEmail')(e.target.value)}
           />
           <TextField
             label="Phone"
+            name="contactPhone"
             type="tel"
             value={h.contactPhone}
             onChange={(e) => set('contactPhone')(e.target.value)}
           />
-          {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
-            <SelectField
-              label="For enquiry (optional)"
-              value={h.enquiryId}
-              onChange={(e) => set('enquiryId')(e.target.value)}
-              options={[
-                { value: '', label: 'Not linked to an enquiry' },
-                ...(enquiries.data?.items ?? []).map((e) => ({
-                  value: e.id,
-                  label: `${e.enquiryNumber} · ${e.subject} · ${day(e.enquiryDate)}`,
-                })),
-              ]}
-            />
-          ) : null}
         </FormSection>
 
-        <FormSection>
+        <FormSection title="Quotation details">
           <AutoNumberField label="Quotation number" />
           <TextField
             label="Quotation date"
+            name="quotationDate"
             type="date"
             required
             value={h.quotationDate}
@@ -358,13 +375,24 @@ export function QuotationEditorPage() {
           />
           <LookupPick
             label="Currency"
+            name="currency"
             required
             spec={CURRENCY}
             value={h.currency}
+            error={v.error('currency')}
             onChange={set('currency')}
           />
           <TextField
+            label="Payment terms (days)"
+            name="paymentTermsDays"
+            inputMode="numeric"
+            value={h.paymentTermsDays}
+            onChange={(e) => set('paymentTermsDays')(e.target.value)}
+            hint="Taken from the customer; change if needed."
+          />
+          <TextField
             label="Valid from"
+            name="validFrom"
             type="date"
             required
             value={h.validFrom}
@@ -372,31 +400,31 @@ export function QuotationEditorPage() {
           />
           <TextField
             label="Valid until"
+            name="validUntil"
             type="date"
             required
             value={h.validUntil}
             onChange={(e) => set('validUntil')(e.target.value)}
-            error={h.validUntil < h.validFrom ? 'Before “Valid from”.' : undefined}
-          />
-          <div className={`flex flex-wrap gap-1 ${fieldColumn}`} role="group" aria-label="Quick validity">
-            {[15, 30, 60, 90].map((n) => (
-              <Button
-                key={n}
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => set('validUntil')(addDays(h.validFrom, n))}
-              >
-                {n} days
-              </Button>
-            ))}
-          </div>
-          <TextField
-            label="Payment terms (days)"
-            inputMode="numeric"
-            value={h.paymentTermsDays}
-            onChange={(e) => set('paymentTermsDays')(e.target.value)}
-            hint="Taken from the customer; change if needed."
+            error={v.error('validUntil')}
+            labelAside={
+              <span role="group" aria-label="Quick validity" className="flex items-center gap-0.5">
+                {[15, 30, 60, 90].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-label={`${n} days`}
+                    title={`Valid for ${n} days from “Valid from”`}
+                    onClick={() => set('validUntil')(addDays(h.validFrom, n))}
+                    className="rounded px-1.5 text-caption font-medium tabular-nums text-fg-muted hover:bg-surface-muted hover:text-fg"
+                  >
+                    {n}
+                  </button>
+                ))}
+                <span aria-hidden="true" className="pl-0.5 text-caption text-fg-muted">
+                  days
+                </span>
+              </span>
+            }
           />
         </FormSection>
 
@@ -414,6 +442,7 @@ export function QuotationEditorPage() {
             date={h.quotationDate}
             manualAllowed={can('quotation.manual_price')}
             enabled={allowed}
+            fieldError={v.error}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
         </FormSection>
@@ -421,12 +450,14 @@ export function QuotationEditorPage() {
         <FormSection title="Terms and notes">
           <TextareaField
             label="Terms and conditions"
+            name="commercialTerms"
             rows={4}
             value={h.commercialTerms}
             onChange={(e) => set('commercialTerms')(e.target.value)}
           />
           <TextareaField
             label="Remarks"
+            name="remarks"
             rows={3}
             value={h.remarks}
             onChange={(e) => set('remarks')(e.target.value)}

@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useId, useMemo, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
 import { ItemTable } from '@/shared/ui/ItemTable';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { Combobox } from '@/shared/ui/Combobox';
 import { inputClasses } from '@/shared/ui/Field';
+import { pasteIntoRows, type PasteField } from '@/shared/ui/grid-paste';
+import type { Rules } from '@/shared/ui/form-validation';
 import type { Row } from '@/features/ops-shared/ops-ui';
 import { COM, money, useComGet, words, type Paged, type RatePick } from './commercial-api';
 
@@ -199,6 +201,39 @@ export const linesProblem = (lines: PricedLine[], requirePriced: boolean): strin
   return undefined;
 };
 
+/**
+ * The same line checks as `linesProblem`, per field, for validation as you go (UX-008-A): keys are
+ * `lines.<i>.<field>` with the request's field names, so server errors land on the same cells.
+ */
+export const lineRules = (lines: PricedLine[], requirePriced: boolean): Rules => {
+  const r: Rules = {};
+  if (!lines.length) r.lines = 'Add at least one service.';
+  lines.forEach((l, i) => {
+    const n = `Line ${i + 1}`;
+    const k = (f: string) => `lines.${i}.${f}`;
+    if (!l.serviceId) r[k('serviceId')] = `${n}: choose the service.`;
+    if (!l.uom) r[k('unitOfMeasure')] = `${n}: choose the unit.`;
+    if (!(Number(l.quantity) > 0)) r[k('quantity')] = `${n}: quantity must be more than zero.`;
+    if (!l.description.trim()) r[k('description')] = `${n}: enter the description.`;
+    if (l.mode === 'rate' && l.serviceId && l.uom && !chosenRate(l))
+      r[k('rateSourceType')] =
+        l.found || l.lookupError
+          ? `${n}: no agreed rate is selected — choose one, enter a manual price or price it later.`
+          : `${n}: the agreed rate is still being looked up — try again in a moment.`;
+    if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
+      r[k('unitSellingPrice')] = `${n}: enter the price.`;
+    if (l.mode === 'manual' && !l.reason.trim())
+      r[k('manualPriceReason')] = `${n}: give the reason for the manual price.`;
+    if (requirePriced && l.mode === 'later')
+      r[k('rateSourceType')] = `${n}: price it before submitting, or save as a draft.`;
+  });
+  return r;
+};
+
+/** A line nobody has typed into yet (Ctrl/⌘+Backspace may remove it). */
+export const isBlankLine = (l: PricedLine) =>
+  !l.serviceId && !l.description.trim() && !l.remarks.trim() && !l.manualPrice.trim() && !l.reason.trim();
+
 /** Pricing fields of CreateQuotationLineRequest / CreateSalesOrderLineRequest. */
 export const linePricing = (l: PricedLine) => {
   if (l.mode === 'manual')
@@ -260,6 +295,33 @@ interface Props {
   enabled: boolean;
   /** select-rate is a quotation endpoint: without quotation access, lines are priced manually or later. */
   rateLookup?: boolean;
+  /** The message to show under a line cell (`lines.<i>.<field>`), from useFormValidation. */
+  fieldError?: (name: string) => string | undefined;
+}
+
+/** A line cell's control with its validation name and, when it has one, its message underneath. */
+function Cell({
+  name,
+  paste,
+  error,
+  children,
+}: {
+  name: string;
+  paste?: string;
+  error?: string;
+  children: (a: { invalid?: boolean; describedBy?: string }) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div data-field-name={name} data-paste-field={paste}>
+      {children({ invalid: !!error || undefined, describedBy: error ? id : undefined })}
+      {error ? (
+        <p id={id} className="mt-1 text-left text-caption font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function PricedLinesTable({
@@ -272,7 +334,9 @@ export function PricedLinesTable({
   caption,
   enabled,
   rateLookup = true,
+  fieldError,
 }: Props) {
+  const err = (i: number, f: string) => fieldError?.(`lines.${i}.${f}`);
   const services = useAll<ServiceRow>('/api/v1/master/services?page=1&pageSize=100', enabled);
   const uoms = useAll<UomRow>('/api/v1/master/uoms', enabled);
   const serviceOpts = useMemo(
@@ -292,6 +356,29 @@ export function PricedLinesTable({
 
   const patch = (key: number, p: Partial<PricedLine>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
+  /** Choosing a service fills the description and unit from it and looks up the agreed rate. */
+  const withService = (l: PricedLine, v: string): Partial<PricedLine> => {
+    const s = services.data?.find((x) => x.id === v);
+    return {
+      serviceId: v,
+      description: s ? s.description || s.name : l.description,
+      uom: s?.uomCode ?? l.uom,
+      mode: 'rate',
+    };
+  };
+  // Spreadsheet paste order (UX-008-A): Service · Description · Quantity · Unit · Note.
+  const pasteFields: PasteField<PricedLine>[] = [
+    {
+      key: 'service',
+      kind: 'pick',
+      options: serviceOpts,
+      set: (l, v) => ({ ...l, ...withService(l, v) }),
+    },
+    { key: 'description', kind: 'text', set: (l, v) => ({ ...l, description: v }) },
+    { key: 'quantity', kind: 'number', set: (l, v) => ({ ...l, quantity: v }) },
+    { key: 'unit', kind: 'pick', options: uomOpts, set: (l, v) => ({ ...l, uom: v }) },
+    { key: 'note', kind: 'text', set: (l, v) => ({ ...l, remarks: v }) },
+  ];
 
   // Look up the agreed rate for every line whose inputs changed.
   const lookups = lines
@@ -334,22 +421,28 @@ export function PricedLinesTable({
   }, [lookups]);
 
   const cur = currency || 'AED';
-  const pricing = (l: PricedLine, n: number) => {
+  const pricing = (l: PricedLine, n: number, i: number) => {
     const cands = l.found?.candidates ?? [];
     return (
       <div className="space-y-1">
-        <select
-          aria-label={`Pricing line ${n}`}
-          className={`${inputClasses} h-9`}
-          value={l.mode}
-          onChange={(e) => patch(l.key, { mode: e.target.value as Mode })}
-        >
-          <option value="rate">Agreed rate</option>
-          {manualAllowed ? <option value="manual">Manual price</option> : null}
-          <option value="later">Price later</option>
-        </select>
+        <Cell name="rateSourceType" error={err(i, 'rateSourceType')}>
+          {(a) => (
+            <select
+              aria-label={`Pricing line ${n}`}
+              aria-invalid={a.invalid}
+              aria-describedby={a.describedBy}
+              className={`${inputClasses} h-9`}
+              value={l.mode}
+              onChange={(e) => patch(l.key, { mode: e.target.value as Mode })}
+            >
+              <option value="rate">Agreed rate</option>
+              {manualAllowed ? <option value="manual">Manual price</option> : null}
+              <option value="later">Price later</option>
+            </select>
+          )}
+        </Cell>
         {l.mode === 'rate' ? (
-          l.finding ? (
+          l.finding || (rateLookup && customerId && l.serviceId && l.uom && !l.found && !l.lookupError) ? (
             <p className="text-caption text-fg-muted" role="status">
               Finding rate…
             </p>
@@ -392,21 +485,33 @@ export function PricedLinesTable({
         ) : null}
         {l.mode === 'manual' ? (
           <>
-            <input
-              aria-label={`Manual price line ${n}`}
-              inputMode="decimal"
-              placeholder="Price"
-              className={`${inputClasses} h-9 text-right`}
-              value={l.manualPrice}
-              onChange={(e) => patch(l.key, { manualPrice: e.target.value })}
-            />
-            <input
-              aria-label={`Manual price reason line ${n}`}
-              placeholder="Reason for manual price"
-              className={`${inputClasses} h-8 text-caption`}
-              value={l.reason}
-              onChange={(e) => patch(l.key, { reason: e.target.value })}
-            />
+            <Cell name="unitSellingPrice" error={err(i, 'unitSellingPrice')}>
+              {(a) => (
+                <input
+                  aria-label={`Manual price line ${n}`}
+                  aria-invalid={a.invalid}
+                  aria-describedby={a.describedBy}
+                  inputMode="decimal"
+                  placeholder="Price"
+                  className={`${inputClasses} h-9 text-right`}
+                  value={l.manualPrice}
+                  onChange={(e) => patch(l.key, { manualPrice: e.target.value })}
+                />
+              )}
+            </Cell>
+            <Cell name="manualPriceReason" error={err(i, 'manualPriceReason')}>
+              {(a) => (
+                <input
+                  aria-label={`Manual price reason line ${n}`}
+                  aria-invalid={a.invalid}
+                  aria-describedby={a.describedBy}
+                  placeholder="Reason for manual price"
+                  className={`${inputClasses} h-8 text-caption`}
+                  value={l.reason}
+                  onChange={(e) => patch(l.key, { reason: e.target.value })}
+                />
+              )}
+            </Cell>
           </>
         ) : null}
         {l.mode === 'later' ? <p className="text-caption text-fg-muted">Priced before submitting</p> : null}
@@ -434,57 +539,77 @@ export function PricedLinesTable({
           if (c.key === 'item')
             return (
               <div className="space-y-1">
-                <Combobox
-                  ariaLabel={`Service line ${n}`}
-                  options={serviceOpts}
-                  value={l.serviceId}
-                  placeholder={services.isPending ? 'Loading…' : 'Type or click to select a service'}
-                  onChange={(v) => {
-                    const s = services.data?.find((x) => x.id === v);
-                    patch(l.key, {
-                      serviceId: v,
-                      description: s ? s.description || s.name : l.description,
-                      uom: s?.uomCode ?? l.uom,
-                      mode: 'rate',
-                    });
-                  }}
-                />
-                <input
-                  aria-label={`Description line ${n}`}
-                  placeholder="Description"
-                  className={`${inputClasses} h-9`}
-                  value={l.description}
-                  onChange={(e) => patch(l.key, { description: e.target.value })}
-                />
-                <input
-                  aria-label={`Line note ${n}`}
-                  placeholder="Note (optional)"
-                  className={`${inputClasses} h-8 text-caption`}
-                  value={l.remarks}
-                  onChange={(e) => patch(l.key, { remarks: e.target.value })}
-                />
+                <Cell name="serviceId" paste="service" error={err(i, 'serviceId')}>
+                  {(a) => (
+                    <Combobox
+                      ariaLabel={`Service line ${n}`}
+                      options={serviceOpts}
+                      value={l.serviceId}
+                      invalid={a.invalid}
+                      describedBy={a.describedBy}
+                      placeholder={services.isPending ? 'Loading…' : 'Type or click to select a service'}
+                      onChange={(v) => patch(l.key, withService(l, v))}
+                    />
+                  )}
+                </Cell>
+                <Cell name="description" paste="description" error={err(i, 'description')}>
+                  {(a) => (
+                    <input
+                      aria-label={`Description line ${n}`}
+                      aria-invalid={a.invalid}
+                      aria-describedby={a.describedBy}
+                      placeholder="Description"
+                      className={`${inputClasses} h-9`}
+                      value={l.description}
+                      onChange={(e) => patch(l.key, { description: e.target.value })}
+                    />
+                  )}
+                </Cell>
+                <Cell name="remarks" paste="note">
+                  {() => (
+                    <input
+                      aria-label={`Line note ${n}`}
+                      placeholder="Note (optional)"
+                      className={`${inputClasses} h-8 text-caption`}
+                      value={l.remarks}
+                      onChange={(e) => patch(l.key, { remarks: e.target.value })}
+                    />
+                  )}
+                </Cell>
               </div>
             );
           if (c.key === 'qty')
             return (
               <div className="space-y-1">
-                <input
-                  aria-label={`Quantity line ${n}`}
-                  inputMode="decimal"
-                  className={`${inputClasses} h-9 text-right`}
-                  value={l.quantity}
-                  onChange={(e) => patch(l.key, { quantity: e.target.value })}
-                />
-                <Combobox
-                  ariaLabel={`Unit line ${n}`}
-                  options={uomOpts}
-                  value={l.uom}
-                  placeholder="Unit"
-                  onChange={(v) => patch(l.key, { uom: v })}
-                />
+                <Cell name="quantity" paste="quantity" error={err(i, 'quantity')}>
+                  {(a) => (
+                    <input
+                      aria-label={`Quantity line ${n}`}
+                      aria-invalid={a.invalid}
+                      aria-describedby={a.describedBy}
+                      inputMode="decimal"
+                      className={`${inputClasses} h-9 text-right`}
+                      value={l.quantity}
+                      onChange={(e) => patch(l.key, { quantity: e.target.value })}
+                    />
+                  )}
+                </Cell>
+                <Cell name="unitOfMeasure" paste="unit" error={err(i, 'unitOfMeasure')}>
+                  {(a) => (
+                    <Combobox
+                      ariaLabel={`Unit line ${n}`}
+                      options={uomOpts}
+                      value={l.uom}
+                      invalid={a.invalid}
+                      describedBy={a.describedBy}
+                      placeholder="Unit"
+                      onChange={(v) => patch(l.key, { uom: v })}
+                    />
+                  )}
+                </Cell>
               </div>
             );
-          if (c.key === 'rate') return pricing(l, n);
+          if (c.key === 'rate') return pricing(l, n, i);
           const price = unitPrice(l);
           return (
             <span className="block pt-2 font-medium">
@@ -495,7 +620,27 @@ export function PricedLinesTable({
         onRemove={(i) => setLines((ls) => ls.filter((_, j) => j !== i))}
         canRemove={() => lines.length > 1}
         onAdd={() => setLines((ls) => [...ls, blankLine()])}
+        onInsert={(i) => setLines((ls) => [...ls.slice(0, i + 1), blankLine(), ...ls.slice(i + 1)])}
+        // New lines are kept in order on the client until saved: the order is the document's line order.
+        onMove={(from, to) =>
+          setLines((ls) => {
+            const next = [...ls];
+            const [moved] = next.splice(from, 1);
+            next.splice(to, 0, moved!);
+            return next;
+          })
+        }
+        isRowEmpty={isBlankLine}
+        onPaste={({ row, field, cells }) => {
+          const r = pasteIntoRows(lines, row, field, cells, pasteFields, blankLine);
+          setLines(r.rows);
+          return r.count;
+        }}
       />
+      <p className="hidden text-caption text-fg-muted md:block">
+        Paste from Excel: copy the columns Service · Description · Quantity · Unit · Note and paste into a
+        service box — lines are added as needed.
+      </p>
     </div>
   );
 }

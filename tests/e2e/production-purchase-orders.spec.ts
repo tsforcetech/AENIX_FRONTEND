@@ -127,8 +127,8 @@ test('purchase orders: direct PO priced from a buying rate card, submitted, appr
   await page.getByRole('button', { name: 'New purchase order' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Create draft PO' }).click();
-  await expect(dialog.getByText('Choose a vendor')).toBeVisible();
-  await expect(dialog.getByText('Enter the procurement purpose')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Choose a vendor' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Enter the procurement purpose' })).toBeVisible();
   await pick(dialog.getByRole('combobox', { name: 'Vendor' }), 'vn-1');
   await dialog.getByRole('textbox', { name: 'Procurement purpose' }).fill('Trucking for JOB-0001');
   await pick(dialog.getByRole('combobox', { name: 'Service', exact: true }), 'sv-2');

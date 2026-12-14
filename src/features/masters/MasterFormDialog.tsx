@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
-import { SelectField, TextField } from '@/shared/ui/Field';
-import { useFormShortcuts } from '@/shared/ui/shortcuts';
+import { FormFooter, formGridClass } from '@/shared/ui/DocumentForm';
+import { MarkOptional, SelectField, TextField } from '@/shared/ui/Field';
+import { FormErrorSummary, useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { FieldErrors, fieldOptions, getConfig, initialDraft, previewSeries, useSaveMaster } from './api';
@@ -28,6 +28,9 @@ export function MasterFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const formId = `master-form-${masterKey}`;
+  // The save's own field checks (FieldErrors) feed the same summary and field messages.
+  const val = useFormValidation(errors);
+  const dirty = useDirty(draft);
 
   const set = (f: MasterField, v: string | boolean) => {
     setDraft((d) => {
@@ -59,13 +62,14 @@ export function MasterFormDialog({
           onClose();
         },
         onError: (e) => {
-          if (e instanceof FieldErrors) setErrors(e.errors);
-          else setFormError(e instanceof Error ? e.message : 'Not saved');
+          if (e instanceof FieldErrors) {
+            setErrors(e.errors);
+            val.validate(e.errors);
+          } else setFormError(e instanceof Error ? e.message : 'Not saved');
         },
       },
     );
   };
-  useFormShortcuts({ onPrimary: submit });
 
   const title = row ? `Edit ${cfg.singular}` : `Add ${cfg.singular}`;
   return (
@@ -74,83 +78,93 @@ export function MasterFormDialog({
       onClose={onClose}
       title={title}
       description={row ? String(row[cfg.nameKey] ?? '') : cfg.purpose}
+      dirty={dirty}
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" form={formId} busy={save.isPending}>
-            {row ? 'Save changes' : `Add ${cfg.singular}`}
-          </Button>
-        </>
+        <FormFooter
+          plain
+          sticky={false}
+          dirty={dirty}
+          primary={{
+            label: row ? 'Save changes' : `Add ${cfg.singular}`,
+            submit: true,
+            form: formId,
+            busy: save.isPending,
+          }}
+          cancel={{ onClick: onClose }}
+        />
       }
     >
       <form
         id={formId}
         noValidate
         className="space-y-4"
+        {...val.formProps}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
+        <FormErrorSummary {...val.summary} />
         {cfg.note ? (
           <p className="rounded-lg bg-canvas px-3 py-2 text-caption text-fg-muted">{cfg.note}</p>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {cfg.fields
-            .filter((f) => !f.hidden)
-            .map((f) => {
-              const lockReason = row ? locked?.[f.key] : undefined;
-              const common = {
-                label: f.label,
-                required: f.required,
-                error: errors[f.key] || undefined,
-                hint: lockReason ?? f.hint,
-                disabled: !!lockReason,
-              };
-              if (f.type === 'checkbox')
-                return (
-                  <label
-                    key={f.key}
-                    className="flex items-center gap-2 self-end pb-2 text-body-s font-medium"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!!draft[f.key]}
-                      disabled={!!lockReason}
-                      onChange={(e) => set(f, e.target.checked)}
-                      className="size-4 accent-[var(--color-brand)]"
+        <MarkOptional>
+          <div className={formGridClass}>
+            {cfg.fields
+              .filter((f) => !f.hidden)
+              .map((f) => {
+                const lockReason = row ? locked?.[f.key] : undefined;
+                const common = {
+                  label: f.label,
+                  name: f.key,
+                  required: f.required,
+                  error: val.error(f.key) || undefined,
+                  hint: lockReason ?? f.hint,
+                  disabled: !!lockReason,
+                };
+                if (f.type === 'checkbox')
+                  return (
+                    <label
+                      key={f.key}
+                      className="flex items-center gap-2 self-end pb-2 text-body-s font-medium"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!draft[f.key]}
+                        disabled={!!lockReason}
+                        onChange={(e) => set(f, e.target.checked)}
+                        className="size-4 accent-[var(--color-brand)]"
+                      />
+                      {f.label}
+                    </label>
+                  );
+                if (f.type === 'select')
+                  return (
+                    <SelectField
+                      key={f.key}
+                      {...common}
+                      placeholder={f.placeholder ?? (f.required ? `Choose ${f.label.toLowerCase()}` : '—')}
+                      options={fieldOptions(f, draft, row)}
+                      value={String(draft[f.key] ?? '')}
+                      onChange={(e) => set(f, e.target.value)}
                     />
-                    {f.label}
-                  </label>
-                );
-              if (f.type === 'select')
+                  );
                 return (
-                  <SelectField
+                  <TextField
                     key={f.key}
                     {...common}
-                    placeholder={f.placeholder ?? (f.required ? `Choose ${f.label.toLowerCase()}` : '—')}
-                    options={fieldOptions(f, draft, row)}
+                    type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                    step={f.type === 'number' ? (f.integer ? 1 : 'any') : undefined}
+                    inputMode={f.type === 'number' ? 'decimal' : undefined}
+                    maxLength={f.maxLength}
+                    autoCapitalize={f.type === 'code' || f.upper ? 'characters' : undefined}
                     value={String(draft[f.key] ?? '')}
                     onChange={(e) => set(f, e.target.value)}
                   />
                 );
-              return (
-                <TextField
-                  key={f.key}
-                  {...common}
-                  type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                  step={f.type === 'number' ? (f.integer ? 1 : 'any') : undefined}
-                  inputMode={f.type === 'number' ? 'decimal' : undefined}
-                  maxLength={f.maxLength}
-                  autoCapitalize={f.type === 'code' || f.upper ? 'characters' : undefined}
-                  value={String(draft[f.key] ?? '')}
-                  onChange={(e) => set(f, e.target.value)}
-                />
-              );
-            })}
-        </div>
+              })}
+          </div>
+        </MarkOptional>
         {masterKey === 'numberSeries' ? (
           <p className="rounded-lg bg-canvas px-3 py-2 text-body-s" aria-live="polite">
             Next number will look like <span className="font-mono font-medium">{previewSeries(draft)}</span>

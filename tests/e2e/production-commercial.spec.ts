@@ -194,7 +194,9 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
   await page.getByRole('combobox', { name: 'Pricing line 2' }).selectOption('manual');
   await page.getByRole('textbox', { name: 'Manual price line 2' }).fill('80');
   await page.getByRole('button', { name: 'Save and submit' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Line 2: give the reason for the manual price.');
+  await expect(page.locator('[data-error-summary]')).toContainText(
+    'Line 2: give the reason for the manual price.',
+  );
   await page.getByRole('textbox', { name: 'Manual price reason line 2' }).fill('One-off handling');
   await expect(page.getByText('AED 580.00').first()).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);

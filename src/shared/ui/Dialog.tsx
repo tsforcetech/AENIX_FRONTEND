@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useDiscardGuard } from './ConfirmDialog';
 
 /** Accessible modal built on the native <dialog> (focus trap + Esc handled by the browser). */
 export function Dialog({
@@ -10,6 +11,7 @@ export function Dialog({
   children,
   footer,
   size = 'md',
+  dirty = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -18,8 +20,11 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  /** Unsaved changes: closing (X, Esc) asks "Discard changes?" first. */
+  dirty?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const discard = useDiscardGuard(dirty);
   const titleId = useId();
   const descId = useId();
   useEffect(() => {
@@ -31,6 +36,12 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      onCancel={(e) => {
+        // Esc on a dialog with unsaved changes: ask first (forms with a FormFooter handle Esc themselves).
+        if (e.target !== e.currentTarget || !dirty) return;
+        e.preventDefault();
+        discard.guard(onClose);
+      }}
       onClose={(e) => {
         // Ignore close events bubbling up from a nested dialog (e.g. an import dialog inside a form dialog).
         if (e.target !== e.currentTarget) return;
@@ -57,7 +68,7 @@ export function Dialog({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => discard.guard(onClose)}
               aria-label="Close dialog"
               className="rounded-md p-1 text-fg-muted hover:bg-surface-muted hover:text-fg"
             >
@@ -70,6 +81,7 @@ export function Dialog({
               {footer}
             </div>
           ) : null}
+          {dirty ? discard.dialog : null}
         </div>
       ) : null}
     </dialog>

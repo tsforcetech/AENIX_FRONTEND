@@ -1,8 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/shared/ui/Button';
-import { Dialog } from '@/shared/ui/Dialog';
-import { ErrorNote } from '@/features/master-data/master-ui';
+import { ConfirmDialog as SharedConfirmDialog } from '@/shared/ui/ConfirmDialog';
 
 /**
  * Small presentation helpers for the live commercial screens (local to this area; candidates for
@@ -55,39 +54,4 @@ export function emptyText({
 }
 
 /** Confirmation for an action that cannot be undone from this screen (remove, deactivate). */
-export function ConfirmDialog({
-  open,
-  title,
-  message,
-  confirmLabel,
-  pending,
-  error,
-  onConfirm,
-  onClose,
-}: {
-  open: boolean;
-  title: string;
-  message: ReactNode;
-  confirmLabel: string;
-  pending?: boolean;
-  error?: unknown;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open={open} onClose={onClose} title={title}>
-      <div className="space-y-4">
-        <p className="text-body-s">{message}</p>
-        {error ? <ErrorNote error={error} /> : null}
-        <div className="flex gap-2">
-          <Button variant="danger" busy={pending} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Keep it
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
+export const ConfirmDialog = SharedConfirmDialog;

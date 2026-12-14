@@ -714,3 +714,22 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Now one consistent form. Layout, Language and Copy for are the same labelled `SelectField` on one grid: Layout spans the full width, and Language and Copy for share the second row. Layout is always a select, even when only the company default exists.
 - Preview is a ghost button at the footer's left, with Cancel, Download PDF and Print on the right. On phones the buttons stack with Print first.
 - `src/features/documents/PrintDialog.tsx`; `production-print.spec.ts` locators updated.
+
+### 2026-12-14 — UX-008-A: entry screens step 1, shared behaviour (branch `feature/entry-fa`)
+
+- Based on `main` (`c8ab6d4`). Code commits `ffe39c2`, `e1fdf14`; this entry in the docs commit after them. Front-end only: no new endpoints, DTOs, permission codes or finance rules; nothing is stored in web storage.
+- **Labels above fields** everywhere on one responsive grid (`.form-grid`: 1 column on phones, 2 from 768px; notes, textareas and the summary span the row). The label-left variants were removed. Optional fields say "(optional)" (`aria-hidden`, so accessible names stay unchanged); there are no asterisks. `FormRow`, `FormSection`, `FieldShell`, `ComboboxField` and the master-data/ops field inputs only gained props (`name`, `optional`, `inactive`, `labelAside`).
+- **Validation as you go** (`src/shared/ui/form-validation.ts`, `FormValidation.tsx`): a field is checked when it loses focus, and again on every change after that. The message shows under the field with `aria-invalid`/`aria-describedby`. On save, the error summary ("N things need fixing") takes focus, and each of its links focuses its field (line cells too, as `lines.<n>.<field>`). ProblemDetails `errors` (e.g. `$.Lines[0].Quantity`) map to the same fields and summary.
+- **Keyboard:** Ctrl/Cmd+S saves the draft, Ctrl/Cmd+Enter runs the primary action, and Esc cancels; when the form has changes, Esc first asks "Discard changes?" (`ConfirmDialog` / `useDiscardGuard`, also on a dialog's X). Shortcuts do nothing while a select, menu or listbox is open, or while a nested dialog is open. Button titles show the keys, and a small hint line under the footer buttons shows them on desktop only.
+- **Spreadsheet line items** (`ItemTable`, `PricedLines`, ops `LineGrid`):
+  - Tab moves across cells. Enter on the last cell of the last row adds a row and focuses its first cell. Shift+Enter adds a row below. Ctrl+Backspace removes an empty row.
+  - Pasting cells copied from Excel fills across and down, adds rows as needed, parses numbers and matches services/units, then shows the toast "Pasted N rows".
+  - Rows can be reordered (drag handle, or Alt+↑/↓ on the handle) only on quotations and sales orders, where line order is meaningful. On grids without reordering, Alt+↓ adds a row. "+ Add new row" and the bin remain.
+- **Forms wired:** quotation editor, sales-order editor; finance dialogs (sales invoice, purchase invoice, receipt / vendor payment settlement, journal voucher); job create; PO create (direct and from assignments); master-data generic master and contract forms; prototype master dialog.
+- **Tests:**
+  - Unit: `grid-paste.test.ts`, `grid-keys.test.ts` and `form-validation.test.tsx` (helpers, hook, summary, server errors, ItemTable keys/reorder/paste).
+  - New e2e `production-entry-forms.spec.ts`: blur validation, the summary link focusing its field, Ctrl+S draft, Esc "Discard changes?", pasting 3 rows, Enter on the last cell adding a row, and axe.
+  - Locators updated in the `production-ux-forms`, `-commercial`, `-sales-orders`, `-accounts-docs`, `-jobs`, `-purchase-orders` and `-masters` specs.
+- **Screenshots** (quotation editor desktop + 390px, error summary, finance dialog, master form) were reviewed and not committed.
+- Checks (2026-12-14, PW_PORT_BASE=4300): format:check, lint, typecheck clean; unit 66 files / 414 tests passed; build OK; e2e 292 passed, 2 skipped (existing mobile-only skips), 0 failed (7.3m); EXIT 0.
+- **Next gate:** owner UX review of the entry screens; then UX-008-B. Ask for the matching AENIX ledger/continuity entry for UX-008-A.
