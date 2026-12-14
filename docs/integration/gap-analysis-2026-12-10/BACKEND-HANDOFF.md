@@ -1,3 +1,5 @@
+> **Superseded by [BACKEND-HANDOFF-FINAL-2026-12-14.md](../BACKEND-HANDOFF-FINAL-2026-12-14.md).**
+
 # Backend handoff — missing and partial sections (plan v2.0 vs current build)
 
 **Date:** 2026-12-10 · **From:** frontend (AENIX_FRONTEND) · **To:** backend (AENIX, Antigravity) · **Plan baseline:** `docs/requirements/AENIX_Complete_Project_Documentation_v2.0.md` (Parts C–K) · **Backend baseline:** AENIX `99ffc21`, contract `1.0.0-p12-002`.
