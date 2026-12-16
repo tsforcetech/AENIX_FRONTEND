@@ -107,18 +107,18 @@ export function AllMastersPage() {
             <input
               type="search"
               aria-label="Find a master"
-              placeholder="Find a master, e.g. vehicles, VAT, payment terms"
+              placeholder="Find a master, e.g. vehicles, VAT"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className={`${inputClasses} pl-9`}
+              className={`${inputClasses} h-10 pl-9`}
             />
           </div>
           {groups.length === 0 ? (
             <StatusMessage kind="empty" title={`No master matches "${query.trim()}"`} />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="gap-4 md:columns-2 xl:columns-3">
               {groups.map(([group, links]) => (
-                <Card key={group} className="p-0">
+                <Card key={group} className="mb-4 break-inside-avoid p-0">
                   <section aria-labelledby={`masters-${slug(group)}`}>
                     <h2
                       id={`masters-${slug(group)}`}
