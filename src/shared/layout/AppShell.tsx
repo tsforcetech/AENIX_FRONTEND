@@ -11,7 +11,7 @@ import {
 } from '@/app/navigation';
 import { liveCustomerNavigation, liveStaffNavigation, liveVendorNavigation } from '@/app/live';
 import { filterNav, quickCreateActions } from '@/app/live-menu';
-import { isSettingsPath, SETTINGS_SECTIONS } from '@/app/settings-catalog';
+import { SETTINGS_SECTIONS } from '@/app/settings-catalog';
 import type { NavGroup } from '@/app/navigation';
 import { LiveGate } from '@/features/live/LiveGate';
 import { PROTOTYPE_MODE } from '@/prototype/config';
@@ -122,7 +122,8 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const footerItems = PROTOTYPE_MODE && staff ? [settingsNav] : [];
+  // Settings stays in the side menu in every build (owner, 2026-12-16), as well as the top-bar gear.
+  const footerItems = staff ? [settingsNav] : [];
   return (
     <div className="flex min-h-dvh flex-col">
       <PrototypeBanner />
@@ -178,7 +179,6 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
             scope={scope}
             companyName={companyName}
             showSettings={staff}
-            settingsActive={!PROTOTYPE_MODE && isSettingsPath(path) && !activeTo}
           />
           <main
             id="main-content"

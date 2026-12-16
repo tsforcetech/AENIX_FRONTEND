@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { NavGroup, NavItem } from '@/app/navigation';
+import { isSettingsPath } from '@/app/settings-catalog';
 import { Logo } from '@/shared/ui/Logo';
 
 /** UI preference only (which menu groups are open). Never holds data; reads/writes are guarded. */
@@ -57,7 +58,16 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const path = useRouterState({ select: (st) => st.location.pathname });
-  const active = activeNavTarget([...groups, { label: 'footer', items: footerItems }], path);
+  const all = [...groups, { label: 'footer', items: footerItems }];
+  const has = (to: string) => all.some((g) => g.to === to || g.items.some((i) => i.to === to));
+  // A master or settings screen with no menu entry of its own lights up "Masters" or "Settings".
+  const active =
+    activeNavTarget(all, path) ??
+    (has('/data') && /^\/(data|masters)(\/|$)/.test(path)
+      ? '/data'
+      : has('/settings') && isSettingsPath(path)
+        ? '/settings'
+        : undefined);
   const [open, setOpen] = useState<OpenState>(readOpen);
   const holder = groups.find((g) => g.icon && !g.to && g.items.some((it) => it.to === active))?.label;
   const isOpen = (label: string) => open[label] ?? label === holder;

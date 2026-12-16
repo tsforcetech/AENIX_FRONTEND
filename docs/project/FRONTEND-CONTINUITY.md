@@ -773,3 +773,15 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks after the merge on `release/entry-step1` (2026-12-14, PW_PORT_BASE=4310): format:check, lint and typecheck clean; unit 67 files / 419 tests passed; build OK; e2e 297 passed, 2 skipped (existing mobile-only skips), 0 failed (7.6m); EXIT 0. A new e2e test covers the enquiry's labels above fields, the error summary, the Unit column width and the sideways scroll on a phone. `production-entry-forms` now expects 5 problems, because "Valid until" is empty, and picks a validity chip before Ctrl+S.
 - Screenshots after the merge, desktop 1280 and 390px at 2×: enquiry new, quotation new with a customer, the error summary, contract edit and project new. They were reviewed against the form consistency rules and not committed.
 - Next gate: owner UX review (screenshots at 1280 and 390px). Merged with UX-008-A on `release/entry-step1`; owner review of that branch, then a PR to `main`. Ask for the matching AENIX ledger/continuity entry for UX-008-B.
+
+### 2026-12-16 — NAV-001: Masters in the sidebar; Settings kept in the side menu (branch `feat/masters-menu`)
+
+- Owner feedback: "where is masters … all master not visible" and "keep setting in side menu".
+- New `/data` page (AllMastersPage): every master the user may view (64 registry masters + customer categories),
+  grouped by area, with a filter box. The sidebar gets a **Masters** item, shown only to users holding any master
+  view code; the old `/masters` address redirects there.
+- Settings is a side-menu item in the live build too (bottom of the sidebar) and stays highlighted on settings
+  sub-screens; the top-bar gear was removed as a duplicate (Settings stays in the profile menu).
+- Login from phones (owner report, same day): the CSRF/session cookies are third-party on `tsforcetech.github.io`
+  and iOS browsers drop them. Fix needs the app on a `flowb.io` address (DNS + backend CORS); awaiting owner choice.
+- Next gate: owner check of the Masters page; ask for the matching AENIX ledger entry.

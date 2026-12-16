@@ -122,3 +122,32 @@ test('generic master: navigation shows only masters the user may view; others ar
   await page.goto('/data/employees');
   await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
 });
+
+test('sidebar: Masters opens every master in one page; Settings stays in the side menu', async ({ page }) => {
+  await mockApi(page, admin);
+  await signInReal(page);
+  const nav = page.getByRole('navigation').first();
+  await expect(
+    page.getByRole('complementary').getByRole('link', { name: 'Settings', exact: true }),
+  ).toBeVisible();
+  await nav.getByRole('link', { name: 'Masters', exact: true }).click();
+  await expect(page).toHaveURL(/\/data$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Masters' })).toBeVisible();
+  const main = page.locator('#main-content');
+  await expect(main.getByRole('heading', { level: 2, name: /Organisation/ })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Customer categories' })).toBeVisible();
+  // Only masters the user may view are listed.
+  await expect(main.getByRole('link', { name: 'Vehicles', exact: true })).toHaveCount(0);
+  await main.getByRole('searchbox', { name: 'Find a master' }).fill('branch');
+  await expect(main.getByRole('link')).toHaveCount(1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await main.getByRole('link', { name: 'Branches' }).click();
+  await expect(page).toHaveURL(/\/data\/branches$/);
+  await expect(nav.getByRole('link', { name: 'Masters', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // The old /masters address lands on the same page.
+  await page.goto('/masters');
+  await expect(page.getByRole('heading', { level: 1, name: 'Masters' })).toBeVisible();
+});

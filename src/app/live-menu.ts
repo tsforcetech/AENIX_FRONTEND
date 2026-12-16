@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Calculator,
+  Database,
   Files,
   Home,
   Landmark,
@@ -10,6 +11,7 @@ import {
   BadgeDollarSign,
   type LucideIcon,
 } from 'lucide-react';
+import { ALL_MASTER_LINKS } from '@/features/master-data/AllMastersPage';
 import { PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { PERM as RPT } from '@/features/insights/reporting-api';
@@ -17,7 +19,7 @@ import type { NavGroup, NavItem } from './navigation';
 
 /**
  * Live staff menu (UX-002-A). Modules follow the industry-standard accounting layout: Home, Items & pricing,
- * Sales, Operations, Purchases, Banking, Accountant, Reports, Documents. Only connected (live) screens are
+ * Sales, Operations, Purchases, Banking, Accountant, Masters, Reports, Documents. Only connected (live) screens are
  * listed; configuration lives in Settings (src/app/settings-catalog.ts). URLs are unchanged — this file
  * only decides where a screen appears and what it is called. Permission codes are UX only.
  */
@@ -119,6 +121,20 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Exchange rates', '/data/fx-rates', 'finance.journal.view'),
     item('Financial reports', '/finance/reports', 'finance.statement.view'),
   ]),
+  {
+    label: 'Masters',
+    icon: Database,
+    to: '/data',
+    items: [
+      {
+        label: 'Masters',
+        to: '/data',
+        icon: Database,
+        anyPermission: [...new Set(ALL_MASTER_LINKS.map((l) => l.view))],
+        phase: 10,
+      },
+    ],
+  },
   single('Reports', BarChart3, '/reports', RPT.catalogue),
   single('Documents', Files, '/documents', 'documents.history.view'),
 ];
@@ -146,7 +162,7 @@ export function filterNav(groups: NavGroup[], can: (code: string) => boolean): N
     .map((g) => ({
       ...g,
       items: g.items
-        .filter((i) => ok(i.permission))
+        .filter((i) => ok(i.permission) && (!i.anyPermission || i.anyPermission.some((c) => can(c))))
         .map((i) => (i.create && !ok(i.create.permission) ? { ...i, create: undefined } : i)),
     }))
     .filter((g) => g.items.length > 0);

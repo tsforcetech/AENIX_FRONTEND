@@ -424,7 +424,6 @@ export function Topbar({
   scope,
   companyName,
   showSettings,
-  settingsActive,
 }: {
   principal: SessionPrincipal;
   collapsed: boolean;
@@ -438,7 +437,6 @@ export function Topbar({
   scope?: string;
   companyName?: string;
   showSettings: boolean;
-  settingsActive: boolean;
 }) {
   return (
     <div
@@ -490,17 +488,6 @@ export function Topbar({
         ) : (
           <NotificationBell principal={principal} />
         )}
-        {showSettings ? (
-          <Link
-            to="/settings"
-            aria-label="Settings"
-            title="Settings"
-            aria-current={settingsActive ? 'page' : undefined}
-            className={clsx(iconBtn, 'hidden sm:grid', settingsActive && 'bg-brand-subtle text-brand')}
-          >
-            <Settings aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
-          </Link>
-        ) : null}
         <UserMenu principal={principal} showSettings={showSettings} />
       </div>
     </div>

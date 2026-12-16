@@ -1,5 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { AllMastersPage } from './AllMastersPage';
 import { CustomerCategoriesPage } from './CustomerCategoriesPage';
 import { GenericMasterPage } from './GenericMasterPage';
 import { SetupPage } from './SetupPage';
@@ -13,6 +14,7 @@ export function masterDataRoutes(parent: AppParentRoute) {
       component: CustomerCategoriesPage,
     }),
     createRoute({ getParentRoute: () => parent, path: 'setup', component: SetupPage }),
+    createRoute({ getParentRoute: () => parent, path: 'data', component: AllMastersPage }),
     createRoute({ getParentRoute: () => parent, path: 'data/$resource', component: GenericMasterPage }),
   ] as const;
 }
