@@ -241,6 +241,8 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/admin/documents', actors: ['staff'], ids: ['FE-INT-07-B'] },
   // Enterprise setup (FE-INT-02-A): company profile + readiness + master index; sections gate themselves.
   { path: '/setup', actors: ['staff'], ids: ['M001', 'FE-INT-02-A'] },
+  // All masters (owner feedback 2026-12-16): one page linking every master; each link gates itself.
+  { path: '/data', actors: ['staff'], ids: ['FE-INT-02-A'] },
   ...MASTER_RESOURCES.map((r) => ({
     path: `/data/${r.key}`,
     actors: ['staff'] as const,
@@ -326,7 +328,7 @@ const LIVE_PATH: Record<string, { to: string; permission?: string }> = {
   '/accounts/bank-statements': { to: '/finance/bank-statements', permission: ACC_D.bankRec.view },
   '/collections/pdc': { to: '/finance/received-cheques', permission: ACC_D.receivedCheque },
   '/accounts/pdc-payable': { to: '/finance/issued-cheques', permission: ACC_D.issuedCheque },
-  '/masters': { to: '/setup' },
+  '/masters': { to: '/data' },
   '/customers': { to: '/data/customers', permission: 'master.customer.view' },
   '/vendors': { to: '/data/vendors', permission: 'master.vendor.view' },
   '/services': { to: '/data/services', permission: 'master.service.view' },

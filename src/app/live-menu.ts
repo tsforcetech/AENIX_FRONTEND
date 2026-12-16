@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Calculator,
+  Database,
   Files,
   Home,
   Landmark,
@@ -17,7 +18,7 @@ import type { NavGroup, NavItem } from './navigation';
 
 /**
  * Live staff menu (UX-002-A). Modules follow the industry-standard accounting layout: Home, Items & pricing,
- * Sales, Operations, Purchases, Banking, Accountant, Reports, Documents. Only connected (live) screens are
+ * Sales, Operations, Purchases, Banking, Accountant, Masters, Reports, Documents. Only connected (live) screens are
  * listed; configuration lives in Settings (src/app/settings-catalog.ts). URLs are unchanged — this file
  * only decides where a screen appears and what it is called. Permission codes are UX only.
  */
@@ -119,6 +120,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Exchange rates', '/data/fx-rates', 'finance.journal.view'),
     item('Financial reports', '/finance/reports', 'finance.statement.view'),
   ]),
+  single('Masters', Database, '/data'),
   single('Reports', BarChart3, '/reports', RPT.catalogue),
   single('Documents', Files, '/documents', 'documents.history.view'),
 ];
