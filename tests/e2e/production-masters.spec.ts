@@ -127,7 +127,9 @@ test('sidebar: Masters opens every master in one page; Settings stays in the sid
   await mockApi(page, admin);
   await signInReal(page);
   const nav = page.getByRole('navigation').first();
-  await expect(nav.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('complementary').getByRole('link', { name: 'Settings', exact: true }),
+  ).toBeVisible();
   await nav.getByRole('link', { name: 'Masters', exact: true }).click();
   await expect(page).toHaveURL(/\/data$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Masters' })).toBeVisible();
