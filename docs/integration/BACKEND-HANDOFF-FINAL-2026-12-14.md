@@ -740,9 +740,18 @@ The owner shared four real storage proposals. They carry structured sections the
 | BE-141 | P2  | Acceptance block in print; accepted-by name, position, date on accept.                                                                   |
 | BE-142 | P2  | Quotation templates carry defaults for all of the above.                                                                                 |
 
+## Addendum (c) — 2026-12-17: default vendor on a service
+
+Owner request: "I need to select a default vendor in the service." `CreateServiceRequest`, `UpdateServiceRequest` and
+`ServiceDto` (contract 1.0.0-p12-002) have no vendor field.
+
+| ID     | P   | Gap (short)                                                                                                                                                                                                                                                   |
+| ------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-143 | P1  | Default (preferred) vendor on the service master: `defaultVendorId` (+ `defaultVendorName` in `ServiceDto`) on create/update, validated against active vendors. Quotation and sales-order lines then default their vendor (BE-129) and cost (BE-130) from it. |
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-129/BE-130 (owner priority), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.
