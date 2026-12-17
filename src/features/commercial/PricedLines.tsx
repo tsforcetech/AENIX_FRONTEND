@@ -30,6 +30,9 @@ export interface ServiceRow {
   description?: string | null;
   uomCode?: string | null;
   status: string;
+  /** ServiceDto: the default selling price, used when no agreed rate is found. */
+  standardSellingPrice?: number | string | null;
+  currencyCode?: string | null;
 }
 interface UomRow {
   code: string;
@@ -120,6 +123,11 @@ export interface PricedLine {
   origin?: string;
   /** The agreed-rate choice is open (several candidate rates). */
   choosing?: boolean;
+  /** The service's standard selling price for the document currency (null: none); `stdKey` = service|currency. */
+  std?: number | null;
+  stdKey?: string;
+  /** Unit cost typed by the user (internal estimate, not saved); undefined = the looked-up estimate. */
+  cost?: string;
 }
 
 let seq = 1;
@@ -167,7 +175,11 @@ export const copyLine = (l: {
   };
 };
 
-/** The agreed rate (or the user's chosen candidate) for a line. */
+/**
+ * The price a line starts from: the agreed rate (or the user's chosen candidate); else, when no agreed
+ * rate exists, the service's standard selling price (rate source `StandardServicePrice`, which the server
+ * checks against the service master). The standard price shows at once while the agreed rate is looked up.
+ */
 const chosenRate = (l: PricedLine): Row | undefined =>
   l.pick ??
   (l.found?.isMatch
@@ -178,13 +190,35 @@ const chosenRate = (l: PricedLine): Row | undefined =>
         rateVersion: l.found.rateVersion,
         unitRate: l.found.unitRate,
       }
-    : undefined);
+    : l.std != null && !l.found?.candidates?.length
+      ? {
+          rateSourceType: STANDARD_PRICE,
+          rateCardId: null,
+          rateLineId: null,
+          rateVersion: null,
+          unitRate: l.std,
+        }
+      : undefined);
+export const STANDARD_PRICE = 'StandardServicePrice';
+
+/** The reason sent with a typed-over price when the user gives none (the server requires one). */
+export const autoReason = (l: PricedLine) => {
+  const r = chosenRate(l);
+  return r ? `Edited from rate ${Number(r.unitRate).toFixed(2)}` : 'Price entered by hand';
+};
 
 export const unitPrice = (l: PricedLine): number | undefined => {
   if (l.mode === 'later') return 0;
   if (l.mode === 'manual') return l.manualPrice.trim() === '' ? undefined : Number(l.manualPrice);
   const r = chosenRate(l);
   return r ? Number(r.unitRate) : undefined;
+};
+
+/** The unit cost the user typed, if any (a valid, non-negative number). */
+export const editedCost = (l: PricedLine): number | undefined => {
+  if (l.cost === undefined || l.cost.trim() === '') return undefined;
+  const n = Number(l.cost);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
 /** Lines in the shape the internal cost & margin view reads. */
@@ -197,6 +231,7 @@ export const marginLines = (lines: PricedLine[]) =>
       uom: l.uom,
       quantity,
       amount: p === undefined || l.mode === 'later' ? undefined : p * quantity,
+      unitCost: editedCost(l),
     };
   });
 
@@ -211,7 +246,10 @@ const lookupPending = (l: PricedLine, lookups: boolean) =>
 
 /** Some line waits for its agreed rate (a save can wait for it instead of failing). */
 export const ratesPending = (lines: PricedLine[]) =>
-  lines.some((l) => l.mode === 'rate' && l.serviceId && l.uom && !chosenRate(l) && lookupPending(l, true));
+  lines.some(
+    (l) =>
+      l.mode === 'rate' && l.serviceId && l.uom && !l.pick && !l.found?.isMatch && lookupPending(l, true),
+  );
 
 /** Why a line that should carry the agreed rate has no price yet. */
 const noRateMessage = (l: PricedLine, n: string, lookups = true) =>
@@ -233,7 +271,6 @@ export const linesProblem = (lines: PricedLine[], requirePriced: boolean): strin
     if (l.mode === 'rate' && !chosenRate(l)) return noRateMessage(l, n);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       return `${n}: enter the price.`;
-    if (l.mode === 'manual' && !l.reason.trim()) return `${n}: give the reason for this price.`;
     if (requirePriced && l.mode === 'later') return `${n}: price it before submitting, or save as a draft.`;
   }
   return undefined;
@@ -258,8 +295,6 @@ export const lineRules = (lines: PricedLine[], requirePriced: boolean, lookups =
         noRateMessage(l, n, lookups);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       r[k('unitSellingPrice')] = `${n}: enter the price.`;
-    if (l.mode === 'manual' && !l.reason.trim())
-      r[k('manualPriceReason')] = `${n}: give the reason for this price.`;
     if (requirePriced && l.mode === 'later')
       r[k('rateSourceType')] = `${n}: price it before submitting, or save as a draft.`;
   });
@@ -281,7 +316,7 @@ export const linePricing = (l: PricedLine) => {
       rateVersion: null,
       pricingOverrideAuditId: null,
       isUnpriced: false,
-      manualPriceReason: l.reason.trim(),
+      manualPriceReason: l.reason.trim() || autoReason(l),
     };
   if (l.mode === 'later')
     return {
@@ -412,6 +447,9 @@ export function PricedLinesTable({
       manualPrice: '',
       reason: '',
       choosing: false,
+      std: undefined,
+      stdKey: undefined,
+      cost: undefined,
     };
   };
   // Spreadsheet paste order (UX-008-A): Service · Description · Quantity · Unit · Note.
@@ -468,6 +506,26 @@ export function PricedLinesTable({
     return () => timers.forEach((t) => window.clearTimeout(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when a lookup input changes
   }, [lookups]);
+
+  // The service's standard selling price (same currency, or none set) for every line, once the service
+  // list is in: it fills the price box at once when no agreed rate is found.
+  useEffect(() => {
+    const list = services.data;
+    if (!list) return;
+    const want = (l: PricedLine) => `${l.serviceId}|${currency}`;
+    if (!lines.some((l) => l.serviceId && l.stdKey !== want(l))) return;
+    setLines((ls) =>
+      ls.map((l) => {
+        if (!l.serviceId || l.stdKey === want(l)) return l;
+        const s = list.find((x) => x.id === l.serviceId);
+        const price = s?.standardSellingPrice;
+        const n = price === null || price === undefined || price === '' ? NaN : Number(price);
+        const sameCur =
+          !s?.currencyCode || !currency || s.currencyCode.toUpperCase() === currency.toUpperCase();
+        return { ...l, std: Number.isFinite(n) && sameCur ? n : null, stdKey: want(l) };
+      }),
+    );
+  }, [services.data, lines, currency, setLines]);
 
   const cur = currency || 'AED';
   const pricing = (l: PricedLine, n: number, i: number) => {
@@ -547,6 +605,10 @@ export function PricedLinesTable({
                 >
                   Agreed rate · {String(l.pick?.rateCardCode ?? words(rate.rateSourceType))}
                 </button>
+              ) : rate.rateSourceType === STANDARD_PRICE ? (
+                <p className="text-caption text-fg-secondary" role="status">
+                  Standard price · from the service
+                </p>
               ) : (
                 <p className="text-caption text-success" role="status">
                   Agreed rate · {words(rate.rateSourceType)}
@@ -558,7 +620,8 @@ export function PricedLinesTable({
                 className={small}
                 onClick={() => patch(l.key, { mode: 'rate', manualPrice: '', reason: '' })}
               >
-                Use agreed rate {money(agreed.unitRate)}
+                {agreed.rateSourceType === STANDARD_PRICE ? 'Use standard price' : 'Use agreed rate'}{' '}
+                {money(agreed.unitRate)}
                 <span className="sr-only"> line {n}</span>
               </button>
             ) : noRate && !manual && customerId && l.serviceId ? (
@@ -577,7 +640,8 @@ export function PricedLinesTable({
                     aria-label={`Reason for this price (line ${n})`}
                     aria-invalid={a.invalid}
                     aria-describedby={a.describedBy}
-                    placeholder="Reason for this price"
+                    placeholder={`Reason (optional): ${autoReason(l)}`}
+                    title="Sent with the price. Left empty, the text shown is sent."
                     className={`${inputClasses} h-8 text-caption`}
                     value={l.reason}
                     onChange={(e) => patch(l.key, { reason: e.target.value })}
@@ -714,6 +778,8 @@ export function PricedLinesTable({
                   currency={currency}
                   date={date}
                   n={n}
+                  cost={l.cost}
+                  onCost={(v) => patch(l.key, { cost: v })}
                 />
               ) : (
                 <span className="text-caption text-fg-muted">Pick a service</span>

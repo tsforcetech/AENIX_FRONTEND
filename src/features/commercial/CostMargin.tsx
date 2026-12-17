@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { inputClasses } from '@/shared/ui/Field';
 import { money } from './commercial-api';
 import { estimateCost, margin, marginTotals, type CostBasis, type MarginLine } from './line-cost';
 
@@ -41,7 +42,11 @@ export function useMarginToggle(): [boolean, (v: boolean) => void] {
 
 const pctText = (p: number | undefined) => (p === undefined ? '—' : `${p.toFixed(1)}%`);
 
-/** Cost and margin under a line's amount. */
+/**
+ * Cost and margin for one line. The unit cost is an editable box, prefilled from the estimate (lowest
+ * vendor rate, else the service's standard cost); margin follows the typed figure at once. The cost is an
+ * internal estimate only: the contract has no line cost field (handoff BE-130), so it is not saved.
+ */
 export function LineMargin({
   basis,
   serviceId,
@@ -51,6 +56,8 @@ export function LineMargin({
   currency,
   date,
   n,
+  cost,
+  onCost,
 }: {
   basis?: CostBasis;
   serviceId: string;
@@ -60,23 +67,49 @@ export function LineMargin({
   currency: string;
   date: string;
   n: number;
+  /** Unit cost typed by the user; undefined = the estimate. */
+  cost?: string;
+  onCost?: (v: string | undefined) => void;
 }) {
   if (!serviceId) return null;
   const e = estimateCost(basis, serviceId, uom, currency, date);
-  if (!e)
-    return (
-      <span data-line-margin={n} className="block text-caption text-fg-muted">
-        No cost on file
-      </span>
-    );
-  const cost = e.unitCost * quantity;
-  const m = amount === undefined ? undefined : margin(amount, cost);
+  const typed = cost !== undefined && cost.trim() !== '' && Number(cost) >= 0 ? Number(cost) : undefined;
+  const unit = typed ?? e?.unitCost;
+  const total = unit === undefined ? undefined : unit * quantity;
+  const m = amount === undefined || total === undefined ? undefined : margin(amount, total);
+  const shown = cost ?? (e ? String(e.unitCost) : '');
   return (
-    <span data-line-margin={n} className="block text-caption leading-snug" title={e.label}>
-      <span className="block text-body-s font-medium text-fg">Cost {money(cost)}</span>
+    <span data-line-margin={n} className="block space-y-0.5 text-caption leading-snug" title={e?.label}>
+      <input
+        aria-label={`Unit cost line ${n}`}
+        inputMode="decimal"
+        placeholder="Cost"
+        className={`${inputClasses} h-9 text-right tabular-nums`}
+        value={shown}
+        readOnly={!onCost}
+        onChange={(ev) => onCost?.(ev.target.value)}
+      />
       <span className="block text-fg-muted">
-        {e.source === 'vendor' ? `via ${e.vendorName}` : 'standard cost'}
+        {total === undefined
+          ? 'No cost on file — type one'
+          : `Cost ${money(total)} · ${
+              typed !== undefined && (!e || typed !== e.unitCost)
+                ? 'edited'
+                : e?.source === 'vendor'
+                  ? `via ${e.vendorName}`
+                  : 'standard cost'
+            }`}
       </span>
+      {typed !== undefined && e && typed !== e.unitCost && onCost ? (
+        <button
+          type="button"
+          className="text-fg-secondary underline-offset-2 hover:text-fg hover:underline"
+          onClick={() => onCost(undefined)}
+        >
+          Use estimate {money(e.unitCost)}
+          <span className="sr-only"> line {n}</span>
+        </button>
+      ) : null}
       {m ? (
         <span className={clsx('block font-medium', m.margin < 0 ? 'text-danger' : 'text-success')}>
           {m.margin < 0 ? 'Loss' : 'Margin'} {money(Math.abs(m.margin))} · {pctText(m.pct)}
@@ -115,7 +148,6 @@ export function CostMarginPanel({
         <p className="flex items-center gap-1.5 font-semibold">
           <Lock aria-hidden="true" className="size-3.5 text-fg-muted" />
           Cost &amp; margin
-          <span className="font-normal text-fg-muted">· internal, not printed</span>
         </p>
         <button
           type="button"
@@ -131,6 +163,7 @@ export function CostMarginPanel({
           {show ? 'Hide' : 'Show'}
         </button>
       </div>
+      <p className="text-caption text-fg-muted">Internal estimate, not saved yet · not printed</p>
       {show ? (
         loading ? (
           <p className="mt-3 text-fg-muted">Reading vendor rates…</p>
@@ -160,8 +193,8 @@ export function CostMarginPanel({
               </p>
             ) : null}
             <p className="pt-1 text-caption text-fg-muted">
-              Cost = lowest active vendor rate for the same service, unit and currency, else the
-              service&apos;s standard cost.
+              Cost = the unit cost on each line: the lowest active vendor rate for the same service, unit and
+              currency, else the service&apos;s standard cost, or the figure you typed. Not printed.
             </p>
           </>
         )

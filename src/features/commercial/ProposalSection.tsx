@@ -136,6 +136,7 @@ function Sub({
     <div data-proposal-sub={k} data-field-name={name} className="py-1">
       <button
         type="button"
+        data-disclosure
         aria-expanded={open}
         aria-controls={id}
         onClick={() => onToggle(k)}
@@ -248,11 +249,12 @@ function ClauseList({
         {clauses.map((c, i) => {
           const n = i + 1;
           return (
-            <li key={i} className="flex items-start gap-2">
+            <li key={i} className="flex flex-wrap items-start gap-x-2 gap-y-1 sm:flex-nowrap">
               <span className="w-6 shrink-0 pt-2 text-right text-body-s text-fg-muted tabular-nums">
                 {n}.
               </span>
-              <div className="min-w-0 flex-1 text-body-s text-fg">
+              {/* On a phone the clause takes the full row; its move/remove buttons go underneath. */}
+              <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] text-body-s text-fg sm:basis-0">
                 {c.kind === 'validity' ? (
                   <p className="pt-2">
                     {clauseText(c, validUntil)}
@@ -266,14 +268,14 @@ function ClauseList({
                     <input
                       aria-label="Termination notice (days)"
                       inputMode="numeric"
-                      className={clsx(inputClasses, 'h-8 w-16 text-right')}
+                      className={clsx(inputClasses, 'h-8 !w-16 text-right')}
                       value={c.text}
                       onChange={(e) => set(i, e.target.value.replace(/[^\d]/g, ''))}
                     />
                     days’ written notice.
                   </p>
                 ) : c.kind === 'hours' ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
                     <span className="shrink-0">Operating hours:</span>
                     <input
                       aria-label="Operating hours"
@@ -291,7 +293,7 @@ function ClauseList({
                   />
                 )}
               </div>
-              <div className="flex shrink-0">
+              <div className="ml-8 flex shrink-0 sm:ml-0">
                 <button
                   type="button"
                   className={iconBtn}

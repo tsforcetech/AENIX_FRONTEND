@@ -814,3 +814,25 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Checks (PW_PORT_BASE=4811): format, lint, typecheck clean; unit 423 passed; build OK; e2e 298 passed, 2 skipped,
   2 failed (the new drawer test measured mid-slide; one axe check caught the fade). Both fixed and re-run: 8/8 passed.
 - Next gate: owner check on live; backend BE-143; ask for the matching AENIX ledger entry.
+
+### 2026-12-17 — QUOTE-FAST: a storage quotation in seconds (branch `feat/quote-fast`)
+
+- Owner: "within seconds we need to give one quotation … easy interface." Base: `feat/line-margin`, merged with main
+  (COST-001, UX-009 side drawer).
+- One price box per line (quotation and sales order): the agreed rate fills it; with no agreed rate the service's
+  standard selling price fills it at once (`StandardServicePrice`). Typing over makes it manual with an optional reason
+  (a default "Edited from rate …" is sent). "Price later" / "Price now" sit under the box. No pricing-mode select.
+- Cost & margin: the unit cost is an editable box per line (prefilled from the lowest vendor rate, else the standard
+  cost); margin and the panel follow it live. Internal estimate, not saved (BE-130); still gated by
+  `pricing.buying_rate.view`; no cost or margin in any request body (e2e).
+- Proposal section on the new quotation: "Start from" templates (ambient, chiller, dry CBM, bulk sq ft, blank) fill
+  requirements, facility, scope, conditions, documents, terms and the standard lines (services matched by name; the
+  rest listed as "Not in your services"). Collapsible one-line summaries; character counters; save blocked over
+  2,000 characters. Saved as text in `remarks` / `commercialTerms` (`proposal-format.ts`) until BE-133…BE-140; the
+  detail page shows the sections. API-ISS-031.
+- Fix: Ctrl+S / Ctrl+Enter were blocked while focus sat on an open section's show/hide toggle (`data-disclosure`).
+- Discounts: not built — no contract field (BE-144); never faked through the unit price.
+- Checks (2026-12-17, PW_PORT_BASE=4711, on the commit after merge `d10a274`): format:check, lint, typecheck clean;
+  unit 71 files / 447 tests passed; build OK; e2e 308 passed, 2 skipped, 0 failed.
+- Next gate: owner check; backend BE-130, BE-133…BE-140, BE-144 and the manual-over-agreed-rate rule
+  (API-ISS-031 item 4); ask for the matching AENIX ledger entry.

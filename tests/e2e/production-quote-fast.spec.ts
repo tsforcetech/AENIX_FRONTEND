@@ -75,10 +75,11 @@ function seed(state: MockState) {
   state.masters.warehouses = [{ id: 'wh-1', code: 'WH1', name: 'Main warehouse', status: 'Active' }];
 }
 
-async function start(page: Page, manual = true) {
+async function start(page: Page, manual = true, more?: (state: MockState) => Promise<void>) {
   const state = await mockApi(page, perms(manual));
   await page.clock.setFixedTime(new Date(2026, 11, 17, 10, 0, 0));
   seed(state);
+  await more?.(state);
   await signInReal(page);
   await page.goto('/crm/quotations/new');
   const form = page.getByRole('form', { name: 'New quotation' });
@@ -138,6 +139,8 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await expect(form.getByText(/^Proposal text [\d,]+ \/ 2,000$/)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
+  // Ctrl+S works even with focus on an open section's toggle.
+  await sub('General terms').focus();
   await page.keyboard.press('Control+s');
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
   const body = created(state);
@@ -186,7 +189,7 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await expect(page.getByRole('textbox', { name: 'Termination notice (days)' })).toHaveValue('30');
 });
 
-test('quote fast: one price box — agreed rate, type over with a reason, back to agreed, price later', async ({
+test('quote fast: one price box — agreed rate, type over (reason optional), back to agreed, price later', async ({
   page,
 }) => {
   const { state, form } = await start(page);
@@ -195,13 +198,12 @@ test('quote fast: one price box — agreed rate, type over with a reason, back t
   await expect(price).toHaveValue('12.5');
   await expect(form.getByRole('textbox', { name: 'Reason for this price (line 1)' })).toHaveCount(0);
 
-  // Typing a different price makes it manual: the reason box appears and is required.
+  // Typing a different price makes it manual: an optional reason box appears, showing the default reason.
   await price.fill('9.75');
   const reason = form.getByRole('textbox', { name: 'Reason for this price (line 1)' });
   await expect(reason).toBeVisible();
   await expect(reason).toHaveValue('');
-  await page.getByRole('button', { name: 'Save as draft' }).click();
-  await expect(page.locator('[data-error-summary]')).toContainText('Line 1: give the reason for this price.');
+  await expect(reason).toHaveAttribute('placeholder', 'Reason (optional): Edited from rate 12.50');
 
   // Typing the agreed rate back returns the line to the agreed rate.
   await price.fill('12.5');
@@ -298,4 +300,65 @@ test('quote fast: customer, template, save — saving straight away waits for th
   ]);
   expect(String(body.remarks)).toContain('SCOPE — INCLUDED\n- Receipt, put-away and rack/floor storage');
   expect(String(body.commercialTerms)).toMatch(/^1\. Validity: This quotation is valid until 1 Jan 2027\./);
+});
+
+test('quote fast: with no agreed rate the service standard price fills the box at once and stays editable', async ({
+  page,
+}) => {
+  const { state, form } = await start(page, true, async (st) => {
+    st.masters.services.push({
+      id: 'svc-std',
+      code: 'LBL',
+      name: 'Pallet labelling',
+      status: 'Active',
+      uomCode: 'PLT',
+      standardSellingPrice: 4.5,
+      currencyCode: null,
+      concurrencyStamp: 's',
+    });
+    // This service has no agreed rate for the customer.
+    await page.route('**/api/v1/commercial/quotations/select-rate', async (route) => {
+      const b = route.request().postDataJSON() as { serviceId?: string };
+      if (b.serviceId !== 'svc-std') return route.fallback();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ isMatch: false, unitRate: 0, candidates: [], errorMessage: 'No rate' }),
+      });
+    });
+  });
+  await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-std');
+  const price = form.getByRole('textbox', { name: 'Price line 1', exact: true });
+  await expect(price).toHaveValue('4.5');
+  await expect(form.getByText('Standard price · from the service')).toBeVisible();
+  await expect(price).toBeEditable();
+
+  // Line 2: overwrite the agreed rate straight away; the default reason is sent.
+  await page.getByRole('button', { name: 'Add new row' }).click();
+  await pick(form.getByRole('combobox', { name: 'Service line 2' }), 'svc-in');
+  const price2 = form.getByRole('textbox', { name: 'Price line 2', exact: true });
+  await expect(price2).toHaveValue('12.5');
+  await price2.fill('11');
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
+  expect(created(state).lines).toMatchObject([
+    {
+      serviceId: 'svc-std',
+      unitSellingPrice: 4.5,
+      rateSourceType: 'StandardServicePrice',
+      rateCardId: null,
+      rateLineId: null,
+      rateVersion: null,
+      isUnpriced: false,
+      manualPriceReason: null,
+    },
+    {
+      serviceId: 'svc-in',
+      unitSellingPrice: 11,
+      rateSourceType: 'Manual',
+      manualPriceReason: 'Edited from rate 12.50',
+    },
+  ]);
 });

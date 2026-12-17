@@ -253,7 +253,8 @@ const withKey = (title: string | undefined, label: string, a: FormAction) =>
 /** True when a list, menu or another dialog is open over the form, so its keys are not ours. */
 function keysBlocked(footer: HTMLElement): boolean {
   const ae = document.activeElement;
-  if (ae?.getAttribute('aria-expanded') === 'true') return true;
+  // An open popup's trigger blocks the keys; a section's show/hide (disclosure) toggle does not.
+  if (ae?.getAttribute('aria-expanded') === 'true' && !ae.hasAttribute('data-disclosure')) return true;
   // An open combobox list or menu (both are only rendered while open).
   const popups = document.querySelectorAll<HTMLElement>('[role="menu"], ul[role="listbox"]');
   if (Array.from(popups).some((p) => p.offsetParent !== null || p.style.position === 'fixed')) return true;
