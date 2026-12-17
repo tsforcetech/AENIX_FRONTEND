@@ -32,6 +32,7 @@ import {
   CustomerCard,
   LinesTotals,
   PricedLinesTable,
+  marginLines,
   blankLine,
   copyLine,
   linePricing,
@@ -41,6 +42,8 @@ import {
   type PricedLine,
 } from './PricedLines';
 import { CustomerPick } from './CustomerPick';
+import { CostMarginPanel, useMarginToggle } from './CostMargin';
+import { useCostBasis } from './line-cost';
 import { customerTermsDays, primaryContact, useCompanyCurrency, validityPresets } from './entry-defaults';
 
 /**
@@ -53,6 +56,8 @@ const DEFAULT_TERMS =
 
 export function QuotationEditorPage() {
   const can = useComCan();
+  const cost = useCostBasis(true);
+  const [showCost, setShowCost] = useMarginToggle();
   const navigate = useNavigate();
   const toast = useToast();
   const write = useComWrite();
@@ -427,8 +432,21 @@ export function QuotationEditorPage() {
             manualAllowed={can('quotation.manual_price')}
             enabled={allowed}
             fieldError={v.error}
+            costBasis={cost.basis}
+            showCost={cost.visible && showCost}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
+          {cost.visible ? (
+            <CostMarginPanel
+              basis={cost.basis}
+              loading={cost.loading}
+              lines={marginLines(lines)}
+              currency={currency}
+              date={h.quotationDate}
+              show={showCost}
+              onShow={setShowCost}
+            />
+          ) : null}
         </NumberedSection>
 
         <NumberedSection title="Terms and notes">

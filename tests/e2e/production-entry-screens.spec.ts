@@ -317,3 +317,67 @@ test('contract and project headers are edited on their own page in the same layo
   });
   await expect(page.getByText('Expo fit-out phase 1').first()).toBeVisible();
 });
+
+test('quotation: internal cost & margin per line and in total, from the lowest vendor rate; hidden without buying-rate access', async ({
+  page,
+}) => {
+  const state = await mockApi(page, {
+    ...user,
+    permissions: [...user.permissions, C('quotation.manual_price'), 'pricing.buying_rate.view'],
+  });
+  await page.clock.setFixedTime(new Date(2026, 11, 9, 14, 30, 5));
+  seed(state);
+  const card = (id: string, vendorName: string, rate: number) => ({
+    id,
+    code: id,
+    name: `${vendorName} rates`,
+    vendorId: `v-${id}`,
+    vendorName,
+    currency: 'USD',
+    effectiveFrom: '2026-01-01',
+    effectiveTo: null,
+    status: 'Active',
+    version: 1,
+    concurrencyStamp: 'x',
+    lines: [{ id: `l-${id}`, serviceId: 'svc-1', unitOfMeasure: 'PLT', unitRate: rate, status: 'Active' }],
+  });
+  state.masters['buying-rate-cards'] = [card('bc-1', 'Gulf Haulage', 80), card('bc-2', 'Desert Freight', 70)];
+  await signInReal(page);
+  await page.goto('/crm/quotations/new');
+  const form = page.getByRole('form', { name: 'New quotation' });
+  await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
+  await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
+  await form.getByRole('textbox', { name: 'Quantity line 1' }).fill('2');
+  await form.getByRole('combobox', { name: 'Pricing line 1' }).selectOption('manual');
+  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('100');
+  await form.getByRole('textbox', { name: 'Manual price reason line 1' }).fill('Spot price');
+
+  const hint = form.locator('[data-line-margin="1"]');
+  await expect(hint).toContainText('Cost 140.00');
+  await expect(hint).toContainText('via Desert Freight');
+  await expect(hint).toContainText('Margin 60.00 · 30.0%');
+  const panel = page.getByRole('region', { name: 'Cost and margin (internal)' });
+  await expect(panel).toContainText('internal, not printed');
+  await expect(panel).toContainText('Estimated margin');
+  await expect(panel).toContainText('30.0%');
+
+  // Hide is remembered; nothing about cost goes to the server.
+  await panel.getByRole('button', { name: 'Hide' }).click();
+  await expect(hint).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Show' }).click();
+  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('60');
+  await expect(hint).toContainText('Loss 20.00');
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
+  const sent = JSON.stringify(state.posts.filter((p) => p.url.startsWith('/api/v1/commercial/quotations')));
+  expect(sent).not.toMatch(/cost|margin|Desert Freight/i);
+});
+
+test('quotation: no cost or margin for a user without buying-rate access', async ({ page }) => {
+  await start(page);
+  await page.goto('/crm/quotations/new');
+  await expect(page.getByRole('form', { name: 'New quotation' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Cost and margin (internal)' })).toHaveCount(0);
+  await expect(page.locator('[data-line-margin]')).toHaveCount(0);
+});
