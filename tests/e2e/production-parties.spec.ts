@@ -178,8 +178,8 @@ test('service packages: create with components, revise as a new version', async 
     components: [{ serviceId: 'sv-1', defaultQuantity: '2', uomCode: 'CNTR', isRequired: true }],
   });
 
-  await page.getByRole('button', { name: 'Open IMP-PKG' }).click();
-  await page.getByRole('button', { name: 'Edit package' }).click();
+  // The row's pencil opens the package straight in its edit form.
+  await page.getByRole('button', { name: 'Edit IMP-PKG' }).click();
   await page.getByRole('textbox', { name: 'Revision reason' }).fill('Price review');
   await page.getByRole('button', { name: 'Save new version' }).click();
   await expect(page.getByText('Package saved as a new version')).toBeVisible();

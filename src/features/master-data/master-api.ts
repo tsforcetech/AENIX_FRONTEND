@@ -94,7 +94,9 @@ export function useLookup(resourceKey: string | undefined, valueField: string, e
     enabled: enabled && !!r,
     staleTime: 60_000,
     retry: false,
-    queryFn: async ({ signal }): Promise<{ options: LookupOption[]; truncated: boolean }> => {
+    queryFn: async ({
+      signal,
+    }): Promise<{ options: LookupOption[]; truncated: boolean; rows: MasterRow[] }> => {
       const def = r!;
       const full0 = masterResource(resourceKey!);
       const raw = def.paged
@@ -107,6 +109,7 @@ export function useLookup(resourceKey: string | undefined, valueField: string, e
       const full = masterResource(resourceKey!);
       return {
         truncated,
+        rows,
         options: rows
           .filter((row) => row[valueField] != null)
           .map((row) => ({

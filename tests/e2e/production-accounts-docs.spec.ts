@@ -125,6 +125,13 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
   await expect(totals).toContainText('Sub total1,000.00');
   await expect(totals).toContainText('VATCalculated when saved');
   await expect(dlg.getByRole('cell', { name: '1,000.00' })).toBeVisible();
+  // A discount can be typed as a percentage; it becomes an amount of quantity × rate.
+  const discount = dlg.getByRole('textbox', { name: 'Discount line 1' });
+  await discount.fill('10%');
+  await discount.blur();
+  await expect(discount).toHaveValue('100.00');
+  await expect(totals).toContainText('Discount− 100.00');
+  await expect(totals).toContainText('900.00');
   expect((await axe(page).analyze()).violations).toEqual([]);
   await dlg.getByRole('button', { name: 'Save as draft' }).click();
 
@@ -144,12 +151,13 @@ test('sales invoice: create a direct draft, submit, approve, posting preview —
         quantity: 1,
         uomCode: 'TRIP',
         unitRate: 1000,
+        discountAmount: 100,
         vatTypeId: 'vt-1',
         vatRateId: 'vr-5',
       },
     ],
   });
-  await expect(page.getByRole('cell', { name: '50.00 (5%)' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '45.00 (5%)' })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
@@ -295,8 +303,25 @@ test('journal voucher: balanced lines, control accounts hidden, preparer cannot 
 });
 
 test('purchase invoice: vendor invoice intake with the original attached', async ({ page }) => {
-  const state = await mockApi(page, accountant);
+  // Standard costs are only returned to users with the cost permission.
+  const state = await mockApi(page, {
+    ...accountant,
+    permissions: [...accountant.permissions, 'master.service.cost_view'],
+  });
   seed(state);
+  state.masters.services = [
+    {
+      id: 'svc-t',
+      code: 'TRIP-SUB',
+      name: 'Subcontract trip',
+      uomCode: 'TRIP',
+      status: 'Active',
+      standardCost: 650,
+      standardSellingPrice: 1000,
+      vatTypeId: 'vt-1',
+      vatRateId: 'vr-5',
+    },
+  ];
   await signInReal(page);
   await openDocs(page, 'Purchase invoices');
   await page.getByRole('button', { name: 'New purchase invoice' }).click();
@@ -307,10 +332,11 @@ test('purchase invoice: vendor invoice intake with the original attached', async
     .getByLabel(/^Original invoice file/)
     .setInputFiles({ name: 'gh-2207.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await dlg.getByRole('textbox', { name: /^Reason \(no purchase order\)/ }).fill('Urgent subcontract trip');
-  await dlg.getByRole('textbox', { name: 'Description line 1' }).fill('Subcontract trip');
-  await pick(dlg.getByRole('combobox', { name: 'Unit line 1' }), 'TRIP');
+  // Picking a service fills its description, unit, standard cost and VAT; the rate stays editable.
+  await pick(dlg.getByRole('combobox', { name: 'Service line 1' }), 'svc-t');
+  await expect(dlg.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Subcontract trip');
+  await expect(dlg.getByRole('textbox', { name: 'Rate line 1' })).toHaveValue('650');
   await dlg.getByRole('textbox', { name: 'Rate line 1' }).fill('700');
-  await pick(dlg.getByRole('combobox', { name: 'VAT line 1' }), 'vt-1|vr-5');
   await pick(dlg.getByRole('combobox', { name: 'Cost centre line 1' }), 'cc-1');
   expect((await axe(page).analyze()).violations).toEqual([]);
   await dlg.getByRole('button', { name: 'Save as draft' }).click();
