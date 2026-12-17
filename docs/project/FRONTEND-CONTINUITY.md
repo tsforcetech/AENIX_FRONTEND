@@ -795,4 +795,22 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   document date, else the service's standard cost. Display only — nothing is sent to the server or printed.
   Shown only to users with `pricing.buying_rate.view`.
 - Saving the vendor and cost per line needs backend fields: handoff addendum BE-129…BE-132.
+- Checks on `feat/line-margin` (2026-12-17, PW_PORT_BASE=4621): format:check, lint, typecheck clean; unit 69 files /
+  429 tests passed; build OK; e2e 299 passed, 2 skipped, 1 failed (the new cost test saved without customer and
+  validity). Test fixed; `production-entry-screens` re-run 7/7 passed. CI re-runs the full suite.
 - Next gate: owner check; backend BE-129/BE-130; ask for the matching AENIX ledger entry.
+
+### 2026-12-17 — UX-009: entry dialogs as a side drawer (branch `feat/side-drawer`)
+
+- Owner: "instead of this popup keep a side drawer so the screen height is full, easy entry"; "keep size to 60%".
+- `Dialog` sizes md/lg/xl now open as a full-height drawer from the right: 60% of the width on desktop, 80% on a
+  tablet, full width on a phone. The form's save bar stays pinned at the bottom. Small (sm) confirmations stay centred.
+  The change applies to every entry popup (about 75 screens) through the one shared component.
+- Fix: the collapsed rail's module flyout (e.g. Sales) was drawn under the page table. The sidebar now sits on its
+  own layer (`z-30`).
+- New e2e `production-drawer` (drawer position and size, save bar in view; flyout on top). The drawer slides in
+  without a fade, so axe contrast checks never see half-transparent text.
+- Handoff addendum (c): BE-143 default vendor on the service master (not in the contract).
+- Checks (PW_PORT_BASE=4811): format, lint, typecheck clean; unit 423 passed; build OK; e2e 298 passed, 2 skipped,
+  2 failed (the new drawer test measured mid-slide; one axe check caught the fade). Both fixed and re-run: 8/8 passed.
+- Next gate: owner check on live; backend BE-143; ask for the matching AENIX ledger entry.

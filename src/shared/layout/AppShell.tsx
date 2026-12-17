@@ -130,7 +130,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
       <div className="flex flex-1">
         <aside
           className={clsx(
-            'sticky top-0 hidden h-dvh shrink-0 border-r border-border-subtle bg-surface transition-[width] duration-200 lg:block',
+            'sticky top-0 z-30 hidden h-dvh shrink-0 border-r border-border-subtle bg-surface transition-[width] duration-200 lg:block',
             collapsed ? 'w-[84px]' : 'w-60',
           )}
         >
