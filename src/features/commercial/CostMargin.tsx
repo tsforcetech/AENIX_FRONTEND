@@ -65,15 +65,15 @@ export function LineMargin({
   const e = estimateCost(basis, serviceId, uom, currency, date);
   if (!e)
     return (
-      <span data-line-margin={n} className="mt-1 block text-caption text-fg-muted">
+      <span data-line-margin={n} className="block text-caption text-fg-muted">
         No cost on file
       </span>
     );
   const cost = e.unitCost * quantity;
   const m = amount === undefined ? undefined : margin(amount, cost);
   return (
-    <span data-line-margin={n} className="mt-1 block text-caption leading-snug" title={e.label}>
-      <span className="block text-fg-muted">Cost {money(cost)}</span>
+    <span data-line-margin={n} className="block text-caption leading-snug" title={e.label}>
+      <span className="block text-body-s font-medium text-fg">Cost {money(cost)}</span>
       <span className="block text-fg-muted">
         {e.source === 'vendor' ? `via ${e.vendorName}` : 'standard cost'}
       </span>
@@ -135,22 +135,24 @@ export function CostMarginPanel({
         loading ? (
           <p className="mt-3 text-fg-muted">Reading vendor rates…</p>
         ) : (
-          <dl className="mt-3 space-y-1.5">
-            <div className="flex justify-between">
-              <dt className="text-fg-muted">Estimated cost</dt>
-              <dd>{money(t.cost, currency)}</dd>
-            </div>
-            <div
-              className={clsx(
-                'flex justify-between border-t border-border pt-1.5 font-semibold',
-                t.margin < 0 ? 'text-danger' : 'text-success',
-              )}
-            >
-              <dt>{t.margin < 0 ? 'Estimated loss' : 'Estimated margin'}</dt>
-              <dd>
-                {money(Math.abs(t.margin), currency)} · {pctText(t.pct)}
-              </dd>
-            </div>
+          <>
+            <dl className="mt-3 space-y-1.5">
+              <div className="flex justify-between">
+                <dt className="text-fg-muted">Estimated cost</dt>
+                <dd>{money(t.cost, currency)}</dd>
+              </div>
+              <div
+                className={clsx(
+                  'flex justify-between border-t border-border pt-1.5 font-semibold',
+                  t.margin < 0 ? 'text-danger' : 'text-success',
+                )}
+              >
+                <dt>{t.margin < 0 ? 'Estimated loss' : 'Estimated margin'}</dt>
+                <dd>
+                  {money(Math.abs(t.margin), currency)} · {pctText(t.pct)}
+                </dd>
+              </div>
+            </dl>
             {t.missing ? (
               <p className="pt-1 text-caption text-warning">
                 {t.missing} {t.missing === 1 ? 'line has' : 'lines have'} no cost or no price yet and{' '}
@@ -161,7 +163,7 @@ export function CostMarginPanel({
               Cost = lowest active vendor rate for the same service, unit and currency, else the
               service&apos;s standard cost.
             </p>
-          </dl>
+          </>
         )
       ) : null}
     </section>

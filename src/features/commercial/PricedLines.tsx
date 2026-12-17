@@ -547,12 +547,15 @@ export function PricedLinesTable({
         caption={caption}
         rows={lines}
         rowKey={(l) => l.key}
-        minWidth={820}
+        minWidth={showCost ? 1000 : 820}
         columns={[
           { key: 'item', header: 'Item / service details', required: true },
           { key: 'qty', header: 'Quantity', width: '9.5rem', required: true },
           { key: 'rate', header: `Rate (${cur})`, width: '15rem', align: 'right' },
           { key: 'amount', header: 'Amount', width: '8rem', align: 'right' },
+          ...(showCost
+            ? [{ key: 'cost', header: 'Cost & margin', width: '11rem', align: 'right' as const }]
+            : []),
         ]}
         cell={(l, c, i) => {
           const n = i + 1;
@@ -633,10 +636,13 @@ export function PricedLinesTable({
           const price = unitPrice(l);
           const qty = Number(l.quantity) || 0;
           const amount = price === undefined || l.mode === 'later' ? undefined : price * qty;
-          return (
-            <div>
+          if (c.key === 'amount')
+            return (
               <span className="block pt-2 font-medium">{amount === undefined ? '—' : money(amount)}</span>
-              {showCost ? (
+            );
+          return (
+            <div className="pt-2">
+              {l.serviceId ? (
                 <LineMargin
                   basis={costBasis}
                   serviceId={l.serviceId}
@@ -647,7 +653,9 @@ export function PricedLinesTable({
                   date={date}
                   n={n}
                 />
-              ) : null}
+              ) : (
+                <span className="text-caption text-fg-muted">Pick a service</span>
+              )}
             </div>
           );
         }}
