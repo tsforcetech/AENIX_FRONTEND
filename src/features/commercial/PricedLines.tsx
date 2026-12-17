@@ -9,6 +9,8 @@ import { inputClasses } from '@/shared/ui/Field';
 import { pasteIntoRows, type PasteField } from '@/shared/ui/grid-paste';
 import type { Rules } from '@/shared/ui/form-validation';
 import type { Row } from '@/features/ops-shared/ops-ui';
+import { LineMargin } from './CostMargin';
+import type { CostBasis } from './line-cost';
 import { COM, money, useComGet, words, type Paged, type RatePick } from './commercial-api';
 
 /**
@@ -177,6 +179,19 @@ export const unitPrice = (l: PricedLine): number | undefined => {
   return r ? Number(r.unitRate) : undefined;
 };
 
+/** Lines in the shape the internal cost & margin view reads. */
+export const marginLines = (lines: PricedLine[]) =>
+  lines.map((l) => {
+    const p = unitPrice(l);
+    const quantity = Number(l.quantity) || 0;
+    return {
+      serviceId: l.serviceId,
+      uom: l.uom,
+      quantity,
+      amount: p === undefined || l.mode === 'later' ? undefined : p * quantity,
+    };
+  });
+
 export const summarise = (lines: PricedLine[]) => ({
   subtotal: lines.reduce((s, l) => s + (unitPrice(l) ?? 0) * (Number(l.quantity) || 0), 0),
   unpriced: lines.filter((l) => l.mode === 'later' || unitPrice(l) === undefined).length,
@@ -297,6 +312,9 @@ interface Props {
   rateLookup?: boolean;
   /** The message to show under a line cell (`lines.<i>.<field>`), from useFormValidation. */
   fieldError?: (name: string) => string | undefined;
+  /** Internal cost & margin hint under each amount (only for users who may see buying costs). */
+  costBasis?: CostBasis;
+  showCost?: boolean;
 }
 
 /** A line cell's control with its validation name and, when it has one, its message underneath. */
@@ -335,6 +353,8 @@ export function PricedLinesTable({
   enabled,
   rateLookup = true,
   fieldError,
+  costBasis,
+  showCost = false,
 }: Props) {
   const err = (i: number, f: string) => fieldError?.(`lines.${i}.${f}`);
   const services = useAll<ServiceRow>('/api/v1/master/services?page=1&pageSize=100', enabled);
@@ -527,12 +547,15 @@ export function PricedLinesTable({
         caption={caption}
         rows={lines}
         rowKey={(l) => l.key}
-        minWidth={820}
+        minWidth={showCost ? 1000 : 820}
         columns={[
           { key: 'item', header: 'Item / service details', required: true },
           { key: 'qty', header: 'Quantity', width: '9.5rem', required: true },
           { key: 'rate', header: `Rate (${cur})`, width: '15rem', align: 'right' },
           { key: 'amount', header: 'Amount', width: '8rem', align: 'right' },
+          ...(showCost
+            ? [{ key: 'cost', header: 'Cost & margin', width: '11rem', align: 'right' as const }]
+            : []),
         ]}
         cell={(l, c, i) => {
           const n = i + 1;
@@ -611,10 +634,29 @@ export function PricedLinesTable({
             );
           if (c.key === 'rate') return pricing(l, n, i);
           const price = unitPrice(l);
+          const qty = Number(l.quantity) || 0;
+          const amount = price === undefined || l.mode === 'later' ? undefined : price * qty;
+          if (c.key === 'amount')
+            return (
+              <span className="block pt-2 font-medium">{amount === undefined ? '—' : money(amount)}</span>
+            );
           return (
-            <span className="block pt-2 font-medium">
-              {price === undefined || l.mode === 'later' ? '—' : money(price * (Number(l.quantity) || 0))}
-            </span>
+            <div className="pt-2">
+              {l.serviceId ? (
+                <LineMargin
+                  basis={costBasis}
+                  serviceId={l.serviceId}
+                  uom={l.uom}
+                  quantity={qty}
+                  amount={amount}
+                  currency={currency}
+                  date={date}
+                  n={n}
+                />
+              ) : (
+                <span className="text-caption text-fg-muted">Pick a service</span>
+              )}
+            </div>
           );
         }}
         onRemove={(i) => setLines((ls) => ls.filter((_, j) => j !== i))}
