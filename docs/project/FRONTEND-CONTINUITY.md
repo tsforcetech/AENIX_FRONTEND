@@ -836,3 +836,25 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   unit 71 files / 447 tests passed; build OK; e2e 308 passed, 2 skipped, 0 failed.
 - Next gate: owner check; backend BE-130, BE-133…BE-140, BE-144 and the manual-over-agreed-rate rule
   (API-ISS-031 item 4); ask for the matching AENIX ledger entry.
+
+### 2026-12-17 — DISC-001: discounts, service defaults on lines, package edit (branch `feat/discounts`)
+
+- Owner: "how do we mention discounts in quotation and all screens … keep industry standards"; "not only package, on
+  all quotations they can give a discount"; "if I select a service anywhere, auto-load the default cost and pricing";
+  "why is edit not available here" (service packages).
+- Invoices (sales and purchase): the line Discount takes an amount or "10%". The percentage is worked out from
+  quantity × rate when the cell is left; only `discountAmount` is sent.
+- Invoices: picking a service fills the line's description, unit and VAT (when empty) and the rate. Sales invoices
+  use `standardSellingPrice`; purchase invoices use `standardCost`, which the server only returns with
+  `master.service.cost_view`. Every value stays editable.
+- Quotation "Add package": discount as % or amount (both fields of `AddQuotationPackageRequest`).
+- Service packages: a pencil on each active row opens the package straight in its edit form (new version with
+  reason).
+- Handoff addendum (d) BE-144…BE-152: line discount on quotation, sales-order and contract lines (P0); fix the
+  package discount, which is stored but not returned or deducted (P0); document discount; carry-through to the
+  invoice (P0); discount limits and approval; VAT on net (accountant sign-off); print; customer default discount;
+  credit-note discounts. The frontend does not fake a line discount by lowering the unit price.
+- Checks (PW_PORT_BASE=4911): format, lint, typecheck clean; unit 70 files / 431 tests passed; build OK; e2e 302
+  passed, 2 skipped, 0 failed; EXIT 0.
+- Next gate: backend BE-144/145/147; quotation and sales-order discount UI once published; ask for the matching
+  AENIX ledger entry.

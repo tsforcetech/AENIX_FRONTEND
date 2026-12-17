@@ -68,10 +68,21 @@ function fieldsList(row: Row, names: string[]) {
     }));
 }
 
-export function RecordDetail({ r, row, canEdit }: { r: MasterResource; row: MasterRow; canEdit: boolean }) {
+export function RecordDetail({
+  r,
+  row,
+  canEdit,
+  startEditing = false,
+}: {
+  r: MasterResource;
+  row: MasterRow;
+  canEdit: boolean;
+  /** Open a package straight in its edit form (the list's pencil). */
+  startEditing?: boolean;
+}) {
   if (r.detail === 'party') return <PartyDetail r={r} id={String(row.id)} />;
   if (r.detail === 'service') return <ServiceDetail r={r} id={String(row.id)} canEdit={canEdit} />;
-  if (r.detail === 'package') return <PackageDetail r={r} id={String(row.id)} />;
+  if (r.detail === 'package') return <PackageDetail r={r} id={String(row.id)} startEditing={startEditing} />;
   return null;
 }
 
@@ -552,7 +563,7 @@ const COMPONENT_LOOKUPS: Record<string, LookupSpec> = {
   executionMethodId: { resource: 'execution-methods', value: 'id' },
 };
 
-function PackageDetail({ r, id }: { r: MasterResource; id: string }) {
+function PackageDetail({ r, id, startEditing }: { r: MasterResource; id: string; startEditing: boolean }) {
   const { principal } = useSession();
   const base = `${r.path}/${encodeURIComponent(id)}`;
   const q = useQuery({
@@ -569,7 +580,7 @@ function PackageDetail({ r, id }: { r: MasterResource; id: string }) {
     enabled: showExpand,
     queryFn: ({ signal }) => api.get<Row[]>(`${base}/expand`, { signal }),
   });
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <StatusMessage kind="loading" title="Loading…" />;
   const { package: pkg, components } = q.data;

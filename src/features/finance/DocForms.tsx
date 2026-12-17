@@ -34,6 +34,29 @@ const VENDOR: LookupSpec = { resource: 'vendors', value: 'id' };
 const CURRENCY: LookupSpec = { resource: 'currencies', value: 'isoCode' };
 
 /** Picker options from a master lookup. */
+/**
+ * A picked service's defaults for an invoice line: description, unit and rate (selling price on sales,
+ * standard cost on purchases). Only empty cells are filled for text; the rate is refreshed. All stay editable.
+ */
+function useServiceDefaults(rate: 'standardSellingPrice' | 'standardCost') {
+  const q = useLookup('services', 'id', true);
+  return useMemo(() => {
+    const by = new Map((q.data?.rows ?? []).map((r) => [String(r.id), r]));
+    return (id: string, row: GridValue): Partial<GridValue> => {
+      const sv = by.get(id);
+      if (!sv) return {};
+      const out: Partial<GridValue> = {};
+      const price = sv[rate];
+      if (typeof price === 'number' && Number.isFinite(price)) out.unitRate = String(price);
+      if (!row.description?.trim() && typeof sv.name === 'string') out.description = sv.name;
+      if (!row.uomCode && typeof sv.uomCode === 'string') out.uomCode = sv.uomCode;
+      if (!row.vat && sv.vatTypeId && sv.vatRateId)
+        out.vat = `${String(sv.vatTypeId)}|${String(sv.vatRateId)}`;
+      return out;
+    };
+  }, [q.data, rate]);
+}
+
 function useOpts(resource: string, value = 'id', enabled = true): ComboOption[] {
   const q = useLookup(resource, value, enabled);
   return useMemo(
@@ -400,6 +423,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
   const { save, w, andSubmit, plain } = useSave('sales-invoices', edit, onDone);
   const vat = useVatOpts();
   const services = useOpts('services');
+  const serviceDefaults = useServiceDefaults('standardSellingPrice');
   const uoms = useOpts('uoms', 'code');
   const [h, setH] = useState({
     customerId: d?.customerId ?? '',
@@ -414,12 +438,26 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
     evidenceReference: d?.originalEvidenceFileName ?? '',
   });
   const cols: GridCol[] = [
-    { key: 'serviceId', label: 'Service', kind: 'pick', options: services, width: '16%' },
+    {
+      key: 'serviceId',
+      label: 'Service',
+      kind: 'pick',
+      options: services,
+      width: '16%',
+      onPick: serviceDefaults,
+    },
     { key: 'description', label: 'Description', required: true, width: '20%' },
     { key: 'quantity', label: 'Qty', kind: 'number', required: true, width: '7%' },
     { key: 'uomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '9%' },
     { key: 'unitRate', label: 'Rate', kind: 'number', required: true, width: '9%' },
-    { key: 'discountAmount', label: 'Discount', kind: 'number', width: '8%' },
+    {
+      key: 'discountAmount',
+      label: 'Discount',
+      kind: 'number',
+      width: '8%',
+      hint: '0 or 10%',
+      percentOf: (r) => Number(r.quantity || 0) * Number(r.unitRate || 0),
+    },
     { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '22%' },
   ];
   const blank: GridValue = {
@@ -679,6 +717,7 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
   const { save, w, andSubmit, plain } = useSave('purchase-invoices', edit, onDone);
   const vat = useVatOpts();
   const services = useOpts('services');
+  const serviceDefaults = useServiceDefaults('standardCost');
   const uoms = useOpts('uoms', 'code');
   const centres = useOpts('cost-centres', 'id', can('finance.invoice.view'));
   const [file, setFile] = useState<File>();
@@ -705,12 +744,26 @@ export function PurchaseInvoiceForm({ open, onClose, edit, onDone, line }: FormP
       options: ['Service', 'Expense', 'Asset'].map((v) => ({ value: v, label: v })),
       width: '9%',
     },
-    { key: 'serviceId', label: 'Service', kind: 'pick', options: services, width: '13%' },
+    {
+      key: 'serviceId',
+      label: 'Service',
+      kind: 'pick',
+      options: services,
+      width: '13%',
+      onPick: serviceDefaults,
+    },
     { key: 'description', label: 'Description', required: true, width: '16%' },
     { key: 'quantity', label: 'Qty', kind: 'number', required: true, width: '6%' },
     { key: 'uomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '8%' },
     { key: 'unitRate', label: 'Rate', kind: 'number', required: true, width: '8%' },
-    { key: 'discountAmount', label: 'Discount', kind: 'number', width: '7%' },
+    {
+      key: 'discountAmount',
+      label: 'Discount',
+      kind: 'number',
+      width: '7%',
+      hint: '0 or 10%',
+      percentOf: (r) => Number(r.quantity || 0) * Number(r.unitRate || 0),
+    },
     { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '19%' },
     { key: 'costCentreId', label: 'Cost centre', kind: 'pick', options: centres, width: '12%' },
   ];
