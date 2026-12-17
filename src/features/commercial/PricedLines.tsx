@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { api } from '@/shared/api/http';
-import { Badge } from '@/shared/ui/Badge';
 import { ItemTable } from '@/shared/ui/ItemTable';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { Combobox } from '@/shared/ui/Combobox';
@@ -18,6 +17,11 @@ import { COM, money, useComGet, words, type Paged, type RatePick } from './comme
  * Each line looks up the customer's agreed rate (POST /quotations/select-rate) as soon as service, unit
  * and quantity are known; a manual price needs the `manual_price` permission and a reason; a line may be
  * left "price later" (UnpricedDraft — the document cannot be submitted/confirmed until it is priced).
+ *
+ * QUOTE-FAST: there is no pricing-mode choice. One price box per line: the agreed rate fills it; typing
+ * a different price makes the line manual (a reason box appears under it); typing the agreed rate back
+ * (or "Use agreed rate") returns it to the agreed rate; "Price later" is a small button under it. The
+ * line's `mode` is derived from those actions; the request body (`linePricing`) is unchanged.
  */
 export interface ServiceRow {
   id: string;
@@ -112,6 +116,10 @@ export interface PricedLine {
   manualPrice: string;
   reason: string;
   remarks: string;
+  /** The proposal template that added this line (QUOTE-FAST), so a new template replaces it. */
+  origin?: string;
+  /** The agreed-rate choice is open (several candidate rates). */
+  choosing?: boolean;
 }
 
 let seq = 1;
@@ -197,6 +205,22 @@ export const summarise = (lines: PricedLine[]) => ({
   unpriced: lines.filter((l) => l.mode === 'later' || unitPrice(l) === undefined).length,
 });
 
+/** The agreed rate for this line is still on its way (debounce or request in flight). */
+const lookupPending = (l: PricedLine, lookups: boolean) =>
+  l.finding || (lookups && !l.found && !l.lookupError);
+
+/** Some line waits for its agreed rate (a save can wait for it instead of failing). */
+export const ratesPending = (lines: PricedLine[]) =>
+  lines.some((l) => l.mode === 'rate' && l.serviceId && l.uom && !chosenRate(l) && lookupPending(l, true));
+
+/** Why a line that should carry the agreed rate has no price yet. */
+const noRateMessage = (l: PricedLine, n: string, lookups = true) =>
+  lookupPending(l, lookups)
+    ? `${n}: the agreed rate is still being looked up — try again in a moment.`
+    : l.found?.candidates?.length
+      ? `${n}: choose one of the agreed rates, type a price or price it later.`
+      : `${n}: enter the price or price it later.`;
+
 /** First problem in the lines, or undefined. */
 export const linesProblem = (lines: PricedLine[], requirePriced: boolean): string | undefined => {
   if (!lines.length) return 'Add at least one service.';
@@ -206,11 +230,10 @@ export const linesProblem = (lines: PricedLine[], requirePriced: boolean): strin
     if (!l.uom) return `${n}: choose the unit.`;
     if (!(Number(l.quantity) > 0)) return `${n}: quantity must be more than zero.`;
     if (!l.description.trim()) return `${n}: enter the description.`;
-    if (l.mode === 'rate' && !chosenRate(l))
-      return `${n}: no agreed rate is selected — choose one, enter a manual price or price it later.`;
+    if (l.mode === 'rate' && !chosenRate(l)) return noRateMessage(l, n);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       return `${n}: enter the price.`;
-    if (l.mode === 'manual' && !l.reason.trim()) return `${n}: give the reason for the manual price.`;
+    if (l.mode === 'manual' && !l.reason.trim()) return `${n}: give the reason for this price.`;
     if (requirePriced && l.mode === 'later') return `${n}: price it before submitting, or save as a draft.`;
   }
   return undefined;
@@ -220,7 +243,7 @@ export const linesProblem = (lines: PricedLine[], requirePriced: boolean): strin
  * The same line checks as `linesProblem`, per field, for validation as you go (UX-008-A): keys are
  * `lines.<i>.<field>` with the request's field names, so server errors land on the same cells.
  */
-export const lineRules = (lines: PricedLine[], requirePriced: boolean): Rules => {
+export const lineRules = (lines: PricedLine[], requirePriced: boolean, lookups = true): Rules => {
   const r: Rules = {};
   if (!lines.length) r.lines = 'Add at least one service.';
   lines.forEach((l, i) => {
@@ -231,14 +254,12 @@ export const lineRules = (lines: PricedLine[], requirePriced: boolean): Rules =>
     if (!(Number(l.quantity) > 0)) r[k('quantity')] = `${n}: quantity must be more than zero.`;
     if (!l.description.trim()) r[k('description')] = `${n}: enter the description.`;
     if (l.mode === 'rate' && l.serviceId && l.uom && !chosenRate(l))
-      r[k('rateSourceType')] =
-        l.found || l.lookupError
-          ? `${n}: no agreed rate is selected — choose one, enter a manual price or price it later.`
-          : `${n}: the agreed rate is still being looked up — try again in a moment.`;
+      r[k(lookupPending(l, lookups) || l.found?.candidates?.length ? 'rateSourceType' : 'unitSellingPrice')] =
+        noRateMessage(l, n, lookups);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       r[k('unitSellingPrice')] = `${n}: enter the price.`;
     if (l.mode === 'manual' && !l.reason.trim())
-      r[k('manualPriceReason')] = `${n}: give the reason for the manual price.`;
+      r[k('manualPriceReason')] = `${n}: give the reason for this price.`;
     if (requirePriced && l.mode === 'later')
       r[k('rateSourceType')] = `${n}: price it before submitting, or save as a draft.`;
   });
@@ -299,6 +320,10 @@ function useAll<T>(path: string, enabled: boolean) {
   });
 }
 
+/** The service list the lines pick from (same cache as the table). */
+export const useServiceList = (enabled: boolean) =>
+  useAll<ServiceRow>('/api/v1/master/services?page=1&pageSize=100', enabled);
+
 interface Props {
   lines: PricedLine[];
   setLines: Dispatch<SetStateAction<PricedLine[]>>;
@@ -357,7 +382,7 @@ export function PricedLinesTable({
   showCost = false,
 }: Props) {
   const err = (i: number, f: string) => fieldError?.(`lines.${i}.${f}`);
-  const services = useAll<ServiceRow>('/api/v1/master/services?page=1&pageSize=100', enabled);
+  const services = useServiceList(enabled);
   const uoms = useAll<UomRow>('/api/v1/master/uoms', enabled);
   const serviceOpts = useMemo(
     () =>
@@ -384,6 +409,9 @@ export function PricedLinesTable({
       description: s ? s.description || s.name : l.description,
       uom: s?.uomCode ?? l.uom,
       mode: 'rate',
+      manualPrice: '',
+      reason: '',
+      choosing: false,
     };
   };
   // Spreadsheet paste order (UX-008-A): Service · Description · Quantity · Unit · Note.
@@ -403,14 +431,15 @@ export function PricedLinesTable({
   // Look up the agreed rate for every line whose inputs changed.
   const lookups = lines
     .map((l) =>
-      l.mode === 'rate' ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}` : '',
+      // Manual lines are looked up too, so "Use agreed rate" can offer it.
+      l.mode !== 'later' ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}` : '',
     )
     .join('§');
   useEffect(() => {
     const timers = lines
       .filter(
         (l) =>
-          rateLookup && l.mode === 'rate' && customerId && l.serviceId && l.uom && Number(l.quantity) > 0,
+          rateLookup && l.mode !== 'later' && customerId && l.serviceId && l.uom && Number(l.quantity) > 0,
       )
       .map((l) =>
         window.setTimeout(() => {
@@ -443,99 +472,132 @@ export function PricedLinesTable({
   const cur = currency || 'AED';
   const pricing = (l: PricedLine, n: number, i: number) => {
     const cands = l.found?.candidates ?? [];
+    const rate = chosenRate(l);
+    const later = l.mode === 'later';
+    const manual = l.mode === 'manual';
+    const looking =
+      !later &&
+      (l.finding || (rateLookup && customerId && l.serviceId && l.uom && !l.found && !l.lookupError));
+    const choosing = !later && !manual && cands.length > 0 && (l.choosing || !rate);
+    // Without manual_price: the agreed rate is read-only; with none, the line can only be priced later.
+    const noRate = !rate && !looking && !choosing && (!!l.found || !!l.lookupError || !rateLookup);
+    const locked = !manualAllowed && !manual;
+    const shown = later ? 'Later' : manual ? l.manualPrice : rate ? String(Number(rate.unitRate)) : '';
+    const onPrice = (v: string) => {
+      if (rate && v.trim() !== '' && Number(v) === Number(rate.unitRate))
+        patch(l.key, { mode: 'rate', manualPrice: '', reason: '' });
+      else patch(l.key, { mode: 'manual', manualPrice: v });
+    };
+    const agreed = manual ? rate : undefined;
+    const small =
+      'rounded text-caption font-medium text-fg-secondary underline-offset-2 hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30';
     return (
-      <div className="space-y-1">
-        <Cell name="rateSourceType" error={err(i, 'rateSourceType')}>
-          {(a) => (
-            <select
-              aria-label={`Pricing line ${n}`}
-              aria-invalid={a.invalid}
-              aria-describedby={a.describedBy}
-              className={`${inputClasses} h-9`}
-              value={l.mode}
-              onChange={(e) => patch(l.key, { mode: e.target.value as Mode })}
-            >
-              <option value="rate">Agreed rate</option>
-              {manualAllowed ? <option value="manual">Manual price</option> : null}
-              <option value="later">Price later</option>
-            </select>
-          )}
-        </Cell>
-        {l.mode === 'rate' ? (
-          l.finding || (rateLookup && customerId && l.serviceId && l.uom && !l.found && !l.lookupError) ? (
-            <p className="text-caption text-fg-muted" role="status">
-              Finding rate…
-            </p>
-          ) : l.lookupError ? (
-            <p className="text-caption text-danger">{l.lookupError}</p>
-          ) : l.found?.isMatch ? (
-            <p className="flex items-center justify-end gap-2" role="status">
-              <Badge tone="success">{words(l.found.rateSourceType)}</Badge>
-              <span className="font-medium tabular-nums">{money(l.found.unitRate)}</span>
-            </p>
-          ) : cands.length ? (
-            <select
-              aria-label={`Choose rate line ${n}`}
-              className={`${inputClasses} h-9`}
-              value={String(l.pick?.rateLineId ?? '')}
-              onChange={(e) =>
-                patch(l.key, {
-                  pick: cands.find((c) => String(c.rateLineId) === e.target.value),
-                })
-              }
-            >
-              <option value="">Choose a rate…</option>
-              {cands.map((c) => (
-                <option key={String(c.rateLineId)} value={String(c.rateLineId)}>
-                  {String(c.rateCardCode ?? '')} · {money(c.unitRate)} / {String(c.unitOfMeasure ?? '')}
-                </option>
-              ))}
-            </select>
-          ) : !rateLookup ? (
-            <p className="text-caption text-warning">
-              Agreed rates need quotation access — enter a manual price or price it later.
-            </p>
-          ) : l.found ? (
-            <p className="text-caption text-warning">
-              No agreed rate. {manualAllowed ? 'Enter a manual price or price it later.' : 'Price it later.'}
-            </p>
-          ) : (
-            <p className="text-caption text-fg-muted">Choose the service and unit</p>
-          )
-        ) : null}
-        {l.mode === 'manual' ? (
-          <>
+      <Cell name="rateSourceType" error={err(i, 'rateSourceType')}>
+        {() => (
+          <div className="space-y-1 text-right">
             <Cell name="unitSellingPrice" error={err(i, 'unitSellingPrice')}>
               {(a) => (
                 <input
-                  aria-label={`Manual price line ${n}`}
+                  aria-label={`Price line ${n}`}
                   aria-invalid={a.invalid}
                   aria-describedby={a.describedBy}
                   inputMode="decimal"
-                  placeholder="Price"
-                  className={`${inputClasses} h-9 text-right`}
-                  value={l.manualPrice}
-                  onChange={(e) => patch(l.key, { manualPrice: e.target.value })}
+                  placeholder={looking ? 'Finding…' : 'Price'}
+                  className={`${inputClasses} h-9 text-right tabular-nums read-only:bg-surface-muted`}
+                  value={shown}
+                  disabled={later || (locked && noRate)}
+                  readOnly={locked}
+                  onChange={(e) => onPrice(e.target.value)}
                 />
               )}
             </Cell>
-            <Cell name="manualPriceReason" error={err(i, 'manualPriceReason')}>
-              {(a) => (
-                <input
-                  aria-label={`Manual price reason line ${n}`}
-                  aria-invalid={a.invalid}
-                  aria-describedby={a.describedBy}
-                  placeholder="Reason for manual price"
-                  className={`${inputClasses} h-8 text-caption`}
-                  value={l.reason}
-                  onChange={(e) => patch(l.key, { reason: e.target.value })}
-                />
-              )}
-            </Cell>
-          </>
-        ) : null}
-        {l.mode === 'later' ? <p className="text-caption text-fg-muted">Priced before submitting</p> : null}
-      </div>
+            {choosing ? (
+              <select
+                aria-label={`Choose rate line ${n}`}
+                className={`${inputClasses} h-8 text-caption`}
+                value={String(l.pick?.rateLineId ?? '')}
+                onChange={(e) =>
+                  patch(l.key, {
+                    pick: cands.find((c) => String(c.rateLineId) === e.target.value),
+                    choosing: false,
+                  })
+                }
+              >
+                <option value="">{cands.length} agreed rates — choose…</option>
+                {cands.map((c) => (
+                  <option key={String(c.rateLineId)} value={String(c.rateLineId)}>
+                    {String(c.rateCardCode ?? '')} · {money(c.unitRate)} / {String(c.unitOfMeasure ?? '')}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {later ? null : looking ? (
+              <p className="text-caption text-fg-muted" role="status">
+                Finding agreed rate…
+              </p>
+            ) : l.lookupError && !manual ? (
+              <p className="text-caption text-danger">{l.lookupError}</p>
+            ) : !manual && rate ? (
+              cands.length > 1 ? (
+                <button
+                  type="button"
+                  className={small}
+                  aria-label={`Agreed rate ${String(l.pick?.rateCardCode ?? words(rate.rateSourceType))} line ${n} — change`}
+                  onClick={() => patch(l.key, { choosing: true })}
+                >
+                  Agreed rate · {String(l.pick?.rateCardCode ?? words(rate.rateSourceType))}
+                </button>
+              ) : (
+                <p className="text-caption text-success" role="status">
+                  Agreed rate · {words(rate.rateSourceType)}
+                </p>
+              )
+            ) : manual && agreed ? (
+              <button
+                type="button"
+                className={small}
+                onClick={() => patch(l.key, { mode: 'rate', manualPrice: '', reason: '' })}
+              >
+                Use agreed rate {money(agreed.unitRate)}
+                <span className="sr-only"> line {n}</span>
+              </button>
+            ) : noRate && !manual && customerId && l.serviceId ? (
+              <p className="text-caption text-warning">
+                {!rateLookup
+                  ? 'No agreed rates here — type the price.'
+                  : manualAllowed
+                    ? 'No agreed rate — type the price.'
+                    : 'No agreed rate — ask a manager or price later.'}
+              </p>
+            ) : null}
+            {manual ? (
+              <Cell name="manualPriceReason" error={err(i, 'manualPriceReason')}>
+                {(a) => (
+                  <input
+                    aria-label={`Reason for this price (line ${n})`}
+                    aria-invalid={a.invalid}
+                    aria-describedby={a.describedBy}
+                    placeholder="Reason for this price"
+                    className={`${inputClasses} h-8 text-caption`}
+                    value={l.reason}
+                    onChange={(e) => patch(l.key, { reason: e.target.value })}
+                  />
+                )}
+              </Cell>
+            ) : null}
+            <button
+              type="button"
+              className={small}
+              onClick={() =>
+                patch(l.key, later ? { mode: 'rate', manualPrice: '', reason: '' } : { mode: 'later' })
+              }
+            >
+              {later ? 'Price now' : 'Price later'}
+              <span className="sr-only"> line {n}</span>
+            </button>
+          </div>
+        )}
+      </Cell>
     );
   };
   return (

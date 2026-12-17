@@ -188,7 +188,7 @@ test('entry forms: Enter on the last cell of the last line adds a line and focus
   page,
 }) => {
   await open(page);
-  const last = page.getByRole('combobox', { name: 'Pricing line 1' });
+  const last = page.getByRole('textbox', { name: 'Price line 1' });
   await last.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('combobox', { name: 'Service line 2' })).toBeFocused();

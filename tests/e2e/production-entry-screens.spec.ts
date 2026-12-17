@@ -217,7 +217,7 @@ test('quotation: choosing a customer fills payment terms and contact; currency i
 
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
-  await form.getByRole('combobox', { name: 'Pricing line 1' }).selectOption('later');
+  await form.getByRole('button', { name: 'Price later line 1' }).click();
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
@@ -348,9 +348,8 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
   await form.getByRole('textbox', { name: 'Quantity line 1' }).fill('2');
-  await form.getByRole('combobox', { name: 'Pricing line 1' }).selectOption('manual');
-  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('100');
-  await form.getByRole('textbox', { name: 'Manual price reason line 1' }).fill('Spot price');
+  await form.getByRole('textbox', { name: 'Price line 1' }).fill('100');
+  await form.getByRole('textbox', { name: 'Reason for this price (line 1)' }).fill('Spot price');
 
   const hint = form.locator('[data-line-margin="1"]');
   await expect(hint).toContainText('Cost 140.00');
@@ -365,7 +364,7 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
   await panel.getByRole('button', { name: 'Hide' }).click();
   await expect(hint).toHaveCount(0);
   await panel.getByRole('button', { name: 'Show' }).click();
-  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('60');
+  await form.getByRole('textbox', { name: 'Price line 1' }).fill('60');
   await expect(hint).toContainText('Loss 20.00');
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Save as draft' }).click();
