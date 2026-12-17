@@ -785,3 +785,17 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Login from phones (owner report, same day): the CSRF/session cookies are third-party on `tsforcetech.github.io`
   and iOS browsers drop them. Fix needs the app on a `flowb.io` address (DNS + backend CORS); awaiting owner choice.
 - Next gate: owner check of the Masters page; ask for the matching AENIX ledger entry.
+
+### 2026-12-17 — COST-001: internal cost & margin on quotation and sales-order lines (branch `feat/line-margin`)
+
+- Owner meeting: "how have we given cost in quotation, sales order …" and "select vendor line-wise".
+- Each line shows estimated cost, the vendor it comes from, margin and margin % (red when a loss); an internal
+  panel under the totals shows the document's estimated cost and margin ("internal, not printed", show/hide
+  remembered per browser). Source: lowest active buying rate for the same service, unit and currency on the
+  document date, else the service's standard cost. Display only — nothing is sent to the server or printed.
+  Shown only to users with `pricing.buying_rate.view`.
+- Saving the vendor and cost per line needs backend fields: handoff addendum BE-129…BE-132.
+- Checks on `feat/line-margin` (2026-12-17, PW_PORT_BASE=4621): format:check, lint, typecheck clean; unit 69 files /
+  429 tests passed; build OK; e2e 299 passed, 2 skipped, 1 failed (the new cost test saved without customer and
+  validity). Test fixed; `production-entry-screens` re-run 7/7 passed. CI re-runs the full suite.
+- Next gate: owner check; backend BE-129/BE-130; ask for the matching AENIX ledger entry.

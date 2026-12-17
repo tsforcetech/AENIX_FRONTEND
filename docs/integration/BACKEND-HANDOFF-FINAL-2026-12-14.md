@@ -712,9 +712,37 @@ Verified live on 2026-12-11 unless marked "source" or "contract".
 | 043                                                           | FAIL                       | BE-003                           |
 | Low observations (LIVE-009, 014, 019, 026, 027, 031, FX rows) | Not issues on their own    | BE-012 to BE-017, BE-105, BE-113 |
 
+## Addendum 2026-12-17: owner meeting — vendor and cost on commercial lines
+
+The owner asked for cost and margin while quoting, and for the vendor to be chosen per line, because a quotation can be approved months later and the team must still know which vendor and cost were quoted. Today `AddQuotationLineRequest`, `QuotationLineDto`, `AddSalesOrderLineRequest`, `SalesOrderLineDto`, `AddContractLineRequest` and `ContractLineDto` carry only the selling price. The frontend now shows an internal, display-only estimate (lowest active buying rate for the service, unit and currency, else `ServiceDto.standardCost`) to users with `pricing.buying_rate.view`; nothing is saved.
+
+| ID     | P   | Gap                                                     | Impact                                                                                                         | Ask                                                                                                                                                                                                                                                                                                                                                                          |
+| ------ | --- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-129 | P1  | No vendor on quotation, sales-order and contract lines. | The quoted vendor is lost; months later, when the quotation is accepted, nobody knows which vendor was priced. | Add optional `plannedVendorId` (+ `plannedVendorName` in the DTO) per line on quotation, sales order and contract; validate against active vendors; copy it quotation → sales order → contract → job vendor assignment.                                                                                                                                                      |
+| BE-130 | P1  | No cost on those lines.                                 | The margin agreed at quoting cannot be recorded or compared with the job's actual cost.                        | Add optional `estimatedUnitCost`, `costCurrency`, `costSourceType` (`BuyingRate` / `StandardCost` / `Manual`), `costRateCardId`, `costRateLineId`, `costRateVersion` and a cost snapshot per line; return `estimatedCost`, `estimatedMargin`, `estimatedMarginPercent` on the line and document DTOs; copy forward like BE-129 and feed `JobProfitabilityDto.estimatedCost`. |
+| BE-131 | P2  | Cost is visible to anyone who can read the document.    | Sales staff without cost rights would see cost and margin once BE-130 lands.                                   | Mask the BE-130 fields unless the caller holds a cost permission (for example `pricing.buying_rate.view` or a new `commercial.cost.view`); never print them on customer documents.                                                                                                                                                                                           |
+| BE-132 | P2  | Buying rate list returns cards without lines.           | The cost estimate needs one GET per card (capped at 50 cards).                                                 | A lookup that returns buying rate candidates for a service without a vendor (`rateType=Buying`, `vendorId` optional), or `lines` in the list response.                                                                                                                                                                                                                       |
+
+### Addendum 2026-12-17 (b): storage proposals — quotation content
+
+The owner shared four real storage proposals. They carry structured sections the quotation cannot store today (only `commercialTerms` and `remarks`, 2,000 characters each). Full study and field-level asks: [QUOTATION-PROPOSAL-GAP-2026-12-17.md](QUOTATION-PROPOSAL-GAP-2026-12-17.md).
+
+| ID     | P   | Gap (short)                                                                                                                              |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-133 | P1  | Requirements block: service start date/note, cargo type, estimated volume + unit, storage condition, expected duration.                  |
+| BE-134 | P1  | Offered facility: warehouse, storage type, handling responsibility, pallet spec.                                                         |
+| BE-135 | P1  | Scope inclusions and exclusions (ordered lists, master defaults).                                                                        |
+| BE-136 | P1  | Line charge kind (recurring, one-time, refundable deposit, if required, on request), rate display text, minimum charge, charging period. |
+| BE-137 | P1  | Minimum billing amount and period, invoice cycle, goods-release condition.                                                               |
+| BE-138 | P2  | Remittance bank account per quotation.                                                                                                   |
+| BE-139 | P2  | Required documents list from the party document requirements master.                                                                     |
+| BE-140 | P1  | Terms as ordered, editable clauses from the commercial terms master (no 2,000-char cap).                                                 |
+| BE-141 | P2  | Acceptance block in print; accepted-by name, position, date on accept.                                                                   |
+| BE-142 | P2  | Quotation templates carry defaults for all of the above.                                                                                 |
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-129/BE-130 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.

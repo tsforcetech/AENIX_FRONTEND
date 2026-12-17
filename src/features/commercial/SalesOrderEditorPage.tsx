@@ -15,11 +15,14 @@ import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { COM, CURRENCY, money, today, useComCan, useComWrite } from './commercial-api';
 import { CustomerPick } from './CustomerPick';
+import { CostMarginPanel, useMarginToggle } from './CostMargin';
+import { useCostBasis } from './line-cost';
 import { billingAddress, primaryContact, useCompanyCurrency } from './entry-defaults';
 import {
   CustomerCard,
   LinesTotals,
   PricedLinesTable,
+  marginLines,
   addressLabel,
   blankLine,
   linePricing,
@@ -40,6 +43,8 @@ const MODES = ['Road', 'Sea', 'Air'] as const;
 
 export function SalesOrderEditorPage() {
   const can = useComCan();
+  const cost = useCostBasis(true);
+  const [showCost, setShowCost] = useMarginToggle();
   const navigate = useNavigate();
   const toast = useToast();
   const write = useComWrite();
@@ -359,8 +364,21 @@ export function SalesOrderEditorPage() {
             rateLookup={can('quotation.view')}
             enabled={allowed}
             fieldError={v.error}
+            costBasis={cost.basis}
+            showCost={cost.visible && showCost}
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
+          {cost.visible ? (
+            <CostMarginPanel
+              basis={cost.basis}
+              loading={cost.loading}
+              lines={marginLines(lines)}
+              currency={currency}
+              date={h.orderDate}
+              show={showCost}
+              onShow={setShowCost}
+            />
+          ) : null}
         </NumberedSection>
 
         <NumberedSection title="Notes">
