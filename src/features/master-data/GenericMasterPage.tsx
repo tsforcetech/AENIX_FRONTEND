@@ -70,6 +70,8 @@ function MasterScreen({ r }: { r: MasterResource }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterRow>();
   const [opened, setOpened] = useState<MasterRow>();
+  // Packages are edited with their components, in the detail view; the pencil opens it in edit mode.
+  const [openEdit, setOpenEdit] = useState(false);
   const [lifecycle, setLifecycle] = useState<{ row: MasterRow; action: 'activate' | 'deactivate' }>();
 
   const rows = list.data
@@ -144,8 +146,25 @@ function MasterScreen({ r }: { r: MasterResource }) {
                 <RowActions
                   record={label}
                   actions={[
-                    r.detail && row.id && { kind: 'open', onClick: () => setOpened(row) },
+                    r.detail &&
+                      row.id && {
+                        kind: 'open',
+                        onClick: () => {
+                          setOpenEdit(false);
+                          setOpened(row);
+                        },
+                      },
                     canEdit && row.id && { kind: 'edit', onClick: () => setEditing(row) },
+                    r.detail === 'package' &&
+                      canManage &&
+                      row.id &&
+                      String(row.status ?? 'Active').toLowerCase() === 'active' && {
+                        kind: 'edit',
+                        onClick: () => {
+                          setOpenEdit(true);
+                          setOpened(row);
+                        },
+                      },
                     act && {
                       kind: act === 'activate' ? 'activate' : 'deactivate',
                       onClick: () => setLifecycle({ row, action: act }),
@@ -261,7 +280,7 @@ function MasterScreen({ r }: { r: MasterResource }) {
         title={opened ? `${display(opened[r.codeField])} · ${display(opened[r.nameField])}` : ''}
         size="lg"
       >
-        {opened ? <RecordDetail r={r} row={opened} canEdit={canEdit} /> : null}
+        {opened ? <RecordDetail r={r} row={opened} canEdit={canEdit} startEditing={openEdit} /> : null}
       </Dialog>
       <Dialog
         open={!!lifecycle}

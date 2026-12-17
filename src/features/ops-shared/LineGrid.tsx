@@ -27,6 +27,20 @@ export interface GridCol {
   /** Narrowest the column may get (e.g. "9rem"): on narrow screens the grid scrolls instead. */
   minWidth?: string;
   hint?: string;
+  /**
+   * A money cell that also takes a percentage: typing "10%" becomes 10% of this base when the cell is
+   * left (e.g. a line discount of quantity × rate). Only the amount is sent.
+   */
+  percentOf?: (row: GridValue) => number;
+  /** A pick that fills other cells of its line (e.g. a service fills its default rate; still editable). */
+  onPick?: (value: string, row: GridValue) => Partial<GridValue>;
+}
+
+/** "10%" of `base` as a 2-dp amount string; anything else unchanged. */
+export function percentToAmount(v: string, base: number): string {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*%\s*$/.exec(v);
+  if (!m || !Number.isFinite(base)) return v;
+  return (Math.round(base * Number(m[1])) / 100).toFixed(2);
 }
 
 export function LineGrid({
@@ -113,7 +127,15 @@ export function LineGrid({
                 placeholder={c.hint ?? 'Search…'}
                 options={c.options ?? []}
                 value={v}
-                onChange={(nv) => set(i, c.key, nv)}
+                onChange={(nv) =>
+                  c.onPick
+                    ? onChange(
+                        rows.map((x, j) =>
+                          j === i ? ({ ...x, ...c.onPick!(nv, x), [c.key]: nv } as GridValue) : x,
+                        ),
+                      )
+                    : set(i, c.key, nv)
+                }
               />
             </div>
           ) : (
@@ -128,6 +150,14 @@ export function LineGrid({
               inputMode={c.kind === 'number' ? 'decimal' : undefined}
               value={v}
               onChange={(e) => set(i, c.key, e.target.value)}
+              onBlur={
+                c.percentOf
+                  ? (e) => {
+                      const to = percentToAmount(e.target.value, c.percentOf!(r));
+                      if (to !== e.target.value) set(i, c.key, to);
+                    }
+                  : undefined
+              }
             />
           );
         }}

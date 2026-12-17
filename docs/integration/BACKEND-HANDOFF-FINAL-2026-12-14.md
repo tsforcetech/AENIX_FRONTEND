@@ -749,9 +749,43 @@ Owner request: "I need to select a default vendor in the service." `CreateServic
 | ------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BE-143 | P1  | Default (preferred) vendor on the service master: `defaultVendorId` (+ `defaultVendorName` in `ServiceDto`) on create/update, validated against active vendors. Quotation and sales-order lines then default their vendor (BE-129) and cost (BE-130) from it. |
 
+## Addendum (d) — 2026-12-17: discounts on every commercial document (owner priority)
+
+Owner: "how do we mention discounts in quotation and all screens? … keep industry standards"; "not only package, on
+all quotations they can give a discount."
+
+What the contract (1.0.0-p12-002) has today:
+
+- Sales invoice, purchase invoice, pro-forma and financial document lines: `discountAmount` per line, netted before
+  VAT. The frontend shows it and now also accepts "10%" (worked out from quantity × rate; only the amount is sent).
+- Quotation: only `AddQuotationPackageRequest.discountPercent / discountAmount`. The backend stores them on the
+  package's lines (`QuotationLine.DiscountPercent/DiscountAmount`), but:
+  - `QuotationLineDto` does not return them;
+  - `LineAmount` and the quotation totals do not deduct them;
+  - conversion to a sales order does not carry them.
+    So a package discount is saved but not applied (bug).
+- Quotation lines (create/add/update), sales-order lines, contract lines, contract rate lookup: no discount at all.
+
+Industry standard asked for (Zoho / SAP B1 / Odoo pattern):
+
+| ID     | P   | Ask                                                                                                                                                                                                                                                      |
+| ------ | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-144 | P0  | Line discount on quotation, sales-order and contract lines (create, add, update, DTO): `discountType` (`Percent` / `Amount`), `discountValue`, server-computed `discountAmount`, `lineGrossAmount` (qty × unit price), `lineNetAmount` (after discount). |
+| BE-145 | P0  | Fix the package discount: return it in `QuotationLineDto`, deduct it from `LineAmount` and the totals, carry it on conversion.                                                                                                                           |
+| BE-146 | P1  | Document-level discount on quotation, sales order and contract: `% or amount`, spread over the lines pro rata for VAT; totals block `subTotal`, `lineDiscountTotal`, `documentDiscount`, `netBeforeVat`, `vatAmount`, `grandTotal`.                      |
+| BE-147 | P0  | Carry-through: quotation → sales order → job billing → sales invoice keeps the agreed discount per line (into `SalesInvoiceLineInput.discountAmount`); contract rate lookup returns the contract's line discount.                                        |
+| BE-148 | P1  | Discount control: a maximum discount % per role (or user) and a reason code over a threshold; above the limit the quotation goes to approval (existing approval flow). Permission codes to be published in the contract, not invented by the frontend.   |
+| BE-149 | P1  | VAT on the net amount after discount (UAE VAT: a discount given at the time of supply reduces the taxable value). Needs accountant sign-off.                                                                                                             |
+| BE-150 | P2  | Print and customer portal: show list price, discount (% and amount) and net per line, and the discount lines in the totals block; a print-format option to hide the discount column and print net prices only.                                           |
+| BE-151 | P2  | Customer default discount % (customer or customer category) proposed on new lines; discount given reported per customer, salesperson and service.                                                                                                        |
+| BE-152 | P2  | After-invoice discounts go through a customer credit note with a "discount" reason (no edit of a posted invoice).                                                                                                                                        |
+
+Until BE-144 is published, the quotation screen cannot store a line discount. The frontend will not fake it by
+lowering the unit price: that would hide the list price and the discount from the customer and from reports.
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.
