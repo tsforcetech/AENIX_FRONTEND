@@ -1,9 +1,23 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
 import { DateField, NumberedSection, numberedForm } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
+import { ProposalSection, type SubKey } from './ProposalSection';
+import {
+  STANDARD_DOCUMENTS,
+  STANDARD_EXCLUSIONS,
+  STANDARD_INCLUSIONS,
+  TEXT_LIMIT,
+  fromText,
+  largestSections,
+  toRemarks,
+  toTerms,
+  withStandard,
+  type Proposal,
+} from './proposal-format';
+import { matchTemplateLines, proposalFrom, templateById, type TemplateId } from './proposal-templates';
 import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DOCUMENT_SHORTCUTS, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
@@ -35,10 +49,13 @@ import {
   marginLines,
   blankLine,
   copyLine,
+  isBlankLine,
   linePricing,
   lineRules,
+  ratesPending,
   summarise,
   useCustomerDetail,
+  useServiceList,
   type PricedLine,
 } from './PricedLines';
 import { CustomerPick } from './CustomerPick';
@@ -50,9 +67,24 @@ import { customerTermsDays, primaryContact, useCompanyCurrency, validityPresets 
  * New quotation as one document (OP003.01), laid out like the prototype's quotation page: customer and
  * contact, validity and terms, and the service lines priced in place — POST /quotations with `lines`
  * inline (CreateQuotationRequest). "Submit for approval" creates it, then POST /quotations/{id}/submit.
+ *
+ * QUOTE-FAST: a "Proposal" section (requirements, facility, scope, conditions, documents, terms) that a
+ * template fills in one click, together with the standard lines. Saved as text into `remarks` and
+ * `commercialTerms` (proposal-format.ts) until BE-133…BE-140 add structured fields.
  */
-const DEFAULT_TERMS =
-  'Rates are valid for the period shown. Waiting, storage and additional services are charged at the agreed rates. VAT is charged as applicable.';
+const withStd = (p: Proposal): Proposal => ({
+  ...p,
+  inclusions: withStandard(p.inclusions, STANDARD_INCLUSIONS),
+  exclusions: withStandard(p.exclusions, STANDARD_EXCLUSIONS),
+  documents: withStandard(p.documents, STANDARD_DOCUMENTS),
+});
+/** Before a template is chosen: empty sections, the general clauses every proposal carries. */
+const initialProposal = (): Proposal => {
+  const blank = proposalFrom(templateById('blank')!);
+  const general = proposalFrom(templateById('dry')!).clauses.filter((c) => c.kind !== 'hours');
+  return { ...blank, clauses: general };
+};
+const fmt = (n: number) => n.toLocaleString('en-US');
 
 export function QuotationEditorPage() {
   const can = useComCan();
@@ -76,10 +108,44 @@ export function QuotationEditorPage() {
     // No company or commercial validity setting exists in the contract: empty, with 7/15/30-day chips.
     validUntil: '',
     paymentTermsDays: '30',
-    commercialTerms: DEFAULT_TERMS,
-    remarks: '',
   });
   const [lines, setLines] = useState<PricedLine[]>(() => [blankLine()]);
+  const [proposal, setProposal] = useState<Proposal>(initialProposal);
+  const [template, setTemplate] = useState<TemplateId | ''>('');
+  const [missing, setMissing] = useState<string[]>([]);
+  const [openSubs, setOpenSubs] = useState<ReadonlySet<SubKey>>(() => new Set<SubKey>(['req']));
+  const toggleSub = (k: SubKey) =>
+    setOpenSubs((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  const services = useServiceList(allowed);
+  /** One click: fill every proposal section and add the template's standard lines. */
+  const applyTemplate = (id: TemplateId) => {
+    const t = templateById(id)!;
+    setTemplate(id);
+    setProposal(withStd(proposalFrom(t)));
+    setOpenSubs(new Set<SubKey>(['req']));
+    const m = matchTemplateLines(t, services.data ?? []);
+    setMissing(m.missing);
+    setLines((ls) => {
+      // Lines from an earlier template and empty lines make way; the user's own lines stay.
+      const keep = ls.filter((l) => !l.origin && !isBlankLine(l));
+      const added = m.lines.map(({ line, service }) => ({
+        ...blankLine(),
+        serviceId: service.id,
+        description: line.description,
+        uom: service.uomCode ?? '',
+        remarks: line.note ?? '',
+        mode: line.later ? ('later' as const) : ('rate' as const),
+        origin: id,
+      }));
+      const next = [...keep, ...added];
+      return next.length ? next : [blankLine()];
+    });
+  };
   const [submitAfter, setSubmitAfter] = useState(false);
   const [filledFor, setFilledFor] = useState('');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
@@ -108,9 +174,8 @@ export function QuotationEditorPage() {
       contactPhone: src.contactPhone ?? '',
       currency: src.currency,
       paymentTermsDays: String(src.paymentTermsDays ?? o.paymentTermsDays),
-      commercialTerms: src.commercialTerms ?? o.commercialTerms,
-      remarks: src.remarks ?? '',
     }));
+    setProposal(withStd(fromText(src.remarks, src.commercialTerms)));
     setLines(src.lines.length ? src.lines.map(copyLine) : [blankLine()]);
   }
 
@@ -137,6 +202,13 @@ export function QuotationEditorPage() {
   }
 
   const { subtotal, unpriced } = summarise(lines);
+  const remarksText = toRemarks(proposal, currency || 'AED');
+  const termsText = toTerms(proposal, h.validUntil);
+  const tooLong = (n: number, what: string, hint: string) =>
+    n > TEXT_LIMIT && `The ${what} is ${fmt(n)} characters; the limit is ${fmt(TEXT_LIMIT)}. ${hint}`;
+  const biggest = largestSections(proposal, currency || 'AED')
+    .slice(0, 2)
+    .map((x) => x.name);
 
   // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
   const rules = (andSubmit: boolean) => ({
@@ -146,10 +218,14 @@ export function QuotationEditorPage() {
       ? 'Choose how long the quotation is valid (“Valid until”).'
       : h.validUntil < h.validFrom && '“Valid until” cannot be before “Valid from”.',
     ...lineRules(lines, andSubmit),
+    remarks: tooLong(remarksText.length, 'proposal text', `Shorten ${biggest.join(' or ') || 'the notes'}.`),
+    commercialTerms: tooLong(termsText.length, 'terms text', 'Shorten or remove some clauses.'),
   });
   const v = useFormValidation(rules(submitAfter), { serverError: write.error });
   const dirty = useDirty({
     h,
+    remarksText,
+    termsText,
     lines: lines.map((l) => [
       l.serviceId,
       l.description,
@@ -162,9 +238,17 @@ export function QuotationEditorPage() {
     ]),
   });
 
+  // Saving straight after choosing a template or a service: wait for the agreed rates, then save.
+  const [queued, setQueued] = useState<boolean | null>(null);
+  const pending = !!h.customerId && ratesPending(lines);
+
   const save = (andSubmit: boolean) => {
     if (write.isPending) return;
     setSubmitAfter(andSubmit);
+    if (pending) {
+      setQueued(andSubmit);
+      return;
+    }
     if (!v.validate(rules(andSubmit))) return;
     const body = {
       quotationDate: h.quotationDate,
@@ -177,8 +261,8 @@ export function QuotationEditorPage() {
       validFrom: h.validFrom,
       validUntil: h.validUntil,
       paymentTermsDays: h.paymentTermsDays.trim() ? Number(h.paymentTermsDays) : null,
-      commercialTerms: h.commercialTerms.trim() || null,
-      remarks: h.remarks.trim() || null,
+      commercialTerms: termsText.trim() || null,
+      remarks: remarksText.trim() || null,
       lines: lines.map((l) => ({
         serviceId: l.serviceId,
         description: l.description.trim(),
@@ -226,6 +310,16 @@ export function QuotationEditorPage() {
     );
   };
 
+  useEffect(() => {
+    if (queued === null || pending) return;
+    const t = window.setTimeout(() => {
+      setQueued(null);
+      save(queued);
+    });
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when the rates arrive
+  }, [queued, pending]);
+
   // Ctrl/⌘+S, Ctrl/⌘+Enter and Esc come from the footer; Alt+N still adds a line.
   useFormShortcuts({ onAddLine: () => setLines((ls) => [...ls, blankLine()]) });
 
@@ -268,13 +362,17 @@ export function QuotationEditorPage() {
             {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
             <FormFooter
               dirty={dirty && !write.isSuccess}
-              saveDraft={{ label: 'Save as draft', submit: true, busy: write.isPending && !submitAfter }}
+              saveDraft={{
+                label: 'Save as draft',
+                submit: true,
+                busy: (write.isPending || queued !== null) && !submitAfter,
+              }}
               primary={
                 can('quotation.submit')
                   ? {
                       label: 'Save and submit',
                       icon: <Send aria-hidden="true" />,
-                      busy: write.isPending && submitAfter,
+                      busy: (write.isPending || queued !== null) && submitAfter,
                       onClick: () => save(true),
                       title: 'Saves the quotation and sends it for approval',
                     }
@@ -449,20 +547,39 @@ export function QuotationEditorPage() {
           ) : null}
         </NumberedSection>
 
-        <NumberedSection title="Terms and notes">
-          <TextareaField
-            label="Terms and conditions"
-            name="commercialTerms"
-            rows={4}
-            value={h.commercialTerms}
-            onChange={(e) => set('commercialTerms')(e.target.value)}
+        <NumberedSection
+          wide
+          title="Proposal"
+          description="Requirements, scope, conditions and terms. Start from a template — it also adds the standard lines."
+        >
+          <ProposalSection
+            value={proposal}
+            onChange={setProposal}
+            template={template}
+            onTemplate={applyTemplate}
+            open={openSubs}
+            onToggle={toggleSub}
+            missing={missing}
+            currency={currency || 'AED'}
+            validUntil={h.validUntil}
+            paymentDays={h.paymentTermsDays}
+            remarksLength={remarksText.length}
+            termsLength={termsText.length}
+            termsError={v.error('commercialTerms')}
+            enabled={allowed}
           />
+        </NumberedSection>
+
+        <NumberedSection title="Notes">
           <TextareaField
-            label="Remarks"
+            label="Notes"
             name="remarks"
+            className={fullRow}
             rows={3}
-            value={h.remarks}
-            onChange={(e) => set('remarks')(e.target.value)}
+            value={proposal.notes}
+            error={v.error('remarks')}
+            hint="Printed after the proposal sections."
+            onChange={(e) => setProposal((p) => ({ ...p, notes: e.target.value }))}
           />
         </NumberedSection>
       </DocumentForm>

@@ -189,18 +189,14 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
     quantity: 40,
   });
 
-  // Line 2: a manual price needs a reason.
+  // Line 2: typing over the agreed rate makes it a manual price; the reason is optional (a default is sent).
   await page.getByRole('button', { name: 'Add new row' }).click();
   await pick(page.getByRole('combobox', { name: 'Service line 2' }), 'svc-1');
   await pick(page.getByRole('combobox', { name: 'Unit line 2' }), 'PLT');
   await page.getByRole('textbox', { name: 'Description line 2' }).fill('Handling in');
-  await page.getByRole('combobox', { name: 'Pricing line 2' }).selectOption('manual');
-  await page.getByRole('textbox', { name: 'Manual price line 2' }).fill('80');
-  await page.getByRole('button', { name: 'Save and submit' }).click();
-  await expect(page.locator('[data-error-summary]')).toContainText(
-    'Line 2: give the reason for the manual price.',
-  );
-  await page.getByRole('textbox', { name: 'Manual price reason line 2' }).fill('One-off handling');
+  await expect(page.getByRole('textbox', { name: 'Price line 2' })).toHaveValue('12.5');
+  await page.getByRole('textbox', { name: 'Price line 2' }).fill('80');
+  await page.getByRole('textbox', { name: 'Reason for this price (line 2)' }).fill('One-off handling');
   await expect(page.getByText('AED 580.00').first()).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 

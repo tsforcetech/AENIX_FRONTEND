@@ -36,6 +36,7 @@ import {
   type QuoteLine,
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
+import { ProposalView } from './ProposalView';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -298,20 +299,7 @@ export function QuotationPage() {
           },
           { label: 'Currency', value: x.currency },
         ]}
-      >
-        <dl className="grid gap-4 text-body-s md:grid-cols-2">
-          <div>
-            <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">
-              Terms and conditions
-            </dt>
-            <dd className="mt-1 whitespace-pre-line">{d(x.commercialTerms)}</dd>
-          </div>
-          <div>
-            <dt className="text-caption font-medium uppercase tracking-wide text-fg-muted">Remarks</dt>
-            <dd className="mt-1 whitespace-pre-line">{d(x.remarks)}</dd>
-          </div>
-        </dl>
-      </DocumentSummary>
+      />
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
       <DocumentSection
         title="Items"
@@ -466,6 +454,14 @@ export function QuotationPage() {
                   },
                 ]
           }
+        />
+      </DocumentSection>
+      <DocumentSection title="Proposal and terms">
+        <ProposalView
+          remarks={x.remarks}
+          terms={x.commercialTerms}
+          currency={x.currency}
+          paymentDays={x.paymentTermsDays}
         />
       </DocumentSection>
       <Tabs

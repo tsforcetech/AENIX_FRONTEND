@@ -92,7 +92,7 @@ export function SalesOrderEditorPage() {
       !!h.expectedServiceDate &&
       h.expectedServiceDate < h.orderDate &&
       'The expected service date cannot be before the order date.',
-    ...lineRules(lines, andConfirm),
+    ...lineRules(lines, andConfirm, can('quotation.view')),
   });
   const v = useFormValidation(rules(confirmAfter), { serverError: write.error });
   const dirty = useDirty({

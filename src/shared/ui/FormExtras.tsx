@@ -55,6 +55,7 @@ export function MoreDetails({
       aside={
         <button
           type="button"
+          data-disclosure
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}

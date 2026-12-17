@@ -103,6 +103,8 @@ export interface MarginLine {
   quantity: number;
   /** Selling amount of the line; undefined when the line is not priced yet. */
   amount: number | undefined;
+  /** Unit cost the user typed (internal, not saved); overrides the estimate. */
+  unitCost?: number;
 }
 export interface MarginTotals {
   revenue: number;
@@ -127,14 +129,14 @@ export function marginTotals(
   let counted = 0;
   for (const l of lines) {
     if (!l.serviceId) continue;
-    const e = estimateCost(basis, l.serviceId, l.uom, currency, date);
-    if (!e || l.amount === undefined) {
+    const unit = l.unitCost ?? estimateCost(basis, l.serviceId, l.uom, currency, date)?.unitCost;
+    if (unit === undefined || l.amount === undefined) {
       missing++;
       continue;
     }
     counted++;
     revenue += l.amount;
-    cost += e.unitCost * l.quantity;
+    cost += unit * l.quantity;
   }
   return { ...margin(revenue, cost), revenue, missing, counted };
 }

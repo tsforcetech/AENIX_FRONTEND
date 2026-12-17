@@ -457,7 +457,8 @@ test('quotation: line actions enabled, Copy to new quotation prefills a new draf
   await expect(page.getByText('Copied from quotation QT-0001.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Pallet storage');
   await expect(page.getByRole('textbox', { name: 'Description line 2' })).toHaveValue('Handling in');
-  await expect(page.getByRole('combobox', { name: 'Pricing line 2' })).toHaveValue('later');
+  await expect(page.getByRole('textbox', { name: 'Price line 2' })).toHaveValue('Later');
+  await expect(page.getByRole('button', { name: 'Price now line 2' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Attention' })).toHaveValue('Rana Haddad');
   // The user corrects the copy: remove the unpriced line, then save the new draft.
   await page.getByRole('button', { name: 'Remove line 2' }).click();

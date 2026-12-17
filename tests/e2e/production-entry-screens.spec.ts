@@ -217,7 +217,7 @@ test('quotation: choosing a customer fills payment terms and contact; currency i
 
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
-  await form.getByRole('combobox', { name: 'Pricing line 1' }).selectOption('later');
+  await form.getByRole('button', { name: 'Price later line 1' }).click();
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
@@ -353,30 +353,44 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
   await form.getByRole('textbox', { name: 'Quantity line 1' }).fill('2');
-  await form.getByRole('combobox', { name: 'Pricing line 1' }).selectOption('manual');
-  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('100');
-  await form.getByRole('textbox', { name: 'Manual price reason line 1' }).fill('Spot price');
+  await form.getByRole('textbox', { name: 'Price line 1' }).fill('100');
+  await form.getByRole('textbox', { name: 'Reason for this price (line 1)' }).fill('Spot price');
 
   const hint = form.locator('[data-line-margin="1"]');
   await expect(hint).toContainText('Cost 140.00');
   await expect(hint).toContainText('via Desert Freight');
   await expect(hint).toContainText('Margin 60.00 · 30.0%');
   const panel = page.getByRole('region', { name: 'Cost and margin (internal)' });
-  await expect(panel).toContainText('internal, not printed');
+  await expect(panel).toContainText('Internal estimate, not saved yet');
   await expect(panel).toContainText('Estimated margin');
   await expect(panel).toContainText('30.0%');
+
+  // The cost is editable: prefilled with the lowest vendor rate; margin and the panel follow the typed cost.
+  const cost = form.getByRole('textbox', { name: 'Unit cost line 1' });
+  await expect(cost).toHaveValue('70');
+  await cost.fill('50');
+  await expect(hint).toContainText('Cost 100.00 · edited');
+  await expect(hint).toContainText('Margin 100.00 · 50.0%');
+  await expect(panel).toContainText('50.0%');
+  await form.getByRole('button', { name: 'Use estimate 70.00 line 1' }).click();
+  await expect(cost).toHaveValue('70');
+  await expect(hint).toContainText('Margin 60.00 · 30.0%');
+  await cost.fill('55');
 
   // Hide is remembered; nothing about cost goes to the server.
   await panel.getByRole('button', { name: 'Hide' }).click();
   await expect(hint).toHaveCount(0);
   await panel.getByRole('button', { name: 'Show' }).click();
-  await form.getByRole('textbox', { name: 'Manual price line 1' }).fill('60');
+  await form.getByRole('textbox', { name: 'Price line 1' }).fill('60');
+  await expect(hint).toContainText('Margin 10.00');
+  await cost.fill('70');
   await expect(hint).toContainText('Loss 20.00');
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
   const sent = JSON.stringify(state.posts.filter((p) => p.url.startsWith('/api/v1/commercial/quotations')));
-  expect(sent).not.toMatch(/cost|margin|Desert Freight/i);
+  // No cost or margin field, and no vendor (the terms text may say "at its own cost").
+  expect(sent).not.toMatch(/"[^"]*(cost|margin)[^"]*":|Desert Freight|Gulf Haulage/i);
 });
 
 test('quotation: no cost or margin for a user without buying-rate access', async ({ page }) => {
