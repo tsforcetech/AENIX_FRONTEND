@@ -345,6 +345,11 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
   await signInReal(page);
   await page.goto('/crm/quotations/new');
   const form = page.getByRole('form', { name: 'New quotation' });
+  await pick(form.getByRole('combobox', { name: 'Customer' }), 'cust-1');
+  await form
+    .getByRole('group', { name: 'Quick validity' })
+    .getByRole('button', { name: 'Valid for 15 days' })
+    .click();
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-1');
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
   await form.getByRole('textbox', { name: 'Quantity line 1' }).fill('2');
