@@ -111,6 +111,14 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
       'M085',
     ],
   },
+  // Warehouse items (pack levels) and stock on hand by item / batch (WH-ITEM-SOH).
+  { path: '/ops/warehouse/items', actors: ['staff'], permission: 'operations.warehouse.view', ids: ['M085'] },
+  {
+    path: '/ops/warehouse/stock',
+    actors: ['staff'],
+    permission: 'operations.warehouse.stock_inquiry',
+    ids: ['OP010.07'],
+  },
   // Operations (FE-INT-03-E): billing workbench — unbilled charges, obligations, preparations, history.
   {
     path: '/ops/billing',

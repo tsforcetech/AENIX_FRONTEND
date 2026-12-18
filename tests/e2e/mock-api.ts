@@ -3088,6 +3088,17 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       return w ? json(route, 200, w) : json(route, 404, { title: 'NotFound', status: 404 });
     }
     if (path === '/api/v1/master/uoms' && method === 'GET') return json(route, 200, state.masters.uoms ?? []);
+    if (path === '/api/v1/master/uom-conversions') {
+      const convs = (state.masters['uom-conversions'] ??= []);
+      if (method === 'GET') return json(route, 200, convs);
+      if (!user.permissions.includes('master.reference.manage'))
+        return json(route, 403, { title: 'Forbidden', status: 403 });
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      state.posts.push({ url: path, body, csrf });
+      const created = { ...body, id: `conv-${convs.length + 1}`, isActive: true };
+      convs.push(created);
+      return json(route, 201, created);
+    }
     const wm = path.match(/^\/api\/v1\/operations\/warehouse(\/.*)$/);
     if (wm) {
       const sub = wm[1];
@@ -3202,6 +3213,16 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const stampOk = (h: Record<string, unknown>) =>
         (url.searchParams.get('concurrencyStamp') ?? body.concurrencyStamp) === h.concurrencyStamp;
       const lines = (body.lines ?? []) as Record<string, unknown>[];
+      if (sub === '/masters/products') {
+        if (!W('manage')) return json(route, 403, { title: 'Forbidden', status: 403 });
+        const existing = products.find(
+          (p) => p.stockOwnerCustomerId === body.stockOwnerCustomerId && p.customerSku === body.customerSku,
+        );
+        if (existing) return json(route, 200, existing);
+        const created = { ...body, id: `prod-${products.length + 1}`, isActive: true };
+        products.push(created);
+        return json(route, 200, created);
+      }
       if (sub === '/imports/stage') {
         if (!W('pl_import')) return json(route, 403, { title: 'Forbidden', status: 403 });
         const csv = String(body.csvContent ?? '')

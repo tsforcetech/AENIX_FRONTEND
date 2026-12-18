@@ -3,12 +3,16 @@ import type { AppParentRoute } from '@/app/routes-base';
 import { GrnPage, ProductListPage } from './InboundPages';
 import { DispatchPage, OutboundRequestPage, PodPage, ReleaseOrderPage } from './OutboundPages';
 import { AdjustmentPage, ReturnPage, StockCountPage, TransferPage } from './StockControlPages';
+import { ItemsPage } from './ItemsPage';
+import { StockOnHandPage } from './StockOnHandPage';
 import { WarehousePage } from './WarehousePage';
 
 /** Live (API) warehouse (OP010). Kept apart from the prototype /warehouse screen. */
 export function opsWarehouseRoutes(parent: AppParentRoute) {
   return [
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse', component: WarehousePage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/items', component: ItemsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/stock', component: StockOnHandPage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'ops/warehouse/product-lists/$id',

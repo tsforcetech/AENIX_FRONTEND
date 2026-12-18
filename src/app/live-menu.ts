@@ -83,6 +83,8 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Jobs', '/ops/jobs', 'operations.job.view'),
     item('Fleet & trips', '/ops/fleet', 'operations.fleet.trip_view'),
     item('Warehouse', '/ops/warehouse', 'operations.warehouse.view'),
+    item('Stock on hand', '/ops/warehouse/stock', 'operations.warehouse.stock_inquiry'),
+    item('Items', '/ops/warehouse/items', 'operations.warehouse.view'),
     item('Billing workbench', '/ops/billing', 'operations.billing.view'),
   ]),
   mod('Purchases', ShoppingBag, [

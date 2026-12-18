@@ -868,3 +868,18 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   BE-168 … BE-199 in `BACKEND-HANDOFF-FINAL-2026-12-14.md`; next gate updated. Docs only; no customer data in the repo.
 - Next gate: backend P0 items BE-168/169/171/172/178/182/185/187/188/193/199; frontend next package: SOH and
   movement screens and the item form on today's contract. Ask for the matching AENIX ledger entry.
+
+### 2026-12-18 — WH-ITEM-SOH items with three pack levels and stock on hand
+
+- Instruction: the owner asked to build the stock-on-hand and item screens now (after the warehouse gap study, addendum g).
+- Branch `feat/items-soh`:
+  - `/ops/warehouse/items`: items per stock-owning customer with pack levels (base → case → pallet), barcode, origin,
+    HS code, tracking and on-hand; "New item" drawer saves the product (`POST /operations/warehouse/masters/products`)
+    and each pack level as a direct conversion to the base unit (`POST /master/uom-conversions`), because the server
+    converts with one direct conversion (`ConvertToBaseUomAsync`); item drawer shows levels, adds a level and lists stock.
+  - `/ops/warehouse/stock`: stock on hand by item or by batch in "12 PLT + 35 CTN + 4 PCS", pallets, reserved, free,
+    not usable, nearest expiry with 30-day warning; filters customer, warehouse, expiry window, condition; export.
+  - Menu entries under Operations; links from the Warehouse stock tab and setup panel.
+  - Pallet/case split is display only (`packs.ts`); the server keeps the base unit until BE-168/BE-169. Production date
+    and origin per batch wait for BE-171/BE-172.
+- Next gate: owner review on live; backend BE-168…BE-173 to replace the client-side split and add batch attributes.

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
@@ -262,7 +263,17 @@ export function SetupTab({ ctx }: { ctx: Ctx }) {
           />
         </Panel>
       ) : null}
-      <Panel title="Products (SKUs)" action={<NewProductButton customerId={ctx.customerId} />}>
+      <Panel
+        title="Products (SKUs)"
+        action={
+          <span className="flex items-center gap-3">
+            <Link to="/ops/warehouse/items" className="text-body-s font-medium text-brand hover:underline">
+              Items and pack levels
+            </Link>
+            <NewProductButton customerId={ctx.customerId} />
+          </span>
+        }
+      >
         {!ctx.customerId ? (
           <p className="text-body-s text-fg-muted">
             Choose a customer above — products belong to the customer who owns the stock.
