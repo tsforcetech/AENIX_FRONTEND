@@ -822,9 +822,22 @@ handling, wrapping, sorting, case picking, repalletization, pallets, rework, inv
 forklift per hour, local transport per trip, detention per day, inspection and token) needs these units in the UOM
 master: pallet-day, sq.ft-month, case, shipment, hour, trip, day.
 
+### Vendor invoices (cost side) seen with them
+
+The owner's vendors are warehouse and transport operators. They bill storage per pallet-day, per sq.ft-month,
+per cubic-metre-day (with a per-product volume annexure) or as a monthly lump sum, and transport per trip. Aenix
+resells the same space and trips to its customers with a margin. So each vendor invoice line belongs to one customer
+or project.
+
+| ID     | P   | Ask                                                                                                                                                                                                                                                                     |
+| ------ | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-165 | P0  | Margin per customer/project per month: match the purchase-invoice lines (`customerProjectId`, `jobId` exist on `PurchaseInvoiceLineInput`) with the sales-invoice lines for the same service and period, and report revenue, cost and margin. Depends on BE-129/BE-130. |
+| BE-166 | P1  | Volume-based storage: CBM-day as a storage measurement rule in storage billing, with the per-product volume annexure (product, quantity, volume, rate, amount) attached to the line.                                                                                    |
+| BE-167 | P2  | Vendor invoice header fields seen on the real invoices: vendor job number, job type (warehouse / by road), narration, vendor's own customer code for us. Free text is enough.                                                                                           |
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-155/158/159 (real invoice layout), BE-165 (margin per customer), BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.
