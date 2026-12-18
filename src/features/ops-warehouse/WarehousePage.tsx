@@ -442,6 +442,7 @@ function OutboundTab({ ctx }: { ctx: Ctx }) {
 
 function StockTab({ ctx }: { ctx: Ctx }) {
   const can = useCan();
+  const navigate = useNavigate();
   const write = useWhWrite();
   const customers = useNames(CUSTOMER);
   const [search, setSearch] = useState('');
@@ -483,7 +484,13 @@ function StockTab({ ctx }: { ctx: Ctx }) {
             />
           ) : null
         }
-        moreItems={[{ label: 'Check stock integrity', onSelect: () => setCheck(true) }]}
+        moreItems={[
+          {
+            label: 'Stock by item (pallets, cases, pieces)',
+            onSelect: () => void navigate({ to: '/ops/warehouse/stock' }),
+          },
+          { label: 'Check stock integrity', onSelect: () => setCheck(true) },
+        ]}
         filterCount={restricted ? 1 : 0}
         onClearFilters={() => setRestricted(false)}
         filters={
