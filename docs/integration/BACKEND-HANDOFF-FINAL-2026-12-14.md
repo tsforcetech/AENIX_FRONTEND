@@ -799,9 +799,45 @@ allows it, and the save is refused with the server's message.
 | BE-153 | P0  | Allow `Manual` over an agreed rate for users with `commercial.quotation.manual_price` (and the sales-order equivalent), recording the agreed rate, the new price and the reason in the price snapshot and audit. Optionally limit it by a maximum deviation % per role, with approval above the limit (same mechanism as BE-148). |
 | BE-154 | P1  | Publish the price-override approval flow (list, approve, reject) if overrides stay mandatory above a limit, and allow requesting one for an unsaved document (or on save).                                                                                                                                                        |
 
+## Addendum (f) — 2026-12-18: the owner's real tax invoice and GRN layout
+
+The owner shared real Aenix LLC tax invoices (storage, handling, value-added services, transport, customs) and a
+Goods Receipt Note. What the invoices carry that the contract (1.0.0-p12-002) cannot produce today:
+
+| ID     | P   | Seen on the real invoice                                                                                         | Gap / ask                                                                                                                                                    |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BE-155 | P0  | "Storage Period – 27 Oct 2026 – 26 Nov 2026"; line text "Dry Storage (1-Oct-26 to 30-Oct-26)"                    | `servicePeriodFrom/To` on the sales-invoice header and per line (create, DTO, print). Only `dateOfSupply` exists.                                            |
+| BE-156 | P1  | "Attn: <contact>, M: …, E: …" under the customer                                                                 | `customerContactId` on the sales invoice (as the quotation's commercial config has), printed as the attention block.                                         |
+| BE-157 | P1  | Two issuing addresses (Deira office and Sharjah Media City) on different invoices                                | Issuing branch / office on the invoice (`branchId`), and its address, phone and TRN on the print.                                                            |
+| BE-158 | P0  | Bank details block (bank, account name, account number, IBAN, SWIFT)                                             | Default remittance bank account per company/branch (`CompanyBankAccount`) printed on every tax invoice; override per invoice (links BE-138).                 |
+| BE-159 | P0  | Annexure: daily pallet ledger (date, inbound pallets, cumulative pallets, rate, sub total, VAT, total)           | Attach the storage-billing calculation (`/storage-billing/calculations/{id}`) to the invoice line it billed, and print it as an annexure page.               |
+| BE-160 | P1  | Columns Cur · UOM · Quantity · Unit price · Sub total · VAT · Total (including VAT) per line                     | Line `taxAmount` and `grossAmount` exist; confirm the published print format shows them per line, with "Total Amount Payable" sub total / VAT / total.       |
+| BE-161 | P1  | "Inspection" billed with no VAT next to 5% lines                                                                 | Business config: a VAT type for pass-through / out-of-scope disbursements (accountant sign-off), and the principal/agent flag on the line printed correctly. |
+| BE-162 | P2  | Invoice numbers AEN062, AEN065, AEN078 …                                                                         | Number series format per company: prefix + 3-digit running number, continuing from the owner's last manual number. Configuration, no API change.             |
+| BE-163 | P1  | Goods Receipt Note: batch no, barcode, description, qty (boxes), volume (CBM), total CBM; inbound date; location | Confirm the warehouse inbound/GRN DTO carries batch, barcode, box quantity and CBM per line, and publish a GRN print format with these columns.              |
+| BE-164 | P2  | "Project name: Water Storage for the month of August 2026" on the invoice                                        | `customerProjectId` exists; print the project name on the invoice.                                                                                           |
+
+The owner's service catalogue taken from these invoices (storage per pallet-day / per sq.ft-month / fixed monthly,
+handling, wrapping, sorting, case picking, repalletization, pallets, rework, inventory management, gate pass,
+forklift per hour, local transport per trip, detention per day, inspection and token) needs these units in the UOM
+master: pallet-day, sq.ft-month, case, shipment, hour, trip, day.
+
+### Vendor invoices (cost side) seen with them
+
+The owner's vendors are warehouse and transport operators. They bill storage per pallet-day, per sq.ft-month,
+per cubic-metre-day (with a per-product volume annexure) or as a monthly lump sum, and transport per trip. Aenix
+resells the same space and trips to its customers with a margin. So each vendor invoice line belongs to one customer
+or project.
+
+| ID     | P   | Ask                                                                                                                                                                                                                                                                     |
+| ------ | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-165 | P0  | Margin per customer/project per month: match the purchase-invoice lines (`customerProjectId`, `jobId` exist on `PurchaseInvoiceLineInput`) with the sales-invoice lines for the same service and period, and report revenue, cost and margin. Depends on BE-129/BE-130. |
+| BE-166 | P1  | Volume-based storage: CBM-day as a storage measurement rule in storage billing, with the per-product volume annexure (product, quantity, volume, rate, amount) attached to the line.                                                                                    |
+| BE-167 | P2  | Vendor invoice header fields seen on the real invoices: vendor job number, job type (warehouse / by road), narration, vendor's own customer code for us. Free text is enough.                                                                                           |
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-155/158/159 (real invoice layout), BE-165 (margin per customer), BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.
