@@ -858,3 +858,13 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   passed, 2 skipped, 0 failed; EXIT 0.
 - Next gate: backend BE-144/145/147; quotation and sales-order discount UI once published; ask for the matching
   AENIX ledger entry.
+
+### 2026-12-18 — DOC-WHF-001 warehouse, stock-keeping and finance gap study (handoff addendum g)
+
+- Instruction: the owner shared the packing list, operation (stock) tracker, finance tracker and a multi-site storage
+  invoice support, and asked for a complete backend handoff: three unit levels, production date, origin, SOH and
+  comparison, finance tracking, vendor details, quotation points and an easy quote screen.
+- Branch `docs/warehouse-finance`: new `docs/integration/WAREHOUSE-FINANCE-GAP-2026-12-18.md`; addendum (g)
+  BE-168 … BE-199 in `BACKEND-HANDOFF-FINAL-2026-12-14.md`; next gate updated. Docs only; no customer data in the repo.
+- Next gate: backend P0 items BE-168/169/171/172/178/182/185/187/188/193/199; frontend next package: SOH and
+  movement screens and the item form on today's contract. Ask for the matching AENIX ledger entry.

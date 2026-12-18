@@ -835,9 +835,52 @@ or project.
 | BE-166 | P1  | Volume-based storage: CBM-day as a storage measurement rule in storage billing, with the per-product volume annexure (product, quantity, volume, rate, amount) attached to the line.                                                                                    |
 | BE-167 | P2  | Vendor invoice header fields seen on the real invoices: vendor job number, job type (warehouse / by road), narration, vendor's own customer code for us. Free text is enough.                                                                                           |
 
+## Addendum (g) — 2026-12-18: warehouse stock keeping, three unit levels, production date, origin, finance tracker
+
+The owner shared the team's working spreadsheets: an export packing list, the operation (stock) tracker for all
+customers, the finance tracker and a monthly multi-site storage invoice support. Full study, field lists and what the
+contract already covers: [WAREHOUSE-FINANCE-GAP-2026-12-18.md](WAREHOUSE-FINANCE-GAP-2026-12-18.md).
+
+| ID     | P   | Gap (short)                                                                                                           |
+| ------ | --- | --------------------------------------------------------------------------------------------------------------------- |
+| BE-168 | P0  | Three-level pack hierarchy (pieces / cases / pallets) on the item, with barcode, weight, size per level; product PUT. |
+| BE-169 | P0  | Stock quantities returned at all unit levels ("12 PLT + 35 CTN + 4 PCS") and a pallet equivalent.                     |
+| BE-170 | P1  | Item fields: brand, net content, supplier code, storage class, commodity, shelf life.                                 |
+| BE-171 | P0  | Production (manufacturing) date per lot on product list, GRN, stock, movements, outbound and prints.                  |
+| BE-172 | P0  | Country of origin and HS code per lot (not only per item).                                                            |
+| BE-173 | P1  | Stock balances by lot with production date, expiry, origin, receipt, location, pallet.                                |
+| BE-174 | P1  | Pallet ID / LPN on putaway, stock, pick and dispatch.                                                                 |
+| BE-175 | P1  | Shelf-life control: FEFO, minimum remaining shelf life, near-expiry report.                                           |
+| BE-176 | P1  | GRN header: supplier, supplier invoice, delivery note, truck, driver, containers, seal, BOE, received by.             |
+| BE-177 | P1  | Net / gross / packaging weight and CBM per GRN, outbound and dispatch line.                                           |
+| BE-178 | P0  | Receiving exceptions (slave pallet, extra pallet, repalletization, damage, shrink wrap) as billable events.           |
+| BE-179 | P2  | Monthly damage report per site.                                                                                       |
+| BE-180 | P1  | Dispatch: driver, delivery note, weights.                                                                             |
+| BE-181 | P1  | Export packing-list print with origin, production date, expiry, HS code, weights, totals.                             |
+| BE-182 | P0  | Import the vendor warehouse stock report and reconcile it with our stock (and the customer's).                        |
+| BE-183 | P1  | Stock statement for a period: opening + in − out ± adjustments = closing, with export.                                |
+| BE-184 | P2  | Stock ageing by receipt date and by remaining shelf life.                                                             |
+| BE-185 | P0  | Storage billing with daily pallet rows per site; vendor-reported daily pallets for bulk projects.                     |
+| BE-186 | P1  | Selling rate card per customer project, and rate per site.                                                            |
+| BE-187 | P0  | The owner's finance KPIs (revenue, COGS, GP, collection, outstanding, payables, churn) in KPIs / dashboard.           |
+| BE-188 | P0  | Revenue, cost and GP by service group per month, customer and project.                                                |
+| BE-189 | P1  | Invoice type New / Renewal and billing month.                                                                         |
+| BE-190 | P1  | Storage lifecycle on the sales order: start, renewal, end, next billing date, billing frequency.                      |
+| BE-191 | P1  | Refundable security deposit outside revenue and VAT (accountant sign-off).                                            |
+| BE-192 | P1  | Cost provisions and "include in profit report" on vendor bill lines (accountant sign-off).                            |
+| BE-193 | P0  | Day-to-day expenses (raises BE-061 to P0) with the owner's categories and payment modes.                              |
+| BE-194 | P2  | Paid date, bank reference and days paid late per invoice.                                                             |
+| BE-195 | P1  | Line-level master transaction report with linked cost and GP.                                                         |
+| BE-196 | P2  | Pro-forma expected start date and link to the advance received.                                                       |
+| BE-197 | P1  | Customer trade licence, expiry, size, prospect status, documents with expiry.                                         |
+| BE-198 | P1  | Vendor types, licence and document expiry, contact roles, operated warehouses, services offered, vendor summary.      |
+| BE-199 | P0  | Quick quote: create a full quotation (lines, packages, proposal, terms) in one call; duplicate a quotation.           |
+
+All earlier quotation asks (BE-129 … BE-154) are repeated in section 6 of the study with the easy quote screen.
+
 ## Next gate
 
-- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then BE-155/158/159 (real invoice layout), BE-165 (margin per customer), BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
+- Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then the P0 items of addendum (g) (BE-168, BE-169, BE-171, BE-172, BE-178, BE-182, BE-185, BE-187, BE-188, BE-193, BE-199), then BE-155/158/159 (real invoice layout), BE-165 (margin per customer), BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
 - Business configuration: Section D.
 - Decisions: Section E, in particular BE-115, BE-117 and BE-124.
 - Frontend: re-test Section A and the closed items live after the next publish; run Section G once BE-111 is provided.
