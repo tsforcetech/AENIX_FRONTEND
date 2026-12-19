@@ -905,7 +905,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 
 ### 2026-12-19 — PRINT-BRAND: quotation and sales-order printouts in the company design (branch `feat/proposal-print`)
 
-- New "Print / PDF" button on the quotation and sales-order pages (`BrandedPrintButton.tsx`, `branded-print.ts`). It opens the document in a new tab and starts printing; "Save as PDF" in the print dialog gives the file.
+- "Print / PDF" is now the visible Print button on the quotation and sales-order pages (`branded-print-hook.ts`, `branded-print.ts`, `usePrintExport({ primaryAction })`). The server document moves to the button's menu as "Print (system layout)…", so the header still has at most four visible buttons. It opens the document in a new tab and starts printing; "Save as PDF" in the print dialog gives the file.
 - The layout follows the owner's Storage Proposal PDFs:
   - logo (`CompanyDto.logoUrl`, https or same-site only) and company block, repeated on every page;
   - Issue Date (14-Dec-2026 style), red underlined title, "Prepared For" box with the customer and the reference (number, revision, valid until);
@@ -914,6 +914,6 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - "Confidential — for the addressee only" footer.
 - Quotations with proposal sections print as STORAGE PROPOSAL (rates table without quantities, as in the owner's PDFs). Other quotations print as QUOTATION with quantities, amounts and the total.
 - Sales orders print as SALES ORDER: order details, services ordered with quantities and total, notes, acceptance.
-- All text is escaped, and only data already on the record is printed. The server "Print" button (system layout) stays next to it.
+- All text is escaped, and only data already on the record is printed. Users without document permissions also get it: it prints only what the page already shows.
 - Backend: BE-200 (addendum h) asks for the same design in the server renderer, so that copies are archived and numbered.
-- Tests: `branded-print.test.ts` (4 tests); `production-branded-print.spec.ts` (1 test).
+- Tests: `branded-print.test.ts` (4 tests); `production-branded-print.spec.ts` (1 test); `production-print.spec.ts` updated for the new menu.

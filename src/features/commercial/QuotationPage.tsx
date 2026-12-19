@@ -40,7 +40,7 @@ import { ProposalView } from './ProposalView';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
-import { BrandedPrintButton } from './BrandedPrintButton';
+import { useBrandedPrint } from './branded-print-hook';
 import { quotationDoc } from './branded-print';
 import { LinesNote, RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
@@ -78,10 +78,12 @@ export function QuotationPage() {
   const [editing, setEditing] = useState<QuoteLine>();
   const [removing, setRemoving] = useState<QuoteLine>();
   const toast = useToast();
+  const branded = useBrandedPrint((c) => (q.data ? quotationDoc(q.data, c) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'QUOTATION', label: 'Quotation' }],
     sourceResourceId: q.data?.id,
     sourceLabel: q.data?.quotationNumber ?? 'Quotation',
+    primaryAction: branded,
   });
   const crumbs = [{ label: 'Quotations', to: '/crm/quotations' }];
   if (!can('quotation.view'))
@@ -196,12 +198,7 @@ export function QuotationPage() {
         }
         subtitle={x.customerName ?? x.customerCode ?? undefined}
         edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
-        print={
-          <>
-            <BrandedPrintButton build={(c) => quotationDoc(x, c)} />
-            {pe.printButton}
-          </>
-        }
+        print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}
         more={[

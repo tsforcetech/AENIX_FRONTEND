@@ -43,7 +43,7 @@ import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
-import { BrandedPrintButton } from './BrandedPrintButton';
+import { useBrandedPrint } from './branded-print-hook';
 import { salesOrderDoc } from './branded-print';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
@@ -79,10 +79,12 @@ export function SalesOrderPage() {
   const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
   const [removing, setRemoving] = useState<SoLine>();
+  const branded = useBrandedPrint((c) => (q.data ? salesOrderDoc(q.data, c) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'SALES_ORDER', label: 'Sales order' }],
     sourceResourceId: q.data?.id,
     sourceLabel: q.data?.orderNumber ?? 'Sales order',
+    primaryAction: branded,
   });
   const crumbs = [{ label: 'Sales orders', to: '/crm/sales-orders' }];
   if (!can('sales_order.view'))
@@ -216,12 +218,7 @@ export function SalesOrderPage() {
         }
         subtitle={so.customerName ?? so.customerCode ?? undefined}
         edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
-        print={
-          <>
-            <BrandedPrintButton build={(c) => salesOrderDoc(so, c)} />
-            {pe.printButton}
-          </>
-        }
+        print={pe.printButton}
         primary={primary}
         moreBusy={pe.busy}
         more={[

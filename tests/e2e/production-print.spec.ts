@@ -3,6 +3,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState, type MockUser } from './mock-api';
 
+/** The server document on quotation / sales-order pages: Print menu → "Print (system layout)…". */
+async function systemPrint(page: Page) {
+  await page.getByRole('button', { name: 'More print options' }).click();
+  await page.getByRole('menuitem', { name: 'Print (system layout)…' }).click();
+}
+
 /**
  * FE-INT-07-F: Print everywhere. Every transaction row has a Print icon and every detail page a same-page
  * Print and Export (Excel / CSV / PDF). Documents are mocked by mock-documents.ts (state.documents).
@@ -446,7 +452,9 @@ test('print: detail Print opens the same dialog; preview, Download PDF and other
   for (const [path, heading, code, sourceId] of details) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    await page.getByRole('button', { name: 'Print', exact: true }).click();
+    // Quotations and sales orders print in the company design; the system layout is in the Print menu.
+    if (/\/crm\/(quotations|sales-orders)\//.test(path)) await systemPrint(page);
+    else await page.getByRole('button', { name: 'Print', exact: true }).click();
     await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toBeVisible();
     expect(await printFromDialog(page, state)).toMatchObject({
       documentTypeCode: code,
@@ -459,11 +467,11 @@ test('print: detail Print opens the same dialog; preview, Download PDF and other
   // The chevron menu has only the other documents and "Print this page".
   await page.goto('/crm/quotations/qt-1');
   await page.getByRole('button', { name: 'More print options' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Print this page']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Print (system layout)…', 'Print this page']);
   await page.keyboard.press('Escape');
 
   // Optional watermarked preview, then Download PDF saves the same final document and closes.
-  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await systemPrint(page);
   const d = printDialog(page);
   await d.getByRole('combobox', { name: 'Layout' }).selectOption('tpl-brand');
   await d.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -522,7 +530,7 @@ test('print: preview-only users get the dialog with Preview only and a note', as
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await d.getByRole('button', { name: 'Close', exact: true }).click();
   await page.goto('/crm/quotations/qt-1');
-  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await systemPrint(page);
   await expect(printDialog(page).getByRole('button', { name: 'Preview', exact: true })).toBeVisible();
   expect(generated(state)).toEqual([]);
 });
@@ -629,10 +637,13 @@ test('print: without document permissions only the page print and export remain'
   await expect(page.getByRole('menuitem', { name: 'Export as PDF (via print)' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Print this page' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Print', exact: true }).click();
-  await expect
-    .poll(() => page.evaluate(() => (globalThis as unknown as { printed: number }).printed))
-    .toBe(1);
+  // The company-design printout needs no document permission: it prints what the page already shows.
+  const [tab] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'Print / PDF', exact: true }).click(),
+  ]);
+  await expect(tab.getByRole('heading', { level: 1 })).toHaveText(/QUOTATION|STORAGE PROPOSAL/);
+  await tab.close();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(state.documents!.calls.filter((c) => !c.includes('/api/v1/'))).toEqual([]);
 });

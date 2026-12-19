@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { FileText } from 'lucide-react';
 import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
-import { Button } from '@/shared/ui/Button';
 import { useToast } from '@/shared/ui/Toast';
 import { companyBlock, openPrint, type CompanyBlock, type PrintDoc } from './branded-print';
 
@@ -23,33 +21,22 @@ function useCompanyBlock(): CompanyBlock {
 }
 
 /**
- * "Print / PDF" in the company's proposal design (branded-print.ts). Opens the document in a new tab and
- * starts printing; choose "Save as PDF" in the print dialog for the file.
+ * "Print / PDF" in the company's proposal design (branded-print.ts): opens the document in a new tab and
+ * starts printing; choose "Save as PDF" in the print dialog for the file. Pass the result to
+ * usePrintExport({ primaryAction }) so it is the visible Print button.
  */
-export function BrandedPrintButton({
-  build,
-  label = 'Print / PDF',
-}: {
-  build: (company: CompanyBlock) => PrintDoc | undefined;
-  label?: string;
-}) {
+export function useBrandedPrint(build: (company: CompanyBlock) => PrintDoc | undefined) {
   const company = useCompanyBlock();
   const toast = useToast();
-  return (
-    <Button
-      variant="secondary"
-      icon={<FileText aria-hidden="true" />}
-      data-print-hide=""
-      onClick={() => {
-        const d = build(company);
-        if (d && !openPrint(d))
-          toast({
-            title: 'The print page was blocked',
-            body: 'Allow pop-ups for this site, then press Print / PDF again.',
-          });
-      }}
-    >
-      {label}
-    </Button>
-  );
+  return {
+    label: 'Print / PDF',
+    onClick: () => {
+      const d = build(company);
+      if (d && !openPrint(d))
+        toast({
+          title: 'The print page was blocked',
+          body: 'Allow pop-ups for this site, then press Print / PDF again.',
+        });
+    },
+  };
 }
