@@ -304,6 +304,7 @@ export function EnquiryPage() {
           rows={e.requirements ?? []}
           rowKey={(r) => r.id}
           emptyTitle="No services yet"
+          emptyDescription="add what the customer asked for, so the quotation can be priced from it."
           columns={[
             { key: 's', header: 'Service', cell: (r) => `${d(r.serviceCode)} · ${d(r.serviceName)}` },
             { key: 'w', header: 'What is needed', cell: (r) => d(r.requirementDescription) },
@@ -340,6 +341,7 @@ export function EnquiryPage() {
           loading={activities.isPending}
           rowKey={(r) => String(r.id)}
           emptyTitle="No activities yet"
+          emptyDescription="calls, meetings, emails and follow-ups you record will show here."
           columns={[
             { key: 't', header: 'Type', cell: (r) => words(r.activityType) },
             { key: 'n', header: 'Notes', cell: (r) => d(r.notes) },
@@ -386,6 +388,7 @@ export function EnquiryPage() {
             loading={history.isPending}
             rowKey={(r) => String(r.id)}
             emptyTitle="No stage moves yet"
+            emptyDescription="each time the enquiry moves to another stage it is listed here automatically."
             columns={[
               {
                 key: 's',
@@ -428,21 +431,24 @@ export function EnquiryPage() {
 }
 
 /** POST /enquiries/{id}/stage-transition (CES:264-340): Lost needs a reason, Won needs a customer. */
-function MoveStageDialog({
+export function MoveStageDialog({
   enquiry,
   pipeline,
   onClose,
+  initialStageId = '',
 }: {
   enquiry: Enquiry;
   pipeline: Pipeline;
   onClose: () => void;
+  /** Pre-selected target, e.g. the column a card was dropped on in the board. */
+  initialStageId?: string;
 }) {
   const write = useComWrite();
   const toast = useToast();
   const stages = pipeline.stages
     .filter((s) => s.isActive && s.id !== enquiry.currentStageId)
     .sort((a, b) => a.displayOrder - b.displayOrder);
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(initialStageId);
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [problem, setProblem] = useState<string>();

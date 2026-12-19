@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { Zap } from 'lucide-react';
 import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { ListPage, MobileMeta, numberLinkClass, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -89,6 +91,17 @@ export function QuotationsPage() {
       }}
       newLabel="New quotation"
       onNew={create ? () => void navigate({ to: '/crm/quotations/new' }) : undefined}
+      actions={
+        create ? (
+          <Button
+            variant="secondary"
+            icon={<Zap aria-hidden="true" />}
+            onClick={() => void navigate({ to: '/crm/quotations/quick' })}
+          >
+            Quick quote
+          </Button>
+        ) : undefined
+      }
       filterCount={customerId ? 1 : 0}
       onClearFilters={() => {
         setCustomerId('');

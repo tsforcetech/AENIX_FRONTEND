@@ -158,6 +158,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'commercial.quotation.view',
     ids: ['OP003.01', 'OP003.02', 'OP003.03', 'OP003.04', 'OP003.05'],
   },
+  {
+    path: '/crm/quotations/quick',
+    actors: ['staff'],
+    permission: 'commercial.quotation.manage',
+    ids: ['OP003.01'],
+  },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
   {
     path: '/crm/contracts',

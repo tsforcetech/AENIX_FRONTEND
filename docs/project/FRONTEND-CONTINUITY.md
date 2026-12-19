@@ -883,3 +883,22 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - Pallet/case split is display only (`packs.ts`); the server keeps the base unit until BE-168/BE-169. Production date
     and origin per batch wait for BE-171/BE-172.
 - Next gate: owner review on live; backend BE-168…BE-173 to replace the client-side split and add batch attributes.
+
+### 2026-12-19 — QUICK-QUOTE, enquiry board, compact empty sections (branch `feat/quick-quote`)
+
+- **Quick quote** `/crm/quotations/quick` (OP003.01, `commercial.quotation.manage`). One screen:
+  1. customer, with contact and payment terms filled in;
+  2. type cards (the five templates);
+  3. volume with its unit, period chips and validity chips (7 / 15 / 30 days);
+  4. priced lines with cost and margin.
+  - Sticky footer shows the total, the monthly storage estimate (per-day rate × volume × 30) and "Save" / "Save and submit".
+  - Same request as the full editor: one `POST /commercial/quotations` with the lines inline, the proposal as text in `remarks` / `commercialTerms`, then optional submit.
+  - After saving: Print / PDF (server QUOTATION document), Open quotation, New quick quote.
+  - Entry points: a "Quick quote" button on the quotations list and Sales → Quick quote in the menu.
+- **Enquiry stage board as a Kanban** (`EnquiryBoard.tsx`):
+  - pipelines are tabs on top, and the default pipeline opens on its own (no "choose a pipeline" screen);
+  - dragging a card moves it with `POST /enquiries/{id}/stage-transition`; Won and Lost open the Move stage form first;
+  - one click on a card opens the enquiry; each card has a keyboard Move button.
+- **DataTable**: an empty table inside a page section is now one dashed line (title, short hint, optional action), not column headers over a blank area. Enquiry services, activities and stage history have hints.
+- **Not possible from the frontend:** quotation and sales-order PDFs in the company proposal design. `EnterprisePdfRenderer.cs` is a fixed hand-drawn layout and has no template body. Next package: a browser print view in that design, plus a backend item for the renderer.
+- Tests: new `production-quick-quote.spec.ts` (2 tests). Full gate result recorded in the PR.

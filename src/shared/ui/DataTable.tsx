@@ -159,6 +159,24 @@ export function DataTable<T>({
       ? '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus-visible:opacity-100'
       : undefined;
   const isEmpty = !loading && rows?.length === 0;
+  // A table inside a page section with nothing in it: no column headers over a blank space, just
+  // one short line saying what will appear here and what to do (owner: "blank part very difficult").
+  if (isEmpty && !list && !hiddenAll)
+    return (
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-border px-4 py-3"
+        aria-label={caption}
+        role="region"
+      >
+        <Inbox aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+        <p className="min-w-0 flex-1 text-body-s">
+          <span className="font-medium text-fg">{emptyTitle}</span>
+          {emptyDescription ? <span className="text-fg-muted"> — {emptyDescription}</span> : null}
+        </p>
+        {emptyAction ? <div className="shrink-0">{emptyAction}</div> : null}
+        {footer}
+      </div>
+    );
   return (
     <ListChromeReset>
       <div
