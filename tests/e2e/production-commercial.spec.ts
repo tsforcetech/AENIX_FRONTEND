@@ -115,6 +115,9 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Move stage' }).click();
   const md = page.getByRole('dialog');
+  // Short action forms are small centred popups, not side drawers.
+  await expect(md).toBeVisible();
+  await expect(md).not.toHaveAttribute('data-drawer', '');
   await pick(md.getByLabel('New stage'), 'stage-1-4');
   await md.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(md.getByText('Choose why it was lost.')).toBeVisible();
@@ -131,6 +134,8 @@ test('commercial: build a pipeline, log an enquiry, move it, follow up and conve
 
   await page.getByRole('button', { name: 'Schedule follow-up' }).click();
   const sd = page.getByRole('dialog');
+  await expect(sd).toBeVisible();
+  await expect(sd).not.toHaveAttribute('data-drawer', '');
   await sd.getByRole('textbox', { name: 'Notes' }).fill('Call about rates');
   await sd.getByLabel('Next due date').fill('2026-12-12');
   await sd.getByRole('button', { name: 'Schedule' }).click();

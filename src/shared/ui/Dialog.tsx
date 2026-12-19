@@ -6,12 +6,12 @@ import { useDiscardGuard } from './ConfirmDialog';
  * Accessible modal built on the native <dialog> (focus trap + Esc handled by the browser).
  * Entry dialogs (md/lg/xl) open as a full-height drawer from the right, so long forms use the whole
  * screen height and the save bar stays in view (60% of the width on desktop, full width on a phone);
- * small confirmations (sm) stay centred. A md dialog with only a few fields (a reason, a date, a stage —
+ * small confirmations (sm) stay centred. A md dialog with only a few fields (a reason, a date, a stage, a short action form —
  * e.g. "Deactivate X" with "Reason (optional)") is measured when it opens and shown as a small centred
  * popup instead of a near-empty drawer. An explicit `variant` always wins.
  */
 /** A md dialog with this many form fields or fewer (and no table) opens centred. */
-export const SMALL_FORM_FIELDS = 3;
+export const SMALL_FORM_FIELDS = 6;
 const FIELDS =
   'input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,[role=combobox]';
 export function Dialog({
