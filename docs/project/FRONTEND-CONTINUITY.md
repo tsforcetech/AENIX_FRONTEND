@@ -902,6 +902,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - **DataTable**: an empty table inside a page section is now one dashed line (title, short hint, optional action), not column headers over a blank area. Enquiry services, activities and stage history have hints.
 - **Not possible from the frontend:** quotation and sales-order PDFs in the company proposal design. `EnterprisePdfRenderer.cs` is a fixed hand-drawn layout and has no template body. Next package: a browser print view in that design, plus a backend item for the renderer.
 - Tests: new `production-quick-quote.spec.ts` (2 tests). Full gate result recorded in the PR.
+
 ### 2026-12-19 — PRINT-BRAND: quotation and sales-order printouts in the company design (branch `feat/proposal-print`)
 
 - New "Print / PDF" button on the quotation and sales-order pages (`BrandedPrintButton.tsx`, `branded-print.ts`). It opens the document in a new tab and starts printing; "Save as PDF" in the print dialog gives the file.

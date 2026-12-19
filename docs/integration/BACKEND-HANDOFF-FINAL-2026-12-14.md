@@ -881,6 +881,7 @@ All earlier quotation asks (BE-129 … BE-154) are repeated in section 6 of the 
 ## Addendum (h) — 2026-12-19: printouts in the company design
 
 The owner wants every quotation and sales order PDF in the company's own proposal design. The design has:
+
 - the logo and company block on every page;
 - "Issue Date", a red underlined title (STORAGE PROPOSAL / QUOTATION / SALES ORDER) and a "Prepared For" box;
 - red numbered sections: requirements, facility, a scope table (Inclusions / Exclusions columns), a commercial table with a red header (Description · UOM · Rate · Notes), required documents, general terms, customer acceptance with two signature blocks;
@@ -888,9 +889,9 @@ The owner wants every quotation and sales order PDF in the company's own proposa
 
 `EnterprisePdfRenderer.cs` draws one fixed layout. Layouts can only choose fields, paper size and branding; there is no template body. The frontend now prints this design from the browser (Print / PDF on the quotation and sales order, "Save as PDF" in the print dialog). That copy is not archived, numbered or audited like a generated document.
 
-| ID | Pri | Ask |
-| --- | --- | --- |
-| BE-200 | P1 | Server-side document layouts in the company design for QUOTATION and SALES_ORDER (and later TAX_INVOICE). Either a template body (HTML/Razor rendered to PDF) or the section blocks above in the renderer. Inputs: the logo from `CompanyDto.logoUrl`; the proposal sections (structured after BE-199, or parsed from `remarks` / `commercialTerms` as the frontend does); page x of y; red header colour from the branding profile. Generated copies are archived, so the customer gets the same PDF from the portal. |
+| ID     | Pri | Ask                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-200 | P1  | Server-side document layouts in the company design for QUOTATION and SALES_ORDER (and later TAX_INVOICE). Either a template body (HTML/Razor rendered to PDF) or the section blocks above in the renderer. Inputs: the logo from `CompanyDto.logoUrl`; the proposal sections (structured after BE-199, or parsed from `remarks` / `commercialTerms` as the frontend does); page x of y; red header colour from the branding profile. Generated copies are archived, so the customer gets the same PDF from the portal. |
 
 ## Next gate
 
