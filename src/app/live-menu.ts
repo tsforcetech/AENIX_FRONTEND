@@ -65,7 +65,6 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
       to: '/crm/quotations/new',
       permission: 'commercial.quotation.manage',
     }),
-    item('Quick quote', '/crm/quotations/quick', 'commercial.quotation.manage'),
     item('Contracts', '/crm/contracts', 'commercial.contract.view'),
     item('Projects', '/crm/projects', 'commercial.project.view'),
     item('Sales orders', '/crm/sales-orders', 'commercial.sales_order.view', {

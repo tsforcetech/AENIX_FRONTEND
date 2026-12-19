@@ -61,6 +61,10 @@ test('quick quote: customer, Chiller storage, 20 pallets, 6 months — saved in 
 
   // Reached from the quotations list.
   await page.goto('/crm/quotations');
+  // One menu entry (Quotations); Quick quote is the button on the list, not a second menu item.
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Quick quote' }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Quick quote' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Quick quote' })).toBeVisible();
   const form = page.getByRole('form', { name: 'Quick quote' });

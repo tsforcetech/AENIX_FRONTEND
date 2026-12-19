@@ -934,3 +934,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Rates in tables with quantities and amounts print with two decimals.
 - Sales-order printout checked against the design: order details, services ordered with total, notes, acceptance, page x of y.
 - The server "system layout" PDF cannot show a logo: `EnterprisePdfRenderer` draws no images. This is covered by BE-200 (addendum h).
+
+### 2026-12-19 — Menu: one Quotations entry (branch `fix/menu-quick-quote`)
+
+- The owner found two menu items confusing, so "Quick quote" is removed from the Sales menu. Quick quote is opened from the "Quick quote" button on the Quotations list; the route `/crm/quotations/quick` is unchanged.
