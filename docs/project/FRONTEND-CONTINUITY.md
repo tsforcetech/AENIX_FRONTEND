@@ -926,3 +926,11 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - The tab opens inside the click, then the record is read with the detail GET and written into it.
   - The system layout stays on the record's Print menu, and `production-print.spec.ts` tests the server dialog from there.
   - Lists of other document types are unchanged.
+
+### 2026-12-19 — PRINT-BRAND: Aenix logo on printouts (branch `feat/print-logo`)
+
+- Company-design printouts (quotation, storage proposal, sales order) show the Aenix logo with the tagline, taken from the owner's proposal PDF (`src/assets/aenix-logo-print.png`, 14 KB, inlined so the print tab needs no network). The company record's `logoUrl` is used instead when it is set.
+- "Print this page" (every other screen) shows the same logo in its print-only header.
+- Rates in tables with quantities and amounts print with two decimals.
+- Sales-order printout checked against the design: order details, services ordered with total, notes, acceptance, page x of y.
+- The server "system layout" PDF cannot show a logo: `EnterprisePdfRenderer` draws no images. This is covered by BE-200 (addendum h).

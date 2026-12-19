@@ -1,3 +1,4 @@
+import aenixLogo from '@/assets/aenix-logo-print.png?inline';
 import type { Quotation } from './commercial-api';
 import type { SalesOrder } from './so-api';
 import {
@@ -92,7 +93,8 @@ function linesTable(lines: Line[], currency: string, o: { qty: boolean; total?: 
     : ['Description', 'UOM', `Rate (${currency})`, 'Notes'];
   const rows = lines
     .map((l) => {
-      const rate = l.rate == null ? 'TBA' : num(l.rate);
+      // Proposal rates print as typed (1.9); priced tables with amounts use two decimals (1,757.50).
+      const rate = l.rate == null ? 'TBA' : o.qty ? money(l.rate) : num(l.rate);
       const cells = o.qty
         ? [
             esc(l.description),
@@ -333,7 +335,9 @@ table.scope td { width: 50%; }
 
 /** The whole printable HTML document (header and footer repeat on every printed page). */
 export function renderDoc(d: PrintDoc): string {
-  const logo = safeImage(d.company.logoUrl);
+  // The company record's logo when it has one, else the Aenix logo shipped with the app (inline, so the
+  // print tab needs no network).
+  const logo = safeImage(d.company.logoUrl) || safeImage(aenixLogo);
   const head = `<div class="hdr">${
     logo
       ? `<img src="${esc(logo)}" alt="${esc(d.company.name)}">`

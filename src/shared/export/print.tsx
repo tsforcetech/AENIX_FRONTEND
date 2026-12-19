@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import printLogo from '@/assets/aenix-logo-print.png';
 import { api } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/utils/format';
 
@@ -54,8 +55,11 @@ export function PrintHeader() {
   const p = useSyncExternalStore(subscribe, () => info);
   return (
     <div data-print-only="" className="mb-4 border-b border-black pb-2 text-[12px]">
-      <div className="flex justify-between gap-4">
-        <strong>{p.company ?? ''}</strong>
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex items-end gap-3">
+          <img src={printLogo} alt="Aenix" className="h-10 w-auto" />
+          <strong>{p.company ?? ''}</strong>
+        </div>
         <span>{p.printedAt ? `Printed ${p.printedAt}` : ''}</span>
       </div>
     </div>
