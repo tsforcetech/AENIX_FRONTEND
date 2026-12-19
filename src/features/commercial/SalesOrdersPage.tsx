@@ -30,7 +30,7 @@ import {
   type Quotation,
 } from './commercial-api';
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
-import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { useBrandedRowPrint } from './branded-print-hook';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
@@ -62,11 +62,8 @@ export function SalesOrdersPage() {
     }),
     allowed,
   );
-  const printAction = usePrintRowAction<SoListItem>(
-    'SALES_ORDER',
-    (r) => r.id,
-    (r) => r.orderNumber,
-  );
+  // Company-design printout (branded-print.ts); the system layout is on the record's Print menu.
+  const printAction = useBrandedRowPrint<SoListItem>('sales-orders', (r) => r.orderNumber);
   if (!allowed)
     return (
       <div>

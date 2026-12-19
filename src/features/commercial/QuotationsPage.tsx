@@ -24,7 +24,7 @@ import {
   type Quotation,
 } from './commercial-api';
 import { priceState } from '@/shared/ui/line-items';
-import { usePrintRowAction } from '@/features/ops-shared/row-print';
+import { useBrandedRowPrint } from './branded-print-hook';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 import { quoteLinesEditable } from './quote-lines';
@@ -66,11 +66,8 @@ export function QuotationsPage() {
     withQuery(`${COM}/quotations`, { customerId, status, page: String(page), pageSize: String(PAGE) }),
     allowed,
   );
-  const printAction = usePrintRowAction<Quotation>(
-    'QUOTATION',
-    (r) => r.id,
-    (r) => r.quotationNumber,
-  );
+  // Company-design printout (branded-print.ts); the system layout is on the record's Print menu.
+  const printAction = useBrandedRowPrint<Quotation>('quotations', (r) => r.quotationNumber);
   if (!allowed)
     return (
       <div>

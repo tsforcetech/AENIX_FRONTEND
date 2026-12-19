@@ -98,7 +98,9 @@ describe('branded print', () => {
     expect(d.title).toBe('QUOTATION');
     const html = renderDoc(d);
     expect(html).toContain('Amount (AED)');
-    expect(html).toContain('Total (AED, excluding VAT)');
+    expect(html).toContain('Total (AED, excluding 5% VAT)');
+    expect(html).toContain('exclusive of 5% VAT');
+    expect(html).toContain('"Page " counter(page) " of " counter(pages)');
     expect(html).toContain('Validity: This quotation is valid until 30-Dec-2026.');
   });
 

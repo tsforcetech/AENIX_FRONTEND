@@ -350,9 +350,11 @@ test('print: a row Print opens one dialog (layout, language); Print prints and c
   page,
 }) => {
   const state = await start(page, printer);
-  await page.goto('/crm/quotations');
-  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  // Quotation rows print the company design (see the branded-print test); the system layout is on the
+  // record's Print menu.
+  await page.goto('/crm/quotations/qt-1');
+  await systemPrint(page);
+  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1$/);
   const d = printDialog(page);
   await expect(d.getByRole('heading', { name: 'Print QT-261209-143005' })).toBeVisible();
   // The company default layout is preselected; the copy defaults to the customer's.
@@ -365,7 +367,7 @@ test('print: a row Print opens one dialog (layout, language); Print prints and c
   await expect((await axe(page).analyze()).violations).toEqual([]);
   // Clicks inside the dialog never open the row.
   await d.getByText('Layout').click();
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1$/);
 
   // Arabic lists the Arabic layouts; choose one and print.
   await d.getByRole('combobox', { name: 'Language' }).selectOption('ar');
@@ -384,12 +386,12 @@ test('print: a row Print opens one dialog (layout, language); Print prints and c
   expect(String(body.idempotencyKey)).toMatch(/.{8,}/);
   expect(state.documents!.calls).toContain('GET /artifacts/art-1/download');
   expect(state.documents!.calls.filter((c) => c.endsWith('/preview'))).toEqual([]);
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1$/);
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
   // Reopening preselects the remembered layout and language: the second print is Print → Enter.
   await page.reload();
-  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  await systemPrint(page);
   await expect(printDialog(page).getByRole('combobox', { name: 'Language' })).toHaveValue('ar');
   await expect(printDialog(page).getByRole('combobox', { name: 'Layout' })).toHaveValue('tpl-ar');
   await expect(printDialog(page).getByRole('button', { name: 'Print', exact: true })).toBeFocused();
@@ -406,13 +408,12 @@ test('print: a row Print opens one dialog (layout, language); Print prints and c
       JSON.stringify({ templateId: 'tpl-gone', language: 'en', audience: 'Customer' }),
     ),
   );
-  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  await systemPrint(page);
   await expect(printDialog(page).getByRole('combobox', { name: 'Layout' })).toHaveValue('');
   expect(await printFromDialog(page, state)).toMatchObject({ templateId: null, language: 'en' });
 
   // Every transaction list opens the same dialog; Print never opens the row.
   const lists: [string, string, string, RegExp][] = [
-    ['/crm/sales-orders', 'Print SO-261209-143005', 'so-1', /\/crm\/sales-orders$/],
     ['/ops/jobs', 'Print JOB-261209-143005', 'job-1', /\/ops\/jobs$/],
     ['/ops/purchase-orders', 'Print PO-0007', 'po-7', /\/ops\/purchase-orders$/],
     ['/finance/docs/sales-invoices', 'Print SI-261209-0001', 'si-1', /\/finance\/docs\/sales-invoices$/],
@@ -514,8 +515,8 @@ test('print: preview-only users get the dialog with Preview only and a note', as
     mfa: 'none',
     permissions: [...VIEW, 'documents.preview', 'documents.type.view'],
   });
-  await page.goto('/crm/quotations');
-  await page.getByRole('button', { name: 'Print QT-261209-143005' }).click();
+  await page.goto('/crm/quotations/qt-1');
+  await systemPrint(page);
   const d = printDialog(page);
   await expect(d.getByText(/You can preview this document/)).toBeVisible();
   // Without the layouts permission the company default layout is used.
@@ -526,7 +527,7 @@ test('print: preview-only users get the dialog with Preview only and a note', as
   await expect(d.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
   await d.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
-  await expect(page).toHaveURL(/\/crm\/quotations$/);
+  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1$/);
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await d.getByRole('button', { name: 'Close', exact: true }).click();
   await page.goto('/crm/quotations/qt-1');
@@ -623,7 +624,7 @@ test('print: Export downloads what each detail page shows as CSV, Excel and PDF'
 
 test('print: without document permissions only the page print and export remain', async ({ page }) => {
   const state = await start(page, viewer);
-  for (const path of ['/crm/quotations', '/crm/sales-orders', '/ops/jobs', '/finance/docs/sales-invoices']) {
+  for (const path of ['/ops/jobs', '/finance/docs/sales-invoices']) {
     await page.goto(path);
     await page.getByRole('button', { name: 'More actions' }).click();
     await expect(page.getByRole('menuitem', { name: 'Export list (CSV)' })).toBeVisible();
