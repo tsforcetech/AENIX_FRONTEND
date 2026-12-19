@@ -90,7 +90,10 @@ describe('branded print', () => {
     expect(html).toContain('Sample &lt;Foods&gt;');
     expect(html).not.toContain('<Foods>');
     expect(html).not.toContain('javascript:');
-    expect(html).toContain('<div class="brand">Sample Logistics LLC</div>');
+    // The Aenix logo shipped with the app is used instead.
+    expect(html).toMatch(
+      /<img src="data:image\/png;base64,[A-Za-z0-9+/=]{100,}" alt="Sample Logistics LLC">/,
+    );
   });
 
   it('a plain quotation prints quantities, amounts and the total', () => {
