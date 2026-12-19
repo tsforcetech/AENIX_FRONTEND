@@ -917,3 +917,8 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - All text is escaped, and only data already on the record is printed. Users without document permissions also get it: it prints only what the page already shows.
 - Backend: BE-200 (addendum h) asks for the same design in the server renderer, so that copies are archived and numbered.
 - Tests: `branded-print.test.ts` (4 tests); `production-branded-print.spec.ts` (1 test); `production-print.spec.ts` updated for the new menu.
+
+### 2026-12-19 — PRINT-BRAND follow-up: page numbers and 5% VAT (branch `feat/print-page-vat`)
+
+- "Page x of y" at the bottom right of every printed page, using a CSS `@page` margin box. Chrome and Edge print it. Other browsers need "Headers and footers" turned on in their print settings.
+- The rates line now reads "exclusive of 5% VAT", and the total row "excluding 5% VAT", as the owner asked. This is printed text only: no VAT is calculated. Taking the rate from the VAT master instead of the text is part of BE-200.

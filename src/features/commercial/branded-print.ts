@@ -108,7 +108,7 @@ function linesTable(lines: Line[], currency: string, o: { qty: boolean; total?: 
     .join('');
   const total =
     o.qty && o.total != null
-      ? `<tr class="total"><td colspan="4">Total (${esc(currency)}, excluding VAT)</td><td class="c4">${esc(
+      ? `<tr class="total"><td colspan="4">Total (${esc(currency)}, excluding 5% VAT)</td><td class="c4">${esc(
           money(o.total),
         )}</td><td></td></tr>`
       : '';
@@ -118,7 +118,7 @@ function linesTable(lines: Line[], currency: string, o: { qty: boolean; total?: 
 }
 
 const vatNote = (currency: string) =>
-  `<p class="muted">All rates are quoted in ${esc(currency)} and are exclusive of VAT unless explicitly stated otherwise.</p>`;
+  `<p class="muted">All rates are quoted in ${esc(currency)} and are exclusive of 5% VAT unless explicitly stated otherwise.</p>`;
 
 function acceptance(customer: string, company: string, what: string) {
   const sig = (who: string, extra: string[]) =>
@@ -279,7 +279,10 @@ export function salesOrderDoc(so: SalesOrder, company: CompanyBlock): PrintDoc {
 
 const RED = '#a3211c';
 const CSS = `
-@page { size: A4; margin: 14mm 14mm 16mm; }
+@page {
+  size: A4; margin: 14mm 14mm 16mm;
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 7.5pt; font-style: italic; color: #777; vertical-align: top; padding-top: 3mm; }
+}
 * { box-sizing: border-box; }
 body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #222; }
 .page { width: 100%; border-collapse: collapse; }
