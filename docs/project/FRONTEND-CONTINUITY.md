@@ -952,3 +952,9 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - The owner found short forms (e.g. "Deactivate X" with only "Reason (optional)") odd as a 60% side drawer. `Dialog` now measures a md dialog when it opens: with 3 fields or fewer and no table it is a small centred popup; longer entry forms stay as the side drawer. `sm` dialogs stay centred; an explicit `variant` always wins.
 - e2e: `production-row-actions` asserts the generic master Deactivate dialog is centred and not a drawer; `production-drawer` still asserts "New service" is a drawer.
 - Next gate: merge after CI; backend ledger entry requested.
+
+### 2026-12-19 — More action forms as small popups (branch `fix/small-dialogs-2`)
+
+- Owner asked for Move stage and all similar action forms to be small popups. The `Dialog` threshold for a centred popup is raised from 3 to 6 fields (md dialogs, no table): follow-up, complete activity, convert to quotation, cancel/approve/reject and similar now open centred. Long entry forms (e.g. New service) stay as the side drawer.
+- e2e: `production-commercial` asserts Move stage and Schedule follow-up are not drawers; `production-drawer` still asserts New service is a drawer.
+- Next gate: merge after CI; backend ledger entry requested.
