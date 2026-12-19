@@ -946,3 +946,9 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - The reason box still appears only when a typed price overrides an agreed rate or the standard price. The contract is unchanged: the line is still sent as `rateSourceType: Manual` with the default reason "Price entered by hand" (the server requires a reason); the `manual_price` permission still applies.
 - New e2e: `production-quote-fast` "with no agreed rate and no standard price the price is simply typed — no reason box".
 - Next gate: merge after CI; backend ledger entry requested for both entries above.
+
+### 2026-12-19 — Small forms open as a centred popup (branch `fix/small-dialogs`)
+
+- The owner found short forms (e.g. "Deactivate X" with only "Reason (optional)") odd as a 60% side drawer. `Dialog` now measures a md dialog when it opens: with 3 fields or fewer and no table it is a small centred popup; longer entry forms stay as the side drawer. `sm` dialogs stay centred; an explicit `variant` always wins.
+- e2e: `production-row-actions` asserts the generic master Deactivate dialog is centred and not a drawer; `production-drawer` still asserts "New service" is a drawer.
+- Next gate: merge after CI; backend ledger entry requested.

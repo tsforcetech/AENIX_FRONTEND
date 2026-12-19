@@ -1,13 +1,19 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDiscardGuard } from './ConfirmDialog';
 
 /**
  * Accessible modal built on the native <dialog> (focus trap + Esc handled by the browser).
  * Entry dialogs (md/lg/xl) open as a full-height drawer from the right, so long forms use the whole
  * screen height and the save bar stays in view (60% of the width on desktop, full width on a phone);
- * small confirmations (sm) stay centred.
+ * small confirmations (sm) stay centred. A md dialog with only a few fields (a reason, a date, a stage —
+ * e.g. "Deactivate X" with "Reason (optional)") is measured when it opens and shown as a small centred
+ * popup instead of a near-empty drawer. An explicit `variant` always wins.
  */
+/** A md dialog with this many form fields or fewer (and no table) opens centred. */
+export const SMALL_FORM_FIELDS = 3;
+const FIELDS =
+  'input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,[role=combobox]';
 export function Dialog({
   open,
   onClose,
@@ -31,10 +37,27 @@ export function Dialog({
   /** Defaults to 'drawer' for md/lg/xl and 'center' for sm. */
   variant?: 'drawer' | 'center';
 }) {
-  const drawer = (variant ?? (size === 'sm' ? 'center' : 'drawer')) === 'drawer';
+  const ref = useRef<HTMLDialogElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Measured once per opening: a md dialog with few fields is a small centred popup.
+  const [small, setSmall] = useState(false);
+  const measured = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      measured.current = false;
+      return;
+    }
+    if (measured.current || variant || size !== 'md' || !bodyRef.current) return;
+    measured.current = true;
+    const b = bodyRef.current;
+    const isSmall =
+      !b.querySelector('table,[role=table],[role=grid]') &&
+      b.querySelectorAll(FIELDS).length <= SMALL_FORM_FIELDS;
+    setSmall(isSmall);
+  }, [open, variant, size]);
+  const drawer = (variant ?? (size === 'sm' || small ? 'center' : 'drawer')) === 'drawer';
   const width =
     size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : size === 'sm' ? 'max-w-md' : 'max-w-lg';
-  const ref = useRef<HTMLDialogElement>(null);
   const discard = useDiscardGuard(dirty);
   const titleId = useId();
   const descId = useId();
@@ -91,7 +114,10 @@ export function Dialog({
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
-          <div className={drawer ? 'min-h-0 flex-1 overflow-y-auto px-6 py-5' : 'overflow-y-auto px-6 py-5'}>
+          <div
+            ref={bodyRef}
+            className={drawer ? 'min-h-0 flex-1 overflow-y-auto px-6 py-5' : 'overflow-y-auto px-6 py-5'}
+          >
             {children}
           </div>
           {footer ? (
