@@ -133,6 +133,11 @@ export interface PrintExportProps {
   sourceResourceId?: string | null;
   sourceLabel: string;
   exportName?: string;
+  /**
+   * Replaces the visible Print button (e.g. the company-design printout); the server document stays in
+   * the button's own menu as "Print (system layout)…".
+   */
+  primaryAction?: { label: string; onClick: () => void };
 }
 
 /**
@@ -145,6 +150,7 @@ export function usePrintExport({
   sourceResourceId,
   sourceLabel,
   exportName,
+  primaryAction,
 }: PrintExportProps) {
   const can = useDocCan();
   const toast = useToast();
@@ -203,6 +209,10 @@ export function usePrintExport({
   const printDoc = (d: PrintableDocument) => setOpenCode(d.code);
 
   const printItems: MenuItem[] = [
+    ...(primaryAction ? printable.slice(0, 1) : []).map((d) => ({
+      label: 'Print (system layout)…',
+      onSelect: () => printDoc(d),
+    })),
     ...printable.slice(1).map((d) => ({
       label: `Print ${d.label.toLowerCase()}`,
       onSelect: () => printDoc(d),
@@ -220,10 +230,10 @@ export function usePrintExport({
     <Button
       variant="secondary"
       icon={<Printer aria-hidden="true" />}
-      onClick={primary ? () => printDoc(primary) : printThisPage}
+      onClick={primaryAction?.onClick ?? (primary ? () => printDoc(primary) : printThisPage)}
       data-print-hide=""
     >
-      Print
+      {primaryAction?.label ?? 'Print'}
     </Button>
   );
   /** Print, plus a small chevron menu with the print options (only when there is a server document). */

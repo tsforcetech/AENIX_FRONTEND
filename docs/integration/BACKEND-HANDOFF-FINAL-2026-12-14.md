@@ -878,6 +878,21 @@ contract already covers: [WAREHOUSE-FINANCE-GAP-2026-12-18.md](WAREHOUSE-FINANCE
 
 All earlier quotation asks (BE-129 … BE-154) are repeated in section 6 of the study with the easy quote screen.
 
+## Addendum (h) — 2026-12-19: printouts in the company design
+
+The owner wants every quotation and sales order PDF in the company's own proposal design. The design has:
+
+- the logo and company block on every page;
+- "Issue Date", a red underlined title (STORAGE PROPOSAL / QUOTATION / SALES ORDER) and a "Prepared For" box;
+- red numbered sections: requirements, facility, a scope table (Inclusions / Exclusions columns), a commercial table with a red header (Description · UOM · Rate · Notes), required documents, general terms, customer acceptance with two signature blocks;
+- a "Confidential — for the addressee only. Page x of y" footer.
+
+`EnterprisePdfRenderer.cs` draws one fixed layout. Layouts can only choose fields, paper size and branding; there is no template body. The frontend now prints this design from the browser (Print / PDF on the quotation and sales order, "Save as PDF" in the print dialog). That copy is not archived, numbered or audited like a generated document.
+
+| ID     | Pri | Ask                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE-200 | P1  | Server-side document layouts in the company design for QUOTATION and SALES_ORDER (and later TAX_INVOICE). Either a template body (HTML/Razor rendered to PDF) or the section blocks above in the renderer. Inputs: the logo from `CompanyDto.logoUrl`; the proposal sections (structured after BE-199, or parsed from `remarks` / `commercialTerms` as the frontend does); page x of y; red header colour from the branding profile. Generated copies are archived, so the customer gets the same PDF from the portal. |
+
 ## Next gate
 
 - Backend: Section A first (BE-001, BE-002, BE-006, BE-008, BE-009), then the P0 items of addendum (g) (BE-168, BE-169, BE-171, BE-172, BE-178, BE-182, BE-185, BE-187, BE-188, BE-193, BE-199), then BE-155/158/159 (real invoice layout), BE-165 (margin per customer), BE-153 (edit agreed price) and BE-144/BE-145/BE-147 (discounts, owner priority), BE-129/BE-130/BE-143 (owner priority), then the P1 items of Section B, and republish with an updated contract.
