@@ -19,7 +19,8 @@ import { COM, money, useComGet, words, type Paged, type RatePick } from './comme
  * left "price later" (UnpricedDraft — the document cannot be submitted/confirmed until it is priced).
  *
  * QUOTE-FAST: there is no pricing-mode choice. One price box per line: the agreed rate fills it; typing
- * a different price makes the line manual (a reason box appears under it); typing the agreed rate back
+ * a different price makes the line manual (a reason box appears under it only when it overrides an agreed
+ * or standard rate — with no rate, the price is simply typed and the default reason is sent); typing the agreed rate back
  * (or "Use agreed rate") returns it to the agreed rate; "Price later" is a small button under it. The
  * line's `mode` is derived from those actions; the request body (`linePricing`) is unchanged.
  */
@@ -625,15 +626,20 @@ export function PricedLinesTable({
                 <span className="sr-only"> line {n}</span>
               </button>
             ) : noRate && !manual && customerId && l.serviceId ? (
-              <p className="text-caption text-warning">
+              <p className="text-caption text-fg-secondary">
                 {!rateLookup
-                  ? 'No agreed rates here — type the price.'
+                  ? 'Type the price for this quotation.'
                   : manualAllowed
-                    ? 'No agreed rate — type the price.'
+                    ? 'No agreed rate — type the price for this quotation.'
                     : 'No agreed rate — ask a manager or price later.'}
               </p>
             ) : null}
-            {manual ? (
+            {manual && !agreed && l.manualPrice.trim() !== '' ? (
+              <p className="text-caption text-fg-secondary" role="status">
+                Price entered for this quotation
+              </p>
+            ) : null}
+            {manual && agreed ? (
               <Cell name="manualPriceReason" error={err(i, 'manualPriceReason')}>
                 {(a) => (
                   <input
