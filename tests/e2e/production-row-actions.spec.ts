@@ -174,6 +174,12 @@ test('row actions: a generic master deactivates from the row only after confirma
   await row.getByRole('button', { name: 'Deactivate DXB' }).click();
   const dlg = page.getByRole('dialog');
   await expect(dlg).toBeVisible();
+  // A short form (only a reason) is a small centred popup, not a side drawer.
+  await expect(dlg).not.toHaveAttribute('data-drawer', '');
+  const box = (await dlg.boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  expect(box.width).toBeLessThanOrEqual(520);
+  expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(4);
   expect(state.posts.length).toBe(sent);
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await dlg.getByRole('button', { name: 'Deactivate' }).click();
