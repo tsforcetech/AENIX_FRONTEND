@@ -61,4 +61,15 @@ test('quotation Print / PDF opens the storage proposal in the company design', a
   await expect(tab.getByRole('columnheader', { name: 'Rate (AED)' })).toBeVisible();
   await expect(tab.getByRole('heading', { name: /Customer Acceptance$/ })).toBeVisible();
   await expect(tab.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
+  await tab.close();
+
+  // The list row's Print icon opens the same design (the record is read, then written into the tab).
+  await page.goto('/crm/quotations');
+  const [rowTab] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: /^Print QT-/ }).click(),
+  ]);
+  await expect(rowTab.getByRole('heading', { level: 1, name: 'STORAGE PROPOSAL' })).toBeVisible();
+  await expect(rowTab.getByText('exclusive of 5% VAT', { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/quotations$/);
 });

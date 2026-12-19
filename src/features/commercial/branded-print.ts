@@ -363,8 +363,21 @@ export function renderDoc(d: PrintDoc): string {
  * Open the document in a new tab and start printing (the dialog offers "Save as PDF"). The tab is opened
  * straight from the click so pop-up blockers allow it; it keeps a Print button for later.
  */
-export function openPrint(d: PrintDoc): boolean {
+/** Open the print tab at once (inside the click, so pop-up blockers allow it) while the record loads. */
+export function openPrintTab(): Window | null {
   const w = window.open('', '_blank');
+  if (w) {
+    w.document.open();
+    w.document.write(
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preparing…</title></head><body style="font-family:Arial,sans-serif;padding:24px;color:#555">Preparing the document…</body></html>',
+    );
+    w.document.close();
+  }
+  return w;
+}
+
+export function openPrint(d: PrintDoc, tab?: Window | null): boolean {
+  const w = tab ?? window.open('', '_blank');
   if (!w) return false;
   w.document.open();
   w.document.write(renderDoc(d));

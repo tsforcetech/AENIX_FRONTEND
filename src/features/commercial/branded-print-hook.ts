@@ -3,7 +3,20 @@ import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { useToast } from '@/shared/ui/Toast';
-import { companyBlock, openPrint, type CompanyBlock, type PrintDoc } from './branded-print';
+import { Printer } from 'lucide-react';
+import { createElement } from 'react';
+import type { RowAction } from '@/shared/ui/RowActions';
+import {
+  companyBlock,
+  openPrint,
+  openPrintTab,
+  quotationDoc,
+  salesOrderDoc,
+  type CompanyBlock,
+  type PrintDoc,
+} from './branded-print';
+import { comPath, type Quotation } from './commercial-api';
+import type { SalesOrder } from './so-api';
 
 /** Company name, address and logo for the printout (GET /master/company; left plain without access). */
 function useCompanyBlock(): CompanyBlock {
@@ -39,4 +52,47 @@ export function useBrandedPrint(build: (company: CompanyBlock) => PrintDoc | und
         });
     },
   };
+}
+
+/**
+ * The list row's Print icon on quotations and sales orders: the company-design printout of that record.
+ * The tab opens inside the click; the full record (lines, proposal text) is then read with the same GET
+ * the detail page uses and written into it.
+ */
+export function useBrandedRowPrint<T extends { id: string }>(
+  kind: 'quotations' | 'sales-orders',
+  number: (row: T) => string,
+) {
+  const company = useCompanyBlock();
+  const toast = useToast();
+  return (row: T): RowAction => ({
+    kind: 'print',
+    label: `Print ${number(row)}`,
+    icon: createElement(Printer, { 'aria-hidden': true }),
+    onClick: () => {
+      const tab = openPrintTab();
+      if (!tab) {
+        toast({
+          title: 'The print page was blocked',
+          body: 'Allow pop-ups for this site, then press Print again.',
+        });
+        return;
+      }
+      void (async () => {
+        try {
+          const doc =
+            kind === 'quotations'
+              ? quotationDoc(await api.get<Quotation>(comPath('quotations', row.id)), company)
+              : salesOrderDoc(await api.get<SalesOrder>(comPath('sales-orders', row.id)), company);
+          openPrint(doc, tab);
+        } catch {
+          tab.close();
+          toast({
+            title: `Could not prepare ${number(row)} for printing`,
+            body: 'Try again from the record.',
+          });
+        }
+      })();
+    },
+  });
 }

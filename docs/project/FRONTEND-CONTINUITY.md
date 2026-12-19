@@ -922,3 +922,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 
 - "Page x of y" at the bottom right of every printed page, using a CSS `@page` margin box. Chrome and Edge print it. Other browsers need "Headers and footers" turned on in their print settings.
 - The rates line now reads "exclusive of 5% VAT", and the total row "excluding 5% VAT", as the owner asked. This is printed text only: no VAT is calculated. Taking the rate from the VAT master instead of the text is part of BE-200.
+- The list row Print icon on Quotations and Sales orders now opens the company-design printout as well (`useBrandedRowPrint`).
+  - The tab opens inside the click, then the record is read with the detail GET and written into it.
+  - The system layout stays on the record's Print menu, and `production-print.spec.ts` tests the server dialog from there.
+  - Lists of other document types are unchanged.
