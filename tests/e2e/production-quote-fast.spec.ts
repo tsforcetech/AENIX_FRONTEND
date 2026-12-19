@@ -362,3 +362,47 @@ test('quote fast: with no agreed rate the service standard price fills the box a
     },
   ]);
 });
+
+test('quote fast: with no agreed rate and no standard price the price is simply typed — no reason box', async ({
+  page,
+}) => {
+  const { state, form } = await start(page, true, async (st) => {
+    st.masters.services.push({
+      id: 'svc-new',
+      code: 'FUM',
+      name: 'Fumigation',
+      status: 'Active',
+      uomCode: 'PLT',
+      standardSellingPrice: null,
+      currencyCode: null,
+      concurrencyStamp: 's',
+    });
+    await page.route('**/api/v1/commercial/quotations/select-rate', async (route) => {
+      const b = route.request().postDataJSON() as { serviceId?: string };
+      if (b.serviceId !== 'svc-new') return route.fallback();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ isMatch: false, unitRate: 0, candidates: [], errorMessage: 'No rate' }),
+      });
+    });
+  });
+  await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-new');
+  await expect(form.getByText('No agreed rate — type the price for this quotation.')).toBeVisible();
+  const price = form.getByRole('textbox', { name: 'Price line 1', exact: true });
+  await price.fill('35');
+  await expect(form.getByText('Price entered for this quotation')).toBeVisible();
+  await expect(form.getByRole('textbox', { name: 'Reason for this price (line 1)' })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
+  expect(created(state).lines).toMatchObject([
+    {
+      serviceId: 'svc-new',
+      unitSellingPrice: 35,
+      rateSourceType: 'Manual',
+      manualPriceReason: 'Price entered by hand',
+    },
+  ]);
+});

@@ -938,3 +938,11 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 ### 2026-12-19 — Menu: one Quotations entry (branch `fix/menu-quick-quote`)
 
 - The owner found two menu items confusing, so "Quick quote" is removed from the Sales menu. Quick quote is opened from the "Quick quote" button on the Quotations list; the route `/crm/quotations/quick` is unchanged.
+- Gate on ff9e2e9: unit 74 files / 460 passed; e2e 313 passed, 2 skipped (8.5m).
+
+### 2026-12-19 — Quotation lines: direct price entry when there is no agreed rate (branch `fix/quote-direct-price`)
+
+- The owner noted most services have no approved rate yet, and the "manual price" reason box made typing a price look like an exception. Now, when a line has no agreed rate and no standard price, the price is simply typed: the hint reads "No agreed rate — type the price for this quotation." and, once typed, "Price entered for this quotation". No reason box appears.
+- The reason box still appears only when a typed price overrides an agreed rate or the standard price. The contract is unchanged: the line is still sent as `rateSourceType: Manual` with the default reason "Price entered by hand" (the server requires a reason); the `manual_price` permission still applies.
+- New e2e: `production-quote-fast` "with no agreed rate and no standard price the price is simply typed — no reason box".
+- Next gate: merge after CI; backend ledger entry requested for both entries above.
