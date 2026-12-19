@@ -43,6 +43,8 @@ import { PricedLineDialog } from './PricedLineDialog';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
+import { BrandedPrintButton } from './BrandedPrintButton';
+import { salesOrderDoc } from './branded-print';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
@@ -214,7 +216,12 @@ export function SalesOrderPage() {
         }
         subtitle={so.customerName ?? so.customerCode ?? undefined}
         edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
-        print={pe.printButton}
+        print={
+          <>
+            <BrandedPrintButton build={(c) => salesOrderDoc(so, c)} />
+            {pe.printButton}
+          </>
+        }
         primary={primary}
         moreBusy={pe.busy}
         more={[

@@ -40,6 +40,8 @@ import { ProposalView } from './ProposalView';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
+import { BrandedPrintButton } from './BrandedPrintButton';
+import { quotationDoc } from './branded-print';
 import { LinesNote, RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { useToast } from '@/shared/ui/Toast';
@@ -194,7 +196,12 @@ export function QuotationPage() {
         }
         subtitle={x.customerName ?? x.customerCode ?? undefined}
         edit={openEdit ? { label: 'Edit', onClick: openEdit } : undefined}
-        print={pe.printButton}
+        print={
+          <>
+            <BrandedPrintButton build={(c) => quotationDoc(x, c)} />
+            {pe.printButton}
+          </>
+        }
         primary={primary}
         moreBusy={pe.busy}
         more={[

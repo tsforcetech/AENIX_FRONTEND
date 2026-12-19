@@ -902,3 +902,17 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - **DataTable**: an empty table inside a page section is now one dashed line (title, short hint, optional action), not column headers over a blank area. Enquiry services, activities and stage history have hints.
 - **Not possible from the frontend:** quotation and sales-order PDFs in the company proposal design. `EnterprisePdfRenderer.cs` is a fixed hand-drawn layout and has no template body. Next package: a browser print view in that design, plus a backend item for the renderer.
 - Tests: new `production-quick-quote.spec.ts` (2 tests). Full gate result recorded in the PR.
+### 2026-12-19 — PRINT-BRAND: quotation and sales-order printouts in the company design (branch `feat/proposal-print`)
+
+- New "Print / PDF" button on the quotation and sales-order pages (`BrandedPrintButton.tsx`, `branded-print.ts`). It opens the document in a new tab and starts printing; "Save as PDF" in the print dialog gives the file.
+- The layout follows the owner's Storage Proposal PDFs:
+  - logo (`CompanyDto.logoUrl`, https or same-site only) and company block, repeated on every page;
+  - Issue Date (14-Dec-2026 style), red underlined title, "Prepared For" box with the customer and the reference (number, revision, valid until);
+  - red numbered sections; Inclusions / Exclusions table; commercial table with a red header; minimum billing, invoice date and payment terms;
+  - required documents, general terms, notes, customer acceptance with two signature blocks;
+  - "Confidential — for the addressee only" footer.
+- Quotations with proposal sections print as STORAGE PROPOSAL (rates table without quantities, as in the owner's PDFs). Other quotations print as QUOTATION with quantities, amounts and the total.
+- Sales orders print as SALES ORDER: order details, services ordered with quantities and total, notes, acceptance.
+- All text is escaped, and only data already on the record is printed. The server "Print" button (system layout) stays next to it.
+- Backend: BE-200 (addendum h) asks for the same design in the server renderer, so that copies are archived and numbered.
+- Tests: `branded-print.test.ts` (4 tests); `production-branded-print.spec.ts` (1 test).
