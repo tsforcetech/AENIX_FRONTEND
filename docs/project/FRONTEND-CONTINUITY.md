@@ -926,3 +926,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
   - The tab opens inside the click, then the record is read with the detail GET and written into it.
   - The system layout stays on the record's Print menu, and `production-print.spec.ts` tests the server dialog from there.
   - Lists of other document types are unchanged.
+
+### 2026-12-19 — Menu: one Quotations entry (branch `fix/menu-quick-quote`)
+
+- The owner found two menu items confusing, so "Quick quote" is removed from the Sales menu. Quick quote is opened from the "Quick quote" button on the Quotations list; the route `/crm/quotations/quick` is unchanged.
