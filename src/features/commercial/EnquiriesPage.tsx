@@ -1,4 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { EnquiryBoard, PipelineTabs } from './EnquiryBoard';
 import { Columns3, List } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
@@ -51,12 +52,17 @@ export function EnquiriesPage() {
   const [page, setPage] = useState(1);
   const allowed = can('enquiry.view');
   const pipelines = useComGet<Pipeline[]>(`${COM}/enquiry-pipelines`, allowed && can('config.view'));
-  const board = view === 'board';
+  const active = (pipelines.data ?? []).filter((p) => p.pipeline.isActive !== false);
+  // Board needs one pipeline: the chosen one, else the default, else the first (no empty "choose" screen).
+  const boardPipeline =
+    active.find((p) => p.pipeline.id === pipelineId) ?? active.find((p) => p.pipeline.isDefault) ?? active[0];
+  const board = view === 'board' && !!boardPipeline;
+  const effectivePipelineId = board ? (boardPipeline?.pipeline.id ?? '') : pipelineId;
   const q = useComGet<Paged<Enquiry>>(
     withQuery(`${COM}/enquiries/enhanced`, {
       search: search.trim(),
       customerId,
-      pipelineId,
+      pipelineId: effectivePipelineId,
       status,
       dueFollowUpBefore: dueBefore,
       page: board ? '1' : String(page),
@@ -75,10 +81,6 @@ export function EnquiriesPage() {
     setPage(1);
     f(v);
   };
-  const pipe = pipelines.data?.find((p) => p.pipeline.id === pipelineId);
-  const stages = [...(pipe?.stages ?? [])]
-    .filter((s) => s.isActive)
-    .sort((a, b) => a.displayOrder - b.displayOrder);
   const items = q.data?.items ?? [];
   const create = can('enquiry.manage');
   const newEnquiry = () => void navigate({ to: '/crm/enquiries/new' });
@@ -140,52 +142,22 @@ export function EnquiriesPage() {
       }
     >
       {q.error ? <ErrorNote error={q.error} /> : null}
-      {board ? (
-        !pipelineId ? (
-          <StatusMessage kind="empty" title="Choose a pipeline to see its stages" />
-        ) : (
-          <div className="grid gap-3 overflow-x-auto md:grid-flow-col md:auto-cols-[minmax(220px,1fr)]">
-            {stages.map((s) => {
-              const cards = items.filter((e) => e.currentStageId === s.id);
-              return (
-                <section
-                  key={s.id}
-                  aria-label={`${s.stageName} stage`}
-                  className="rounded-lg border border-border-subtle bg-surface-muted p-2"
-                >
-                  <h2 className="mb-2 flex items-center justify-between px-1 text-body-s font-semibold">
-                    <span>{s.stageName}</span>
-                    <span className="text-caption text-fg-muted">
-                      {cards.length} · {s.probability}%
-                    </span>
-                  </h2>
-                  <ul className="space-y-2">
-                    {cards.map((e) => (
-                      <li
-                        key={e.id}
-                        className="rounded-md border border-border-subtle bg-surface p-2 text-body-s"
-                      >
-                        <Link
-                          to="/crm/enquiries/$id"
-                          params={{ id: e.id }}
-                          className="font-medium text-brand"
-                        >
-                          {e.enquiryNumber}
-                        </Link>
-                        <p>{e.subject}</p>
-                        <p className="text-caption text-fg-muted">{party(e)}</p>
-                        {e.nextFollowUpDate ? (
-                          <p className="text-caption text-fg-muted">Follow up {day(e.nextFollowUpDate)}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                    {cards.length === 0 ? <li className="px-1 text-caption text-fg-muted">None</li> : null}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        )
+      {view === 'board' && active.length > 1 ? (
+        <PipelineTabs
+          pipelines={active}
+          value={boardPipeline?.pipeline.id ?? ''}
+          onChange={reset(setPipelineId)}
+        />
+      ) : null}
+      {view === 'board' && !boardPipeline && !pipelines.isPending ? (
+        <StatusMessage
+          kind="empty"
+          title="No pipeline to show as a board"
+          description="Set up an enquiry pipeline in Settings, or use the list view."
+        />
+      ) : null}
+      {board && boardPipeline ? (
+        <EnquiryBoard pipeline={boardPipeline} items={items} canMove={can('enquiry.pipeline_move')} />
       ) : (
         <DataTable
           caption="Enquiries"

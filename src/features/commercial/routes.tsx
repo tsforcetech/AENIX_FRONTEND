@@ -11,6 +11,7 @@ import { PipelinesPage } from './PipelinesPage';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
 import { QuotationEditorPage } from './QuotationEditorPage';
+import { QuickQuotePage } from './QuickQuotePage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
 import { SalesOrderEditorPage } from './SalesOrderEditorPage';
@@ -39,6 +40,7 @@ export function commercialRoutes(parent: AppParentRoute) {
       validateSearch: (s: Record<string, unknown>): { copyFrom?: string } =>
         typeof s.copyFrom === 'string' && s.copyFrom ? { copyFrom: s.copyFrom } : {},
     }),
+    createRoute({ getParentRoute: () => parent, path: 'crm/quotations/quick', component: QuickQuotePage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'crm/quotations/$id',
