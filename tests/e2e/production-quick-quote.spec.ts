@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { seedTemplates } from './proposal-seed';
 
 /** QUICK-QUOTE: customer → type → volume → save → print, on one screen. Also the enquiry board. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -37,6 +38,7 @@ function seedQuote(state: MockState) {
     { id: 'u-2', code: 'UNIT', name: 'Unit', isActive: true },
   ];
   state.masters.warehouses = [{ id: 'wh-1', code: 'WH1', name: 'Main warehouse', status: 'Active' }];
+  seedTemplates(state);
 }
 
 test('quick quote: customer, Chiller storage, 20 pallets, 6 months — saved in one go, then print', async ({
@@ -53,6 +55,7 @@ test('quick quote: customer, Chiller storage, 20 pallets, 6 months — saved in 
       'master.warehouse.view',
       'documents.generate',
       'documents.preview',
+      'commercial.config.view',
     ],
   });
   await page.clock.setFixedTime(new Date(2026, 11, 17, 10, 0, 0));
@@ -76,9 +79,11 @@ test('quick quote: customer, Chiller storage, 20 pallets, 6 months — saved in 
   await pick(form.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   const type = form.getByRole('group', { name: 'Quotation type' });
   await expect(type.getByRole('button', { name: 'Chiller storage' })).toBeEnabled();
+  // Inactive templates are not offered.
+  await expect(type.getByRole('button', { name: 'Retired template' })).toHaveCount(0);
   await type.getByRole('button', { name: 'Chiller storage' }).click();
   await expect(type.getByRole('button', { name: 'Chiller storage' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(form.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Chiller food storage');
+  await expect(form.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Chiller storage');
   await expect(form.getByRole('textbox', { name: 'Price line 1', exact: true })).toHaveValue('12.5');
 
   await form.getByRole('textbox', { name: /^Volume/ }).fill('20');
@@ -102,8 +107,28 @@ test('quick quote: customer, Chiller storage, 20 pallets, 6 months — saved in 
     { serviceId: 'svc-out' },
     { serviceId: 'svc-dep' },
   ]);
-  expect(String(body.remarks)).toContain('- Volume: 20 Pallets');
-  expect(String(body.remarks)).toContain('6 months');
+  // BE-199: the proposal goes in proposalDetails, with the template's clauses and the line charge kinds.
+  expect(body).toMatchObject({
+    templateId: 'tpl-cs',
+    remarks: null,
+    proposalDetails: {
+      estimatedVolume: 20,
+      estimatedVolumeUnit: 'Pallets',
+      expectedDuration: '6 months',
+      storageCondition: 'Chiller +7 °C',
+    },
+  });
+  expect(body.commercialTermClauses).toEqual(
+    expect.arrayContaining([expect.objectContaining({ title: 'Insurance' })]),
+  );
+  expect(body.lines).toMatchObject([
+    { chargeKind: 'Recurring', rateDisplayText: 'per pallet / day' },
+    { chargeKind: 'OneTime' },
+    { chargeKind: 'OneTime' },
+    { chargeKind: 'RefundableDeposit' },
+  ]);
+  // The template line whose service is not in the customer's services is not invented.
+  expect(body.lines).toHaveLength(4);
   await expect(page.getByRole('button', { name: /Print \/ PDF/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open quotation' })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);

@@ -1,6 +1,7 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
+import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -15,7 +16,7 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState {
+export interface MockState extends ProposalMockState {
   authenticated: boolean;
   /** Services the customer has no agreed rate for (select-rate returns no match). */
   noAgreedRate?: string[];
@@ -312,6 +313,8 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    const pr = handleProposal(state, req, url, method, user.permissions, csrf);
+    if (pr) return json(route, pr.status, pr.body);
     // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
     const rp = state.reporting;
     if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {
