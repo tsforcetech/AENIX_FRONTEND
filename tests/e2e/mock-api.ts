@@ -1,6 +1,7 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
+import { handlePlatform, type PlatformMock } from './mocks/platform';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -246,6 +247,10 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         environment: 'Test',
         timestampUtc: '2026-12-05T00:00:00Z',
       });
+    // DELTA-1221 platform (served only when a spec seeds `platform`; see mocks/platform.ts).
+    const platform = (state as MockState & { platform?: PlatformMock }).platform;
+    const pr = platform && handlePlatform(platform, req, url, method, user.permissions);
+    if (pr) return json(route, pr.status, pr.body);
     if (path === '/api/v1/identity/auth/login') {
       const body = req.postDataJSON() as { userNameOrEmail: string; password: string };
       if (body.password !== 'correct-password') return json(route, 401, { error: 'Invalid credentials.' });
