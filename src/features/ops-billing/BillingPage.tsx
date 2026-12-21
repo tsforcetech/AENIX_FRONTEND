@@ -24,7 +24,7 @@ import {
   billTone,
   money,
   num,
-  readRecentPreps,
+  exceptionOpen,
   useBillCan,
   useBillGet,
   useBillWrite,
@@ -32,7 +32,12 @@ import {
   words,
   type Charge,
   type ChargePage,
+  type BillingException,
+  type LinkedInvoice,
+  type PreparationList,
 } from './billing-api';
+import { linkedInvoiceSummary } from './billing-delta';
+import { RowActions } from '@/shared/ui/RowActions';
 import { PrepareDialog } from './PrepareDialog';
 import { ReconciliationTab } from './ReconciliationTab';
 
@@ -600,71 +605,170 @@ function ObligationsTab() {
   );
 }
 
-/** OP011.06 — preparations have no list endpoint (API-ISS-014): recent ones + open by number/id. */
+const PREP_PAGE = 25;
+const HIST_PAGE = 50;
+
+/** BE-052 — GET /preparations: paged, filtered list from the server (replaces the browser-kept list). */
 function PreparationsTab() {
   const navigate = useNavigate();
-  const [id, setId] = useState('');
-  const recent = readRecentPreps();
+  const can = useBillCan();
+  const customers = useNames(CUSTOMER);
+  const vendors = useNames(VENDOR);
+  const empty = { direction: '', status: '', customerId: '', fromDate: '', toDate: '' };
+  const [f, setF] = useState(empty);
+  const [page, setPage] = useState(1);
+  const set = (k: keyof typeof empty) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    setPage(1);
+  };
+  const q = useBillGet<PreparationList>(
+    withQuery(`${BILL}/preparations`, { ...f, page: String(page), pageSize: String(PREP_PAGE) }),
+  );
+  const total = Number(q.data?.totalCount ?? 0);
   return (
     <Card>
-      <CardBody>
-        <p className="mb-3 text-body-s text-fg-muted">
-          Start a preparation from <strong>Unbilled charges</strong> by ticking charges and choosing “Prepare
-          invoice”. Reserved preparations you opened on this device are listed here.
-        </p>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (id.trim()) void navigate({ to: '/ops/billing/preparations/$id', params: { id: id.trim() } });
-          }}
-        >
-          <TextField
-            label="Preparation reference"
-            hint="Paste the reference from a preparation link a colleague shared."
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-          />
-          <Button type="submit" variant="secondary">
-            Open
-          </Button>
-        </form>
-      </CardBody>
-      <DataTable
-        caption="Recent preparations"
-        exportName="Recent preparations"
-        rows={recent}
-        rowKey={(r) => r.id}
-        emptyTitle="No preparations on this device yet"
-        emptyDescription="Tick charges under Unbilled charges and choose “Prepare invoice” to start one."
-        columns={[
-          {
-            key: 'n',
-            header: 'Preparation',
-            cell: (r) => (
-              <Link
-                to="/ops/billing/preparations/$id"
-                params={{ id: r.id }}
-                className="font-medium text-brand"
-              >
-                {r.number}
-              </Link>
-            ),
-          },
-          { key: 'a', header: 'Opened', cell: (r) => dt(r.at) },
-        ]}
-      />
+      <ListPage
+        level={2}
+        framed={false}
+        title="Preparations"
+        description="Charges grouped for invoicing. Start one from Unbilled charges by ticking charges and choosing “Prepare invoice”."
+        filterCount={Object.values(f).filter(Boolean).length}
+        onClearFilters={() => {
+          setF(empty);
+          setPage(1);
+        }}
+        filters={
+          <>
+            {can('vendor_cost_view') ? (
+              <PickField
+                label="Direction"
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'CustomerCharge', label: 'Customer charges' },
+                  { value: 'VendorObligation', label: 'Vendor costs' },
+                ]}
+                value={f.direction}
+                onChange={set('direction')}
+              />
+            ) : null}
+            <PickField
+              label="Status"
+              options={[
+                { value: '', label: 'All' },
+                { value: 'Reserved', label: 'Reserved' },
+                { value: 'Cancelled', label: 'Cancelled' },
+              ]}
+              value={f.status}
+              onChange={set('status')}
+            />
+            <LookupPick
+              label="Customer"
+              spec={CUSTOMER}
+              value={f.customerId}
+              onChange={set('customerId')}
+              allLabel="All customers"
+            />
+            <TextField
+              label="From"
+              type="date"
+              value={f.fromDate}
+              onChange={(e) => set('fromDate')(e.target.value)}
+            />
+            <TextField
+              label="To"
+              type="date"
+              value={f.toDate}
+              onChange={(e) => set('toDate')(e.target.value)}
+            />
+          </>
+        }
+      >
+        {q.error ? <ErrorNote error={q.error} /> : null}
+        <DataTable
+          caption="Preparations"
+          exportName="Billing preparations"
+          rows={q.data?.items ?? []}
+          loading={q.isPending}
+          rowKey={(r) => r.session.id}
+          onRowClick={(r) =>
+            void navigate({ to: '/ops/billing/preparations/$id', params: { id: r.session.id } })
+          }
+          emptyTitle="No preparations"
+          emptyDescription="Tick charges under Unbilled charges and choose “Prepare invoice” to start one."
+          columns={[
+            {
+              key: 'n',
+              header: 'Preparation',
+              cell: (r) => (
+                <Link
+                  to="/ops/billing/preparations/$id"
+                  params={{ id: r.session.id }}
+                  className="font-medium text-brand"
+                >
+                  {r.session.preparationNumber}
+                </Link>
+              ),
+            },
+            {
+              key: 'p',
+              header: 'Customer / vendor',
+              cell: (r) =>
+                r.session.vendorId
+                  ? (vendors[r.session.vendorId] ?? '—')
+                  : (customers[String(r.session.customerId)] ?? '—'),
+            },
+            {
+              key: 'dt',
+              header: 'Billing date',
+              hideOnMobile: true,
+              cell: (r) => d(r.session.requestedBillingDate),
+            },
+            {
+              key: 'a',
+              header: 'Subtotal',
+              align: 'right',
+              cell: (r) => money(r.session.operationalSubtotal, r.session.currencyCode),
+            },
+            { key: 's', header: 'Status', cell: (r) => <StateBadge s={r.session.status} /> },
+            {
+              key: 'i',
+              header: 'Invoices',
+              hideOnMobile: true,
+              cell: (r) => linkedInvoiceSummary(r.linkedInvoices),
+            },
+          ]}
+          footer={
+            total > PREP_PAGE ? (
+              <Pagination page={page} pageSize={PREP_PAGE} total={total} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
     </Card>
   );
 }
 
-/** OP011.07 — GET /history (both directions, first 100 open charges). */
+/** BE-053 — GET /history: paged (50 a page), filtered by customer, job, status and dates. */
 function HistoryTab() {
   const jobOptions = useJobOptions();
-  const [f, setF] = useState({ customerId: '', jobId: '' });
-  const q = useBillGet<Row[]>(withQuery(`${BILL}/history`, f));
+  const empty = { customerId: '', jobId: '', status: '', fromDate: '', toDate: '' };
+  const [f, setF] = useState(empty);
+  const [page, setPage] = useState(1);
+  const set = (k: keyof typeof empty) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    setPage(1);
+  };
+  const q = useBillGet<Row[]>(
+    withQuery(`${BILL}/history`, { ...f, page: String(page), pageSize: String(HIST_PAGE) }),
+  );
   const rows = (q.data ?? []).map(
-    (x) => x as unknown as { charge: Charge; adjustments: Row[]; reservations: Row[] },
+    (x) =>
+      x as unknown as {
+        charge: Charge;
+        adjustments: Row[];
+        reservations: Row[];
+        linkedInvoices?: LinkedInvoice[] | null;
+      },
   );
   return (
     <Card>
@@ -672,16 +776,19 @@ function HistoryTab() {
         level={2}
         framed={false}
         title="Billing history"
-        description="Shows up to 100 charges still open for billing, with their corrections and reservations."
-        filterCount={[f.customerId, f.jobId].filter(Boolean).length}
-        onClearFilters={() => setF({ customerId: '', jobId: '' })}
+        description="Charges with their corrections, reservations and the invoices that took them."
+        filterCount={Object.values(f).filter(Boolean).length}
+        onClearFilters={() => {
+          setF(empty);
+          setPage(1);
+        }}
         filters={
           <>
             <LookupPick
               label="Customer"
               spec={CUSTOMER}
               value={f.customerId}
-              onChange={(v) => setF((x) => ({ ...x, customerId: v }))}
+              onChange={set('customerId')}
               allLabel="All customers"
             />
             <PickField
@@ -689,7 +796,28 @@ function HistoryTab() {
               searchable
               options={[{ value: '', label: 'All jobs' }, ...jobOptions]}
               value={f.jobId}
-              onChange={(v) => setF((x) => ({ ...x, jobId: v }))}
+              onChange={set('jobId')}
+            />
+            <PickField
+              label="State"
+              options={[
+                { value: '', label: 'All' },
+                ...ELIGIBILITY.map((x) => ({ value: x, label: words(x) })),
+              ]}
+              value={f.status}
+              onChange={set('status')}
+            />
+            <TextField
+              label="From"
+              type="date"
+              value={f.fromDate}
+              onChange={(e) => set('fromDate')(e.target.value)}
+            />
+            <TextField
+              label="To"
+              type="date"
+              value={f.toDate}
+              onChange={(e) => set('toDate')(e.target.value)}
             />
           </>
         }
@@ -724,12 +852,43 @@ function HistoryTab() {
             },
             { key: 's', header: 'State', cell: (r) => <StateBadge s={r.charge.eligibilityState} /> },
             {
+              key: 'i',
+              header: 'Invoices',
+              hideOnMobile: true,
+              cell: (r) => linkedInvoiceSummary(r.linkedInvoices),
+            },
+            {
               key: 'x',
               header: 'Corrections · reservations',
               hideOnMobile: true,
               cell: (r) => `${r.adjustments.length} · ${r.reservations.length}`,
             },
           ]}
+          footer={
+            page > 1 || rows.length === HIST_PAGE ? (
+              <div className="flex items-center justify-between border-t border-border-subtle px-5 py-3 text-caption text-fg-muted">
+                <span>Page {page}</span>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={rows.length < HIST_PAGE}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null
+          }
         />
       </ListPage>
     </Card>
@@ -796,11 +955,39 @@ function ContributionTab() {
   );
 }
 
-/** OP012.01 — GET /exceptions (no resolve endpoint yet; API-ISS-014). */
+/** OP012.01 / BE-052 — GET /exceptions with assign and resolve (operations.billing.exception_manage). */
 function ExceptionsTab() {
   const [status, setStatus] = useState('Open');
   const customers = useNames(CUSTOMER);
-  const q = useBillGet<Row[]>(withQuery(`${BILL}/exceptions`, { status }));
+  const q = useBillGet<BillingException[]>(withQuery(`${BILL}/exceptions`, { status }));
+  const write = useBillWrite();
+  const [action, setAction] = useState<ActionSpec>();
+  const assign = (r: BillingException): ActionSpec => ({
+    title: 'Assign exception',
+    description: `${words(r.exceptionCode)}: ${d(r.reason)}`,
+    schema: 'AssignBillingExceptionRequest',
+    include: ['responsibleUserId', 'reason'],
+    required: ['responsibleUserId', 'reason'],
+    extra: { concurrencyStamp: r.concurrencyStamp },
+    initial: { responsibleUserId: r.responsibleUserId ?? '' },
+    lookups: { responsibleUserId: { resource: 'employees', value: 'linkedUserId' } },
+    labels: { responsibleUserId: 'Assign to', reason: 'Why' },
+    path: `${BILL}/exceptions/${encodeURIComponent(r.id)}/assign`,
+    submitLabel: 'Assign',
+    done: 'Exception assigned',
+  });
+  const resolve = (r: BillingException): ActionSpec => ({
+    title: 'Resolve exception',
+    description: `${words(r.exceptionCode)}: ${d(r.reason)}`,
+    schema: 'ResolveBillingExceptionRequest',
+    include: ['resolutionNotes'],
+    required: ['resolutionNotes'],
+    extra: { concurrencyStamp: r.concurrencyStamp },
+    labels: { resolutionNotes: 'What was done' },
+    path: `${BILL}/exceptions/${encodeURIComponent(r.id)}/resolve`,
+    submitLabel: 'Resolve',
+    done: 'Exception resolved',
+  });
   return (
     <Card>
       <CardBody>
@@ -815,7 +1002,7 @@ function ExceptionsTab() {
           onChange={setStatus}
         />
         <p className="mt-2 text-caption text-fg-muted">
-          Exceptions are raised by the billing engine. Resolving them from this screen is not available yet.
+          Exceptions are raised by the billing engine. Assign one to a colleague or resolve it with a note.
         </p>
       </CardBody>
       {q.error ? <ErrorNote error={q.error} /> : null}
@@ -837,7 +1024,7 @@ function ExceptionsTab() {
             key: 'p',
             header: 'Customer',
             hideOnMobile: true,
-            cell: (r) => customers[String(r.customerId)] ?? d(r.customerId),
+            cell: (r) => (r.customerId ? (customers[r.customerId] ?? '—') : '—'),
           },
           {
             key: 'ch',
@@ -852,10 +1039,32 @@ function ExceptionsTab() {
                 '—'
               ),
           },
+          {
+            key: 'o',
+            header: 'Assigned',
+            hideOnMobile: true,
+            cell: (r) => (r.responsibleUserId ? 'Assigned' : 'Not assigned'),
+          },
           { key: 's', header: 'Status', cell: (r) => <StateBadge s={r.status} /> },
           { key: 't', header: 'Raised', hideOnMobile: true, cell: (r) => dt(r.createdAtUtc) },
+          {
+            key: 'a',
+            header: <span className="sr-only">Actions</span>,
+            align: 'right',
+            cell: (r) =>
+              exceptionOpen(r.status) ? (
+                <RowActions
+                  record={`exception ${words(r.exceptionCode)}`}
+                  actions={[
+                    { kind: 'other', verb: 'Assign', onClick: () => setAction(assign(r)) },
+                    { kind: 'other', verb: 'Resolve', onClick: () => setAction(resolve(r)) },
+                  ]}
+                />
+              ) : null,
+          },
         ]}
       />
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </Card>
   );
 }

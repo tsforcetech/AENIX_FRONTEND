@@ -50,6 +50,7 @@ import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/
 import { Plus } from 'lucide-react';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
+import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 
 type Can = (p: string) => boolean;
 
@@ -450,6 +451,7 @@ export function ContractPage() {
         />
       ) : null}
       {tab === 'overview' ? <Overview q={overview} cur={c.currency} /> : null}
+      {tab === 'overview' ? <LedgerSummaryPanel scope={{ contractId: cid }} /> : null}
       {tab === 'amendments' ? (
         <DataTable
           caption="Amendments"

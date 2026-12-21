@@ -48,6 +48,7 @@ import { salesOrderDoc } from './branded-print';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -434,6 +435,7 @@ export function SalesOrderPage() {
       />
       {tab === 'execution' ? <Execution q={execution} /> : null}
       {tab === 'billing' ? <Billing q={billing} /> : null}
+      {tab === 'billing' ? <LedgerSummaryPanel scope={{ salesOrderId: sid }} /> : null}
       {tab === 'amendments' ? <Amendments so={so} q={amendments} /> : null}
       {tab === 'versions' ? (
         <DataTable

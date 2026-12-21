@@ -40,6 +40,7 @@ import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 import { LineActions } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 
 /**
  * OP007.02–OP007.12 Job detail (live). Every action sends the stamp the server checks:
@@ -310,7 +311,10 @@ export function JobDetailPage() {
           ) : tab === 'additional' ? (
             <AdditionalTab job={j} can={can} lineOptions={lineOptions} onAction={setAction} />
           ) : tab === 'links' ? (
-            <LinksTab id={id} />
+            <div className="space-y-4">
+              <LinksTab id={id} />
+              <LedgerSummaryPanel scope={{ jobId: id }} />
+            </div>
           ) : (
             <HistoryTab id={id} />
           )}

@@ -34,6 +34,7 @@ import {
   type Preparation,
 } from './billing-api';
 import { FinNote, StateBadge } from './BillingPage';
+import { LinkedInvoices } from './billing-delta';
 import { PrintExportActions } from '@/features/documents/PrintButton';
 
 const CUSTOMER = { resource: 'customers', value: 'id' };
@@ -391,6 +392,50 @@ export function PreparationPage() {
                   },
                 ]}
               />
+            </Panel>
+            {p.warnings.length ? (
+              <StatusMessage
+                kind="empty"
+                title="Check before invoicing"
+                description={p.warnings.join(' · ')}
+              />
+            ) : null}
+            <Panel title="Charges in this preparation">
+              {table(
+                'Charges in this preparation',
+                p.lines.map((l) => ({ ...l, id: l.chargeId })),
+                [
+                  {
+                    key: 'c',
+                    header: 'Charge',
+                    cell: (r) => (
+                      <Link
+                        to="/ops/billing/charges/$id"
+                        params={{ id: String(r.chargeId) }}
+                        className="font-medium text-link"
+                      >
+                        {d(r.chargeNumber)}
+                      </Link>
+                    ),
+                  },
+                  { key: 'p', header: 'Pricing', hideOnMobile: true, cell: (r) => words(r.pricingDimension) },
+                  {
+                    key: 'q',
+                    header: 'Selected',
+                    cell: (r) => `${num(r.selectedQuantity)} ${d(r.uomCode)}`,
+                  },
+                  {
+                    key: 'a',
+                    header: 'Amount',
+                    align: 'right',
+                    cell: (r) => money(r.selectedAmount, r.currencyCode),
+                  },
+                  { key: 'v', header: 'VAT', hideOnMobile: true, cell: (r) => words(r.taxReadinessStatus) },
+                ],
+              )}
+            </Panel>
+            <Panel title="Linked invoices">
+              <LinkedInvoices rows={p.linkedInvoices ?? []} />
             </Panel>
             <Panel title="Reserved charges">
               {table('Reserved charges', p.reservations, [
