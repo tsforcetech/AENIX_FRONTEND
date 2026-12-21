@@ -100,10 +100,10 @@ export function UserDetailPage() {
         setAction({
           title: `Edit ${name}`,
           description:
-            'The server does not return the current phone number, so saving replaces it with what you enter here (blank clears it).',
+            'The saved phone number is not shown. Leave it blank to keep it, type a new one to replace it, or tick "Clear phone number" to remove it.',
           schema: 'UpdateUserRequest',
           required: ['firstName', 'lastName'],
-          initial: { ...u, phoneNumber: '' },
+          initial: { ...u, phoneNumber: '', clearPhoneNumber: false },
           method: 'put',
           path: userPath(id),
           submitLabel: 'Save',

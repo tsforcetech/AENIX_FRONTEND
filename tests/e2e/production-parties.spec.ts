@@ -91,7 +91,7 @@ const service = {
   concurrencyStamp: 'sv-s',
 };
 
-test('services: without cost rights edit is blocked; readiness and document mappings work', async ({
+test('services: without cost rights edit hides cost (server keeps it, BE-007); readiness and document mappings work', async ({
   page,
 }) => {
   const state = await mockApi(page, {
@@ -103,8 +103,11 @@ test('services: without cost rights edit is blocked; readiness and document mapp
   await signInReal(page);
   await page.goto('/data/services');
   await expect(page.getByRole('cell', { name: 'FCL', exact: true })).toBeVisible();
-  await expect(page.getByText('Editing is limited for your account')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit FCL' })).toHaveCount(0);
+  // BE-007: the server keeps masked cost fields, so editing is allowed with the cost fields hidden.
+  await expect(page.getByText('Editing is limited for your account')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit FCL' }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Standard cost' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
   // Create hides cost fields; they are sent as null.
   await page.getByRole('button', { name: 'New' }).click();
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Standard cost' })).toHaveCount(0);
