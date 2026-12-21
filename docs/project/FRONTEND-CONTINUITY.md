@@ -958,3 +958,11 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Owner asked for Move stage and all similar action forms to be small popups. The `Dialog` threshold for a centred popup is raised from 3 to 6 fields (md dialogs, no table): follow-up, complete activity, convert to quotation, cancel/approve/reject and similar now open centred. Long entry forms (e.g. New service) stay as the side drawer.
 - e2e: `production-commercial` asserts Move stage and Schedule follow-up are not drawers; `production-drawer` still asserts New service is a drawer.
 - Next gate: merge after CI; backend ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 step A: contract synced to backend 5d7d4cf (branch `feat/delta-1221-contract`)
+
+- Backend Dec-21 delta (13 packages, V000056) received: `FE-BE-HANDOFF-DELTA-2026-12-21.md`, `FE-TEST-DELTA-2026-12-21.md`, `docs/handoff/FRONTEND-DEVELOPMENT-2026-12-21/` at AENIX cfa4c21.
+- D01 (runtime) checked 2026-12-21 06:44 UTC: `/health/live` Healthy; `/health/ready` Ready (Migrations=56, Worker Active=1); `/api/v1/meta/version` commit `5d7d4cfc43055762ce4aef7c2b01e79d0dc94186`, contract 1.0.0-p12-002 — matches the candidate.
+- `contracts/openapi/openapi-v1.json` replaced with the canonical file at 5d7d4cf (git blob 5c9b78cf); `src/shared/contract/schemas.json` regenerated (1,201 schemas). Typecheck clean.
+- `quote-lines.test.ts`: the line body is now checked as a subset of the contract (all required fields sent, no unknown keys); new optional fields (discounts, cost, vendor, charge kind) are omitted so the server keeps them.
+- Next: per-BE-ID inventory (Already integrated / Needs correction / Not integrated / Blocked) and PRs in the handoff order A–D.
