@@ -124,6 +124,7 @@ describe('structured proposal (COMMERCIAL-006)', () => {
 
   it('falls back to the legacy text for quotations saved before the structured proposal', () => {
     const q = {
+      proposalDetails: null,
       remarks: 'REQUIREMENTS\n- Cargo type: Steel\n\nNOTES\nOld note',
       commercialTerms: '1. All space is subject to availability.',
     };
