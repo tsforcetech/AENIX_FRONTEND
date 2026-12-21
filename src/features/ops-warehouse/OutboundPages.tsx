@@ -28,6 +28,14 @@ import {
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
 import {
+  blankMeasures,
+  lineProblems,
+  measureCols,
+  measureExtras,
+  originCols,
+  useCountryOptions,
+} from './line-extras';
+import {
   DocFrame,
   Panel,
   QueryActionDialog,
@@ -103,8 +111,16 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
     sourceUomCode: '',
     batchPreference: '',
     expiryRequirementDate: '',
+    productionDateFrom: '',
+    productionDateTo: '',
+    originCountryCode: '',
+    hsCode: '',
+    palletReference: '',
     remarks: '',
+    ...blankMeasures,
   };
+  const [measures, setMeasures] = useState(false);
+  const countries = useCountryOptions();
   const [rows, setRows] = useState<GridValue[]>([blank]);
   const [errors, setErrors] = useState<Record<number, string>>();
   const [problem, setProblem] = useState<string>();
@@ -122,7 +138,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
     { key: 'sourceUomCode', label: 'Unit', kind: 'pick', options: uoms, required: true },
     { key: 'batchPreference', label: 'Batch wanted' },
     { key: 'expiryRequirementDate', label: 'Expiry not before', kind: 'date' },
+    { key: 'productionDateFrom', label: 'Produced from', kind: 'date' },
+    { key: 'productionDateTo', label: 'Produced to', kind: 'date' },
+    ...originCols(countries),
+    { key: 'palletReference', label: 'Pallet', minWidth: '7rem' },
     { key: 'remarks', label: 'Remarks' },
+    ...(measures ? measureCols : []),
   ];
   const set = (k: keyof typeof h) => (v: string) => setH((x) => ({ ...x, [k]: v }));
   return (
@@ -138,7 +159,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
       onSubmit={() => {
         setProblem(undefined);
         if (!h.customerId || !h.warehouseId) return setProblem('Choose the customer and the warehouse.');
-        const errs = checkLines(rows, cols, ['requestedQuantity']);
+        const errs = lineProblems(
+          rows,
+          checkLines(rows, cols, ['requestedQuantity']),
+          { from: 'productionDateFrom', to: 'productionDateTo' },
+          measures,
+        );
         setErrors(errs);
         if (Object.keys(errs).length) return;
         write.mutate(
@@ -159,7 +185,10 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
               submitImmediately: submitNow || approveNow,
               approveImmediately: approveNow,
               idempotencyKey: key,
-              lines: toLines(rows, cols),
+              lines: toLines(rows, cols).map((l, i) => ({
+                ...l,
+                ...(measures ? measureExtras(rows[i] ?? {}) : {}),
+              })),
             },
           },
           {
@@ -244,6 +273,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
           errors={errors}
           onChange={(r) => setRows(withSkuDefaults(r, products.data, 'sourceUomCode'))}
         />
+        {CheckRow(
+          'Record weights and CBM',
+          measures,
+          setMeasures,
+          'Otherwise the server works them out from the item’s pack levels.',
+        )}
       </div>
       <div className="flex flex-wrap gap-6">
         {CheckRow('Submit now', submitNow, setSubmitNow, 'Sends it for approval.')}
@@ -425,6 +460,22 @@ export function OutboundRequestPage() {
                     'b',
                     'Batch / expiry',
                     (r) => `${d(r.batchPreference)} · ${d(r.expiryRequirementDate)}`,
+                    false,
+                  ),
+                  col(
+                    'pd',
+                    'Produced',
+                    (r) =>
+                      r.productionDateFrom || r.productionDateTo
+                        ? `${d(r.productionDateFrom)} – ${d(r.productionDateTo)}`
+                        : d(r.productionDatePreference),
+                    false,
+                  ),
+                  col(
+                    'or',
+                    'Origin · HS · pallet',
+                    (r) =>
+                      [r.originCountryCode, r.hsCode, r.palletReference].filter(Boolean).join(' · ') || '—',
                     false,
                   ),
                 ]}

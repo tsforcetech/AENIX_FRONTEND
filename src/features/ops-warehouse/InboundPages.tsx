@@ -30,6 +30,8 @@ import {
 } from './WhCommon';
 import { CheckRow, DocDialog, GrnForm, conditionOptions } from './WhForms';
 import { ReceivingExceptionsPanel, VerificationEventsPanel } from './GrnExtras';
+import { lineProblems, originCols, useCountryOptions } from './line-extras';
+import { containersFromJson, fmt, palletSplitProblems, type PalletSplit } from './stock-logic';
 import {
   CUSTOMER,
   WAREHOUSE,
@@ -183,8 +185,15 @@ export function ProductListPage() {
                   col('b', 'Base qty', (r) => `${qty(r.baseExpectedQuantity)} ${d(r.baseUomCode)}`, false),
                   col(
                     'bt',
-                    'Batch / expiry',
-                    (r) => `${d(r.expectedBatchLot)} · ${d(r.expectedExpiryDate)}`,
+                    'Batch / produced / expiry',
+                    (r) =>
+                      `${d(r.expectedBatchLot)} · ${d(r.expectedProductionDate)} · ${d(r.expectedExpiryDate)}`,
+                    false,
+                  ),
+                  col(
+                    'or',
+                    'Origin · HS',
+                    (r) => [r.originCountryCode, r.hsCode].filter(Boolean).join(' · ') || '—',
                     false,
                   ),
                   col('c', 'Condition', (r) => words(r.expectedConditionCode), false),
@@ -362,6 +371,30 @@ export function GrnPage() {
                 ]}
               />
             </Panel>
+            <Panel title="Delivery">
+              <DescriptionList
+                columns={3}
+                items={[
+                  { label: 'Supplier', value: d(h.supplierName) },
+                  { label: 'Supplier invoice', value: d(h.supplierInvoiceNumber) },
+                  { label: 'Delivery note', value: d(h.deliveryNoteNumber) },
+                  { label: 'Truck', value: d(h.truckNumber) },
+                  {
+                    label: 'Driver',
+                    value: [h.driverName, h.driverPhone].filter(Boolean).join(' · ') || '—',
+                  },
+                  { label: 'Containers', value: containersFromJson(h.containerNumbersJson) || '—' },
+                  { label: 'Seal number', value: d(h.sealNumber) },
+                  { label: 'Bill of entry', value: d(h.billOfEntryReference) },
+                  { label: 'Received by', value: d(h.receivedByName) },
+                  {
+                    label: 'Net · gross · packing weight',
+                    value: `${fmt(h.totalNetWeightKg)} · ${fmt(h.totalGrossWeightKg)} · ${fmt(h.totalPackagingWeightKg)} kg`,
+                  },
+                  { label: 'Volume', value: h.totalVolumeCbm == null ? '—' : `${fmt(h.totalVolumeCbm)} CBM` },
+                ]}
+              />
+            </Panel>
             <Panel title="Goods">
               <RowsTable
                 caption="GRN lines"
@@ -386,13 +419,47 @@ export function GrnPage() {
                   col('p', 'In stock', (r) => `${qty(r.postedQuantity)} ${d(r.baseUomCode)}`),
                   col(
                     'b',
-                    'Batch / expiry',
-                    (r) => `${d(r.actualBatchLot)} · ${d(r.actualExpiryDate)}`,
+                    'Batch / produced / expiry',
+                    (r) => `${d(r.actualBatchLot)} · ${d(r.actualProductionDate)} · ${d(r.actualExpiryDate)}`,
+                    false,
+                  ),
+                  col(
+                    'o',
+                    'Origin · HS',
+                    (r) => [r.originCountryCode, r.hsCode].filter(Boolean).join(' · ') || '—',
+                    false,
+                  ),
+                  col(
+                    'pl',
+                    'Pallet · container',
+                    (r) => `${d(r.palletReference)} · ${d(r.containerReference)}`,
+                    false,
+                  ),
+                  col(
+                    'w',
+                    'Gross kg · CBM',
+                    (r) =>
+                      `${fmt(r.grossWeightKg)} · ${fmt(r.volumeCbm)}${r.isMeasurementOverridden ? ' (measured)' : ''}`,
                     false,
                   ),
                 ]}
               />
             </Panel>
+            {(g.verificationEvents ?? []).some((e) => e.palletReference) ? (
+              <Panel title="Pallets">
+                <RowsTable
+                  caption="Pallets on this receipt"
+                  rows={(g.verificationEvents ?? []).filter((e) => e.palletReference)}
+                  columns={[
+                    col('p', 'Pallet', (r) => <span className="font-medium">{d(r.palletReference)}</span>),
+                    col('sku', 'SKU', (r) => d(g.lines.find((l) => l.id === r.grnLineId)?.customerSku)),
+                    col('q', 'Quantity', (r) => `${fmt(r.baseVerifiedQuantity)} ${d(r.baseUomCode)}`),
+                    col('b', 'Batch / expiry', (r) => `${d(r.batchLot)} · ${d(r.expiryDate)}`, false),
+                    col('s', 'Posted', (r) => (r.isPosted ? 'Yes' : 'No'), false),
+                  ]}
+                />
+              </Panel>
+            ) : null}
             <Panel title="Matched to product lists">
               <RowsTable
                 caption="Allocations"
@@ -521,9 +588,25 @@ function VerifyGrnDialog({ grn, onClose }: { grn: Detail; onClose: () => void })
       quarantinedQuantity: '0',
       warehouseLocationId: String(l.warehouseLocationId ?? ''),
       batchLot: String(l.actualBatchLot ?? ''),
+      productionDate: String(l.actualProductionDate ?? ''),
       expiryDate: String(l.actualExpiryDate ?? ''),
+      originCountryCode: String(l.originCountryCode ?? ''),
+      hsCode: String(l.hsCode ?? ''),
+      palletReference: String(l.palletReference ?? ''),
     })),
   );
+  const countries = useCountryOptions();
+  const [split, setSplit] = useState(false);
+  const blankPallet: GridValue = { grnLineId: '', palletCode: '', quantity: '', warehouseLocationId: '' };
+  const [pallets, setPallets] = useState<GridValue[]>([blankPallet]);
+  const [palletErr, setPalletErr] = useState<string>();
+  const lineOptions = rows.map((r) => ({ value: String(r.grnLineId), label: `${r.sku} (${r.left})` }));
+  const palletCols: GridCol[] = [
+    { key: 'grnLineId', label: 'Line', kind: 'pick', options: lineOptions, required: true, width: '32%' },
+    { key: 'palletCode', label: 'Pallet code', required: true },
+    { key: 'quantity', label: 'Quantity', kind: 'number', required: true },
+    { key: 'warehouseLocationId', label: 'Location', kind: 'pick', options: locOptions },
+  ];
   const [post, setPost] = useState(can('stock_post'));
   const [errors, setErrors] = useState<Record<number, string>>();
   const [key] = useState(newIdempotencyKey);
@@ -536,7 +619,10 @@ function VerifyGrnDialog({ grn, onClose }: { grn: Detail; onClose: () => void })
     { key: 'quarantinedQuantity', label: 'Quarantine', kind: 'number' },
     { key: 'warehouseLocationId', label: 'Location', kind: 'pick', options: locOptions },
     { key: 'batchLot', label: 'Batch / lot' },
+    { key: 'productionDate', label: 'Produced', kind: 'date' },
     { key: 'expiryDate', label: 'Expiry', kind: 'date' },
+    ...originCols(countries),
+    ...(split ? [] : [{ key: 'palletReference', label: 'Pallet', minWidth: '7rem' }]),
   ];
   const n = (r: GridValue, k: string) => Number(r[k] || 0);
   const submit = () => {
@@ -550,8 +636,38 @@ function VerifyGrnDialog({ grn, onClose }: { grn: Detail; onClose: () => void })
         n(r, 'quarantinedQuantity');
       if (eligible < 0) errs[i] = 'Damaged + held + quarantine cannot exceed the counted quantity.';
     });
+    lineProblems(rows, errs, { production: 'productionDate', expiry: 'expiryDate' }, false);
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    const used = split ? pallets.filter((p) => p.grnLineId || p.palletCode || p.quantity) : [];
+    setPalletErr(undefined);
+    if (split) {
+      const counted = Object.fromEntries(rows.map((r) => [r.grnLineId, n(r, 'verifiedPhysicalQuantity')]));
+      const perLine = palletSplitProblems(
+        counted,
+        used.map((p): PalletSplit => ({
+          grnLineId: String(p.grnLineId ?? ''),
+          palletCode: String(p.palletCode ?? ''),
+          quantity: String(p.quantity ?? ''),
+        })),
+      );
+      const msg = Object.entries(perLine)
+        .map(([id, m]) => `${rows.find((r) => r.grnLineId === id)?.sku ?? 'Line'}: ${m}`)
+        .join(' ');
+      if (msg) return setPalletErr(msg);
+    }
+    const palletsOf = (lineId: string) =>
+      used
+        .filter((p) => p.grnLineId === lineId)
+        .map((p) => ({
+          palletCode: String(p.palletCode ?? '')
+            .trim()
+            .toUpperCase(),
+          quantity: Number(p.quantity),
+          warehouseLocationId: p.warehouseLocationId || null,
+          conditionCode: 'GOOD',
+          palletType: 'Standard',
+        }));
     write.mutate(
       {
         method: 'post',
@@ -573,7 +689,12 @@ function VerifyGrnDialog({ grn, onClose }: { grn: Detail; onClose: () => void })
             quarantinedQuantity: n(r, 'quarantinedQuantity'),
             warehouseLocationId: r.warehouseLocationId || null,
             batchLot: r.batchLot || null,
+            productionDate: r.productionDate || null,
             expiryDate: r.expiryDate || null,
+            originCountryCode: r.originCountryCode || null,
+            hsCode: r.hsCode?.trim() || null,
+            palletReference: split ? null : r.palletReference?.trim() || null,
+            pallets: palletsOf(String(r.grnLineId)),
           })),
         },
       },
@@ -601,6 +722,30 @@ function VerifyGrnDialog({ grn, onClose }: { grn: Detail; onClose: () => void })
       ) : (
         <LineGrid caption="Verification" cols={cols} rows={rows} errors={errors} onChange={setRows} />
       )}
+      {rows.length ? (
+        <div className="space-y-2">
+          {CheckRow(
+            'Split into pallets',
+            split,
+            setSplit,
+            'Give each pallet its own code (LPN). The pallets of a line must add up to the counted quantity.',
+          )}
+          {split ? (
+            <LineGrid
+              caption="Pallets"
+              cols={palletCols}
+              rows={pallets}
+              blank={blankPallet}
+              onChange={setPallets}
+            />
+          ) : null}
+          {palletErr ? (
+            <p role="alert" className="text-body-s text-danger">
+              {palletErr}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {can('stock_post') ? (
         CheckRow(
           'Post to stock now',
