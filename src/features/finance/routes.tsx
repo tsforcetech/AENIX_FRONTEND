@@ -1,5 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
+import { CreditNotePage } from './CreditNotePages';
 import { CreditPoliciesPage } from './CreditPoliciesPage';
 import { DocPage, DocsListPage } from './DocsPages';
 import { FinanceHomePage } from './FinanceHomePage';
@@ -33,6 +34,11 @@ export function financeRoutes(parent: AppParentRoute) {
       path: 'finance/docs/$kind/$id',
       component: DocPage,
       validateSearch: validateEditSearch,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'finance/credit-notes/$id',
+      component: CreditNotePage,
     }),
     ...accountsDRoutes(parent),
   ];

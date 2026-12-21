@@ -39,6 +39,11 @@ import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { usePrintRowAction } from '@/features/ops-shared/row-print';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH, OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { CN_PERM, CreditNoteForm } from './CreditNotePages';
+import { extrasReadback } from './invoice-extras';
+
+/** Credit notes share the sales invoice register (SalesInvoiceService list) but open on their own page. */
+const isCreditNote = (x: FinDoc) => x.documentType === 'CustomerCreditNote';
 
 const PAGE = 25;
 const STATUSES = [
@@ -140,6 +145,8 @@ export function DocsListPage() {
     setF((o) => ({ ...o, [key]: v }));
   };
   const open = (id: string) => void navigate({ to: '/finance/docs/$kind/$id', params: { kind: k.kind, id } });
+  const openRow = (x: FinDoc) =>
+    isCreditNote(x) ? void navigate({ to: '/finance/credit-notes/$id', params: { id: x.id } }) : open(x.id);
   const partyLabel = k.party === 'customer' ? 'Customer' : 'Vendor';
   const partyOf = (x: FinDoc) => partyName(k.party === 'customer' ? x.customerId : x.vendorId);
   const ref = (x: FinDoc) =>
@@ -215,7 +222,7 @@ export function DocsListPage() {
           loading={q.isPending && !badDates}
           error={q.error}
           rowKey={(x) => x.id}
-          onRowClick={(x) => open(x.id)}
+          onRowClick={openRow}
           emptyTitle={`No ${k.title.toLowerCase()} found`}
           emptyDescription={`${k.title} you prepare appear here, newest first.`}
           columns={[
@@ -230,13 +237,22 @@ export function DocsListPage() {
               header: 'Number',
               cell: (x) => (
                 <div>
-                  <Link
-                    to="/finance/docs/$kind/$id"
-                    params={{ kind: k.kind, id: x.id }}
-                    className={numberLinkClass}
-                  >
-                    {docNo(x)}
-                  </Link>
+                  {isCreditNote(x) ? (
+                    <>
+                      <Link to="/finance/credit-notes/$id" params={{ id: x.id }} className={numberLinkClass}>
+                        {docNo(x)}
+                      </Link>{' '}
+                      <Badge tone="warning">Credit note</Badge>
+                    </>
+                  ) : (
+                    <Link
+                      to="/finance/docs/$kind/$id"
+                      params={{ kind: k.kind, id: x.id }}
+                      className={numberLinkClass}
+                    >
+                      {docNo(x)}
+                    </Link>
+                  )}
                   <MobileMeta>
                     {k.party ? `${partyOf(x)} · ` : ''}
                     {formatDate(x.accountingDate)}
@@ -273,17 +289,20 @@ export function DocsListPage() {
             actionsColumn<FinDoc>(
               (x) => docNo(x),
               (x) => [
-                { kind: 'open', to: '/finance/docs/$kind/$id', params: { kind: k.kind, id: x.id } },
+                isCreditNote(x)
+                  ? { kind: 'open', to: '/finance/credit-notes/$id', params: { id: x.id } }
+                  : { kind: 'open', to: '/finance/docs/$kind/$id', params: { kind: k.kind, id: x.id } },
                 // Same status and permission rule as the detail page's Edit (the detail also honours the
                 // server's permittedActions before it opens the editor).
-                k.from.edit.includes(x.documentStatus) &&
+                !isCreditNote(x) &&
+                  k.from.edit.includes(x.documentStatus) &&
                   can(k.perm.edit) && {
                     kind: 'edit',
                     to: '/finance/docs/$kind/$id',
                     params: { kind: k.kind, id: x.id },
                     search: EDIT_SEARCH,
                   },
-                printAction(x),
+                isCreditNote(x) ? false : printAction(x),
               ],
             ),
           ]}
@@ -337,6 +356,8 @@ export function DocPage() {
   const [editing, setEditing] = useState(false);
   const [lineChange, setLineChange] = useState<LineChange>();
   const [preview, setPreview] = useState<Preview>();
+  const [crediting, setCrediting] = useState(false);
+  const navigate = useNavigate();
   const pv = useFinWrite();
   const party = useNames(k?.party === 'vendor' ? 'vendors' : 'customers', allowed && !!k?.party);
   const names = {
@@ -475,6 +496,12 @@ export function DocPage() {
                     !sodBlocked && { label: 'Approve', onSelect: () => setAct('approve') },
                   st !== 'Cancelled' &&
                     st !== 'Reversed' && { label: 'Posting preview', onSelect: showPreview },
+                  k.kind === 'sales-invoices' &&
+                    st === 'Posted' &&
+                    can(CN_PERM.prepare) && {
+                      label: 'Create credit note',
+                      onSelect: () => setCrediting(true),
+                    },
                   ...pe.menuItems,
                   may('cancel') && {
                     label: 'Cancel document',
@@ -512,6 +539,8 @@ export function DocPage() {
                         { label: 'Tax date', value: d(doc.taxDate) },
                         { label: 'Due date', value: d(doc.dueDate) },
                       ]),
+                  // INVOICE-001: service period, project, contact, branch / TRN, pay-to bank (masked).
+                  ...(k.kind === 'sales-invoices' ? extrasReadback(doc) : []),
                   { label: 'Currency', value: doc.transactionCurrencyCode },
                   { label: 'Approval', value: words(doc.approvalStatus) },
                   { label: 'Posting', value: words(doc.postingStatus) },
@@ -781,6 +810,17 @@ export function DocPage() {
                   onDone={() => {
                     setEditing(false);
                     toast({ title: 'Changes saved' });
+                  }}
+                />
+              ) : null}
+              {crediting ? (
+                <CreditNoteForm
+                  invoice={det}
+                  onClose={() => setCrediting(false)}
+                  onDone={(cid) => {
+                    setCrediting(false);
+                    toast({ title: 'Credit note saved as draft' });
+                    void navigate({ to: '/finance/credit-notes/$id', params: { id: cid } });
                   }}
                 />
               ) : null}
