@@ -41,6 +41,7 @@ import {
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
 import { NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { LineCostCell, ServerCostPanel } from './LineCostSection';
 import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
@@ -365,6 +366,9 @@ export function SalesOrderPage() {
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {words(l.serviceCategory)}
                   </span>
+                  {l.plannedVendorName ? (
+                    <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -408,6 +412,18 @@ export function SalesOrderPage() {
                 />
               ),
             },
+            // BE-131: cost columns only when the server shows cost to this user.
+            ...(so.costVisible === true
+              ? [
+                  {
+                    key: 'cost',
+                    header: 'Cost & margin',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: SoLine) => <LineCostCell l={l} currency={so.currency} />,
+                  },
+                ]
+              : []),
             lineActionsColumn<SoLine>({
               n: (l) => so.lines.indexOf(l) + 1,
               name: (l) => l.description,
@@ -440,6 +456,7 @@ export function SalesOrderPage() {
                 ]
           }
         />
+        {so.costVisible === true && so.lines.length ? <ServerCostPanel d={so} /> : null}
       </DocumentSection>
       <Tabs
         label="Sales order sections"

@@ -53,6 +53,8 @@ import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
 import { DocumentDiscountDialog, NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { LineCostCell, ServerCostPanel } from './LineCostSection';
+import { COST_MANAGE_PERMS } from './line-cost-save';
 import { documentDiscountText, hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import {
   OVERRIDES,
@@ -134,6 +136,14 @@ export function QuotationPage() {
   const blocked = submitBlock(x.lines);
   // PUT/DELETE …/lines/{lineId} (handoff v1.7 §6.1): draft quotations, commercial.quotation.manage.
   const quoteGate = lineGate({ permitted: can('quotation.manage'), statusAllows: draft });
+  // BE-131: cost only when the server says this user may see it (false/null = hidden, never zero).
+  const costVisible = x.costVisible === true;
+  const costProps = (l?: QuoteLine) => ({
+    visible: costVisible,
+    manual: COST_MANAGE_PERMS.some((p) => hasPermission(principal, p)),
+    vendorId: l?.plannedVendorId ?? null,
+    hasCost: !!l?.costSourceType,
+  });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
   const ovrOf = (l: QuoteLine) => overrideState(l, overrideForLine(l, overrides.data?.items ?? []));
   const applyOverride = (l: QuoteLine, o: PriceOverride) =>
@@ -439,6 +449,9 @@ export function QuotationPage() {
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {d(l.serviceName)}
                   </span>
+                  {l.plannedVendorName ? (
+                    <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -485,6 +498,17 @@ export function QuotationPage() {
                   <NetAmount l={l} currency={l.currency} />
                 ),
             },
+            ...(costVisible
+              ? [
+                  {
+                    key: 'cost',
+                    header: 'Cost & margin',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: QuoteLine) => <LineCostCell l={l} currency={x.currency} />,
+                  },
+                ]
+              : []),
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
               name: (l) => l.description,
@@ -564,6 +588,7 @@ export function QuotationPage() {
           }
         />
       </DocumentSection>
+      {costVisible && x.lines.length ? <ServerCostPanel d={x} /> : null}
       <DocumentSection title="Proposal and terms">
         <ProposalView
           remarks={x.remarks}
@@ -642,6 +667,8 @@ export function QuotationPage() {
           manual={can('quotation.manual_price')}
           rateLookup={can('quotation.view')}
           discount={{ suggest: true }}
+          cost={costProps()}
+          scope={{ projectId: x.customerProjectId, warehouseId: x.warehouseId }}
           onClose={() => setAdding(false)}
           write={write}
           submit={(l) => ({
@@ -675,6 +702,11 @@ export function QuotationPage() {
           discount={{
             type: editing.discountType ?? (editing.discountAmount ? 'Amount' : null),
             value: editing.discountValue ?? editing.discountAmount,
+          }}
+          cost={costProps(editing)}
+          scope={{
+            projectId: editing.customerProjectId ?? x.customerProjectId,
+            warehouseId: editing.warehouseId ?? x.warehouseId,
           }}
           onClose={() => setEditing(undefined)}
           write={write}

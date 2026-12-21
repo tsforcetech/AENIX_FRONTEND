@@ -52,6 +52,23 @@ export const PricingNote = () => (
   </p>
 );
 
+/** BE-186: a selling rate may be for one customer project and/or one site (warehouse); blank = general. */
+const SCOPE = {
+  customerProjectId: { resource: 'customer-projects', value: 'id' },
+  warehouseId: { resource: 'warehouses', value: 'id' },
+};
+
+/** "Project P-1 · Site DXB-1" for a scoped rate card or line; '' for a general one (BE-186). */
+export const scopeText = (r: Row) =>
+  [
+    r.customerProjectId
+      ? `Project ${String(r.customerProjectCode ?? r.customerProjectName ?? '')}`.trim()
+      : '',
+    r.warehouseId ? `Site ${String(r.warehouseCode ?? r.warehouseName ?? '')}`.trim() : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 function useKind(): KindDef | undefined {
   const { kind } = useParams({ strict: false });
   return isKind(kind) ? KINDS[kind] : undefined;
@@ -66,7 +83,7 @@ export function editCardSpec(def: KindDef, c: Card): ActionSpec {
     method: 'put',
     initial: { ...c },
     choices: { status: CARD_STATUSES },
-    lookups: { currency: CURRENCY },
+    lookups: { currency: CURRENCY, ...SCOPE },
     extra: { concurrencyStamp: c.concurrencyStamp },
     path: `${def.path}/${encodeURIComponent(c.id)}`,
     submitLabel: 'Save',
@@ -163,7 +180,7 @@ export function RateCardsPage() {
                   exclude: ['lines'],
                   required:
                     def.party === 'customer' ? ['customerId'] : def.party === 'vendor' ? ['vendorId'] : [],
-                  lookups: { customerId: CUSTOMER, vendorId: VENDOR, currency: CURRENCY },
+                  lookups: { customerId: CUSTOMER, vendorId: VENDOR, currency: CURRENCY, ...SCOPE },
                   extra: { lines: null },
                   path: def.path,
                   submitLabel: 'Create',
@@ -227,6 +244,9 @@ export function RateCardsPage() {
                     {c.code}
                   </Link>
                   <span className="block text-caption text-fg-muted">{c.name}</span>
+                  {scopeText(c) ? (
+                    <span className="block text-caption text-fg-muted">{scopeText(c)}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -333,7 +353,7 @@ export function RateCardPage() {
                       description:
                         'Leave route and equipment fields blank for a general rate. A rate added to an Active card creates a new version.',
                       schema: def.line,
-                      lookups: { serviceId: SERVICE, unitOfMeasure: UOM },
+                      lookups: { serviceId: SERVICE, unitOfMeasure: UOM, ...SCOPE },
                       path: withQuery(`${self}/lines`, { concurrencyStamp: c.concurrencyStamp }),
                       submitLabel: 'Add rate',
                       done: 'Rate added',
@@ -419,8 +439,11 @@ export function RateCardPage() {
               header: 'Applies to',
               hideOnMobile: true,
               cell: (l) =>
-                DIMENSIONS.filter((k) => l[k])
-                  .map((k) => `${words(k).toLowerCase()}: ${String(l[k])}`)
+                [
+                  scopeText(l),
+                  ...DIMENSIONS.filter((k) => l[k]).map((k) => `${words(k).toLowerCase()}: ${String(l[k])}`),
+                ]
+                  .filter(Boolean)
                   .join(' · ') || 'Any',
             },
             {

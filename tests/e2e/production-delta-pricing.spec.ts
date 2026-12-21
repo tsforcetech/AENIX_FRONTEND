@@ -318,3 +318,131 @@ test('BE-144/146/151: server totals, line discount, discount on total and the de
     body: { applyDefaultDiscount: true, defaultDiscountSource: 'Customer', discountType: null },
   });
 });
+
+const costSeller = user([
+  'commercial.quotation.view',
+  'commercial.quotation.manage',
+  'pricing.buying_rate.view',
+  'commercial.project.cost_manage',
+]);
+
+test('BE-129/130/131/132: planned vendor, vendor-rate cost and server margin when cost is visible', async ({
+  page,
+}) => {
+  const state = await mockApi(page, costSeller);
+  seed(
+    state,
+    [],
+    quotation(
+      [
+        line(1, {
+          plannedVendorId: 'v-1',
+          plannedVendorName: 'Fake Haulage LLC',
+          costSourceType: 'StandardCost',
+          estimatedUnitCost: 10,
+          estimatedTotalCost: 100,
+          costCurrency: 'AED',
+          estimatedProfit: 25,
+          estimatedProfitMarginPercent: 20,
+        }),
+        line(2),
+      ],
+      { costVisible: true, totalEstimatedCost: 100, estimatedProfit: 150, estimatedProfitMarginPercent: 60 },
+    ),
+  );
+  state.pricingDelta!.buyingCandidates = [
+    {
+      rateCardId: 'bc-1',
+      rateCardCode: 'BUY-1',
+      rateLineId: 'bl-1',
+      rateVersion: 3,
+      serviceId: 'svc-2',
+      unitOfMeasure: 'PLT',
+      unitRate: 7.5,
+      currency: 'AED',
+      vendorId: 'v-1',
+      vendorName: 'Fake Haulage LLC',
+    },
+  ];
+  state.masters.vendors = [{ id: 'v-1', code: 'V001', name: 'Fake Haulage LLC', status: 'Active' }];
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1');
+  await expect(page.getByText('Vendor: Fake Haulage LLC')).toBeVisible();
+  await expect(page.getByText('Margin 25.00 · 20.0%')).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Cost and margin (internal)' });
+  await expect(panel.getByText('AED 150.00 · 60.0%')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Edit line 2/ }).click();
+  const ed = page.getByRole('dialog', { name: /Edit line 2/ });
+  await ed.getByLabel('Estimated cost from').selectOption('BuyingRate');
+  await ed.getByRole('button', { name: 'Find vendor rate' }).click();
+  await expect(ed.getByRole('radio', { name: /Fake Haulage LLC · AED 7\.50/ })).toBeChecked();
+  await ed.getByRole('button', { name: 'Save line' }).click();
+  await expect(ed).toBeHidden();
+  expect(state.posts.find((p) => p.url === '/api/v1/pricing/rate-lookup')!.body).toMatchObject({
+    rateType: 'Buying',
+    serviceId: 'svc-2',
+    vendorId: null,
+  });
+  expect(state.posts.at(-1)!.body).toMatchObject({
+    plannedVendorId: 'v-1',
+    costSourceType: 'BuyingRate',
+    estimatedUnitCost: 7.5,
+    costRateCardId: 'bc-1',
+    costRateLineId: 'bl-1',
+    costRateVersion: 3,
+  });
+});
+
+test('BE-131: masked cost (costVisible false) shows no cost and keeps no zero figures', async ({ page }) => {
+  const state = await mockApi(page, seller);
+  seed(
+    state,
+    [],
+    quotation([line(1, { estimatedTotalCost: null, estimatedProfit: null })], { costVisible: false }),
+  );
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Cost & margin' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Cost and margin (internal)' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Edit line 1/ }).click();
+  const ed = page.getByRole('dialog', { name: /Edit line 1/ });
+  await expect(ed.getByLabel('Planned vendor')).toBeVisible();
+  await expect(ed.getByLabel('Estimated cost from')).toHaveCount(0);
+});
+
+test('BE-186: a project/site is sent to the rate lookup and saved on the line', async ({ page }) => {
+  const state = await mockApi(
+    page,
+    user([...seller.permissions, 'commercial.project.view', 'master.warehouse.view']),
+  );
+  seed(state);
+  seedMasters(state);
+  state.masters.projects = [
+    {
+      id: 'prj-1',
+      projectCode: 'P-100',
+      projectName: 'Fake Mall Fit-out',
+      customerId: 'cust-1',
+      status: 'Active',
+    },
+  ];
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1');
+  await page.getByRole('button', { name: 'Add line' }).click();
+  const ad = page.getByRole('dialog', { name: 'Add a line' });
+  await pick(ad.getByLabel('Service'), 'svc-1');
+  await pick(ad.getByLabel('Unit'), 'PLT');
+  await ad.getByRole('textbox', { name: 'Description' }).fill('Storage');
+  await ad.getByLabel('Customer project').selectOption('prj-1');
+  await ad.getByRole('button', { name: 'Find rate' }).click();
+  await expect(ad.getByText('Rate found')).toBeVisible();
+  expect(state.posts.find((p) => p.url.endsWith('/quotations/select-rate'))!.body).toMatchObject({
+    customerProjectId: 'prj-1',
+    warehouseId: null,
+  });
+  await ad.getByRole('button', { name: 'Add line' }).click();
+  await expect(ad).toBeHidden();
+  expect(state.posts.at(-1)!.body).toMatchObject({ customerProjectId: 'prj-1', warehouseId: null });
+});

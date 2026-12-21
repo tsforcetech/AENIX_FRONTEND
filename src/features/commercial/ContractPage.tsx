@@ -46,6 +46,7 @@ import { EditLinkToPage, NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
 import { UnresolvedVatBadge } from './DiscountUi';
+import { ServerCostPanel } from './LineCostSection';
 import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -426,6 +427,9 @@ export function ContractPage() {
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {d(l.serviceName)}
                   </span>
+                  {l.plannedVendorName ? (
+                    <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -469,6 +473,7 @@ export function ContractPage() {
       {tab === 'lines' && hasServerTotals(c) && Number(c.grandTotal) > 0 ? (
         <TotalsPanel rows={serverTotalRows(c)} />
       ) : null}
+      {tab === 'lines' && c.costVisible === true && c.lines.length ? <ServerCostPanel d={c} /> : null}
       {tab === 'overview' ? <Overview q={overview} cur={c.currency} /> : null}
       {tab === 'overview' ? <LedgerSummaryPanel scope={{ contractId: cid }} /> : null}
       {tab === 'amendments' ? (

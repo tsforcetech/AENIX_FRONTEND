@@ -20,6 +20,9 @@ import {
 } from './commercial-api';
 import { SelectField } from '@/shared/ui/Field';
 import { DISCOUNT_TYPE_OPTIONS } from './DiscountUi';
+import { LineCostSection } from './LineCostSection';
+import { WAREHOUSE } from '@/features/ops-warehouse/wh-api';
+import { costFields, costProblem, type CostChoice } from './line-cost-save';
 import { discountFields, discountProblem, suggestionSourceLabel, type DiscountSuggestion } from './discounts';
 
 export interface PricedLine {
@@ -50,6 +53,8 @@ export function PricedLineDialog({
   submit,
   initial,
   discount,
+  cost,
+  scope,
 }: {
   customerId: string;
   currency: string;
@@ -68,6 +73,16 @@ export function PricedLineDialog({
    * (GET /commercial/customers/{id}/discount-suggestion, BE-151) and offer it — never applied silently.
    */
   discount?: { type?: string | null; value?: number | string | null; suggest?: boolean };
+  /**
+   * Planned vendor and saved estimated cost (BE-129/130/132). `visible` comes from the document's
+   * costVisible (false/null: cost is hidden, never zero); `manual` = may type a cost.
+   */
+  cost?: { visible: boolean; manual: boolean; vendorId?: string | null; hasCost?: boolean };
+  /**
+   * BE-186: project / site the line is for (defaults from the line or the document). Sent to the rate
+   * lookup and on the line; project- or site-specific rates only match when they are given.
+   */
+  scope?: { projectId?: string | null; warehouseId?: string | null };
 }) {
   const find = useComWrite();
   const serviceNames = useNames(SERVICE);
@@ -100,6 +115,18 @@ export function PricedLineDialog({
   );
   const suggestion = sugg.data?.hasSuggestion || sugg.data?.hasConflict ? sugg.data : undefined;
   const [useDefault, setUseDefault] = useState('');
+  const [projectId, setProjectId] = useState(scope?.projectId ?? '');
+  const [siteId, setSiteId] = useState(scope?.warehouseId ?? '');
+  const projects = useComGet<{ items: Row[] }>(
+    `${COM}/projects?customerId=${encodeURIComponent(customerId)}&page=1&pageSize=100`,
+    !!scope && !!customerId,
+  );
+  const [costChoice, setCostChoice] = useState<CostChoice>({
+    vendorId: cost?.vendorId ?? '',
+    source: cost?.hasCost ? 'keep' : '',
+    manualCost: '',
+    reason: '',
+  });
   const close = () => {
     write.reset();
     find.reset();
@@ -195,6 +222,17 @@ export function PricedLineDialog({
             if (!unpricedLine && useDefault && !extra.discountType)
               extra = { ...extra, applyDefaultDiscount: true, defaultDiscountSource: useDefault };
           }
+          if (scope) extra = { ...extra, customerProjectId: projectId || null, warehouseId: siteId || null };
+          if (cost) {
+            const cp = cost.visible ? costProblem(costChoice) : undefined;
+            if (cp) return setProblem(cp);
+            extra = {
+              ...extra,
+              ...(costChoice.source === 'keep' || !cost.visible
+                ? { plannedVendorId: costChoice.vendorId || null }
+                : costFields(costChoice, currency)),
+            };
+          }
           write.mutate(
             submit({
               serviceId,
@@ -257,6 +295,39 @@ export function PricedLineDialog({
               hint="Shown to the customer."
             />
           </div>
+          {scope ? (
+            <>
+              <SelectField
+                label="Customer project"
+                value={projectId}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  setFound(undefined);
+                  setPick(undefined);
+                }}
+                options={[
+                  { value: '', label: 'No project (general rates)' },
+                  ...(projects.data?.items ?? [])
+                    .filter((p) => !['Cancelled', 'Closed'].includes(String(p.status)))
+                    .map((p) => ({
+                      value: String(p.id),
+                      label: `${String(p.projectCode)} · ${String(p.projectName)}`,
+                    })),
+                ]}
+              />
+              <LookupPick
+                label="Site"
+                spec={WAREHOUSE}
+                value={siteId}
+                onChange={(v) => {
+                  setSiteId(v);
+                  setFound(undefined);
+                  setPick(undefined);
+                }}
+                hint="Project or site rates apply only when chosen here."
+              />
+            </>
+          ) : null}
         </div>
         <fieldset className="space-y-2">
           <legend className="text-body-s font-semibold">Price</legend>
@@ -317,6 +388,7 @@ export function PricedLineDialog({
                       selectedRateLineId: null,
                       selectedRateVersion: null,
                       quantity: Number(quantity) || null,
+                      ...(scope ? { customerProjectId: projectId || null, warehouseId: siteId || null } : {}),
                     },
                   },
                   { onSuccess: (r) => setFound(r as unknown as RatePick) },
@@ -352,6 +424,10 @@ export function PricedLineDialog({
                           />
                           {d(c.rateCardCode)} · {money(c.unitRate, c.currency)} / {d(c.unitOfMeasure)} ·{' '}
                           {words(c.rateSourceType)}
+                          {c.customerProjectId
+                            ? ` · project ${d(c.customerProjectCode ?? c.customerProjectName)}`
+                            : ''}
+                          {c.warehouseId ? ` · site ${d(c.warehouseCode ?? c.warehouseName)}` : ''}
                         </label>
                       </li>
                     ))}
@@ -443,6 +519,20 @@ export function PricedLineDialog({
               )
             ) : null}
           </fieldset>
+        ) : null}
+        {cost ? (
+          <LineCostSection
+            value={costChoice}
+            onChange={setCostChoice}
+            visible={cost.visible}
+            manual={cost.manual}
+            hasSaved={!!cost.hasCost}
+            serviceId={serviceId}
+            uom={uom}
+            currency={currency}
+            date={effectiveDate || today()}
+            quantity={Number(quantity) || undefined}
+          />
         ) : null}
         {problem ? (
           <p role="alert" className="text-body-s text-danger">
