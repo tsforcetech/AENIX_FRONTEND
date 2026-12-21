@@ -143,3 +143,22 @@ describe('printRequest', () => {
     expect(a).not.toBe(printRequest(target, c, false).idempotencyKey);
   });
 });
+
+describe('net prices only (BE-150)', () => {
+  it('asks for net prices only on commercial and invoice documents when ticked', () => {
+    const c = { templateId: null, language: 'en', audience: 'Customer', netPricesOnly: true };
+    expect(printRequest({ documentTypeCode: 'QUOTATION', sourceResourceId: 'q' }, c, true)).toMatchObject({
+      showNetPricesOnly: true,
+    });
+    expect(printRequest({ documentTypeCode: 'GRN', sourceResourceId: 'g' }, c, true)).not.toHaveProperty(
+      'showNetPricesOnly',
+    );
+    expect(
+      printRequest(
+        { documentTypeCode: 'QUOTATION', sourceResourceId: 'q' },
+        { ...c, netPricesOnly: false },
+        true,
+      ),
+    ).not.toHaveProperty('showNetPricesOnly');
+  });
+});

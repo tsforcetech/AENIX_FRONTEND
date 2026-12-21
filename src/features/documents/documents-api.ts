@@ -221,6 +221,8 @@ export interface GenerateRequest {
   templateId: string | null;
   isDraftPreview: boolean;
   idempotencyKey: string | null;
+  /** BE-150: omit the discount column and discount totals (net prices only). Default false. */
+  showNetPricesOnly?: boolean;
 }
 
 // ---------------- fixed server values ----------------

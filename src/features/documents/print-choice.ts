@@ -10,7 +10,20 @@ export interface PrintChoice {
   templateId: string | null;
   language: string;
   audience: string;
+  /** BE-150: print net prices only (no discount column). Not remembered; asked per print. */
+  netPricesOnly?: boolean;
 }
+
+/** Document types whose printout can hide discounts (DocumentSourceResolver showNetPricesOnly, BE-150). */
+export const NET_PRICE_DOCS = [
+  'QUOTATION',
+  'CONTRACT',
+  'SALES_ORDER',
+  'SERVICE_ORDER',
+  'SALES_INVOICE',
+  'TAX_INVOICE',
+];
+export const offersNetPrices = (code: string) => NET_PRICE_DOCS.includes(code.toUpperCase());
 
 export const printChoiceKey = (documentTypeCode: string) => `aenix.print.${documentTypeCode.toUpperCase()}`;
 
@@ -121,5 +134,6 @@ export function printRequest(
     templateId: choice.templateId || null,
     isDraftPreview: draft,
     idempotencyKey: draft ? null : key,
+    ...(choice.netPricesOnly && offersNetPrices(target.documentTypeCode) ? { showNetPricesOnly: true } : {}),
   };
 }

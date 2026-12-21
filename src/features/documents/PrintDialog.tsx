@@ -22,6 +22,7 @@ import {
   effectiveLayout,
   initialChoice,
   layoutOptions,
+  offersNetPrices,
   printRequest,
   readPrintChoice,
   writePrintChoice,
@@ -95,6 +96,7 @@ function PrintForm({
   const [languageChoice, setLanguage] = useState<string>();
   // undefined = not changed in this dialog: the remembered layout (if still offered) is used.
   const [templateChoice, setTemplate] = useState<string>();
+  const [netOnly, setNetOnly] = useState(false);
   const [busy, setBusy] = useState<'print' | 'download'>();
   const [error, setError] = useState<unknown>();
   const [preview, setPreview] = useState<ApiFile>();
@@ -117,7 +119,7 @@ function PrintForm({
   const options = layoutOptions(canTemplates ? (templates.data?.items ?? []) : [], language);
   const layout = effectiveLayout(templateChoice ?? saved?.templateId, options);
   const loading = types.isLoading || templates.isLoading || templates.isPlaceholderData;
-  const choice: PrintChoice = { templateId: layout || null, language, audience };
+  const choice: PrintChoice = { templateId: layout || null, language, audience, netPricesOnly: netOnly };
   const target = { documentTypeCode, sourceResourceId };
 
   // The primary button takes focus once the choices are ready, so a repeat print is "Print → Enter".
@@ -228,6 +230,19 @@ function PrintForm({
           }}
           options={audiences.map((a) => ({ value: a, label: AUDIENCE_LABEL[a] ?? a }))}
         />
+        {offersNetPrices(documentTypeCode) ? (
+          <label className="flex items-center gap-2 text-body-s sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={netOnly}
+              onChange={(e) => {
+                changed();
+                setNetOnly(e.target.checked);
+              }}
+            />
+            Net prices only (no discount column)
+          </label>
+        ) : null}
       </div>
 
       {!canFinal ? (
