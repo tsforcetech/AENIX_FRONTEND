@@ -79,9 +79,9 @@ function MasterScreen({ r }: { r: MasterResource }) {
       ? list.data.rows
       : filterRows(r, list.data.rows, { search, status })
     : undefined;
-  // Edits that would overwrite fields the server masks for this user are blocked (API-ISS-009).
-  const costBlocked = !!r.costFields && !hasPermission(principal, r.costFields.permission);
-  const canEdit = canManage && !!r.update && !costBlocked;
+  // BE-007: the server keeps masked cost fields when the caller cannot see them, so editing is allowed;
+  // the cost fields stay hidden in the form for such users.
+  const canEdit = canManage && !!r.update;
   const lifecycleFor = (row: MasterRow): 'activate' | 'deactivate' | null => {
     if (!canManage || !row.id || !row.concurrencyStamp) return null;
     const active = isActiveRow(r, row);
@@ -215,13 +215,6 @@ function MasterScreen({ r }: { r: MasterResource }) {
         }}
         searchPlaceholder="Search by code or name…"
       >
-        {canManage && costBlocked && r.update ? (
-          <StatusMessage
-            kind="empty"
-            title="Editing is limited for your account"
-            description="Cost fields are hidden from you, and saving an edit would clear them on the server. Ask a user with cost rights to edit these records."
-          />
-        ) : null}
         {list.error ? (
           <ErrorNote error={list.error} />
         ) : (

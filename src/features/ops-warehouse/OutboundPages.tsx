@@ -836,10 +836,7 @@ export function ReleaseOrderPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <PrintExportActions
-                    documents={[
-                      { code: 'RELEASE_ORDER', label: 'Release order' },
-                      { code: 'POD', label: 'Proof of delivery' },
-                    ]}
+                    documents={[{ code: 'RELEASE_ORDER', label: 'Release order' }]}
                     sourceResourceId={String(h.id)}
                     sourceLabel={String(h.releaseNumber ?? 'Release order')}
                   />
@@ -1604,11 +1601,14 @@ export function PodPage() {
               meta={<StatusBadge s={h.verificationStatus} />}
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <PrintExportActions
-                    documents={[{ code: 'POD', label: 'Proof of delivery' }]}
-                    sourceResourceId={h.releaseOrderId ? String(h.releaseOrderId) : null}
-                    sourceLabel={String(h.podNumber ?? 'POD')}
-                  />
+                  {/* BE-009: the POD document is generated from this verified POD record, not the release order. */}
+                  {verified ? (
+                    <PrintExportActions
+                      documents={[{ code: 'POD', label: 'Proof of delivery' }]}
+                      sourceResourceId={String(h.id ?? id)}
+                      sourceLabel={String(h.podNumber ?? 'POD')}
+                    />
+                  ) : null}
                   {!verified && can('pod_manage') ? (
                     <Button
                       onClick={() =>
