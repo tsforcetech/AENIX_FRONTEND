@@ -85,6 +85,12 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Warehouse', '/ops/warehouse', 'operations.warehouse.view'),
     item('Stock on hand', '/ops/warehouse/stock', 'operations.warehouse.stock_inquiry'),
     item('Items', '/ops/warehouse/items', 'operations.warehouse.view'),
+    // DELTA-1221 warehouse operations (BE-045, BE-182, BE-183, BE-179, BE-185).
+    item('Warehouse documents', '/ops/warehouse/documents/grns', 'operations.warehouse.grn_view'),
+    item('Stock reconciliation', '/ops/warehouse/reconciliations', 'operations.warehouse.stock_inquiry'),
+    item('Stock statement', '/ops/warehouse/period-statement', 'operations.warehouse.stock_inquiry'),
+    item('Damage report', '/ops/warehouse/damage-report', 'operations.warehouse.inbound_view'),
+    item('Multi-site storage billing', '/ops/warehouse/storage-multi-site', 'operations.warehouse.storage_calculate'),
     item('Billing workbench', '/ops/billing', 'operations.billing.view'),
   ]),
   mod('Purchases', ShoppingBag, [
