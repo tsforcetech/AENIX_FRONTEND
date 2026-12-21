@@ -1,4 +1,4 @@
-import type { ReportColumn, ReportFilter, ReportRow } from './reporting-api';
+import type { ReportColumn, ReportFilter, ReportFilterMetadata, ReportRow } from './reporting-api';
 
 /**
  * Pure helpers for the report runner and dashboards (unit tested). The catalogue declares each
@@ -6,7 +6,7 @@ import type { ReportColumn, ReportFilter, ReportRow } from './reporting-api';
  * generated from that list. Nothing here computes a business total: totals come from the server.
  */
 
-export type FilterKind = 'date' | 'lookup' | 'text';
+export type FilterKind = 'date' | 'lookup' | 'text' | 'choice';
 
 export interface FilterSpec {
   /** Catalogue name, e.g. "CustomerId". */
@@ -18,6 +18,10 @@ export interface FilterSpec {
   /** Where the choices come from (see lookups.tsx). */
   lookup?: string;
   hint?: string;
+  /** 'choice': the only values the server accepts (BE-075 enumValues). */
+  options?: string[];
+  /** The server requires this filter (BE-075). */
+  required?: boolean;
 }
 
 const SPECS: Record<string, Omit<FilterSpec, 'name' | 'prop'>> = {
@@ -64,6 +68,81 @@ export function filterSpecs(supported: readonly string[]): { fields: FilterSpec[
   }
   const rank = (f: FilterSpec) => (f.kind === 'date' ? 0 : f.kind === 'lookup' ? 1 : 2);
   return { fields: fields.sort((a, b) => rank(a) - rank(b)), skipped };
+}
+
+/**
+ * BE-075: form fields from the catalogue's typed filter metadata. Known filters keep their picker;
+ * enumerated values become a choice list; dates are date fields; an id filter with no picker is left
+ * out (ids are never typed). Without metadata the older name list is used (filterSpecs).
+ */
+export function filterSpecsFor(def: {
+  supportedFilters: readonly string[];
+  filterMetadata?: readonly ReportFilterMetadata[] | null;
+}): { fields: FilterSpec[]; skipped: string[] } {
+  const meta = def.filterMetadata?.filter((m) => m?.name);
+  if (!meta?.length) return filterSpecs(def.supportedFilters);
+  const fields: FilterSpec[] = [];
+  const skipped: string[] = [];
+  for (const m of meta) {
+    const name = m.name.charAt(0).toUpperCase() + m.name.slice(1);
+    const prop = camel(name) as keyof ReportFilter;
+    const base = SPECS[name];
+    const type = m.dataType.toLowerCase();
+    const required = !!m.required;
+    if (m.enumValues?.length)
+      fields.push({
+        name,
+        prop,
+        label: base?.label ?? humanize(name),
+        kind: 'choice',
+        options: [...m.enumValues],
+        required,
+      });
+    else if (base)
+      fields.push({ name, prop, ...base, hint: base.kind === 'text' ? undefined : base.hint, required });
+    else if (/date/.test(type)) fields.push({ name, prop, label: humanize(name), kind: 'date', required });
+    else if (/guid|uuid/.test(type) || /Id$/.test(name)) skipped.push(name);
+    else fields.push({ name, prop, label: humanize(name), kind: 'text', required });
+  }
+  const rank = (f: FilterSpec) =>
+    f.kind === 'date' ? 0 : f.kind === 'lookup' ? 1 : f.kind === 'choice' ? 2 : 3;
+  return { fields: fields.sort((a, b) => rank(a) - rank(b)), skipped };
+}
+
+/** First required filter left empty, as a message, or undefined. */
+export function missingRequired(values: FilterValues, fields: readonly FilterSpec[]): string | undefined {
+  const f = fields.find((x) => x.required && !values[x.name]?.trim());
+  return f ? `Fill in “${f.label}” to run this report.` : undefined;
+}
+
+/**
+ * BE-075 drill-through: a result row that names its source record (resourceType + resourceId) opens
+ * that record's screen. Only record kinds with a screen here are linked.
+ */
+export function rowRecordLink(row: ReportRow): { to: string; params: Record<string, string> } | undefined {
+  const type = cellValue(row, 'resourceType');
+  const id = cellValue(row, 'resourceId');
+  if (typeof type !== 'string' || typeof id !== 'string' || !id) return undefined;
+  switch (type) {
+    case 'Enquiry':
+      return { to: '/crm/enquiries/$id', params: { id } };
+    case 'Quotation':
+      return { to: '/crm/quotations/$id', params: { id } };
+    case 'SalesOrder':
+      return { to: '/crm/sales-orders/$id', params: { id } };
+    case 'Contract':
+      return { to: '/crm/contracts/$id', params: { id } };
+    case 'CustomerProject':
+      return { to: '/crm/projects/$id', params: { id } };
+    case 'Job':
+      return { to: '/ops/jobs/$jobId', params: { jobId: id } };
+    case 'PurchaseOrder':
+      return { to: '/ops/purchase-orders/$poId', params: { poId: id } };
+    case 'BillableCharge':
+      return { to: '/ops/billing/charges/$id', params: { id } };
+    default:
+      return undefined;
+  }
 }
 
 export function humanize(s: string): string {

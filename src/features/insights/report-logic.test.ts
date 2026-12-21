@@ -5,6 +5,9 @@ import {
   cellValue,
   describeSchedule,
   filterSpecs,
+  filterSpecsFor,
+  missingRequired,
+  rowRecordLink,
   fromPayload,
   frontendRoute,
   movementTone,
@@ -164,5 +167,44 @@ describe('dashboard empty states (FE-03)', () => {
     expect(restrictedNotice(['Financial'])).toMatch(
       /^Some sections are not included for your access: Financial\./,
     );
+  });
+});
+
+describe('typed report filters and record links (BE-075)', () => {
+  const def = {
+    supportedFilters: ['FromDate', 'CustomerId', 'Status'],
+    filterMetadata: [
+      { name: 'FromDate', dataType: 'Date', required: true },
+      { name: 'CustomerId', dataType: 'Guid', lookupEndpoint: '/api/v1/master/customers' },
+      { name: 'Status', dataType: 'String', enumValues: ['Open', 'Closed'] },
+      { name: 'SiteId', dataType: 'Guid' },
+    ],
+  };
+  it('builds fields from metadata: picker, choice list, required date; unknown ids skipped', () => {
+    const { fields, skipped } = filterSpecsFor(def);
+    expect(fields.map((f) => [f.name, f.kind])).toEqual([
+      ['FromDate', 'date'],
+      ['CustomerId', 'lookup'],
+      ['Status', 'choice'],
+    ]);
+    expect(fields[0]!.required).toBe(true);
+    expect(fields[2]!.options).toEqual(['Open', 'Closed']);
+    expect(skipped).toEqual(['SiteId']);
+  });
+  it('falls back to the name list without metadata', () => {
+    expect(filterSpecsFor({ supportedFilters: ['ToDate'] }).fields[0]!.kind).toBe('date');
+  });
+  it('reports a missing required filter', () => {
+    const { fields } = filterSpecsFor(def);
+    expect(missingRequired({}, fields)).toMatch(/From/);
+    expect(missingRequired({ FromDate: '2026-01-01' }, fields)).toBeUndefined();
+  });
+  it('opens the source record of a row by resource id', () => {
+    expect(rowRecordLink({ resourceType: 'SalesOrder', resourceId: 's1' })).toEqual({
+      to: '/crm/sales-orders/$id',
+      params: { id: 's1' },
+    });
+    expect(rowRecordLink({ resourceType: 'Customer', resourceId: 'c1' })).toBeUndefined();
+    expect(rowRecordLink({ Name: 'x' })).toBeUndefined();
   });
 });

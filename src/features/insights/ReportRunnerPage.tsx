@@ -27,7 +27,8 @@ import {
 } from './reporting-api';
 import {
   cellValue,
-  filterSpecs,
+  filterSpecsFor,
+  missingRequired,
   fromPayload,
   humanize,
   rowDrillValues,
@@ -46,7 +47,11 @@ export function ReportRunnerPage() {
   const toast = useToast();
   const cat = useCatalogue();
   const def = cat.data?.find((r) => r.reportCode.toUpperCase() === reportCode.toUpperCase());
-  const { fields, skipped } = useMemo(() => filterSpecs(def?.supportedFilters ?? []), [def]);
+  const { fields, skipped } = useMemo(
+    () =>
+      filterSpecsFor({ supportedFilters: def?.supportedFilters ?? [], filterMetadata: def?.filterMetadata }),
+    [def],
+  );
   const [values, setValues] = useState<FilterValues>({});
   const [request, setRequest] = useState<ReportFilter | undefined>();
   const [formError, setFormError] = useState<string>();
@@ -70,7 +75,7 @@ export function ReportRunnerPage() {
   });
 
   const run = (page = 1) => {
-    const problem = validateFilters(values);
+    const problem = validateFilters(values) ?? missingRequired(values, fields);
     setFormError(problem);
     if (problem) return;
     setRequest(toRequest(values, fields, page, PAGE_SIZE));

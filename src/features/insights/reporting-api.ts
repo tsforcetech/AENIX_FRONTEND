@@ -112,6 +112,17 @@ export interface ReportCatalogueItem {
   isActive: boolean;
   isRestricted: boolean;
   restrictionReason: string | null;
+  /** BE-075: typed filter descriptions; preferred over supportedFilters when present. */
+  filterMetadata?: ReportFilterMetadata[] | null;
+}
+
+/** ReportFilterMetadataDto (BE-075). */
+export interface ReportFilterMetadata {
+  name: string;
+  dataType: string;
+  required?: boolean;
+  lookupEndpoint?: string | null;
+  enumValues?: string[] | null;
 }
 
 export interface KpiDefinition {

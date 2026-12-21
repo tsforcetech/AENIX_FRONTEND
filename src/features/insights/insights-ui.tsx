@@ -1,10 +1,11 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '@/shared/utils/format';
 import type { Dec, ReportColumn, ReportRow } from './reporting-api';
-import { cellValue, humanize, toNumber } from './report-logic';
+import { cellValue, humanize, rowRecordLink, toNumber } from './report-logic';
 
 /** Plain message for a reporting error; server explanations (restricted, limits) are shown without codes. */
 export function reportErrorText(error: unknown): string {
@@ -71,6 +72,25 @@ export function ResultTable({
     align: c.alignment === 'Right' || c.dataType === 'Number' ? 'right' : 'left',
     cell: (r) => formatCell(c, cellValue(r, c.key)),
   }));
+  // BE-075: rows that name their source record open it (resource id, never a typed search).
+  if (rows?.some((r) => rowRecordLink(r)))
+    cols.push({
+      key: '__record',
+      header: <span className="sr-only">Record</span>,
+      align: 'right',
+      cell: (r) => {
+        const link = rowRecordLink(r);
+        return link ? (
+          <Link
+            to={link.to}
+            params={link.params}
+            className="whitespace-nowrap text-body-s font-medium text-brand hover:underline"
+          >
+            Open record
+          </Link>
+        ) : null;
+      },
+    });
   if (action)
     cols.push({
       key: '__action',
