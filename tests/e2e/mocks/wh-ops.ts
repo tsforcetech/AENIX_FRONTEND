@@ -28,6 +28,8 @@ export interface WhOpsMock {
   calcs: Rec[];
   reviews: Rec[];
   jobContext?: Rec;
+  /** Customer projects (GET /commercial/projects?customerId=…) for the multi-site form. */
+  projects: Rec[];
   /** Writes seen (path + body), for assertions. */
   writes: { path: string; body: unknown }[];
 }
@@ -61,6 +63,12 @@ export function handleWhOps(
   // BE-042 job warehouse context
   const jc = path.match(/^\/api\/v1\/operations\/jobs\/([^/]+)\/warehouse-context$/);
   if (jc && method === 'GET' && state.jobContext) return { status: 200, body: state.jobContext };
+
+  if (path === '/api/v1/commercial/projects' && method === 'GET' && state.projects.length) {
+    const cid = url.searchParams.get('customerId');
+    const items = state.projects.filter((p) => !cid || p.customerId === cid);
+    return { status: 200, body: { items, totalCount: items.length, page: 1, pageSize: 100 } };
+  }
 
   // Customer portal (BE-179, BE-183)
   if (path === '/api/v1/portal/customer/warehouse/period-statement') {
@@ -418,6 +426,7 @@ export function whOpsMock(init: Partial<WhOpsMock> = {}): WhOpsMock {
     calcs: [],
     reviews: [],
     writes: [],
+    projects: [],
     ...init,
   };
 }
