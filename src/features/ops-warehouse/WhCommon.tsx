@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { api } from '@/shared/api/http';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
@@ -15,7 +15,6 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import type { Row } from '@/features/ops-shared/ops-ui';
-import { rememberDoc, type DocKind } from './recent';
 import { WH, WH_PERM, useWhWrite, whKey, whTone, withQuery, words, type Detail } from './wh-api';
 
 export const useCan = () => {
@@ -34,8 +33,8 @@ export const StatusBadge = ({ s, label }: { s: unknown; label?: string }) =>
     </Badge>
   ) : null;
 
-/** Loads `{kind}/{id}` and remembers it in the recent-documents list. */
-export function useDoc<T = Detail>(kind: string, numberField?: string) {
+/** Loads `{kind}/{id}`. Lists of these documents come from the server (BE-045); nothing is kept locally. */
+export function useDoc<T = Detail>(kind: string, _numberField?: string) {
   const { id } = useParams({ strict: false });
   const docId = String(id ?? '');
   const q = useQuery<T>({
@@ -44,11 +43,6 @@ export function useDoc<T = Detail>(kind: string, numberField?: string) {
     retry: false,
     queryFn: ({ signal }) => api.get<T>(`${WH}/${kind}/${encodeURIComponent(docId)}`, { signal }),
   });
-  const header = (q.data as unknown as Detail | undefined)?.header ?? (q.data as unknown as Row | undefined);
-  const number = numberField ? header?.[numberField] : undefined;
-  useEffect(() => {
-    if (q.data && numberField) rememberDoc(kind as DocKind, docId, number);
-  }, [q.data, kind, docId, number, numberField]);
   return { id: docId, q };
 }
 

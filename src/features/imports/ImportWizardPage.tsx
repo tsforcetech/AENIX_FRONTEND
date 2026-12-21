@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight, FileSpreadsheet, FileUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -11,7 +11,6 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { StickyActionBar } from '@/shared/ui/shortcuts';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
-import { readRecent } from '@/features/ops-warehouse/recent';
 import { CUSTOMER, VENDOR, WAREHOUSE, WH } from '@/features/ops-warehouse/wh-api';
 import { formatNumber } from '@/shared/utils/format';
 import {
@@ -34,11 +33,17 @@ import {
 } from './imports-api';
 import { ColumnMapper, Section, Stepper, useCan, useCapabilities } from './imports-ui';
 
+/** Document types whose batch carries a vendor (GRN optional; vendor statements required, BE-182/185). */
+const VENDOR_TYPES: ReadonlySet<string> = new Set(['GRN', 'VendorStockStatement', 'VendorDailyPalletStatement']);
+const VENDOR_REQUIRED: ReadonlySet<string> = new Set(['VendorStockStatement', 'VendorDailyPalletStatement']);
+
 interface Setup {
   documentType: string;
   customerId: string;
   warehouseId: string;
   vendorId: string;
+  /** Vendor daily pallet statements are per customer project (BE-185). */
+  customerProjectId: string;
   dispatchId: string;
   sourceDocumentRef: string;
 }
@@ -49,8 +54,11 @@ export function ImportWizardPage() {
   const navigate = useNavigate();
   const caps = useCapabilities();
   const [step, setStep] = useState<1 | 2>(1);
+  // A screen can open the wizard for one document type (e.g. stock statements from Stock reconciliation).
+  const search = useSearch({ strict: false }) as { type?: unknown };
   const [setup, setSetup] = useState<Setup>({
-    documentType: '',
+    documentType: typeof search.type === 'string' ? search.type : '',
+    customerProjectId: '',
     customerId: '',
     warehouseId: '',
     vendorId: '',
@@ -90,7 +98,21 @@ export function ImportWizardPage() {
     if (payload) inspect.mutate({ payload, sheet: s, header: h });
   };
 
-  const recentDispatches = useMemo(() => readRecent().filter((d) => d.kind === 'dispatches'), []);
+  // BE-045: dispatches come from the server list (scoped by the server), newest first.
+  const dispatchList = useQuery({
+    queryKey: [...importsKey, 'dispatches'],
+    enabled: setup.documentType === 'POD',
+    retry: false,
+    queryFn: ({ signal }) =>
+      api.get<{ items?: { id: string; dispatchNumber?: string }[] }>(`${WH}/dispatches`, {
+        signal,
+        query: { page: '1', pageSize: '100' },
+      }),
+  });
+  const recentDispatches = useMemo(
+    () => (dispatchList.data?.items ?? []).map((x) => ({ id: x.id, number: x.dispatchNumber ?? '' })),
+    [dispatchList.data],
+  );
   const dispatch = useQuery({
     queryKey: [...importsKey, 'dispatch', setup.dispatchId],
     enabled: !!setup.dispatchId,
@@ -102,6 +124,16 @@ export function ImportWizardPage() {
       ),
   });
   const dispatchHeader = dispatch.data?.header;
+  const projects = useQuery({
+    queryKey: [...importsKey, 'projects', setup.customerId],
+    enabled: setup.documentType === 'VendorDailyPalletStatement' && !!setup.customerId,
+    retry: false,
+    queryFn: ({ signal }) =>
+      api.get<{ items?: { id: string; projectCode?: string; projectName?: string }[] }>(
+        '/api/v1/commercial/projects',
+        { signal, query: { customerId: setup.customerId, page: '1', pageSize: '100' } },
+      ),
+  });
   const customerId = (setup.documentType === 'POD' && dispatchHeader?.customerId) || setup.customerId;
   const warehouseId = (setup.documentType === 'POD' && dispatchHeader?.warehouseId) || setup.warehouseId;
 
@@ -144,6 +176,10 @@ export function ImportWizardPage() {
     if (setup.documentType === 'POD' && !setup.dispatchId)
       return setProblem('Choose the dispatch this proof of delivery belongs to.');
     if (!customerId || !warehouseId) return setProblem('Choose the customer and the warehouse.');
+    if (VENDOR_REQUIRED.has(setup.documentType) && !setup.vendorId)
+      return setProblem('Choose the vendor whose statement this is.');
+    if (setup.documentType === 'VendorDailyPalletStatement' && !setup.customerProjectId)
+      return setProblem('Choose the customer project.');
     if (!file || !inspection) return setProblem('Upload the file and wait until its columns are shown.');
     if (headers.length === 0)
       return setProblem('No column headings were found. Check the sheet and header row.');
@@ -185,7 +221,9 @@ export function ImportWizardPage() {
         documentType: setup.documentType,
         customerId,
         warehouseId,
-        vendorId: setup.documentType === 'GRN' ? setup.vendorId || null : null,
+        vendorId: VENDOR_TYPES.has(setup.documentType) ? setup.vendorId || null : null,
+        customerProjectId:
+          setup.documentType === 'VendorDailyPalletStatement' ? setup.customerProjectId || null : null,
         sourceDispatchId: setup.documentType === 'POD' ? setup.dispatchId : null,
         sourceDocumentRef: setup.sourceDocumentRef.trim() || null,
         sheetName: sheet?.sheetName ?? null,
@@ -289,8 +327,8 @@ export function ImportWizardPage() {
                     onChange={set('dispatchId')}
                     hint={
                       recentDispatches.length
-                        ? 'Dispatches you opened recently. Customer and warehouse are taken from the dispatch.'
-                        : 'Open the dispatch in Warehouse first; it then appears here.'
+                        ? 'Latest dispatches. Customer and warehouse are taken from the dispatch.'
+                        : 'No dispatches found for the warehouses you can see.'
                     }
                   />
                 </div>
@@ -313,9 +351,24 @@ export function ImportWizardPage() {
                   onChange={set('warehouseId')}
                 />
               )}
-              {setup.documentType === 'GRN' ? (
+              {setup.documentType === 'VendorDailyPalletStatement' ? (
+                <PickField
+                  label="Customer project"
+                  required
+                  searchable
+                  options={(projects.data?.items ?? []).map((p) => ({
+                    value: p.id,
+                    label: [p.projectCode, p.projectName].filter(Boolean).join(' · ') || 'Project',
+                  }))}
+                  value={setup.customerProjectId}
+                  onChange={set('customerProjectId')}
+                  hint={customerId ? undefined : 'Choose the customer first.'}
+                />
+              ) : null}
+              {VENDOR_TYPES.has(setup.documentType) ? (
                 <LookupPick
-                  label="Vendor (optional)"
+                  label={VENDOR_REQUIRED.has(setup.documentType) ? 'Vendor' : 'Vendor (optional)'}
+                  required={VENDOR_REQUIRED.has(setup.documentType)}
                   spec={VENDOR}
                   value={setup.vendorId}
                   onChange={set('vendorId')}

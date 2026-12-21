@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
@@ -21,6 +21,7 @@ import { ConflictNote, ErrorNote, isConflict, type Option } from '@/features/mas
 import { ActionDialog, d, dt, Loadable, Section, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { JOB_LOOKUPS } from './JobCreateForm';
+import { words } from '@/features/ops-warehouse/wh-api';
 import { emptyLine, JobLineFields, lineBody, validateLine } from './JobLineFields';
 import {
   jobPath,
@@ -1161,11 +1162,58 @@ function LinksTab({ id }: { id: string }) {
     </Card>
   );
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {block('Fleet', fleet, 'fleetIntegrationAvailable', 'transportServiceRequirements')}
-      {block('Warehouse', wh, 'warehouseIntegrationAvailable', 'warehouseServiceRequirements')}
-      {block('Billing', billing, 'billingIntegrationAvailable', 'billingEligibilityCandidates')}
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        {block('Fleet', fleet, 'fleetIntegrationAvailable', 'transportServiceRequirements')}
+        {block('Warehouse', wh, 'warehouseIntegrationAvailable', 'warehouseServiceRequirements')}
+        {block('Billing', billing, 'billingIntegrationAvailable', 'billingEligibilityCandidates')}
+      </div>
+      {wh.data ? <WarehouseDocuments ctx={wh.data} /> : null}
     </div>
+  );
+}
+
+/** BE-042: warehouse documents linked to this job (JobWarehouseContextDto lists, real ids and numbers). */
+const WH_DOC_GROUPS: { key: string; label: string; to?: string }[] = [
+  { key: 'productLists', label: 'Product list', to: '/ops/warehouse/product-lists/$id' },
+  { key: 'goodsReceiptNotes', label: 'Goods receipt', to: '/ops/warehouse/grns/$id' },
+  { key: 'outboundRequests', label: 'Outbound request', to: '/ops/warehouse/outbound/$id' },
+  { key: 'releaseOrders', label: 'Release order', to: '/ops/warehouse/release-orders/$id' },
+  { key: 'proofsOfDelivery', label: 'Proof of delivery', to: '/ops/warehouse/pods/$id' },
+];
+
+function WarehouseDocuments({ ctx }: { ctx: Row }) {
+  const rows = WH_DOC_GROUPS.flatMap((g) =>
+    (Array.isArray(ctx[g.key]) ? (ctx[g.key] as Row[]) : []).map((x): Row & { group: typeof g } => ({
+      ...x,
+      group: g,
+    })),
+  );
+  const cols: Column<(typeof rows)[number]>[] = [
+    { key: 'k', header: 'Document', cell: (r) => r.group.label },
+    {
+      key: 'n',
+      header: 'Number',
+      cell: (r) =>
+        r.group.to ? (
+          <Link to={r.group.to} params={{ id: String(r.id) }} className="font-medium text-brand underline">
+            {d(r.documentNumber)}
+          </Link>
+        ) : (
+          d(r.documentNumber)
+        ),
+    },
+    { key: 's', header: 'Status', cell: (r) => <Badge tone="neutral">{words(r.status)}</Badge> },
+    { key: 't', header: 'Created', hideOnMobile: true, cell: (r) => dt(r.createdAtUtc) },
+  ];
+  return (
+    <DataTable
+      caption="Warehouse documents for this job"
+      columns={cols}
+      rows={rows}
+      rowKey={(r) => `${r.group.key}:${String(r.id)}`}
+      emptyTitle="No warehouse documents linked to this job"
+    />
   );
 }
 

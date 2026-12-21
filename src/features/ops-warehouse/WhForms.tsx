@@ -20,7 +20,6 @@ import {
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
-import { rememberDoc } from './recent';
 import {
   CONDITIONS,
   CUSTOMER,
@@ -496,7 +495,6 @@ export function GrnForm({
           toast({ title: 'Goods receipt recorded' });
           onClose();
           if (d?.header?.id) {
-            rememberDoc('grns', d.header.id, d.header.grnNumber);
             void navigate({ to: '/ops/warehouse/grns/$id', params: { id: d.header.id } });
           }
         },

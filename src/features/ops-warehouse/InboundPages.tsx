@@ -29,6 +29,7 @@ import {
   type QueryAction,
 } from './WhCommon';
 import { CheckRow, DocDialog, GrnForm, conditionOptions } from './WhForms';
+import { ReceivingExceptionsPanel, VerificationEventsPanel } from './GrnExtras';
 import {
   CUSTOMER,
   WAREHOUSE,
@@ -418,6 +419,8 @@ export function GrnPage() {
               />
             </Panel>
             <GrnMovements grn={g} />
+            <VerificationEventsPanel grn={g} />
+            <ReceivingExceptionsPanel grn={g} />
             {dialog === 'verify' ? <VerifyGrnDialog grn={g} onClose={() => setDialog(undefined)} /> : null}
             {dialog === 'allocate' ? <AllocateDialog grn={g} onClose={() => setDialog(undefined)} /> : null}
             {dialog === 'putaway' || dialog === 'correct' ? (

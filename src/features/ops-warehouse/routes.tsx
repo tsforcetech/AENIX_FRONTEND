@@ -6,6 +6,7 @@ import { AdjustmentPage, ReturnPage, StockCountPage, TransferPage } from './Stoc
 import { ItemsPage } from './ItemsPage';
 import { StockOnHandPage } from './StockOnHandPage';
 import { WarehousePage } from './WarehousePage';
+import { DocListsPage } from './DocListsPage';
 
 /** Live (API) warehouse (OP010). Kept apart from the prototype /warehouse screen. */
 export function opsWarehouseRoutes(parent: AppParentRoute) {
@@ -13,6 +14,8 @@ export function opsWarehouseRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse', component: WarehousePage }),
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/items', component: ItemsPage }),
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/stock', component: StockOnHandPage }),
+    // DELTA-1221 warehouse operations (BE-045, BE-179, BE-182, BE-183, BE-185).
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/documents/$kind', component: DocListsPage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'ops/warehouse/product-lists/$id',

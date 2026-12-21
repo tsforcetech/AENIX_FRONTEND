@@ -22,7 +22,6 @@ import {
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
-import { rememberDoc } from './recent';
 import {
   DocFrame,
   Panel,
@@ -151,7 +150,6 @@ export function TransferForm({ open, onClose }: { open: boolean; onClose: () => 
               toast({ title: 'Transfer created' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('transfers', dd.header.id, dd.header.transferNumber);
                 void navigate({ to: '/ops/warehouse/transfers/$id', params: { id: dd.header.id } });
               }
             },
@@ -515,10 +513,6 @@ export function StockCountPage() {
                             path: `${WH}/stock-adjustments`,
                             submitLabel: 'Prepare adjustment',
                             done: 'Adjustment prepared',
-                            onDone: (res) => {
-                              if (typeof res?.id === 'string')
-                                rememberDoc('stock-adjustments', res.id, res.adjustmentNumber);
-                            },
                           })
                         }
                       >
@@ -746,7 +740,6 @@ export function AdjustmentForm({
               toast({ title: 'Adjustment prepared' });
               onClose();
               if (typeof r?.id === 'string') {
-                rememberDoc('stock-adjustments', r.id, r.adjustmentNumber);
                 void navigate({ to: '/ops/warehouse/stock-adjustments/$id', params: { id: r.id } });
               }
             },
