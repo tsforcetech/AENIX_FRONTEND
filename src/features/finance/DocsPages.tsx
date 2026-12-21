@@ -655,6 +655,19 @@ export function DocPage() {
                         cell: (l) => [l.quantity, l.uomCode].filter((x) => x != null && x !== '').join(' '),
                       },
                       { key: 'r', header: 'Rate', align: right, cell: (l) => aed(l.unitRate) },
+                      // BE-147: discount carried from the order (or typed on the invoice), read-only here.
+                      ...(det.lines.some((l) => Number(l.discountAmount ?? 0) > 0)
+                        ? [
+                            {
+                              key: 'disc',
+                              header: 'Discount',
+                              align: right,
+                              hideOnMobile: true,
+                              cell: (l: (typeof det.lines)[number]) =>
+                                Number(l.discountAmount ?? 0) > 0 ? aed(l.discountAmount) : '—',
+                            },
+                          ]
+                        : []),
                       { key: 'net', header: 'Net', align: right, cell: (l) => aed(l.netAmount) },
                       {
                         key: 'vat',

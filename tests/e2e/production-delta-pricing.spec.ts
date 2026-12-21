@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi, signInReal, type MockState, type MockUser } from './mock-api';
+import { mockApi, pick, signInReal, type MockState, type MockUser } from './mock-api';
 import type { PricingDeltaMock } from './mocks/pricing';
 
 /**
@@ -218,4 +218,103 @@ test('BE-153: without override permissions there is no request and no approvals 
   await expect(page.getByRole('button', { name: /Request a different price/ })).toHaveCount(0);
   await page.goto('/pricing/overrides');
   await expect(page.getByText(/do not have permission to view price overrides|not available/i)).toBeVisible();
+});
+
+const totals = {
+  subTotal: 250,
+  lineDiscountTotal: 12.5,
+  documentDiscount: 0,
+  documentDiscountType: null,
+  documentDiscountValue: null,
+  netBeforeVat: 237.5,
+  vatAmount: 11.88,
+  grandTotal: 249.38,
+  hasUnresolvedVat: true,
+};
+const seedMasters = (state: MockState) => {
+  state.masters.services = [
+    { id: 'svc-1', code: 'STOR', name: 'Storage', status: 'Active', concurrencyStamp: 's' },
+  ];
+  state.masters.uoms = [{ id: 'u-1', code: 'PLT', name: 'Pallet', isActive: true }];
+};
+
+test('BE-144/146/151: server totals, line discount, discount on total and the default discount', async ({
+  page,
+}) => {
+  const state = await mockApi(page, seller);
+  seed(
+    state,
+    [],
+    quotation(
+      [
+        line(1, {
+          discountType: 'Percent',
+          discountValue: 10,
+          discountAmount: 12.5,
+          lineGrossAmount: 125,
+          lineNetAmount: 112.5,
+          lineAmount: 112.5,
+        }),
+        line(2),
+      ],
+      totals,
+    ),
+  );
+  state.pricingDelta!.discountSuggestion = {
+    customerCategoryCode: 'RETAIL',
+    hasSuggestion: true,
+    hasConflict: false,
+    suggestedDiscountPercent: 5,
+    suggestedSource: 'Customer',
+    choices: [{ source: 'Customer', discountPercent: 5, label: 'Customer default' }],
+  };
+  seedMasters(state);
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1');
+  await expect(page.getByText('VAT not set on some services')).toBeVisible();
+  const items = page.getByRole('region', { name: 'Lines' });
+  await expect(items.getByRole('cell', { name: /10% · AED 12\.50/ })).toBeVisible();
+  await expect(items.getByText('before discount AED 125.00')).toBeVisible();
+  await expect(page.getByText('Net before VAT')).toBeVisible();
+  await expect(page.getByText('Total (AED, VAT incomplete)')).toBeVisible();
+  await expect(page.getByText('AED 249.38')).toBeVisible();
+
+  // Edit line 2: a 10% line discount is sent as type + value; the kept fields go back with it.
+  await page.getByRole('button', { name: /^Edit line 2/ }).click();
+  const ed = page.getByRole('dialog', { name: /Edit line 2/ });
+  await ed.getByRole('textbox', { name: /Line discount/ }).fill('10');
+  await ed.getByRole('button', { name: 'Save line' }).click();
+  await expect(ed).toBeHidden();
+  expect(state.posts.at(-1)).toMatchObject({
+    url: '/api/v1/commercial/quotations/qt-1/lines/ql-2?concurrencyStamp=qs-1',
+    body: { discountType: 'Percent', discountValue: 10, discountPercent: null, discountAmount: null },
+  });
+
+  // Discount on the whole quotation.
+  await page.getByRole('button', { name: 'Discount on total' }).click();
+  const dd = page.getByRole('dialog', { name: 'Discount on the whole quotation' });
+  await dd.getByRole('textbox', { name: /Discount \(%\)/ }).fill('5');
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  await dd.getByRole('button', { name: 'Save discount' }).click();
+  await expect(dd).toBeHidden();
+  expect(state.posts.at(-1)).toMatchObject({
+    url: '/api/v1/commercial/quotations/qt-1',
+    body: { documentDiscountType: 'Percent', documentDiscountValue: 5, clearDocumentDiscount: false },
+  });
+
+  // Add a line: the customer's default discount is offered and sent only when ticked.
+  await page.getByRole('button', { name: 'Add line' }).click();
+  const ad = page.getByRole('dialog', { name: 'Add a line' });
+  await pick(ad.getByLabel('Service'), 'svc-1');
+  await pick(ad.getByLabel('Unit'), 'PLT');
+  await ad.getByRole('textbox', { name: 'Description' }).fill('Storage');
+  await ad.getByRole('button', { name: 'Find rate' }).click();
+  await expect(ad.getByText('Rate found')).toBeVisible();
+  await ad.getByRole('checkbox', { name: /customer's default discount of 5%/ }).check();
+  await ad.getByRole('button', { name: 'Add line' }).click();
+  await expect(ad).toBeHidden();
+  expect(state.posts.at(-1)).toMatchObject({
+    url: expect.stringMatching(/\/quotations\/qt-1\/lines/),
+    body: { applyDefaultDiscount: true, defaultDiscountSource: 'Customer', discountType: null },
+  });
 });

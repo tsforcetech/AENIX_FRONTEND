@@ -45,6 +45,9 @@ import {
 import { EditLinkToPage, NextStep } from './commercial-ui';
 import { StatusBadge } from './ContractsPage';
 import { PricedLineDialog } from './PricedLineDialog';
+import { UnresolvedVatBadge } from './DiscountUi';
+import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
+import { TotalsPanel } from '@/shared/ui/DocumentForm';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/DocumentHeader';
 import { Plus } from 'lucide-react';
@@ -230,6 +233,7 @@ export function ContractPage() {
           <>
             <Badge tone="neutral">Version {c.currentVersionNumber}</Badge>
             <Badge tone="neutral">{span(c.effectiveFrom, c.effectiveTo)}</Badge>
+            <UnresolvedVatBadge d={c} />
           </>
         }
         subtitle={`${c.contractName} · ${c.customerName ?? c.customerCode ?? ''}`}
@@ -432,6 +436,18 @@ export function ContractPage() {
               align: 'right',
               cell: (l) => money(l.agreedUnitSellingPrice, l.currency),
             },
+            // BE-147: the discount carried from the quotation, read-only.
+            ...(c.lines.some((l) => lineDiscountText(l, c.currency))
+              ? [
+                  {
+                    key: 'disc',
+                    header: 'Discount',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: (typeof c.lines)[number]) => lineDiscountText(l, l.currency) ?? '—',
+                  },
+                ]
+              : []),
             { key: 'q', header: 'Estimated qty', hideOnMobile: true, cell: (l) => d(l.estimatedQuantity) },
             {
               key: 'r',
@@ -449,6 +465,9 @@ export function ContractPage() {
             }),
           ]}
         />
+      ) : null}
+      {tab === 'lines' && hasServerTotals(c) && Number(c.grandTotal) > 0 ? (
+        <TotalsPanel rows={serverTotalRows(c)} />
       ) : null}
       {tab === 'overview' ? <Overview q={overview} cur={c.currency} /> : null}
       {tab === 'overview' ? <LedgerSummaryPanel scope={{ contractId: cid }} /> : null}

@@ -232,10 +232,53 @@ export interface QuoteLine extends Row {
   pricingOverrideAuditId?: string | null;
   remarks?: string | null;
   manualPriceReason?: string | null;
+  // Dec-21 delta (openapi 5d7d4cf): discounts (BE-144/145/146), vendor and cost (BE-129/130/131), scope (BE-186).
+  discountType?: string | null;
+  discountValue?: number | null;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  lineGrossAmount?: number | null;
+  lineNetAmount?: number | null;
+  documentDiscountAllocation?: number | null;
+  plannedVendorId?: string | null;
+  plannedVendorName?: string | null;
+  estimatedUnitCost?: number | null;
+  estimatedTotalCost?: number | null;
+  costCurrency?: string | null;
+  costSourceType?: string | null;
+  costRateCardId?: string | null;
+  costRateLineId?: string | null;
+  costRateVersion?: number | null;
+  manualCostReason?: string | null;
+  estimatedProfit?: number | null;
+  estimatedProfitMarginPercent?: number | null;
+  customerProjectId?: string | null;
+  warehouseId?: string | null;
+}
+
+/** Totals, discount and cost fields shared by QuotationDto / SalesOrderDto / ContractDto (Dec-21 delta). */
+export interface CommercialTotals {
+  subTotal?: number | null;
+  lineDiscountTotal?: number | null;
+  documentDiscount?: number | null;
+  documentDiscountType?: string | null;
+  documentDiscountValue?: number | null;
+  documentDiscountPercent?: number | null;
+  netBeforeVat?: number | null;
+  vatAmount?: number | null;
+  grandTotal?: number | null;
+  hasUnresolvedVat?: boolean | null;
+  totalEstimatedCost?: number | null;
+  estimatedProfit?: number | null;
+  estimatedProfitMarginPercent?: number | null;
+  /** false/null: the caller may not see cost; cost fields are null (masked), not zero (BE-131). */
+  costVisible?: boolean | null;
+  customerProjectId?: string | null;
+  warehouseId?: string | null;
 }
 
 /** QuotationDto (CD:127-154). */
-export interface Quotation extends Row {
+export interface Quotation extends Row, CommercialTotals {
   id: string;
   quotationNumber: string;
   quotationDate: string;

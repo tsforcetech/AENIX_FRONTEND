@@ -40,6 +40,8 @@ import {
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
+import { NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -215,6 +217,7 @@ export function SalesOrderPage() {
             <Badge tone="neutral">Execution: {words(so.executionStatus)}</Badge>
             <Badge tone="neutral">Version {so.currentVersionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
+            <UnresolvedVatBadge d={so} />
           </>
         }
         subtitle={so.customerName ?? so.customerCode ?? undefined}
@@ -382,11 +385,28 @@ export function SalesOrderPage() {
                 </Badge>
               ),
             },
+            // BE-147: the discount carried from the quotation/contract, read-only.
+            ...(so.lines.some((l) => lineDiscountText(l, so.currency))
+              ? [
+                  {
+                    key: 'disc',
+                    header: 'Discount',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: SoLine) => lineDiscountText(l, l.currency) ?? '—',
+                  },
+                ]
+              : []),
             {
               key: 'a',
               header: 'Amount',
               align: 'right',
-              cell: (l) => money(l.commercialAmount, l.currency),
+              cell: (l) => (
+                <NetAmount
+                  l={{ ...l, lineAmount: l.lineNetAmount ?? l.commercialAmount }}
+                  currency={l.currency}
+                />
+              ),
             },
             lineActionsColumn<SoLine>({
               n: (l) => so.lines.indexOf(l) + 1,
@@ -406,15 +426,19 @@ export function SalesOrderPage() {
           ]}
         />
         <TotalsPanel
-          rows={[
-            { label: 'Sub total', value: money(so.subtotalAmount, so.currency) },
-            { label: 'VAT', value: 'Added on the invoice', muted: true },
-            {
-              label: `Total before VAT (${so.currency})`,
-              value: money(so.subtotalAmount, so.currency),
-              total: true,
-            },
-          ]}
+          rows={
+            hasServerTotals(so)
+              ? serverTotalRows(so)
+              : [
+                  { label: 'Sub total', value: money(so.subtotalAmount, so.currency) },
+                  { label: 'VAT', value: 'Added on the invoice', muted: true },
+                  {
+                    label: `Total before VAT (${so.currency})`,
+                    value: money(so.subtotalAmount, so.currency),
+                    total: true,
+                  },
+                ]
+          }
         />
       </DocumentSection>
       <Tabs

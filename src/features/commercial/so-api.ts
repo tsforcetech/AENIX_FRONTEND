@@ -1,5 +1,5 @@
 import type { Row } from '@/features/ops-shared/ops-ui';
-import { COM } from './commercial-api';
+import { COM, type CommercialTotals } from './commercial-api';
 
 /**
  * Sales orders (OP006) — SalesOrderEndpoints.cs (SOE), SalesOrderService.cs (SOS), SalesOrderDtos.cs (SOD),
@@ -68,10 +68,22 @@ export interface SoLine extends Row {
   sourceQuotationLineId: string | null;
   sourceContractLineId: string | null;
   isUnpriced: boolean;
+  // Dec-21 delta: carried-forward discount (BE-147), planned vendor / cost (BE-129–131).
+  discountType?: string | null;
+  discountValue?: number | null;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  lineGrossAmount?: number | null;
+  lineNetAmount?: number | null;
+  plannedVendorId?: string | null;
+  plannedVendorName?: string | null;
+  estimatedTotalCost?: number | null;
+  estimatedProfit?: number | null;
+  estimatedProfitMarginPercent?: number | null;
 }
 
 /** SalesOrderDto (SOD:93-148), fields the screens use. */
-export interface SalesOrder extends Row {
+export interface SalesOrder extends Row, CommercialTotals {
   id: string;
   orderNumber: string;
   orderDate: string;

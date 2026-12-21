@@ -52,6 +52,8 @@ import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
+import { DocumentDiscountDialog, NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { documentDiscountText, hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import {
   OVERRIDES,
   OVERRIDE_PERM,
@@ -91,6 +93,7 @@ export function QuotationPage() {
   const [editing, setEditing] = useState<QuoteLine>();
   const [removing, setRemoving] = useState<QuoteLine>();
   const [proposing, setProposing] = useState<QuoteLine>();
+  const [docDiscount, setDocDiscount] = useState(false);
   const toast = useToast();
   // BE-153: price override requests raised on this quotation (pricing.override or selling-rate view).
   const { principal } = useSession();
@@ -238,6 +241,7 @@ export function QuotationPage() {
           <>
             <Badge tone="neutral">Revision {x.currentRevisionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
+            <UnresolvedVatBadge d={x} />
           </>
         }
         subtitle={x.customerName ?? x.customerCode ?? undefined}
@@ -356,6 +360,13 @@ export function QuotationPage() {
           <>
             {canAddLine || canAddPackage ? (
               <div className="flex flex-wrap gap-2">
+                {canAddLine && x.lines.length ? (
+                  <Button size="sm" variant="secondary" onClick={() => setDocDiscount(true)}>
+                    {documentDiscountText(x)
+                      ? `Discount on total (${documentDiscountText(x)})`
+                      : 'Discount on total'}
+                  </Button>
+                ) : null}
                 {canAddPackage ? (
                   <Button
                     size="sm"
@@ -452,6 +463,17 @@ export function QuotationPage() {
                 </div>
               ),
             },
+            ...(x.lines.some((l) => lineDiscountText(l, x.currency))
+              ? [
+                  {
+                    key: 'disc',
+                    header: 'Discount',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: QuoteLine) => lineDiscountText(l, l.currency) ?? '—',
+                  },
+                ]
+              : []),
             {
               key: 'a',
               header: 'Amount',
@@ -460,7 +482,7 @@ export function QuotationPage() {
                 l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? (
                   <span className="text-fg-muted">Not priced</span>
                 ) : (
-                  money(l.lineAmount, l.currency)
+                  <NetAmount l={l} currency={l.currency} />
                 ),
             },
             lineActionsColumn<QuoteLine>({
@@ -511,32 +533,34 @@ export function QuotationPage() {
         {/* A priced subtotal is never presented as the quotation total while lines are unpriced. */}
         <TotalsPanel
           rows={
-            totals.complete || !x.lines.length
-              ? [
-                  { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
-                  { label: 'VAT', value: 'Added on the invoice', muted: true },
-                  {
-                    label: `Total before VAT (${x.currency})`,
-                    value: money(x.subtotalAmount, x.currency),
-                    total: true,
-                  },
-                ]
-              : [
-                  {
-                    label: `Priced lines (${totals.pricedCount} of ${x.lines.length})`,
-                    value: money(totals.pricedSubtotal, x.currency),
-                  },
-                  {
-                    label: 'Not priced yet',
-                    value: `${unpriced} line${unpriced > 1 ? 's' : ''}`,
-                    muted: true,
-                  },
-                  {
-                    label: `Total (${x.currency})`,
-                    value: 'Incomplete until every line is priced',
-                    total: true,
-                  },
-                ]
+            totals.complete && hasServerTotals(x)
+              ? serverTotalRows(x)
+              : totals.complete || !x.lines.length
+                ? [
+                    { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
+                    { label: 'VAT', value: 'Added on the invoice', muted: true },
+                    {
+                      label: `Total before VAT (${x.currency})`,
+                      value: money(x.subtotalAmount, x.currency),
+                      total: true,
+                    },
+                  ]
+                : [
+                    {
+                      label: `Priced lines (${totals.pricedCount} of ${x.lines.length})`,
+                      value: money(totals.pricedSubtotal, x.currency),
+                    },
+                    {
+                      label: 'Not priced yet',
+                      value: `${unpriced} line${unpriced > 1 ? 's' : ''}`,
+                      muted: true,
+                    },
+                    {
+                      label: `Total (${x.currency})`,
+                      value: 'Incomplete until every line is priced',
+                      total: true,
+                    },
+                  ]
           }
         />
       </DocumentSection>
@@ -617,6 +641,7 @@ export function QuotationPage() {
           effectiveDate={x.validFrom}
           manual={can('quotation.manual_price')}
           rateLookup={can('quotation.view')}
+          discount={{ suggest: true }}
           onClose={() => setAdding(false)}
           write={write}
           submit={(l) => ({
@@ -634,6 +659,7 @@ export function QuotationPage() {
               remarks: null,
               concurrencyStamp: x.concurrencyStamp,
               ...l.pricing,
+              ...l.extra,
             },
           })}
         />
@@ -646,6 +672,10 @@ export function QuotationPage() {
           effectiveDate={x.validFrom}
           manual={can('quotation.manual_price')}
           rateLookup={can('quotation.view')}
+          discount={{
+            type: editing.discountType ?? (editing.discountAmount ? 'Amount' : null),
+            value: editing.discountValue ?? editing.discountAmount,
+          }}
           onClose={() => setEditing(undefined)}
           write={write}
           initial={{
@@ -665,6 +695,7 @@ export function QuotationPage() {
           })}
         />
       ) : null}
+      {docDiscount ? <DocumentDiscountDialog q={x} onClose={() => setDocDiscount(false)} /> : null}
       {proposing ? (
         <RequestOverrideDialog
           quotation={x}
