@@ -985,3 +985,10 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - BE-005: fuel types / maintenance types no longer force the optional class/unit fields.
 - BE-169 (stock on hand) moves to the warehouse batch: `/stock/available` has no server quantities; the page needs `/stock/balances` or `/stock/lots`.
 - e2e updated: production-parties (service edit without cost rights), production-accounts-d (customer refund preparer cannot approve).
+### 2026-12-21 — DELTA-1221 warehouse operations (branch `feat/delta-wh-ops`, base `e6934a2`)
+
+- BE-045: eight server-paged warehouse document lists (`/ops/warehouse/documents/$kind`, also the Warehouse → Documents tab); the browser-local recent list (`recent.ts`) is removed. Status filter offers the values the server returned (no published status list).
+- BE-047: GRN verification history; discrepancy category pickers from `GET /discrepancy-categories`. BE-178: receiving exceptions on the GRN (one batch idempotency key + per-line client keys kept across retries; 409 offers "Send as a new submission"), exception → service mappings in Setup, "Create charge" only after a confirm step. BE-179/183: damage report and period stock statement (ops + customer portal, server XLSX/CSV export). BE-180/181: dispatch driver/phone/delivery note/release status; export packing list documents. BE-182: vendor/customer stock statement import types, reconciliation list/detail, three-way, create stock count. BE-185: multi-site storage page (Preview = `persistRun:false`, then Save for review, then Confirm with fingerprint), annexure, vendor daily pallet import; the single-site screen stays and is labelled. BE-042: job warehouse context lists documents.
+- Tests: unit `delta-api.test.ts`; e2e `production-delta-wh-ops` (10 tests, mocks in `tests/e2e/mocks/wh-ops.ts`).
+- Not done: dispatch line measurements (BE-177 agent), POD print id (BE-009), exception photo upload.
+- Next gate: lead review/PR; backend ledger entry requested.

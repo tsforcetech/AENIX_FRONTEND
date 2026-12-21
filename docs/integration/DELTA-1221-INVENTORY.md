@@ -26,9 +26,9 @@ Backend candidate `5d7d4cf` (Development, V000056; `/api/v1/meta/version` confir
 | 018 | Correction (bug) | Editing a user sends an empty phone, which now clears it; send null + explicit clear                   |
 | 019 | Correction       | Finance reason fields; FX override only with `finance.fx_override`                                     |
 | 039 | Not integrated   | Central exceptions register + assign (needs a screen decision)                                         |
-| 042 | Correction       | Job warehouse context: list documents, not counts                                                      |
-| 045 | Not integrated   | Eight warehouse document list pages (replace the browser-local recent list)                            |
-| 047 | Not integrated   | GRN verification events; discrepancy category picker                                                   |
+| 042 | Integrated       | Retest: job → Fleet, warehouse & billing lists linked documents                                        |
+| 045 | Integrated       | Retest: 8 server lists at /ops/warehouse/documents/$kind; recent list removed                          |
+| 047 | Integrated       | Retest: GRN verification history; discrepancy category pickers                                         |
 | 052 | Not integrated   | Paged billing preparations; billing exception assign/resolve                                           |
 | 053 | Correction       | Paged billing history; ledger summary on SO/contract/job                                               |
 | 058 | Not integrated   | Bank statements/sessions lists, resume                                                                 |
@@ -52,14 +52,14 @@ Backend candidate `5d7d4cf` (Development, V000056; `/api/v1/meta/version` confir
 | 175      | Not integrated | Shelf-life settings, FEFO, near-expiry                                                                                     |
 | 176      | Not integrated | GRN supplier / truck / container / dock details                                                                            |
 | 177      | Not integrated | Weights, dimensions, CBM, overrides                                                                                        |
-| 178 (P0) | Not integrated | Receiving exceptions, mappings, billable generation with idempotency                                                       |
-| 179      | Not integrated | Monthly damage report (ops + portal)                                                                                       |
-| 180      | Partial        | Dispatch driver / phone / delivery note / release status                                                                   |
-| 181      | Not integrated | Export packing list document                                                                                               |
-| 182 (P0) | Not integrated | Vendor/customer stock statement import + reconciliation + stock count                                                      |
-| 183      | Not integrated | Period stock statement + export                                                                                            |
+| 178 (P0) | Integrated     | Retest: GRN exceptions (idempotent), Setup mappings, charge only after confirm                                             |
+| 179      | Integrated     | Retest: /ops/warehouse/damage-report and /portal/damage-report                                                             |
+| 180      | Integrated     | Retest: driver, phone, delivery note, release status (line measurements: BE-177)                                           |
+| 181      | Integrated     | Retest: export packing list in release-order and dispatch print/export                                                     |
+| 182 (P0) | Integrated     | Retest: statement imports, /ops/warehouse/reconciliations, three-way, stock count                                          |
+| 183      | Integrated     | Retest: /ops/warehouse/period-statement + XLSX/CSV; /portal/stock-statement                                                |
 | 184      | Not integrated | Stock ageing                                                                                                               |
-| 185 (P0) | Not integrated | Multi-site storage calculation, annexure, vendor daily pallet import (single-site exists)                                  |
+| 185 (P0) | Integrated     | Retest: /ops/warehouse/storage-multi-site preview → save → confirm; single-site kept                                       |
 
 ## COMMERCIAL-001 … 006
 
