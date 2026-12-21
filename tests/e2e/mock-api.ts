@@ -17,6 +17,8 @@ export interface MockUser {
 
 export interface MockState {
   authenticated: boolean;
+  /** Services the customer has no agreed rate for (select-rate returns no match). */
+  noAgreedRate?: string[];
   csrfHeadersSeen: (string | null)[];
   categories: Record<string, unknown>[];
   posts: { url: string; body: unknown; csrf: string | null }[];
@@ -1810,6 +1812,8 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       if (id === 'select-rate') {
         const body = req.postDataJSON() as Record<string, unknown>;
         state.posts.push({ url: path, body, csrf });
+        if (state.noAgreedRate?.includes(String(body.serviceId)))
+          return json(route, 200, { isMatch: false, unitRate: 0, candidates: [], errorMessage: 'No rate' });
         return json(route, 200, {
           isMatch: true,
           rateSourceType: 'SellingNegotiated',

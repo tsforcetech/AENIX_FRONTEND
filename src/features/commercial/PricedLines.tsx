@@ -202,6 +202,19 @@ const chosenRate = (l: PricedLine): Row | undefined =>
       : undefined);
 export const STANDARD_PRICE = 'StandardServicePrice';
 
+/**
+ * BE-153 (Dec-21 delta): when the customer has an agreed selling rate (negotiated or price list) the
+ * server rejects a manual price unless an approved price override is attached. The service's standard
+ * price is not an agreed rate, so it can still be typed over.
+ */
+export const agreedRateOf = (l: PricedLine): Row | undefined => {
+  const r = chosenRate(l);
+  if (r && r.rateSourceType !== STANDARD_PRICE) return r;
+  return l.found?.candidates?.length ? l.found.candidates[0] : undefined;
+};
+const agreedMessage = (n: string) =>
+  `${n}: the customer has an agreed rate for this service. Use it — a different price needs an approved price override.`;
+
 /** The reason sent with a typed-over price when the user gives none (the server requires one). */
 export const autoReason = (l: PricedLine) => {
   const r = chosenRate(l);
@@ -272,6 +285,7 @@ export const linesProblem = (lines: PricedLine[], requirePriced: boolean): strin
     if (l.mode === 'rate' && !chosenRate(l)) return noRateMessage(l, n);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       return `${n}: enter the price.`;
+    if (l.mode === 'manual' && agreedRateOf(l)) return agreedMessage(n);
     if (requirePriced && l.mode === 'later') return `${n}: price it before submitting, or save as a draft.`;
   }
   return undefined;
@@ -296,6 +310,7 @@ export const lineRules = (lines: PricedLine[], requirePriced: boolean, lookups =
         noRateMessage(l, n, lookups);
     if (l.mode === 'manual' && !(l.manualPrice.trim() && Number(l.manualPrice) >= 0))
       r[k('unitSellingPrice')] = `${n}: enter the price.`;
+    else if (l.mode === 'manual' && agreedRateOf(l)) r[k('unitSellingPrice')] = agreedMessage(n);
     if (requirePriced && l.mode === 'later')
       r[k('rateSourceType')] = `${n}: price it before submitting, or save as a draft.`;
   });
@@ -540,7 +555,9 @@ export function PricedLinesTable({
     const choosing = !later && !manual && cands.length > 0 && (l.choosing || !rate);
     // Without manual_price: the agreed rate is read-only; with none, the line can only be priced later.
     const noRate = !rate && !looking && !choosing && (!!l.found || !!l.lookupError || !rateLookup);
-    const locked = !manualAllowed && !manual;
+    // An agreed rate is fixed: typing over it would be rejected without an approved override (BE-153).
+    const agreedFixed = !manual && !!rate && rate.rateSourceType !== STANDARD_PRICE;
+    const locked = (!manualAllowed && !manual) || agreedFixed;
     const shown = later ? 'Later' : manual ? l.manualPrice : rate ? String(Number(rate.unitRate)) : '';
     const onPrice = (v: string) => {
       if (rate && v.trim() !== '' && Number(v) === Number(rate.unitRate))
@@ -563,6 +580,11 @@ export function PricedLinesTable({
                   inputMode="decimal"
                   placeholder={looking ? 'Finding…' : 'Price'}
                   className={`${inputClasses} h-9 text-right tabular-nums read-only:bg-surface-muted`}
+                  title={
+                    agreedFixed
+                      ? 'Agreed rate — a different price needs an approved price override'
+                      : undefined
+                  }
                   value={shown}
                   disabled={later || (locked && noRate)}
                   readOnly={locked}

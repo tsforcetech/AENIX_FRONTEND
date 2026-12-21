@@ -44,10 +44,12 @@ describe('quotation line edit (FE-INT-08)', () => {
       'AED',
       'stamp-1',
     );
-    const contract = contractFields('AddQuotationLineRequest')
-      .map((f) => f.name)
-      .sort();
-    expect(Object.keys(body).sort()).toEqual(contract);
+    // Every key is a contract field and every required field is sent; newer optional fields
+    // (discounts, cost, vendor, charge kind — Dec-21 delta) are omitted so the server keeps them.
+    const fields = contractFields('AddQuotationLineRequest');
+    const names = new Set(fields.map((f) => f.name));
+    for (const k of Object.keys(body)) expect(names.has(k)).toBe(true);
+    for (const f of fields.filter((x) => x.mustFill)) expect(Object.keys(body)).toContain(f.name);
     expect(body).toMatchObject({
       quantity: 4,
       unitSellingPrice: 12.5,

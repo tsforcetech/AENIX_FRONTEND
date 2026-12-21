@@ -4,6 +4,7 @@ import { useSession } from '@/shared/auth/session';
 import {
   contractFields,
   humanize,
+  isOrphanReference,
   initialValues,
   toRequestBody,
   validate,
@@ -373,7 +374,10 @@ export function MasterForm({
     .map((f) => (r.mustFill?.includes(f.name) ? { ...f, mustFill: true } : f));
   const costHidden = r.costFields && !hasPermission(principal, r.costFields.permission);
   const visible = fields.filter(
-    (f) => !r.hidden?.includes(f.name) && !(costHidden && r.costFields?.fields.includes(f.name)),
+    (f) =>
+      !r.hidden?.includes(f.name) &&
+      !(costHidden && r.costFields?.fields.includes(f.name)) &&
+      !isOrphanReference(f, r.lookups),
   );
   const create = useCreateMaster(r);
   const update = useUpdateMaster(r);
@@ -551,7 +555,10 @@ export function ContractForm({
   const fields = all
     .filter(
       (f) =>
-        !exclude.includes(f.name) && (!include || include.includes(f.name)) && !(extra && f.name in extra),
+        !exclude.includes(f.name) &&
+        (!include || include.includes(f.name)) &&
+        !(extra && f.name in extra) &&
+        (include?.includes(f.name) || !isOrphanReference(f, lookups)),
     )
     .map((f) => (required.includes(f.name) ? { ...f, mustFill: true } : f));
   const [v, setV] = useState<FormValues>(() => initialValues(all, initial));

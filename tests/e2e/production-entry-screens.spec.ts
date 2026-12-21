@@ -342,6 +342,8 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
     lines: [{ id: `l-${id}`, serviceId: 'svc-1', unitOfMeasure: 'PLT', unitRate: rate, status: 'Active' }],
   });
   state.masters['buying-rate-cards'] = [card('bc-1', 'Gulf Haulage', 80), card('bc-2', 'Desert Freight', 70)];
+  // No agreed selling rate: the price is typed directly (an agreed rate would be fixed, BE-153).
+  state.noAgreedRate = ['svc-1'];
   await signInReal(page);
   await page.goto('/crm/quotations/new');
   const form = page.getByRole('form', { name: 'New quotation' });
@@ -354,7 +356,6 @@ test('quotation: internal cost & margin per line and in total, from the lowest v
   await pick(form.getByRole('combobox', { name: 'Unit line 1' }), 'PLT');
   await form.getByRole('textbox', { name: 'Quantity line 1' }).fill('2');
   await form.getByRole('textbox', { name: 'Price line 1' }).fill('100');
-  await form.getByRole('textbox', { name: 'Reason for this price (line 1)' }).fill('Spot price');
 
   const hint = form.locator('[data-line-margin="1"]');
   await expect(hint).toContainText('Cost 140.00');

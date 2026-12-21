@@ -45,7 +45,10 @@ function seed(state: MockState) {
   ];
   state.masters.services = [
     { id: 'svc-1', code: 'STOR', name: 'Storage', status: 'Active', concurrencyStamp: 's' },
+    { id: 'svc-2', code: 'HNDL', name: 'Handling', status: 'Active', concurrencyStamp: 's' },
   ];
+  // The customer has no agreed rate for handling (BE-153: its price is typed directly).
+  state.noAgreedRate = ['svc-2'];
   state.masters.uoms = [{ id: 'u-1', code: 'PLT', name: 'Pallet', isActive: true }];
 }
 
@@ -194,14 +197,14 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
     quantity: 40,
   });
 
-  // Line 2: typing over the agreed rate makes it a manual price; the reason is optional (a default is sent).
+  // Line 2: the agreed rate is fixed (BE-153); with no agreed rate the price is typed directly.
+  await expect(page.getByRole('textbox', { name: 'Price line 1' })).toHaveAttribute('readonly', '');
   await page.getByRole('button', { name: 'Add new row' }).click();
-  await pick(page.getByRole('combobox', { name: 'Service line 2' }), 'svc-1');
+  await pick(page.getByRole('combobox', { name: 'Service line 2' }), 'svc-2');
   await pick(page.getByRole('combobox', { name: 'Unit line 2' }), 'PLT');
   await page.getByRole('textbox', { name: 'Description line 2' }).fill('Handling in');
-  await expect(page.getByRole('textbox', { name: 'Price line 2' })).toHaveValue('12.5');
+  await expect(page.getByText('No agreed rate — type the price for this quotation.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Price line 2' }).fill('80');
-  await page.getByRole('textbox', { name: 'Reason for this price (line 2)' }).fill('One-off handling');
   await expect(page.getByText('AED 580.00').first()).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
@@ -232,7 +235,7 @@ test('commercial: price lines from the agreed rate and by hand, submit, approve,
         quantity: 1,
         unitSellingPrice: 80,
         rateSourceType: 'Manual',
-        manualPriceReason: 'One-off handling',
+        manualPriceReason: 'Price entered by hand',
       },
     ],
   });

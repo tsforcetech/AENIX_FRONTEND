@@ -226,3 +226,12 @@ export function toRequestBody(
   }
   return { ...body, ...extra };
 }
+
+/**
+ * DELTA-1221: the contract added optional reference fields (customer project, warehouse, planned vendor,
+ * bank account…) to many requests. Without a lookup they would render as a box asking for a raw record
+ * reference, so they are hidden until a screen wires a picker. Their value still round-trips from the
+ * loaded record, so an edit keeps what is saved.
+ */
+export const isOrphanReference = (f: ContractField, lookups?: Record<string, unknown>) =>
+  f.kind === 'uuid' && !f.mustFill && !lookups?.[f.name];

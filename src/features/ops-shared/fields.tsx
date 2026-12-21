@@ -3,6 +3,7 @@ import { useSession } from '@/shared/auth/session';
 import {
   contractFields,
   humanize,
+  isOrphanReference,
   initialValues,
   toRequestBody,
   validate,
@@ -321,7 +322,10 @@ export function OpsForm({
   const shown = all
     .filter(
       (f) =>
-        !exclude.includes(f.name) && (!include || include.includes(f.name)) && !(extra && f.name in extra),
+        !exclude.includes(f.name) &&
+        (!include || include.includes(f.name)) &&
+        !(extra && f.name in extra) &&
+        (include?.includes(f.name) || !isOrphanReference(f, lookups)),
     )
     .map((f) => (required.includes(f.name) ? { ...f, mustFill: true } : f));
   // Keep the caller's order when it lists fields; otherwise contract order.
