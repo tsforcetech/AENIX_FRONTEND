@@ -131,7 +131,10 @@ export function handleWhStock(
     } else {
       const err = packLevelError(String(p.baseUomCode), b.packLevels as Rec[]);
       if (err) return bad(err);
-      const { concurrencyStamp: _s, packLevels, ...rest } = b;
+      const rest = { ...b };
+      const packLevels = rest.packLevels;
+      delete rest.concurrencyStamp;
+      delete rest.packLevels;
       Object.assign(p, rest);
       if (packLevels) p.packLevels = savePackLevels(String(p.id), packLevels as Rec[]);
     }
