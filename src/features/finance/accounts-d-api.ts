@@ -206,6 +206,9 @@ export const bankLabel = (b: CompanyBank) =>
 /** ContraTransferRecord (GLM:59-87). */
 export interface ContraTransfer {
   id: string;
+  /** BE-019: kept by the server since V000042. */
+  cancellationReason?: string | null;
+  reversalReason?: string | null;
   financialDocumentId: string;
   transferType: string;
   sourceCompanyBankAccountId: string;

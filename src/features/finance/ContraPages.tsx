@@ -193,12 +193,18 @@ function ContraForm({ onClose, onDone }: { onClose: () => void; onDone: (id: str
     referenceNumber: '',
     evidenceReference: '',
     notes: '',
+    fxRateOverride: '',
+    fxRateReason: '',
   });
+  const can = useFinCan();
+  // BE-019: an exchange-rate override needs finance.fx_override; without it the field is not offered.
+  const mayOverride = can('finance.fx_override');
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
   const src = banks.get(h.source);
   const dst = banks.get(h.destination);
   const interCurrency = !!(src?.currencyCode && dst?.currencyCode && src.currencyCode !== dst.currencyCode);
+  const overriding = mayOverride && interCurrency && !!h.fxRateOverride.trim();
   const submit = () => {
     const amt = Number(h.sourceAmount);
     const fee = Number(h.feeAmount || 0);
@@ -216,7 +222,11 @@ function ContraForm({ onClose, onDone }: { onClose: () => void; onDone: (id: str
                 ? 'Choose the expense account for the bank charges.'
                 : interCurrency && h.destinationAmount && !(Number(h.destinationAmount) > 0)
                   ? 'The amount received must be greater than zero.'
-                  : undefined;
+                  : overriding && !(Number(h.fxRateOverride) > 0)
+                    ? 'The exchange rate must be greater than zero.'
+                    : overriding && !h.fxRateReason.trim()
+                      ? 'Give the reason for using a different exchange rate.'
+                      : undefined;
     setProblem(p);
     if (p) return;
     w.mutate(
@@ -230,8 +240,8 @@ function ContraForm({ onClose, onDone }: { onClose: () => void; onDone: (id: str
           sourceAmount: amt,
           // Same currency: the server requires destination = source when sent, so it is left out (CVS:120).
           destinationAmount: interCurrency && h.destinationAmount ? Number(h.destinationAmount) : null,
-          fxRateOverride: null,
-          fxRateReason: null,
+          fxRateOverride: overriding ? Number(h.fxRateOverride) : null,
+          fxRateReason: overriding ? h.fxRateReason.trim() : null,
           feeAmount: fee,
           feeGlAccountId: fee > 0 ? h.feeGlAccountId : null,
           paymentMethodId: nul(h.paymentMethodId),
@@ -294,6 +304,25 @@ function ContraForm({ onClose, onDone }: { onClose: () => void; onDone: (id: str
             onChange={(e) => set('destinationAmount')(e.target.value)}
             hint="Leave blank to convert at the day's exchange rate."
           />
+        ) : null}
+        {interCurrency && mayOverride ? (
+          <>
+            <TextField
+              label="Exchange rate (override)"
+              inputMode="decimal"
+              value={h.fxRateOverride}
+              onChange={(e) => set('fxRateOverride')(e.target.value)}
+              hint="Leave blank to use the day's rate."
+            />
+            {h.fxRateOverride.trim() ? (
+              <TextField
+                label="Reason for this rate"
+                required
+                value={h.fxRateReason}
+                onChange={(e) => set('fxRateReason')(e.target.value)}
+              />
+            ) : null}
+          </>
         ) : null}
         <TextField
           label="Bank charges"
@@ -468,6 +497,13 @@ export function ContraPage() {
                     { label: 'Reference', value: d(t.referenceNumber) },
                     { label: 'Evidence', value: d(t.evidenceReference) },
                     { label: 'Draft reference', value: doc.draftReference },
+                    // BE-019: reasons the server now keeps.
+                    ...(t.cancellationReason
+                      ? [{ label: 'Cancellation reason', value: String(t.cancellationReason) }]
+                      : []),
+                    ...(t.reversalReason
+                      ? [{ label: 'Reversal reason', value: String(t.reversalReason) }]
+                      : []),
                     { label: 'Approval', value: words(doc.approvalStatus) },
                     { label: 'Posting', value: words(doc.postingStatus) },
                     { label: 'Created', value: dt(doc.createdAtUtc) },

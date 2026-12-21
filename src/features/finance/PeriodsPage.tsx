@@ -224,7 +224,14 @@ export function PeriodsPage() {
             { key: 'from', header: 'From', cell: (y) => y.startDate },
             { key: 'to', header: 'To', cell: (y) => y.endDate },
             { key: 'status', header: 'Status', cell: (y) => badge(y.status) },
-            { key: 'closed', header: 'Closed', cell: (y) => dt(y.closedAtUtc), hideOnMobile: true },
+            {
+              key: 'closed',
+              header: 'Closed',
+              hideOnMobile: true,
+              // BE-019: the closure reason the server now keeps.
+              cell: (y) =>
+                y.closureReason ? `${dt(y.closedAtUtc)} · ${String(y.closureReason)}` : dt(y.closedAtUtc),
+            },
             {
               key: 'act',
               header: <span className="sr-only">Actions</span>,

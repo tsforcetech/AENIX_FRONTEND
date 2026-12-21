@@ -17,6 +17,7 @@ import { today } from '@/features/commercial/commercial-api';
 import { LineGrid, checkLines, type GridCol, type GridValue } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, useFinWrite, type Journal, type JournalLine } from './finance-api';
+import type { Row } from '@/features/ops-shared/ops-ui';
 import {
   PERM,
   P,
@@ -151,8 +152,149 @@ export function BankStatementsPage() {
           }
         />
       </ListPage>
+      <StatementImports bankId={f.companyBankAccountId} name={banks.name} />
       {importing ? <ImportForm onClose={() => setImporting(false)} /> : null}
     </>
+  );
+}
+
+/* ---------------- Imported statements (BE-058) ---------------- */
+
+/** BankStatementImportSummaryDto. */
+interface StatementImport extends Row {
+  id: string;
+  companyBankAccountId: string;
+  statementNumber: string;
+  periodFrom: string;
+  periodTo: string;
+  currencyCode: string;
+  openingBalance: number;
+  closingBalance: number;
+  computedClosingBalance: number;
+  rowCount: number;
+  matchedLineCount: number;
+  unmatchedLineCount: number;
+  status: string;
+  createdAtUtc: string;
+}
+
+/** GET /bank-reconciliation/statements (paged; filtered by bank account like the lines below it). */
+function StatementImports({ bankId, name }: { bankId: string; name: (id: unknown) => string }) {
+  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const q = useFinGet<{ items: StatementImport[]; totalCount: number }>(
+    `${P.bankRec}/statements?${qs({ companyBankAccountId: bankId, page, pageSize: 10 })}`,
+  );
+  return (
+    <Section title="Imported statements">
+      <Card>
+        <DataTable
+          caption="Imported statements"
+          rows={q.data?.items}
+          loading={q.isPending}
+          error={q.error}
+          rowKey={(s) => s.id}
+          onRowClick={(s) => void navigate({ to: '/finance/bank-statements/$id', params: { id: s.id } })}
+          emptyTitle="No statements imported yet"
+          columns={[
+            {
+              key: 'n',
+              header: 'Statement',
+              cell: (s) => <RowLink to={`/finance/bank-statements/${s.id}`}>{s.statementNumber}</RowLink>,
+            },
+            {
+              key: 'b',
+              header: 'Bank account',
+              cell: (s) => name(s.companyBankAccountId),
+              hideOnMobile: true,
+            },
+            { key: 'p', header: 'Period', cell: (s) => `${s.periodFrom} – ${s.periodTo}` },
+            {
+              key: 'c',
+              header: 'Closing balance',
+              align: 'right',
+              cell: (s) => <Money v={s.closingBalance} cur={s.currencyCode} />,
+            },
+            {
+              key: 'm',
+              header: 'Matched',
+              cell: (s) => `${s.matchedLineCount} of ${s.rowCount}`,
+              hideOnMobile: true,
+            },
+            { key: 'st', header: 'Status', cell: (s) => <StatusBadge s={s.status} /> },
+          ]}
+          footer={
+            q.data && q.data.totalCount > 10 ? (
+              <Pagination page={page} pageSize={10} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </Card>
+    </Section>
+  );
+}
+
+/** GET /bank-reconciliation/statements/{importId}: the statement's totals and its lines. */
+export function BankStatementPage() {
+  const { id } = useParams({ strict: false });
+  const can = useFinCan();
+  const allowed = can(PERM.bankRec.view);
+  const banks = useCompanyBanks(allowed);
+  const q = useFinGet<{ import: StatementImport; lines: StatementLine[] }>(
+    `${P.bankRec}/statements/${encodeURIComponent(String(id ?? ''))}`,
+    allowed,
+  );
+  if (!allowed) return <Denied title="Bank statement" />;
+  return (
+    <div className="space-y-5">
+      <Loadable q={q}>
+        {({ import: s, lines }) => (
+          <>
+            <PageHeader
+              title={`Statement ${s.statementNumber}`}
+              crumbs={[...crumbs, { label: 'Bank statements', to: '/finance/bank-statements' }]}
+              description={banks.name(s.companyBankAccountId)}
+              meta={<StatusBadge s={s.status} />}
+            />
+            <Card className="p-5">
+              <DescriptionList
+                columns={3}
+                items={[
+                  { label: 'Period', value: `${s.periodFrom} – ${s.periodTo}` },
+                  { label: 'Opening balance', value: <Money v={s.openingBalance} cur={s.currencyCode} /> },
+                  { label: 'Closing balance', value: <Money v={s.closingBalance} cur={s.currencyCode} /> },
+                  {
+                    label: 'Closing from the lines',
+                    value: <Money v={s.computedClosingBalance} cur={s.currencyCode} />,
+                  },
+                  { label: 'Lines', value: `${s.rowCount} (${s.unmatchedLineCount} not matched)` },
+                  { label: 'Imported', value: dt(s.createdAtUtc) },
+                ]}
+              />
+            </Card>
+            <Section title={`Lines (${lines.length})`}>
+              <Card>
+                <DataTable
+                  caption="Statement lines"
+                  exportName={`Statement ${s.statementNumber}`}
+                  rows={lines}
+                  rowKey={(l) => l.id}
+                  emptyTitle="No lines"
+                  columns={[
+                    { key: 'dt', header: 'Date', cell: (l) => l.transactionDate },
+                    { key: 'r', header: 'Reference', cell: (l) => d(l.bankReference) },
+                    { key: 'ds', header: 'Description', cell: (l) => d(l.description), hideOnMobile: true },
+                    { key: 'in', header: 'Money in', align: 'right', cell: (l) => inOut(l, 'Credit') },
+                    { key: 'out', header: 'Money out', align: 'right', cell: (l) => inOut(l, 'Debit') },
+                    { key: 'st', header: 'Matching', cell: (l) => <StatusBadge s={l.matchStatus} /> },
+                  ]}
+                />
+              </Card>
+            </Section>
+          </>
+        )}
+      </Loadable>
+    </div>
   );
 }
 
