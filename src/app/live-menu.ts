@@ -109,6 +109,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
   ]),
   mod('Banking', Landmark, [
     item('Bank & cash accounts', '/data/company-bank-accounts', 'finance.funding_account.select'),
+    item('Remittance accounts', '/finance/remittance-accounts', 'finance.funding_account.manage'),
     item('Bank statements', '/finance/bank-statements', ACC_D.bankRec.view),
     item('Bank reconciliation', '/finance/bank-reconciliation', ACC_D.bankRec.view),
     item('Cheques received', '/finance/received-cheques', ACC_D.receivedCheque),

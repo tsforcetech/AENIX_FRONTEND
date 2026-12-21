@@ -15,7 +15,7 @@ import { PO_RATE_SOURCES } from './po-api';
  *   quantity > 0, unit cost ≥ 0, UOM required, service must be Active
  *   BuyingRateCard — card + rate line required; the server re-reads the rate (vendor/service/currency/UOM/date)
  *   Manual         — needs operations.procurement.manual_buying_price and a reason
- * vatCode resolves against pricing tax codes; an unknown code adds no VAT (API-ISS-010).
+ * vatCode must be an active VAT rate code on the PO date and match the order's code (BE-002: 400 otherwise).
  */
 export const PO_LINE_SCHEMA = 'DirectProcurementLineRequest';
 const SHOWN = [
@@ -26,7 +26,11 @@ const SHOWN = [
   'manualCostReason',
   'vatCode',
 ];
-const LOOKUPS: Record<string, LookupSpec> = { unitOfMeasure: { resource: 'uoms', value: 'code' } };
+const LOOKUPS: Record<string, LookupSpec> = {
+  unitOfMeasure: { resource: 'uoms', value: 'code' },
+  // BE-002: active VAT rates by code (the server rejects unknown codes and codes that differ from the order's).
+  vatCode: { resource: 'vat-rates', value: 'code' },
+};
 
 interface ServiceRow {
   id: string;
@@ -271,7 +275,7 @@ export function PoLineFields({
           }}
           value={value[f.name] ?? ''}
           error={errors[f.name]}
-          hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
+          hint={f.name === 'vatCode' ? 'Same VAT code as the order, or blank.' : undefined}
           onChange={(val) => set({ [f.name]: val })}
         />
       ))}
