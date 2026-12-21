@@ -302,8 +302,27 @@ export function words(v: string | null | undefined): string {
 }
 
 // ---------------- errors ----------------
+/**
+ * Blocked or unavailable generated files (BE-159, INVOICE-001-R2..R4): the server refuses to download,
+ * reprint or share an archived invoice whose storage annexure fails its safety check, or a file that is not
+ * generated yet. Returns a plain sentence for those codes, otherwise undefined.
+ */
+export function blockedArtifactMessage(error: unknown): string | undefined {
+  if (!isProblemDetailsError(error)) return undefined;
+  const detail = `${error.problem.detail ?? ''} ${error.problem.title ?? ''}`;
+  if (/UnsafeAnnexureArtifact/.test(detail))
+    return /share/i.test(detail)
+      ? 'This invoice copy cannot be shared: its storage annexure could not be verified. Print a new copy and share that one instead.'
+      : 'This saved invoice copy is blocked because its storage annexure could not be verified. Print the invoice again to get a new, checked copy. The original file is kept unchanged.';
+  if (/ArtifactUnavailable/.test(detail))
+    return 'This file is not ready to download yet. Try again in a moment, or print the document again.';
+  return undefined;
+}
+
 /** Plain message for a documents call: server sentences without their machine code; 403 stays generic. */
 export function docMessage(error: unknown): string {
+  const blocked = blockedArtifactMessage(error);
+  if (blocked) return blocked;
   if (isProblemDetailsError(error) && (error.status === 400 || error.status === 409)) {
     return plainServerText(error.problem.detail) ?? userMessageFor(error);
   }

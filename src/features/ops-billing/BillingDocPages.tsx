@@ -36,6 +36,7 @@ import {
 import { FinNote, StateBadge } from './BillingPage';
 import { LinkedInvoices } from './billing-delta';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { FromBillingInvoiceButton } from '@/features/finance/FromBillingInvoice';
 
 const CUSTOMER = { resource: 'customers', value: 'id' };
 const VENDOR = { resource: 'vendors', value: 'id' };
@@ -348,6 +349,12 @@ export function PreparationPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <PrintExportActions sourceLabel={String(s.preparationNumber ?? 'Preparation')} />
+                  <FromBillingInvoiceButton
+                    preparationId={id}
+                    customerId={s.vendorId ? undefined : s.customerId}
+                    currency={s.currencyCode}
+                    status={s.status}
+                  />
                   {s.status === 'Reserved' && can('release') ? (
                     <Button
                       variant="danger"

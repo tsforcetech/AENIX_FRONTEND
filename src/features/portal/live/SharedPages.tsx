@@ -1,3 +1,4 @@
+import { blockedArtifactMessage } from '@/features/documents/documents-api';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Download, MessageSquarePlus, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -79,7 +80,12 @@ function DownloadButton({ doc }: { doc: SharedDocument }) {
       onClick={() =>
         dl.mutate(
           { path: `${PORTAL}/documents/${encodeURIComponent(doc.id)}/download`, fallbackName: doc.fileName },
-          { onError: () => toast({ title: 'The file could not be downloaded. Try again later.' }) },
+          {
+            onError: (e) =>
+              toast({
+                title: blockedArtifactMessage(e) ?? 'The file could not be downloaded. Try again later.',
+              }),
+          },
         )
       }
     >
