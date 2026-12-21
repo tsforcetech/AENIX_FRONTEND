@@ -974,3 +974,14 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Next (BE-153 PR-B): override request → approve → apply on a saved quotation (`POST /pricing/overrides`, `/approve`, `/reject`, line PUT with `rateSourceType` Override).
 - e2e: `production-quote-fast` (agreed rate read-only; standard price typed over), `production-commercial` (line 2 uses a service without an agreed rate), `production-entry-screens` (cost & margin test without an agreed rate); mock `noAgreedRate` list.
 - Generated forms (master, ops and contract forms) hide optional record-reference fields the delta added without a picker (e.g. "Customer project" on rate cards), via `isOrphanReference` in `src/shared/contract/schema.ts`. The saved value still round-trips on edit. Pickers come with the matching BE packages (BE-186 project/site, BE-129 vendor, BE-158 bank, BE-156/157 contact/branch).
+
+### 2026-12-21 — DELTA-1221 quick fixes (branch `fix/delta-quick-fixes`)
+
+- BE-018: user edit — blank phone now keeps the saved number (server keeps an omitted/null phone); the contract's "Clear phone number" box removes it. Dialog text updated.
+- BE-009: POD print uses the POD record id and is offered only once the POD is verified; POD removed from the release-order print menu (the server returns 404 for a release-order id, 409 when not verified).
+- BE-160: "Tax invoice" print is offered only for posted invoices with tax (the server also checks the TRN).
+- BE-006: customer refunds follow segregation of duties (the preparer cannot approve; server 409).
+- BE-007: services can be edited without cost rights; cost fields stay hidden and the server keeps them. The "Editing is limited" notice is removed.
+- BE-005: fuel types / maintenance types no longer force the optional class/unit fields.
+- BE-169 (stock on hand) moves to the warehouse batch: `/stock/available` has no server quantities; the page needs `/stock/balances` or `/stock/lots`.
+- e2e updated: production-parties (service edit without cost rights), production-accounts-d (customer refund preparer cannot approve).

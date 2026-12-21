@@ -1012,8 +1012,7 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     view: 'master.reference.view',
     manage: 'master.reference.manage',
     create: 'CreateFuelTypeRequest',
-    // The handler trims these without a null check, so they are asked for.
-    mustFill: ['energyClass', 'uomCode', 'consumptionUnit'],
+    // BE-005: energy class, unit and consumption unit are optional (the server applies defaults).
     codeField: 'code',
     nameField: 'name',
     activeField: 'isActive',
@@ -1030,7 +1029,7 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     view: 'master.fleet.view',
     manage: 'master.fleet.manage',
     create: 'CreateMaintenanceTypeRequest',
-    mustFill: ['maintenanceClass', 'permittedResourceType'],
+    // BE-005: class and resource type are optional (the server applies defaults).
     codeField: 'code',
     nameField: 'name',
     activeField: 'isActive',

@@ -461,7 +461,9 @@ test('opening balances: unbalanced batch cannot be submitted; edit balances it; 
   neverPosted(state);
 });
 
-test('customer refund: amount is capped by the advance; approval warns the preparer', async ({ page }) => {
+test('customer refund: amount is capped by the advance; the preparer cannot approve (BE-006)', async ({
+  page,
+}) => {
   const state = await start(page);
   await page.goto('/finance/customer-refunds');
   await main(page).getByRole('button', { name: 'New customer refund' }).click();
@@ -499,15 +501,9 @@ test('customer refund: amount is capped by the advance; approval warns the prepa
       reverseTaxIfTaxableAdvance: false,
     },
   });
-  await main(page).getByRole('button', { name: 'Approve', exact: true }).click();
-  const ap = page.getByRole('dialog', { name: 'Approve CRF-DFT-0001' });
-  await expect(ap.getByText(/You prepared this refund/)).toBeVisible();
-  await ap.getByRole('button', { name: 'Approve' }).click();
-  await expect(main(page).getByRole('cell', { name: 'approve' })).toBeVisible();
-  expect(state.posts.at(-1)).toMatchObject({
-    url: '/api/v1/accounts/refunds/cr-1/approve',
-    body: { concurrencyStamp: 'rf-s1', reason: null },
-  });
+  // BE-006: the server refuses approval by the refund's creator, so the preparer sees no Approve button.
+  await expect(main(page).getByText('Another person must approve this')).toBeVisible();
+  await expect(main(page).getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   await page.goto('/finance/customer-refunds');
   await expect(main(page).getByRole('link', { name: 'ACME · Acme Trading', exact: true })).toBeVisible();
   neverPosted(state);

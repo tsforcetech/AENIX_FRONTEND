@@ -89,7 +89,8 @@ const SIDES: Record<Side, SideSpec> = {
     creditPerm: PERM.customerCredits,
     approveFrom: ['Draft', 'Submitted'],
     cancelFrom: (s) => !['Posted', 'Reversed', 'Cancelled'].includes(s),
-    sod: false,
+    // BE-006: the server refuses approval by the refund's creator (409).
+    sod: true,
     personLabel: 'Paid to (name)',
     accountLabel: 'Their bank account (last digits)',
   },

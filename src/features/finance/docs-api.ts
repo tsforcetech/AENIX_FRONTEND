@@ -295,7 +295,10 @@ export function finDocPrint(
     return {
       documents: [
         { code: 'SALES_INVOICE', label: 'Sales invoice' },
-        ...(Number(doc.taxAmount) > 0 ? [{ code: 'TAX_INVOICE', label: 'Tax invoice' }] : []),
+        // BE-160: a tax invoice exists only once the invoice is posted (the server also checks the TRN).
+        ...(Number(doc.taxAmount) > 0 && doc.postingStatus === 'Posted'
+          ? [{ code: 'TAX_INVOICE', label: 'Tax invoice' }]
+          : []),
       ],
       sourceId: doc.id,
     };
