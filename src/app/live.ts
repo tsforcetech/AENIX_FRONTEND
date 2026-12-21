@@ -126,6 +126,13 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.billing.view',
     ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
   },
+  // DELTA-1221 BE-039: central exceptions register (assign needs operations.warehouse.discrepancy_resolve).
+  {
+    path: '/ops/exceptions',
+    actors: ['staff'],
+    permission: 'operations.warehouse.outbound_view',
+    ids: ['BE-039'],
+  },
   // Data imports (FE-INT-07-D): shared import centre — history, wizard, batch check/confirm, mapping profiles.
   {
     path: '/imports',
