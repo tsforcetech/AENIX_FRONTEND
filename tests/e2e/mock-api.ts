@@ -2,6 +2,7 @@ import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
+import { handleWhStock } from './mocks/wh-stock';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -326,6 +327,9 @@ export async function mockApi(
         });
       if (r) return json(route, r.status, r.body);
     }
+    // DELTA-1221 warehouse products and stock (see mocks/wh-stock.ts).
+    const whs = handleWhStock(state, req, url, method, user.permissions);
+    if (whs) return json(route, whs.status, whs.body);
     // FE-INT-07-E: customer/vendor portals + portal admin (served only when seeded; see mock-portal.ts).
     if (state.portal) {
       const handled = handlePortal(state.portal, {
