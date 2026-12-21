@@ -461,7 +461,9 @@ test('opening balances: unbalanced batch cannot be submitted; edit balances it; 
   neverPosted(state);
 });
 
-test('customer refund: amount is capped by the advance; the preparer cannot approve (BE-006)', async ({ page }) => {
+test('customer refund: amount is capped by the advance; the preparer cannot approve (BE-006)', async ({
+  page,
+}) => {
   const state = await start(page);
   await page.goto('/finance/customer-refunds');
   await main(page).getByRole('button', { name: 'New customer refund' }).click();
