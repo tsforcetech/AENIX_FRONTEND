@@ -24,6 +24,17 @@ export interface QuoteLineLike {
   remarks?: string | null;
   isUnpriced?: boolean | null;
   manualPriceReason?: string | null;
+  discountType?: string | null;
+  discountValue?: number | string | null;
+  discountAmount?: number | string | null;
+  plannedVendorId?: string | null;
+  costSourceType?: string | null;
+  estimatedUnitCost?: number | string | null;
+  costCurrency?: string | null;
+  costRateCardId?: string | null;
+  costRateLineId?: string | null;
+  costRateVersion?: number | string | null;
+  manualCostReason?: string | null;
 }
 
 /** Statuses in which the server accepts line changes (CommercialStatuses.Quotation.Draft). */
@@ -36,11 +47,46 @@ export interface LineChange {
   unitOfMeasure: string;
   /** unitSellingPrice, rateSourceType, rateCardId/LineId/Version, isUnpriced, manualPriceReason. */
   pricing: Record<string, unknown>;
+  /** Discount, planned vendor or cost fields the user changed (they replace the kept ones). */
+  extra?: Record<string, unknown>;
+}
+
+const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+
+/**
+ * Fields the server does NOT keep when a line PUT leaves them out (CommercialService.UpdateQuotationLineAsync,
+ * Dec-21 delta): the line discount (BE-144), the planned vendor (BE-129) and, for users who may set costs,
+ * the saved estimated cost (BE-130). They are sent back as they are unless the user changed them. A legacy
+ * package discount with no type is kept as an amount. Cost is resent only when the server showed it
+ * (masked cost stays null and the server keeps the hidden figure).
+ */
+export function keptLineFields(l: QuoteLineLike): Record<string, unknown> {
+  const amount = num(l.discountAmount);
+  const type = l.discountType ?? (amount ? 'Amount' : null);
+  const cost = l.costSourceType
+    ? {
+        costSourceType: l.costSourceType,
+        estimatedUnitCost: num(l.estimatedUnitCost),
+        costCurrency: l.costCurrency ?? null,
+        costRateCardId: l.costRateCardId ?? null,
+        costRateLineId: l.costRateLineId ?? null,
+        costRateVersion: num(l.costRateVersion),
+        manualCostReason: l.manualCostReason ?? null,
+      }
+    : {};
+  return {
+    discountType: type,
+    discountValue: type ? (num(l.discountValue) ?? amount) : null,
+    discountPercent: null,
+    discountAmount: null,
+    plannedVendorId: l.plannedVendorId ?? null,
+    ...cost,
+  };
 }
 
 /** AddQuotationLineRequest for PUT …/lines/{lineId}; every contract field is sent (nullable → null). */
 export function quoteLineBody(
-  existing: Pick<QuoteLineLike, 'pricingOverrideAuditId' | 'remarks'>,
+  existing: QuoteLineLike,
   change: LineChange,
   currency: string,
   concurrencyStamp: string,
@@ -58,13 +104,18 @@ export function quoteLineBody(
     rateCardId: unpriced ? null : (p.rateCardId ?? null),
     rateLineId: unpriced ? null : (p.rateLineId ?? null),
     rateVersion: unpriced ? null : (p.rateVersion ?? null),
-    // An approved override stays attached only while the line keeps its override price.
+    // An approved override stays attached only while the line keeps its override price (BE-153).
     pricingOverrideAuditId:
-      !unpriced && p.rateSourceType === 'Override' ? (existing.pricingOverrideAuditId ?? null) : null,
+      !unpriced && p.rateSourceType === 'Override'
+        ? ((p.pricingOverrideAuditId as string | null | undefined) ?? existing.pricingOverrideAuditId ?? null)
+        : null,
     remarks: existing.remarks ?? null,
     concurrencyStamp,
     isUnpriced: unpriced,
     manualPriceReason: p.rateSourceType === 'Manual' ? String(p.manualPriceReason ?? '').trim() : null,
+    ...keptLineFields(existing),
+    ...(unpriced ? { discountType: null, discountValue: null } : {}),
+    ...change.extra,
   };
 }
 
@@ -76,6 +127,7 @@ export function currentPricing(l: QuoteLineLike): Record<string, unknown> {
     rateCardId: l.rateCardId ?? null,
     rateLineId: l.rateLineId ?? null,
     rateVersion: l.rateVersion ?? null,
+    pricingOverrideAuditId: l.pricingOverrideAuditId ?? null,
     isUnpriced: isUnpricedLine(l),
     manualPriceReason: l.manualPriceReason ?? null,
   };

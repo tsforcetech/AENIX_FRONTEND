@@ -52,6 +52,10 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Selling rate cards', '/pricing/selling', 'pricing.selling_rate.view'),
     item('Buying rate cards', '/pricing/buying', 'pricing.buying_rate.view'),
     item('Rate lookup', '/pricing/lookup', 'pricing.price_list.view'),
+    {
+      ...item('Price overrides', '/pricing/overrides'),
+      anyPermission: ['pricing.override', 'pricing.selling_rate.view'],
+    },
   ]),
   mod('Sales', BadgeDollarSign, [
     item('Customers', '/data/customers', 'master.customer.view'),

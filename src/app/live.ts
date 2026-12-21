@@ -152,6 +152,8 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/pricing/price-lists', actors: ['staff'], permission: 'pricing.price_list.view', ids: ['M031'] },
   { path: '/pricing/buying', actors: ['staff'], permission: 'pricing.buying_rate.view', ids: ['M032'] },
   { path: '/pricing/lookup', actors: ['staff'], ids: ['FE-INT-02-B'] },
+  // BE-153: price override requests and approvals (pricing.override or pricing.selling_rate.view to read).
+  { path: '/pricing/overrides', actors: ['staff'], ids: ['BE-153'] },
   // Commercial (FE-INT-04-A): enquiries (with stage board and activities), quotations, pipelines.
   {
     path: '/crm/enquiries',

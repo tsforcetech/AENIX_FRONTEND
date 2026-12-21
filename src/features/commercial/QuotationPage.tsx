@@ -33,6 +33,7 @@ import {
   withQuery,
   words,
   type Quotation,
+  type Paged,
   type QuoteLine,
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
@@ -48,6 +49,18 @@ import { useToast } from '@/shared/ui/Toast';
 import { Plus } from 'lucide-react';
 import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
+import {
+  OVERRIDES,
+  OVERRIDE_PERM,
+  appliedPricing,
+  canRequestOverride,
+  overrideForLine,
+  overrideState,
+  type PriceOverride,
+} from './price-override';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
 
@@ -77,7 +90,15 @@ export function QuotationPage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<QuoteLine>();
   const [removing, setRemoving] = useState<QuoteLine>();
+  const [proposing, setProposing] = useState<QuoteLine>();
   const toast = useToast();
+  // BE-153: price override requests raised on this quotation (pricing.override or selling-rate view).
+  const { principal } = useSession();
+  const mayRequest = hasPermission(principal, OVERRIDE_PERM);
+  const overrides = useComGet<Paged<PriceOverride>>(
+    withQuery(OVERRIDES, { sourceDocumentType: 'Quotation', sourceDocumentId: qid, pageSize: '100' }),
+    !!qid && can('quotation.view') && (mayRequest || hasPermission(principal, 'pricing.selling_rate.view')),
+  );
   const branded = useBrandedPrint((c) => (q.data ? quotationDoc(q.data, c) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'QUOTATION', label: 'Quotation' }],
@@ -111,6 +132,29 @@ export function QuotationPage() {
   // PUT/DELETE …/lines/{lineId} (handoff v1.7 §6.1): draft quotations, commercial.quotation.manage.
   const quoteGate = lineGate({ permitted: can('quotation.manage'), statusAllows: draft });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
+  const ovrOf = (l: QuoteLine) => overrideState(l, overrideForLine(l, overrides.data?.items ?? []));
+  const applyOverride = (l: QuoteLine, o: PriceOverride) =>
+    write.mutate(
+      {
+        method: 'put',
+        path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(l.id)}`), {
+          concurrencyStamp: stamp,
+        }),
+        body: quoteLineBody(
+          l,
+          {
+            serviceId: l.serviceId,
+            description: l.description,
+            quantity: Number(l.quantity),
+            unitOfMeasure: l.unitOfMeasure,
+            pricing: appliedPricing(l, o),
+          },
+          x.currency,
+          stamp,
+        ),
+      },
+      { onSuccess: () => toast({ title: `Approved price applied to ${l.description}` }) },
+    );
   const submitSpec: ActionSpec = {
     title: 'Submit for approval',
     description: 'The quotation is locked for approval. Someone other than you must approve it.',
@@ -394,11 +438,18 @@ export function QuotationPage() {
               header: 'Priced from',
               hideOnMobile: true,
               cell: (l) => (
-                <Badge tone={l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
-                  {l.isUnpriced || l.rateSourceType === 'UnpricedDraft'
-                    ? 'Not priced yet'
-                    : words(l.rateSourceType)}
-                </Badge>
+                <div>
+                  <Badge tone={l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
+                    {l.isUnpriced || l.rateSourceType === 'UnpricedDraft'
+                      ? 'Not priced yet'
+                      : l.rateSourceType === 'Override'
+                        ? 'Approved price'
+                        : words(l.rateSourceType)}
+                  </Badge>
+                  {l.rateSourceType === 'Override' ? null : (
+                    <OverrideBadge st={ovrOf(l)} currency={x.currency} />
+                  )}
+                </div>
               ),
             },
             {
@@ -424,6 +475,35 @@ export function QuotationPage() {
               onRemove: (l) => {
                 write.reset();
                 setRemoving(l);
+              },
+              extra: (l) => {
+                if (!draft) return null;
+                const st = ovrOf(l);
+                if (st.kind === 'approved' && can('quotation.manage'))
+                  return (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={write.isPending}
+                      aria-label={`Apply approved price to line ${x.lines.indexOf(l) + 1}`}
+                      onClick={() => {
+                        write.reset();
+                        applyOverride(l, st.o);
+                      }}
+                    >
+                      Apply approved price
+                    </Button>
+                  );
+                return mayRequest && canRequestOverride(l, st) ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Request a different price for line ${x.lines.indexOf(l) + 1}`}
+                    onClick={() => setProposing(l)}
+                  >
+                    Request a different price
+                  </Button>
+                ) : null;
               },
             }),
           ]}
@@ -583,6 +663,14 @@ export function QuotationPage() {
             }),
             body: quoteLineBody(editing, l, x.currency, stamp),
           })}
+        />
+      ) : null}
+      {proposing ? (
+        <RequestOverrideDialog
+          quotation={x}
+          line={proposing}
+          label={`Line ${x.lines.indexOf(proposing) + 1} · ${proposing.description}`}
+          onClose={() => setProposing(undefined)}
         />
       ) : null}
       {removing ? (

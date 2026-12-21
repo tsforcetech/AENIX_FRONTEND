@@ -2,6 +2,7 @@ import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
+import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -18,6 +19,8 @@ export interface MockUser {
 
 export interface MockState {
   authenticated: boolean;
+  /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
+  pricingDelta?: PricingDeltaMock;
   /** Services the customer has no agreed rate for (select-rate returns no match). */
   noAgreedRate?: string[];
   csrfHeadersSeen: (string | null)[];
@@ -317,6 +320,12 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    const pd =
+      state.pricingDelta &&
+      handlePricingDelta(state.pricingDelta, req, url, method, user.permissions, (u, b) =>
+        state.posts.push({ url: u, body: b, csrf }),
+      );
+    if (pd) return json(route, pd.status, pd.body);
     // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
     const rp = state.reporting;
     if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {
