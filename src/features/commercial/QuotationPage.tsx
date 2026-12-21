@@ -254,8 +254,7 @@ export function QuotationPage() {
           },
           can('config.manage') && {
             label: 'Save as template',
-            onSelect: () =>
-              void navigate({ to: '/crm/quotation-templates/new', search: { from: x.id } }),
+            onSelect: () => void navigate({ to: '/crm/quotation-templates/new', search: { from: x.id } }),
           },
           can('quotation.manage') && {
             label: 'Copy to new quotation',

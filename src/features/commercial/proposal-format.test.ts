@@ -112,5 +112,4 @@ describe('proposal-format', () => {
     expect(merged.find((x) => x.text === 'Finance department details')?.on).toBe(false);
     expect(merged.at(-1)).toEqual({ text: 'Own', on: true });
   });
-
 });

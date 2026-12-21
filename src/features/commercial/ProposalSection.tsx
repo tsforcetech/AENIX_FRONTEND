@@ -391,7 +391,8 @@ function DocumentPicker({
   const byType = new Set(docs.map((d) => d.documentTypeId).filter(Boolean));
   const reqTypes = new Set(m.requirements.map((r) => r.documentTypeId));
   const extra = docs.filter(
-    (d) => !d.partyDocumentRequirementId || !m.requirements.some((r) => r.id === d.partyDocumentRequirementId),
+    (d) =>
+      !d.partyDocumentRequirementId || !m.requirements.some((r) => r.id === d.partyDocumentRequirementId),
   );
   const otherTypes = m.types.filter((t) => !byType.has(t.id) && !reqTypes.has(t.id));
   const oldItems = legacy.filter((x) => x.on && x.text.trim());
@@ -399,8 +400,8 @@ function DocumentPicker({
     <div className="max-w-xl space-y-3">
       {!m.allowed ? (
         <p className="text-caption text-fg-muted">
-          The document list needs access to document settings; ask an administrator. Documents already on
-          this quotation stay as they are.
+          The document list needs access to document settings; ask an administrator. Documents already on this
+          quotation stay as they are.
         </p>
       ) : m.isPending ? (
         <p className="text-caption text-fg-muted">Loading the document list…</p>
@@ -447,7 +448,10 @@ function DocumentPicker({
       {extra.length ? (
         <ul className="space-y-1">
           {extra.map((d) => (
-            <li key={`${d.partyDocumentRequirementId ?? ''}${d.documentTypeId ?? ''}`} className="flex items-center gap-2 text-body-s">
+            <li
+              key={`${d.partyDocumentRequirementId ?? ''}${d.documentTypeId ?? ''}`}
+              className="flex items-center gap-2 text-body-s"
+            >
               <span className="flex-1">{d.name || 'Document'}</span>
               <button
                 type="button"
@@ -598,7 +602,9 @@ export function ProposalSection({
               })}
             </div>
           ) : (
-            <span className="text-caption text-fg-muted">{templatesNote ?? 'No quotation templates yet.'}</span>
+            <span className="text-caption text-fg-muted">
+              {templatesNote ?? 'No quotation templates yet.'}
+            </span>
           )}
         </div>
       ) : null}
@@ -750,7 +756,9 @@ export function ProposalSection({
               <input
                 type="checkbox"
                 checked={p.releaseCondition}
-                onChange={(e) => onChange({ ...p, releaseCondition: e.target.checked, releaseText: undefined })}
+                onChange={(e) =>
+                  onChange({ ...p, releaseCondition: e.target.checked, releaseText: undefined })
+                }
                 className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
               />
               <span>

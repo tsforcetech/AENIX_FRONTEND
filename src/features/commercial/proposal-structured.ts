@@ -113,7 +113,8 @@ export function detailsFrom(d: ProposalDetailsDto | null | undefined, p: Proposa
     warehouseName: str(d.offeredWarehouseName),
     inclusions: (d.scopeInclusions ?? []).map((t) => ({ text: str(t), on: true })).filter((x) => x.text),
     exclusions: (d.scopeExclusions ?? []).map((t) => ({ text: str(t), on: true })).filter((x) => x.text),
-    minBilling: d.minimumBillingAmount == null || d.minimumBillingAmount === '' ? '' : String(d.minimumBillingAmount),
+    minBilling:
+      d.minimumBillingAmount == null || d.minimumBillingAmount === '' ? '' : String(d.minimumBillingAmount),
     minBillingPer: str(d.minimumBillingPeriod) || 'month',
     invoiceCycle: str(d.invoiceCycle),
     releaseCondition: !!release,
@@ -147,7 +148,8 @@ export function fromQuotation(
 }
 
 export function toDetails(p: Proposal): ProposalDetailsDto | null {
-  const on = (xs: Proposal['inclusions']) => xs.filter((x) => x.on && x.text.trim()).map((x) => x.text.trim());
+  const on = (xs: Proposal['inclusions']) =>
+    xs.filter((x) => x.on && x.text.trim()).map((x) => x.text.trim());
   const tbd = p.volumeUnit === 'TBD';
   const dur = p.durationMonths.trim();
   const d: ProposalDetailsDto = {
@@ -226,7 +228,11 @@ export function createBody(p: Proposal, validUntil: string) {
  * so anything now empty is cleared explicitly (clear… flags). A legacy quotation's section text in
  * `remarks` is replaced by the structured proposal (its notes move to `additionalNotes`).
  */
-export function updateBody(p: Proposal, validUntil: string, saved: StructuredQuotation & { remarks?: string | null }) {
+export function updateBody(
+  p: Proposal,
+  validUntil: string,
+  saved: StructuredQuotation & { remarks?: string | null },
+) {
   const c = createBody(p, validUntil);
   return {
     proposalDetails: c.proposalDetails,
@@ -250,7 +256,10 @@ export function camelize(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(camelize);
   if (v && typeof v === 'object')
     return Object.fromEntries(
-      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k[0]!.toLowerCase() + k.slice(1), camelize(x)]),
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+        k[0]!.toLowerCase() + k.slice(1),
+        camelize(x),
+      ]),
     );
   return v;
 }

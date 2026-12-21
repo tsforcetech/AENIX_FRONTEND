@@ -60,7 +60,14 @@ export function QuotationProposalPage() {
         />
       </div>
     );
-  return <Editor key={q.data.concurrencyStamp} x={q.data} crumbs={crumbs} canManageTemplates={can('config.manage')} />;
+  return (
+    <Editor
+      key={q.data.concurrencyStamp}
+      x={q.data}
+      crumbs={crumbs}
+      canManageTemplates={can('config.manage')}
+    />
+  );
 }
 
 function Editor({

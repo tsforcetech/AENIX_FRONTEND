@@ -225,9 +225,7 @@ function TemplateForm({
   );
   const [rows, setRows] = useState<LineRow[]>(() =>
     existing
-      ? [...existing.lines]
-          .sort((a, b) => Number(a.lineOrder ?? 0) - Number(b.lineOrder ?? 0))
-          .map(rowFrom)
+      ? [...existing.lines].sort((a, b) => Number(a.lineOrder ?? 0) - Number(b.lineOrder ?? 0)).map(rowFrom)
       : source
         ? source.lines.map((l) =>
             rowFrom({
@@ -363,7 +361,11 @@ function TemplateForm({
             onChange={(e) => setH((o) => ({ ...o, days: e.target.value.replace(/[^\d]/g, '') }))}
           />
         </NumberedSection>
-        <NumberedSection wide title="Lines" description="Prices are looked up for each customer when the template is used.">
+        <NumberedSection
+          wide
+          title="Lines"
+          description="Prices are looked up for each customer when the template is used."
+        >
           <div data-field-name="lines" className="space-y-2">
             {v.error('lines') ? (
               <p role="alert" className="text-caption font-medium text-danger">
@@ -419,7 +421,9 @@ function TemplateForm({
                             inputMode="decimal"
                             className={clsx(inputClasses, 'h-9 text-right')}
                             value={r.quantity}
-                            onChange={(e) => setRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })}
+                            onChange={(e) =>
+                              setRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })
+                            }
                           />
                         </td>
                         <td className="p-1.5">

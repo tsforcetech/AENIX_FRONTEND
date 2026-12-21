@@ -1,9 +1,4 @@
-import {
-  STANDARD_EXCLUSIONS,
-  STANDARD_INCLUSIONS,
-  withStandard,
-  type Proposal,
-} from './proposal-format';
+import { STANDARD_EXCLUSIONS, STANDARD_INCLUSIONS, withStandard, type Proposal } from './proposal-format';
 import { fromTemplate } from './proposal-structured';
 import type { ChargeMeta, QuotationTemplateDto } from './proposal-api';
 import { blankLine, type PricedLine } from './PricedLines';

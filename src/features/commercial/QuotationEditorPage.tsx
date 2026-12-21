@@ -567,7 +567,10 @@ export function QuotationEditorPage() {
           {packages.length ? (
             <p className="text-body-s text-fg-muted" role="status">
               Service packages from the template, priced when saved:{' '}
-              {packages.map((p) => `${packageNames[p.servicePackageId] ?? 'Package'} × ${p.quantity}`).join(', ')}.
+              {packages
+                .map((p) => `${packageNames[p.servicePackageId] ?? 'Package'} × ${p.quantity}`)
+                .join(', ')}
+              .
             </p>
           ) : null}
         </NumberedSection>
