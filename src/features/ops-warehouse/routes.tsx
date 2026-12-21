@@ -3,7 +3,11 @@ import type { AppParentRoute } from '@/app/routes-base';
 import { GrnPage, ProductListPage } from './InboundPages';
 import { DispatchPage, OutboundRequestPage, PodPage, ReleaseOrderPage } from './OutboundPages';
 import { AdjustmentPage, ReturnPage, StockCountPage, TransferPage } from './StockControlPages';
+import { AgeingPage } from './AgeingPage';
 import { ItemsPage } from './ItemsPage';
+import { LotsPage } from './LotsPage';
+import { PalletsPage } from './PalletsPage';
+import { ShelfLifePage } from './ShelfLifePage';
 import { StockOnHandPage } from './StockOnHandPage';
 import { WarehousePage } from './WarehousePage';
 import { DocListsPage } from './DocListsPage';
@@ -48,6 +52,10 @@ export function opsWarehouseRoutes(parent: AppParentRoute) {
       path: 'ops/warehouse/storage-multi-site',
       component: MultiSiteStoragePage,
     }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/lots', component: LotsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/pallets', component: PalletsPage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/ageing', component: AgeingPage }),
+    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/shelf-life', component: ShelfLifePage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'ops/warehouse/product-lists/$id',
