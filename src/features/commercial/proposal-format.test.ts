@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   RELEASE_SENTENCE,
   STANDARD_DOCUMENTS,
-  TEXT_LIMIT,
   emptyProposal,
   fromText,
-  largestSections,
   parseTerms,
   toRemarks,
   toText,
   withStandard,
   type Proposal,
 } from './proposal-format';
-import { TEMPLATES, matchTemplateLines, proposalFrom, templateById } from './proposal-templates';
 
 /** Only ticked items are saved: compare what would be saved. */
 const saved = (p: Proposal): Proposal => ({
@@ -116,43 +113,4 @@ describe('proposal-format', () => {
     expect(merged.at(-1)).toEqual({ text: 'Own', on: true });
   });
 
-  it('names the largest sections for the over-limit message', () => {
-    const p = { ...sample(), notes: 'x'.repeat(1900) };
-    expect(largestSections(p, 'AED')[0]).toEqual({ name: 'Notes', size: 1900 });
-  });
-});
-
-describe('proposal-templates', () => {
-  it.each(TEMPLATES.map((t) => [t.id, t] as const))('%s fits comfortably in both fields', (_, t) => {
-    const p = proposalFrom(t);
-    const out = toText(p, { currency: 'AED', validUntil: '2026-12-31' });
-    expect(out.remarks.length).toBeLessThan(1700);
-    expect(out.commercialTerms.length).toBeLessThan(1700);
-    expect(out.remarks.length).toBeLessThan(TEXT_LIMIT);
-    // And it reads back as the same proposal.
-    expect(fromText(out.remarks, out.commercialTerms)).toEqual(saved(p));
-  });
-
-  it('gives each template its own copy', () => {
-    const a = proposalFrom(templateById('chiller')!);
-    a.clauses.push({ kind: 'text', text: 'x' });
-    expect(proposalFrom(templateById('chiller')!).clauses).not.toContainEqual({ kind: 'text', text: 'x' });
-  });
-
-  it('matches lines to services by keyword and lists the missing ones', () => {
-    const services = [
-      { id: 's1', code: 'STOR', name: 'Storage', status: 'Active', uomCode: 'PLT' },
-      { id: 's2', code: 'HAND', name: 'Handling', status: 'Active' },
-      { id: 's3', code: 'DEP', name: 'Security deposit', status: 'Inactive' },
-    ];
-    const r = matchTemplateLines(templateById('chiller')!, services);
-    expect(r.lines.map((l) => [l.line.description, l.service.id])).toEqual([
-      ['Chiller food storage', 's1'],
-      ['Inbound palletised handling', 's2'],
-      ['Outbound palletised handling', 's2'],
-    ]);
-    expect(r.missing).toContain('Refundable security deposit');
-    expect(r.missing).toContain('Wrapping charges');
-    expect(matchTemplateLines(templateById('blank')!, services)).toEqual({ lines: [], missing: [] });
-  });
 });

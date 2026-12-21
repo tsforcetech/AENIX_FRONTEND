@@ -14,6 +14,8 @@ import { QuotationEditorPage } from './QuotationEditorPage';
 import { QuickQuotePage } from './QuickQuotePage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
+import { QuotationProposalPage } from './QuotationProposalPage';
+import { QuotationTemplateEditorPage, QuotationTemplatesPage } from './QuotationTemplatesPage';
 import { SalesOrderEditorPage } from './SalesOrderEditorPage';
 import { SalesOrderPage } from './SalesOrderPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
@@ -46,6 +48,29 @@ export function commercialRoutes(parent: AppParentRoute) {
       path: 'crm/quotations/$id',
       component: QuotationPage,
       validateSearch: validateEditSearch,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotations/$id/proposal',
+      component: QuotationProposalPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotation-templates',
+      component: QuotationTemplatesPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotation-templates/new',
+      component: QuotationTemplateEditorPage,
+      // "Save as template" on a quotation passes the quotation id.
+      validateSearch: (s: Record<string, unknown>): { from?: string } =>
+        typeof s.from === 'string' && s.from ? { from: s.from } : {},
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotation-templates/$id',
+      component: QuotationTemplateEditorPage,
     }),
     createRoute({ getParentRoute: () => parent, path: 'crm/pipelines', component: PipelinesPage }),
     createRoute({ getParentRoute: () => parent, path: 'crm/sales-orders', component: SalesOrdersPage }),

@@ -27,6 +27,7 @@ import {
   day,
   money,
   span,
+  today,
   useComCan,
   useComGet,
   useComWrite,
@@ -37,6 +38,7 @@ import {
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { ProposalView } from './ProposalView';
+import { chargeKindLabel } from './proposal-api';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -154,10 +156,16 @@ export function QuotationPage() {
               onClick: () =>
                 setAction({
                   title: 'Record customer acceptance',
-                  description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number).`,
+                  description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number) and who signed for the customer.`,
                   schema: 'AcceptQuotationRequest',
-                  include: ['acceptanceEvidence'],
+                  include: ['acceptanceEvidence', 'acceptedByName', 'acceptedByDesignation', 'acceptedDate'],
                   required: ['acceptanceEvidence'],
+                  initial: { acceptedDate: today() },
+                  labels: {
+                    acceptedByName: 'Signed by (name)',
+                    acceptedByDesignation: 'Position',
+                    acceptedDate: 'Date signed',
+                  },
                   extra: { concurrencyStamp: stamp },
                   path: viaQuery('/accept'),
                   submitLabel: 'Record acceptance',
@@ -171,11 +179,32 @@ export function QuotationPage() {
       ? () =>
           setAction({
             title: 'Edit quotation',
+            description: 'The proposal, terms, documents and bank are changed with “Edit proposal”.',
             schema: 'UpdateQuotationRequest',
             method: 'put',
+            include: [
+              'contactPerson',
+              'contactEmail',
+              'contactPhone',
+              'currency',
+              'validFrom',
+              'validUntil',
+              'paymentTermsDays',
+            ],
             initial: { ...x },
             lookups: { currency: CURRENCY },
-            extra: { concurrencyStamp: stamp },
+            // Omitted structured fields keep what is saved (COMMERCIAL-006 update semantics).
+            extra: {
+              concurrencyStamp: stamp,
+              proposalDetails: undefined,
+              requiredDocuments: undefined,
+              commercialTermClauses: undefined,
+              warehouseId: undefined,
+              remittanceBankAccountId: undefined,
+              commercialTermsId: undefined,
+              commercialTerms: undefined,
+              remarks: undefined,
+            },
             path: self,
             submitLabel: 'Save',
             done: 'Quotation saved',
@@ -202,6 +231,32 @@ export function QuotationPage() {
         primary={primary}
         moreBusy={pe.busy}
         more={[
+          can('quotation.manage') && {
+            label: 'Duplicate quotation',
+            onSelect: () =>
+              setAction({
+                title: 'Duplicate quotation',
+                description:
+                  'Makes a new draft with the same customer, proposal and lines. Approvals, the enquiry link and orders are not copied; rates are checked again unless you untick it.',
+                schema: 'DuplicateQuotationRequest',
+                include: ['quotationDate', 'validFrom', 'validUntil', 'revalidateRates'],
+                initial: { quotationDate: today(), validFrom: today(), revalidateRates: true },
+                extra: { newQuotationNumber: null },
+                labels: { revalidateRates: 'Look up the rates again' },
+                path: comPath('quotations', x.id, '/duplicate'),
+                submitLabel: 'Duplicate',
+                done: 'Quotation duplicated',
+                onDone: (r: unknown) => {
+                  const id = (r as { id?: string } | null)?.id;
+                  if (id) void navigate({ to: '/crm/quotations/$id', params: { id } });
+                },
+              }),
+          },
+          can('config.manage') && {
+            label: 'Save as template',
+            onSelect: () =>
+              void navigate({ to: '/crm/quotation-templates/new', search: { from: x.id } }),
+          },
           can('quotation.manage') && {
             label: 'Copy to new quotation',
             onSelect: () => void navigate({ to: '/crm/quotations/new', search: { copyFrom: x.id } }),
@@ -302,6 +357,16 @@ export function QuotationPage() {
             ),
           },
           { label: 'Currency', value: x.currency },
+          ...(x.acceptedByName || x.acceptedDate
+            ? [
+                {
+                  label: 'Accepted by',
+                  value:
+                    [x.acceptedByName, x.acceptedByDesignation].filter(Boolean).join(', ') +
+                    (x.acceptedDate ? ` · ${day(x.acceptedDate)}` : ''),
+                },
+              ]
+            : []),
         ]}
       />
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
@@ -383,6 +448,8 @@ export function QuotationPage() {
                   <span className="font-medium">{l.description}</span>
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {d(l.serviceName)}
+                    {l.chargeKind ? ` · ${chargeKindLabel(l.chargeKind)}` : ''}
+                    {l.rateDisplayText ? ` · ${l.rateDisplayText}` : ''}
                   </span>
                 </div>
               ),
@@ -460,13 +527,17 @@ export function QuotationPage() {
           }
         />
       </DocumentSection>
-      <DocumentSection title="Proposal and terms">
-        <ProposalView
-          remarks={x.remarks}
-          terms={x.commercialTerms}
-          currency={x.currency}
-          paymentDays={x.paymentTermsDays}
-        />
+      <DocumentSection
+        title="Proposal and terms"
+        actions={
+          draft && can('quotation.manage') ? (
+            <ButtonLink to="/crm/quotations/$id/proposal" params={{ id: x.id }} size="sm" variant="secondary">
+              Edit proposal
+            </ButtonLink>
+          ) : undefined
+        }
+      >
+        <ProposalView q={x} />
       </DocumentSection>
       <Tabs
         label="Quotation sections"

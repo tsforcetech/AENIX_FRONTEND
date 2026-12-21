@@ -2,18 +2,19 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import {
   RELEASE_SENTENCE,
-  fromText,
   hasSections,
   minBillingText,
   startText,
   volumeText,
   type CheckItem,
 } from './proposal-format';
+import { bankLabel, type StructuredQuotation } from './proposal-api';
+import { clauseLine, fromQuotation, isStructured } from './proposal-structured';
 
 /**
- * The proposal sections of a saved quotation, read-only, parsed from `remarks` / `commercialTerms`
- * (QUOTE-FAST, proposal-format.ts). Quotations saved before the proposal sections show their terms and
- * remarks as they were typed.
+ * The proposal sections of a saved quotation, read-only. Structured since COMMERCIAL-006
+ * (`proposalDetails`, ordered clauses, required documents, masked remittance bank); older quotations are
+ * read from their `remarks` / `commercialTerms` text (fromText), and plain old text shows as typed.
  */
 const head = 'text-caption font-medium uppercase tracking-wide text-fg-muted';
 
@@ -50,28 +51,36 @@ const List = ({ items }: { items: CheckItem[] }) => (
 );
 
 export function ProposalView({
-  remarks,
-  terms,
-  currency,
-  paymentDays,
+  q,
 }: {
-  remarks?: string | null;
-  terms?: string | null;
-  currency: string;
-  paymentDays?: number | null;
+  q: StructuredQuotation & {
+    remarks?: string | null;
+    commercialTerms?: string | null;
+    currency: string;
+    paymentTermsDays?: number | null;
+    validUntil: string;
+  };
 }) {
-  const p = fromText(remarks, terms);
-  if (!hasSections(p))
+  const structured = isStructured(q);
+  const p = fromQuotation(q);
+  const bank = q.remittanceBankAccount ? bankLabel(q.remittanceBankAccount) : '';
+  if (!structured && !hasSections(p))
     return (
       <dl className="grid gap-4 text-body-s md:grid-cols-2">
         <div>
           <dt className={head}>Terms and conditions</dt>
-          <dd className="mt-1 whitespace-pre-line">{terms?.trim() || '—'}</dd>
+          <dd className="mt-1 whitespace-pre-line">{q.commercialTerms?.trim() || '—'}</dd>
         </div>
         <div>
           <dt className={head}>Remarks</dt>
-          <dd className="mt-1 whitespace-pre-line">{remarks?.trim() || '—'}</dd>
+          <dd className="mt-1 whitespace-pre-line">{q.remarks?.trim() || '—'}</dd>
         </div>
+        {bank ? (
+          <div>
+            <dt className={head}>Remittance bank account</dt>
+            <dd className="mt-1">{bank}</dd>
+          </div>
+        ) : null}
       </dl>
     );
   const req: [string, string][] = [
@@ -82,21 +91,27 @@ export function ProposalView({
     ['Expected duration', p.durationMonths ? `${p.durationMonths} months` : ''],
   ];
   const fac: [string, string][] = [
+    ['Warehouse', p.warehouseName],
     ['Storage type', p.storageType],
-    ['Location', p.location],
+    [structured ? 'Facility notes' : 'Location', p.location],
     ['Handling by', p.handling],
     ['Pallet spec', p.palletSpec],
   ];
   const cond: [string, string][] = [
-    ['Minimum billing', minBillingText(p, currency)],
+    ['Minimum billing', minBillingText(p, q.currency)],
     ['Invoice cycle', p.invoiceCycle],
-    ['Payment', paymentDays != null ? `Within ${paymentDays} days of the invoice date` : ''],
+    ['Payment', q.paymentTermsDays != null ? `Within ${q.paymentTermsDays} days of the invoice date` : ''],
   ];
-  // Clause text as saved (the validity date is the one printed at the time).
-  const clauses = (terms ?? '')
-    .split(/\r?\n/)
-    .map((t) => t.trim())
-    .filter(Boolean);
+  // Structured clauses print from their saved text; legacy terms as saved (the validity date printed then).
+  const clauses = structured
+    ? p.clauses.map((c) => clauseLine(c, q.validUntil)).filter(Boolean)
+    : (q.commercialTerms ?? '')
+        .split(/\r?\n/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+  const docs = [...p.docs.map((d) => ({ text: d.name, on: true })), ...p.documents.filter((x) => x.on)];
+  const inc = p.inclusions.filter((x) => x.on);
+  const exc = p.exclusions.filter((x) => x.on);
   return (
     <div className="grid gap-x-8 gap-y-5 text-body-s md:grid-cols-2" data-proposal-view="">
       {req.some(([, v]) => v) ? (
@@ -109,35 +124,42 @@ export function ProposalView({
           <Facts rows={fac} />
         </Block>
       ) : null}
-      {p.inclusions.length ? (
+      {inc.length ? (
         <Block title="Scope — included">
-          <List items={p.inclusions} />
+          <List items={inc} />
         </Block>
       ) : null}
-      {p.exclusions.length ? (
+      {exc.length ? (
         <Block title="Scope — excluded">
-          <List items={p.exclusions} />
+          <List items={exc} />
         </Block>
       ) : null}
       {cond.some(([, v]) => v) || p.releaseCondition ? (
         <Block title="Commercial conditions">
           <Facts rows={cond} />
-          {p.releaseCondition ? <p className="mt-1.5">{RELEASE_SENTENCE}</p> : null}
+          {p.releaseCondition ? <p className="mt-1.5">{p.releaseText || RELEASE_SENTENCE}</p> : null}
           <p className="mt-1.5 text-caption text-fg-muted">
             All rates exclude VAT; VAT is added on the invoice.
           </p>
         </Block>
       ) : null}
-      {p.documents.length ? (
+      {bank ? (
+        <Block title="Payment and banking">
+          <p>{bank}</p>
+        </Block>
+      ) : null}
+      {docs.length ? (
         <Block title="Required documents">
-          <List items={p.documents} />
+          <List items={docs} />
         </Block>
       ) : null}
       {clauses.length ? (
         <Block title="General terms" wide>
-          <ol className="space-y-1">
+          <ol className={structured ? 'list-decimal space-y-1 pl-5' : 'space-y-1'}>
             {clauses.map((c, i) => (
-              <li key={i}>{c}</li>
+              <li key={i} className="whitespace-pre-line">
+                {c}
+              </li>
             ))}
           </ol>
         </Block>

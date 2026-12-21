@@ -41,7 +41,6 @@ export type SubKey = 'req' | 'facility' | 'scope' | 'cond' | 'bank' | 'docs' | '
 
 const join = (xs: (string | false | undefined | null)[]) => xs.filter(Boolean).join(' · ');
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const fmt = (n: number) => n.toLocaleString('en-US');
 
 /** Options for a select, keeping a value that came from saved text even if it is not standard. */
 const opts = (xs: readonly string[], v: string, empty?: string) => [
