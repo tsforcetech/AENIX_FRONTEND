@@ -3,6 +3,7 @@ import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
 import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
+import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -17,7 +18,7 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState {
+export interface MockState extends FinanceDeltaHost {
   authenticated: boolean;
   /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
   pricingDelta?: PricingDeltaMock;
@@ -300,6 +301,10 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     if (path === '/api/v1/identity/auth/logout') {
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
+    }
+    {
+      const fdx = handleFinanceDelta(state, req, url, method);
+      if (fdx) return json(route, fdx.status, fdx.body);
     }
     // FE-INT-07-E: customer/vendor portals + portal admin (served only when seeded; see mock-portal.ts).
     if (state.portal) {
