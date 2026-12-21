@@ -1,14 +1,16 @@
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/shared/api/http';
-import { useSession } from '@/shared/auth/session';
-import { hasPermission } from '@/shared/permissions/permissions';
 import { fullRow } from '@/shared/ui/DocumentForm';
 import { DateField, ReadOnlyField } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, inputClasses } from '@/shared/ui/Field';
-import type { Paged } from './commercial-api';
+import {
+  bankLabel,
+  useCustomerDocuments,
+  useRemittanceBanks,
+  useTermsLibrary,
+  useWarehouseList,
+} from './proposal-api';
 import {
   BILLING_PERIODS,
   CONDITIONS,
@@ -16,26 +18,26 @@ import {
   INVOICE_CYCLES,
   RELEASE_SENTENCE,
   STORAGE_TYPES,
-  TEXT_LIMIT,
   VOLUME_UNITS,
-  clauseText,
   minBillingText,
   startText,
   textDate,
   volumeText,
   type CheckItem,
   type Clause,
+  type DocItem,
   type Proposal,
   type StartNote,
 } from './proposal-format';
-import { TEMPLATES, type TemplateId } from './proposal-templates';
+import { clauseParts } from './proposal-structured';
 
 /**
- * The storage proposal sections of a new quotation (QUOTE-FAST): "Start from" templates, then six
- * collapsible subsections, each with a one-line summary so the page stays short. Saved as text into
- * `remarks` / `commercialTerms` (see proposal-format.ts) until BE-133…BE-140 exist.
+ * The storage proposal sections of a quotation (QUOTE-FAST, structured since COMMERCIAL-006): "Start
+ * from" server templates (BE-142), then collapsible subsections, each with a one-line summary so the page
+ * stays short. Saved as `proposalDetails`, `commercialTermClauses`, `requiredDocuments` and the remittance
+ * bank (proposal-structured.ts); there is no length limit on the text any more.
  */
-export type SubKey = 'req' | 'facility' | 'scope' | 'cond' | 'docs' | 'terms';
+export type SubKey = 'req' | 'facility' | 'scope' | 'cond' | 'bank' | 'docs' | 'terms';
 
 const join = (xs: (string | false | undefined | null)[]) => xs.filter(Boolean).join(' · ');
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -48,7 +50,10 @@ const opts = (xs: readonly string[], v: string, empty?: string) => [
   ...(v && !xs.includes(v) ? [{ value: v, label: v }] : []),
 ];
 
-export function summaries(p: Proposal, o: { currency: string; validUntil: string; paymentDays: string }) {
+export function summaries(
+  p: Proposal,
+  o: { currency: string; validUntil: string; paymentDays: string; bank?: string; warehouse?: string },
+) {
   const on = (xs: CheckItem[]) => xs.filter((x) => x.on).length;
   const start = startText(p);
   const vol = volumeText(p);
@@ -69,6 +74,7 @@ export function summaries(p: Proposal, o: { currency: string; validUntil: string
     facility:
       join([
         p.storageType,
+        o.warehouse || p.warehouseName,
         p.location,
         p.handling && `handled by ${p.handling.toLowerCase()}`,
         p.palletSpec,
@@ -81,34 +87,15 @@ export function summaries(p: Proposal, o: { currency: string; validUntil: string
         o.paymentDays && `payment within ${o.paymentDays} days`,
         p.releaseCondition && 'release after payment',
       ]) || 'Not filled in',
-    docs: on(p.documents) ? count(on(p.documents), 'document') : 'None asked for',
+    bank: o.bank || 'Not chosen',
+    docs:
+      p.docs.length || on(p.documents)
+        ? count(p.docs.length + on(p.documents), 'document')
+        : 'None asked for',
     terms: p.clauses.length
       ? join([count(p.clauses.length, 'clause'), o.validUntil && `valid until ${textDate(o.validUntil)}`])
       : 'No clauses',
   } satisfies Record<SubKey, string>;
-}
-
-function useWarehouseNames(enabled: boolean) {
-  const principal = useSession().principal;
-  const may = enabled && !!principal && hasPermission(principal, 'master.warehouse.view');
-  const q = useQuery({
-    queryKey: ['commercial', 'warehouse-names'],
-    enabled: may,
-    staleTime: 5 * 60_000,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const r = await api.get<Paged<{ name?: string; status?: string }> | { name?: string }[]>(
-        '/api/v1/master/warehouses',
-        { signal, query: { page: 1, pageSize: 100 } },
-      );
-      const items = Array.isArray(r) ? r : r.items;
-      return items
-        .filter((w) => !('status' in w) || w.status !== 'Inactive')
-        .map((w) => String(w.name ?? ''))
-        .filter(Boolean);
-    },
-  });
-  return q.data ?? [];
 }
 
 /** One collapsible subsection: title + one-line summary; the body opens inline. */
@@ -236,16 +223,20 @@ function ClauseList({
   validUntil: string;
   onChange: (cs: Clause[]) => void;
 }) {
-  const set = (i: number, text: string) => onChange(clauses.map((c, j) => (j === i ? { ...c, text } : c)));
+  const library = useTermsLibrary();
+  const set = (i: number, patch: Partial<Clause>) =>
+    onChange(clauses.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const move = (i: number, d: -1 | 1) => {
     const next = [...clauses];
     const [x] = next.splice(i, 1);
     next.splice(i + d, 0, x!);
     onChange(next);
   };
+  const used = new Set(clauses.map((c) => c.commercialTermsId).filter(Boolean));
+  const fromLibrary = library.data.filter((t) => !used.has(t.id));
   return (
     <div className="space-y-2">
-      <ol className="space-y-1.5">
+      <ol className="space-y-2.5">
         {clauses.map((c, i) => {
           const n = i + 1;
           return (
@@ -257,7 +248,7 @@ function ClauseList({
               <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] text-body-s text-fg sm:basis-0">
                 {c.kind === 'validity' ? (
                   <p className="pt-2">
-                    {clauseText(c, validUntil)}
+                    <span className="font-medium">Validity:</span> {clauseParts(c, validUntil).text}
                     {!validUntil ? (
                       <span className="text-fg-muted"> (choose “Valid until” above)</span>
                     ) : null}
@@ -270,7 +261,7 @@ function ClauseList({
                       inputMode="numeric"
                       className={clsx(inputClasses, 'h-8 !w-16 text-right')}
                       value={c.text}
-                      onChange={(e) => set(i, e.target.value.replace(/[^\d]/g, ''))}
+                      onChange={(e) => set(i, { text: e.target.value.replace(/[^\d]/g, '') })}
                     />
                     days’ written notice.
                   </p>
@@ -281,16 +272,31 @@ function ClauseList({
                       aria-label="Operating hours"
                       className={clsx(inputClasses, 'h-9')}
                       value={c.text}
-                      onChange={(e) => set(i, e.target.value)}
+                      onChange={(e) => set(i, { text: e.target.value })}
                     />
                   </div>
                 ) : (
-                  <input
-                    aria-label={`Clause ${n}`}
-                    className={clsx(inputClasses, 'h-9')}
-                    value={c.text}
-                    onChange={(e) => set(i, e.target.value)}
-                  />
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label={`Clause ${n} heading`}
+                        placeholder="Heading (optional)"
+                        className={clsx(inputClasses, 'h-9 sm:max-w-xs')}
+                        value={c.title ?? ''}
+                        onChange={(e) => set(i, { title: e.target.value })}
+                      />
+                      {c.commercialTermsId ? (
+                        <span className="shrink-0 text-caption text-fg-muted">From the terms library</span>
+                      ) : null}
+                    </div>
+                    <textarea
+                      aria-label={`Clause ${n}`}
+                      rows={Math.min(8, Math.max(2, Math.ceil(c.text.length / 90)))}
+                      className={clsx(inputClasses, 'min-h-[4.5rem] py-2')}
+                      value={c.text}
+                      onChange={(e) => set(i, { text: e.target.value })}
+                    />
+                  </div>
                 )}
               </div>
               <div className="ml-8 flex shrink-0 sm:ml-0">
@@ -325,90 +331,281 @@ function ClauseList({
           );
         })}
       </ol>
-      <button
-        type="button"
-        className={linkBtn}
-        onClick={() => onChange([...clauses, { kind: 'text', text: '' }])}
-      >
-        <Plus aria-hidden="true" className="size-4" /> Add clause
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={linkBtn}
+          onClick={() => onChange([...clauses, { kind: 'text', text: '', title: '' }])}
+        >
+          <Plus aria-hidden="true" className="size-4" /> Add clause
+        </button>
+        {!clauses.some((c) => c.kind === 'validity') ? (
+          <button
+            type="button"
+            className={linkBtn}
+            onClick={() => onChange([{ kind: 'validity', text: '', title: 'Validity' }, ...clauses])}
+          >
+            <Plus aria-hidden="true" className="size-4" /> Add validity clause
+          </button>
+        ) : null}
+        {fromLibrary.length ? (
+          <select
+            aria-label="Add a clause from the terms library"
+            className={clsx(inputClasses, 'h-9 w-auto max-w-xs')}
+            value=""
+            onChange={(e) => {
+              const t = library.data.find((x) => x.id === e.target.value);
+              if (t)
+                onChange([
+                  ...clauses,
+                  { kind: 'text', title: t.title, text: t.formattedText ?? '', commercialTermsId: t.id },
+                ]);
+            }}
+          >
+            <option value="">+ From the terms library…</option>
+            {fromLibrary.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Required documents picked from the master (BE-139): the customer document list, or any document type. */
+function DocumentPicker({
+  docs,
+  legacy,
+  onChange,
+  onLegacy,
+}: {
+  docs: DocItem[];
+  legacy: CheckItem[];
+  onChange: (d: DocItem[]) => void;
+  onLegacy: (d: CheckItem[]) => void;
+}) {
+  const m = useCustomerDocuments();
+  const byReq = new Set(docs.map((d) => d.partyDocumentRequirementId).filter(Boolean));
+  const byType = new Set(docs.map((d) => d.documentTypeId).filter(Boolean));
+  const reqTypes = new Set(m.requirements.map((r) => r.documentTypeId));
+  const extra = docs.filter(
+    (d) => !d.partyDocumentRequirementId || !m.requirements.some((r) => r.id === d.partyDocumentRequirementId),
+  );
+  const otherTypes = m.types.filter((t) => !byType.has(t.id) && !reqTypes.has(t.id));
+  const oldItems = legacy.filter((x) => x.on && x.text.trim());
+  return (
+    <div className="max-w-xl space-y-3">
+      {!m.allowed ? (
+        <p className="text-caption text-fg-muted">
+          The document list needs access to document settings; ask an administrator. Documents already on
+          this quotation stay as they are.
+        </p>
+      ) : m.isPending ? (
+        <p className="text-caption text-fg-muted">Loading the document list…</p>
+      ) : m.requirements.length ? (
+        <fieldset className="space-y-1.5">
+          <legend className="mb-2 text-body-s font-medium text-fg">Documents from the client</legend>
+          {m.requirements.map((r) => (
+            <label key={r.id} className="flex cursor-pointer items-start gap-2.5 text-body-s text-fg">
+              <input
+                type="checkbox"
+                checked={byReq.has(r.id)}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? [
+                          ...docs,
+                          {
+                            partyDocumentRequirementId: r.id,
+                            documentTypeId: r.documentTypeId,
+                            name: r.name,
+                            isRequired: r.isRequired,
+                          },
+                        ]
+                      : docs.filter((d) => d.partyDocumentRequirementId !== r.id),
+                  )
+                }
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
+              />
+              <span>
+                {r.name}
+                {r.partyCategoryCode ? (
+                  <span className="text-fg-muted"> · {r.partyCategoryCode} customers only</span>
+                ) : null}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="text-caption text-fg-muted">
+          No customer documents are set up yet (Settings → Party document requirements). You can still add a
+          document type below.
+        </p>
+      )}
+      {extra.length ? (
+        <ul className="space-y-1">
+          {extra.map((d) => (
+            <li key={`${d.partyDocumentRequirementId ?? ''}${d.documentTypeId ?? ''}`} className="flex items-center gap-2 text-body-s">
+              <span className="flex-1">{d.name || 'Document'}</span>
+              <button
+                type="button"
+                className={iconBtn}
+                aria-label={`Remove ${d.name || 'document'}`}
+                onClick={() => onChange(docs.filter((x) => x !== d))}
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {otherTypes.length ? (
+        <select
+          aria-label="Add another document type"
+          className={clsx(inputClasses, 'h-9 w-auto max-w-xs')}
+          value=""
+          onChange={(e) => {
+            const t = m.types.find((x) => x.id === e.target.value);
+            if (t)
+              onChange([
+                ...docs,
+                { partyDocumentRequirementId: null, documentTypeId: t.id, name: t.name, isRequired: true },
+              ]);
+          }}
+        >
+          <option value="">+ Another document type…</option>
+          {otherTypes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {oldItems.length ? (
+        <div role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
+          <p className="font-medium">Typed on the earlier version of this quotation</p>
+          <ul className="mt-1 list-disc pl-5">
+            {oldItems.map((x) => (
+              <li key={x.text}>{x.text}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-caption text-fg-muted">
+            Tick the matching documents above; these typed items are not saved again.
+          </p>
+          <button type="button" className={clsx(linkBtn, 'mt-1')} onClick={() => onLegacy([])}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 const grid = 'form-grid max-w-3xl';
 
+export interface TemplateChoice {
+  id: string;
+  label: string;
+}
+
 export function ProposalSection({
   value: p,
   onChange,
+  templates,
   template,
   onTemplate,
+  templatesNote,
   open,
   onToggle,
   missing,
   currency,
   validUntil,
   paymentDays,
-  remarksLength,
-  termsLength,
-  termsError,
-  enabled,
+  savedBank,
+  enabled = true,
 }: {
   value: Proposal;
   onChange: (p: Proposal) => void;
-  template: TemplateId | '';
-  onTemplate: (id: TemplateId) => void;
+  /** Active server templates (BE-142); the picker is left out without `onTemplate`. */
+  templates?: TemplateChoice[];
+  template?: string;
+  onTemplate?: (id: string) => void;
+  templatesNote?: ReactNode;
   open: ReadonlySet<SubKey>;
   onToggle: (k: SubKey) => void;
-  missing: string[];
+  missing?: string[];
   currency: string;
   validUntil: string;
   paymentDays: string;
-  remarksLength: number;
-  termsLength: number;
-  termsError?: string;
-  enabled: boolean;
+  /** The saved, masked remittance account (when the account list cannot be read). */
+  savedBank?: string;
+  enabled?: boolean;
 }) {
   const set = <K extends keyof Proposal>(k: K, v: Proposal[K]) => onChange({ ...p, [k]: v });
-  const sum = summaries(p, { currency, validUntil, paymentDays });
-  const warehouses = useWarehouseNames(enabled);
+  const warehouses = useWarehouseList(enabled);
+  const banks = useRemittanceBanks(enabled);
+  const bank = banks.data.find((b) => b.id === p.bankId);
+  const warehouse = warehouses.data.find((w) => w.id === p.warehouseId);
+  const sum = summaries(p, {
+    currency,
+    validUntil,
+    paymentDays,
+    bank: bank ? bankLabel(bank) : p.bankId ? savedBank || 'Chosen' : '',
+    warehouse: warehouse?.name,
+  });
   const listId = useId();
-  const sub = (k: SubKey, title: string, body: ReactNode, extra?: { name?: string; error?: string }) => (
-    <Sub k={k} title={title} summary={sum[k]} open={open.has(k)} onToggle={onToggle} {...extra}>
+  const sub = (k: SubKey, title: string, body: ReactNode) => (
+    <Sub k={k} title={title} summary={sum[k]} open={open.has(k)} onToggle={onToggle}>
       {body}
     </Sub>
   );
+  const warehouseOpts = [
+    { value: '', label: 'Not chosen' },
+    ...warehouses.data.map((w) => ({ value: w.id, label: w.name })),
+    ...(p.warehouseId && !warehouse
+      ? [{ value: p.warehouseId, label: p.warehouseName || 'Saved warehouse' }]
+      : []),
+  ];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span id={`${listId}-from`} className="text-body-s font-medium text-fg">
-          Start from
-        </span>
-        <div role="group" aria-labelledby={`${listId}-from`} className="flex flex-wrap gap-1.5">
-          {TEMPLATES.map((t) => {
-            const on = template === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onTemplate(t.id)}
-                className={clsx(
-                  'inline-flex h-8 items-center rounded-full border px-3.5 text-body-s font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30',
-                  on
-                    ? 'border-fg bg-fg text-surface'
-                    : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:text-fg',
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+      {onTemplate ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span id={`${listId}-from`} className="text-body-s font-medium text-fg">
+            Start from
+          </span>
+          {templates?.length ? (
+            <div role="group" aria-labelledby={`${listId}-from`} className="flex flex-wrap gap-1.5">
+              {templates.map((t) => {
+                const on = template === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onTemplate(t.id)}
+                    className={clsx(
+                      'inline-flex h-8 items-center rounded-full border px-3.5 text-body-s font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30',
+                      on
+                        ? 'border-fg bg-fg text-surface'
+                        : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:text-fg',
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="text-caption text-fg-muted">{templatesNote ?? 'No quotation templates yet.'}</span>
+          )}
         </div>
-      </div>
-      {missing.length ? (
+      ) : null}
+      {missing?.length ? (
         <p className="text-caption text-fg-muted" role="status">
-          Not in your services: {missing.join(', ')}.
+          Not added: {missing.join(', ')}.
         </p>
       ) : null}
 
@@ -473,26 +670,24 @@ export function ProposalSection({
           'facility',
           'Offered facility',
           <div className={grid}>
+            {warehouses.allowed || p.warehouseId ? (
+              <SelectField
+                label="Warehouse"
+                value={p.warehouseId}
+                onChange={(e) => {
+                  const w = warehouses.data.find((x) => x.id === e.target.value);
+                  onChange({ ...p, warehouseId: e.target.value, warehouseName: w?.name ?? '' });
+                }}
+                options={warehouseOpts}
+                disabled={!warehouses.allowed}
+              />
+            ) : null}
             <SelectField
               label="Storage type"
               value={p.storageType}
               onChange={(e) => set('storageType', e.target.value)}
               options={opts(STORAGE_TYPES, p.storageType, 'Choose…')}
             />
-            <TextField
-              label="Location"
-              list={warehouses.length ? listId : undefined}
-              placeholder="Warehouse or area"
-              value={p.location}
-              onChange={(e) => set('location', e.target.value)}
-            />
-            {warehouses.length ? (
-              <datalist id={listId}>
-                {warehouses.map((w) => (
-                  <option key={w} value={w} />
-                ))}
-              </datalist>
-            ) : null}
             <SelectField
               label="Handling by"
               value={p.handling}
@@ -504,6 +699,13 @@ export function ProposalSection({
               placeholder="e.g. 100 × 120 × 150 cm, below 800 kg"
               value={p.palletSpec}
               onChange={(e) => set('palletSpec', e.target.value)}
+            />
+            <TextField
+              label="Facility notes"
+              className={fullRow}
+              placeholder="e.g. Dedicated bay, racked area"
+              value={p.location}
+              onChange={(e) => set('location', e.target.value)}
             />
           </div>,
         )}
@@ -549,11 +751,12 @@ export function ProposalSection({
               <input
                 type="checkbox"
                 checked={p.releaseCondition}
-                onChange={(e) => set('releaseCondition', e.target.checked)}
+                onChange={(e) => onChange({ ...p, releaseCondition: e.target.checked, releaseText: undefined })}
                 className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
               />
               <span>
-                <span className="font-medium">Goods release condition.</span> {RELEASE_SENTENCE}
+                <span className="font-medium">Goods release condition.</span>{' '}
+                {p.releaseText || RELEASE_SENTENCE}
               </span>
             </label>
             <p className={clsx(fullRow, 'text-caption text-fg-muted')}>
@@ -562,31 +765,48 @@ export function ProposalSection({
           </div>,
         )}
         {sub(
+          'bank',
+          'Payment and banking',
+          <div className={grid}>
+            {banks.allowed ? (
+              <SelectField
+                label="Remittance bank account"
+                className={fullRow}
+                value={p.bankId}
+                onChange={(e) => set('bankId', e.target.value)}
+                hint="Printed on the quotation so the customer knows where to pay. Account numbers show masked."
+                options={[
+                  { value: '', label: 'Not shown on the quotation' },
+                  ...banks.data.map((b) => ({ value: b.id, label: bankLabel(b) })),
+                  ...(p.bankId && !bank ? [{ value: p.bankId, label: savedBank || 'Saved account' }] : []),
+                ]}
+              />
+            ) : (
+              <ReadOnlyField
+                label="Remittance bank account"
+                className={fullRow}
+                value={p.bankId ? savedBank || 'Chosen' : 'Not shown on the quotation'}
+                hint="Choosing the account needs access to the company bank account list."
+              />
+            )}
+          </div>,
+        )}
+        {sub(
           'docs',
           'Required documents',
-          <div className="max-w-xl">
-            <Checklist
-              label="Documents from the client"
-              items={p.documents}
-              onChange={(xs) => set('documents', xs)}
-            />
-          </div>,
+          <DocumentPicker
+            docs={p.docs}
+            legacy={p.documents}
+            onChange={(d) => set('docs', d)}
+            onLegacy={(d) => set('documents', d)}
+          />,
         )}
         {sub(
           'terms',
           'General terms',
           <ClauseList clauses={p.clauses} validUntil={validUntil} onChange={(cs) => set('clauses', cs)} />,
-          { name: 'commercialTerms', error: termsError },
         )}
       </div>
-      <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-caption text-fg-muted">
-        <span className={clsx(remarksLength > TEXT_LIMIT && 'font-medium text-danger')}>
-          Proposal text {fmt(remarksLength)} / {fmt(TEXT_LIMIT)}
-        </span>
-        <span className={clsx(termsLength > TEXT_LIMIT && 'font-medium text-danger')}>
-          Terms {fmt(termsLength)} / {fmt(TEXT_LIMIT)}
-        </span>
-      </p>
     </div>
   );
 }

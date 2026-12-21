@@ -5,19 +5,10 @@ import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
 import { DateField, NumberedSection, numberedForm } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { ProposalSection, type SubKey } from './ProposalSection';
-import {
-  STANDARD_DOCUMENTS,
-  STANDARD_EXCLUSIONS,
-  STANDARD_INCLUSIONS,
-  TEXT_LIMIT,
-  fromText,
-  largestSections,
-  toRemarks,
-  toTerms,
-  withStandard,
-  type Proposal,
-} from './proposal-format';
-import { matchTemplateLines, proposalFrom, templateById, type TemplateId } from './proposal-templates';
+import { emptyProposal, type Proposal } from './proposal-format';
+import { createBody, fromQuotation, termsText } from './proposal-structured';
+import { useQuotationTemplates, type ChargeMeta, type StructuredQuotation } from './proposal-api';
+import { templateLines, templatesNote, withStd, type PackagePick } from './proposal-apply';
 import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DOCUMENT_SHORTCUTS, ShortcutsButton, useFormShortcuts } from '@/shared/ui/shortcuts';
@@ -25,14 +16,16 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { ErrorNote } from '@/features/master-data/master-ui';
-import { LookupPick } from '@/features/ops-shared/LineGrid';
+import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { LinesNote } from '@/shared/ui/LineItems';
 import {
   COM,
   CURRENCY,
+  PACKAGE,
   day,
   money,
+  addDays,
   today,
   useComCan,
   useComGet,
@@ -68,23 +61,14 @@ import { customerTermsDays, primaryContact, useCompanyCurrency, validityPresets 
  * contact, validity and terms, and the service lines priced in place — POST /quotations with `lines`
  * inline (CreateQuotationRequest). "Submit for approval" creates it, then POST /quotations/{id}/submit.
  *
- * QUOTE-FAST: a "Proposal" section (requirements, facility, scope, conditions, documents, terms) that a
- * template fills in one click, together with the standard lines. Saved as text into `remarks` and
- * `commercialTerms` (proposal-format.ts) until BE-133…BE-140 add structured fields.
+ * QUOTE-FAST / COMMERCIAL-006: a "Proposal" section (requirements, facility, scope, conditions, bank,
+ * documents, terms) that a server quotation template (BE-142) fills in one click, together with its lines.
+ * Saved structured in the same single POST (BE-199): `proposalDetails`, `commercialTermClauses`,
+ * `requiredDocuments`, `remittanceBankAccountId`, `templateId` (proposal-structured.ts).
  */
-const withStd = (p: Proposal): Proposal => ({
-  ...p,
-  inclusions: withStandard(p.inclusions, STANDARD_INCLUSIONS),
-  exclusions: withStandard(p.exclusions, STANDARD_EXCLUSIONS),
-  documents: withStandard(p.documents, STANDARD_DOCUMENTS),
-});
-/** Before a template is chosen: empty sections, the general clauses every proposal carries. */
-const initialProposal = (): Proposal => {
-  const blank = proposalFrom(templateById('blank')!);
-  const general = proposalFrom(templateById('dry')!).clauses.filter((c) => c.kind !== 'hours');
-  return { ...blank, clauses: general };
-};
-const fmt = (n: number) => n.toLocaleString('en-US');
+/** Before a template is chosen: empty sections with the standard checklists and the validity clause. */
+const initialProposal = (): Proposal =>
+  withStd({ ...emptyProposal(), clauses: [{ kind: 'validity', text: '', title: 'Validity' }] });
 
 export function QuotationEditorPage() {
   const can = useComCan();
@@ -111,8 +95,14 @@ export function QuotationEditorPage() {
   });
   const [lines, setLines] = useState<PricedLine[]>(() => [blankLine()]);
   const [proposal, setProposal] = useState<Proposal>(initialProposal);
-  const [template, setTemplate] = useState<TemplateId | ''>('');
+  const [template, setTemplate] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
+  const [packages, setPackages] = useState<PackagePick[]>([]);
+  /** Charge metadata per line key (BE-136): from a template line or the copied quotation line. */
+  const [meta, setMeta] = useState<Record<number, ChargeMeta>>({});
+  const templates = useQuotationTemplates(allowed);
+  const packageNames = useNames(PACKAGE);
+  const active = (templates.data ?? []).filter((t) => t.template.isActive);
   const [openSubs, setOpenSubs] = useState<ReadonlySet<SubKey>>(() => new Set<SubKey>(['req']));
   const toggleSub = (k: SubKey) =>
     setOpenSubs((s) => {
@@ -122,27 +112,22 @@ export function QuotationEditorPage() {
       return n;
     });
   const services = useServiceList(allowed);
-  /** One click: fill every proposal section and add the template's standard lines. */
-  const applyTemplate = (id: TemplateId) => {
-    const t = templateById(id)!;
+  /** One click: fill every proposal section and add the template's lines (server template, BE-142). */
+  const applyTemplate = (id: string) => {
+    const dto = active.find((t) => t.template.id === id);
+    if (!dto) return;
+    const m = templateLines(dto, services.data ?? [], id);
     setTemplate(id);
-    setProposal(withStd(proposalFrom(t)));
+    setProposal(withStd(m.proposal));
     setOpenSubs(new Set<SubKey>(['req']));
-    const m = matchTemplateLines(t, services.data ?? []);
     setMissing(m.missing);
+    setPackages(m.packages);
+    if (m.validityDays) setH((o) => ({ ...o, validUntil: addDays(o.validFrom, m.validityDays!) }));
+    setMeta((x) => ({ ...x, ...m.meta }));
     setLines((ls) => {
       // Lines from an earlier template and empty lines make way; the user's own lines stay.
       const keep = ls.filter((l) => !l.origin && !isBlankLine(l));
-      const added = m.lines.map(({ line, service }) => ({
-        ...blankLine(),
-        serviceId: service.id,
-        description: line.description,
-        uom: service.uomCode ?? '',
-        remarks: line.note ?? '',
-        mode: line.later ? ('later' as const) : ('rate' as const),
-        origin: id,
-      }));
-      const next = [...keep, ...added];
+      const next = [...keep, ...m.lines];
       return next.length ? next : [blankLine()];
     });
   };
@@ -175,8 +160,25 @@ export function QuotationEditorPage() {
       currency: src.currency,
       paymentTermsDays: String(src.paymentTermsDays ?? o.paymentTermsDays),
     }));
-    setProposal(withStd(fromText(src.remarks, src.commercialTerms)));
-    setLines(src.lines.length ? src.lines.map(copyLine) : [blankLine()]);
+    setProposal(withStd(fromQuotation(src as Quotation & StructuredQuotation)));
+    const copied = src.lines.map(copyLine);
+    setMeta(
+      Object.fromEntries(
+        copied.map((l, i) => {
+          const s = src.lines[i] as Record<string, unknown>;
+          return [
+            l.key,
+            {
+              chargeKind: (s.chargeKind as string) ?? null,
+              rateDisplayText: (s.rateDisplayText as string) ?? null,
+              minimumCharge: s.minimumCharge == null ? null : Number(s.minimumCharge),
+              chargingPeriod: (s.chargingPeriod as string) ?? null,
+            },
+          ];
+        }),
+      ),
+    );
+    setLines(copied.length ? copied : [blankLine()]);
   }
 
   const customer = useCustomerDetail(h.customerId, allowed);
@@ -202,13 +204,6 @@ export function QuotationEditorPage() {
   }
 
   const { subtotal, unpriced } = summarise(lines);
-  const remarksText = toRemarks(proposal, currency || 'AED');
-  const termsText = toTerms(proposal, h.validUntil);
-  const tooLong = (n: number, what: string, hint: string) =>
-    n > TEXT_LIMIT && `The ${what} is ${fmt(n)} characters; the limit is ${fmt(TEXT_LIMIT)}. ${hint}`;
-  const biggest = largestSections(proposal, currency || 'AED')
-    .slice(0, 2)
-    .map((x) => x.name);
 
   // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
   const rules = (andSubmit: boolean) => ({
@@ -218,14 +213,12 @@ export function QuotationEditorPage() {
       ? 'Choose how long the quotation is valid (“Valid until”).'
       : h.validUntil < h.validFrom && '“Valid until” cannot be before “Valid from”.',
     ...lineRules(lines, andSubmit),
-    remarks: tooLong(remarksText.length, 'proposal text', `Shorten ${biggest.join(' or ') || 'the notes'}.`),
-    commercialTerms: tooLong(termsText.length, 'terms text', 'Shorten or remove some clauses.'),
   });
   const v = useFormValidation(rules(submitAfter), { serverError: write.error });
   const dirty = useDirty({
     h,
-    remarksText,
-    termsText,
+    proposal,
+    terms: termsText(proposal, h.validUntil),
     lines: lines.map((l) => [
       l.serviceId,
       l.description,
@@ -261,8 +254,8 @@ export function QuotationEditorPage() {
       validFrom: h.validFrom,
       validUntil: h.validUntil,
       paymentTermsDays: h.paymentTermsDays.trim() ? Number(h.paymentTermsDays) : null,
-      commercialTerms: termsText.trim() || null,
-      remarks: remarksText.trim() || null,
+      ...createBody(proposal, h.validUntil),
+      templateId: template || null,
       lines: lines.map((l) => ({
         serviceId: l.serviceId,
         description: l.description.trim(),
@@ -271,7 +264,11 @@ export function QuotationEditorPage() {
         currency,
         remarks: l.remarks.trim() || null,
         ...linePricing(l),
+        ...meta[l.key],
       })),
+      packages: packages.length
+        ? packages.map((p) => ({ servicePackageId: p.servicePackageId, quantityMultiplier: p.quantity }))
+        : null,
     };
     mutateNumbered(
       write,
@@ -550,24 +547,29 @@ export function QuotationEditorPage() {
         <NumberedSection
           wide
           title="Proposal"
-          description="Requirements, scope, conditions and terms. Start from a template — it also adds the standard lines."
+          description="Requirements, scope, conditions, bank, documents and terms. Start from a template — it also adds its lines."
         >
           <ProposalSection
             value={proposal}
             onChange={setProposal}
+            templates={active.map((t) => ({ id: t.template.id, label: t.template.name }))}
             template={template}
             onTemplate={applyTemplate}
+            templatesNote={templatesNote(templates.allowed, can('config.manage'))}
             open={openSubs}
             onToggle={toggleSub}
             missing={missing}
             currency={currency || 'AED'}
             validUntil={h.validUntil}
             paymentDays={h.paymentTermsDays}
-            remarksLength={remarksText.length}
-            termsLength={termsText.length}
-            termsError={v.error('commercialTerms')}
             enabled={allowed}
           />
+          {packages.length ? (
+            <p className="text-body-s text-fg-muted" role="status">
+              Service packages from the template, priced when saved:{' '}
+              {packages.map((p) => `${packageNames[p.servicePackageId] ?? 'Package'} × ${p.quantity}`).join(', ')}.
+            </p>
+          ) : null}
         </NumberedSection>
 
         <NumberedSection title="Notes">
@@ -577,7 +579,6 @@ export function QuotationEditorPage() {
             className={fullRow}
             rows={3}
             value={proposal.notes}
-            error={v.error('remarks')}
             hint="Printed after the proposal sections."
             onChange={(e) => setProposal((p) => ({ ...p, notes: e.target.value }))}
           />
