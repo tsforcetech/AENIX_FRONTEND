@@ -966,3 +966,10 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - `contracts/openapi/openapi-v1.json` replaced with the canonical file at 5d7d4cf (git blob 5c9b78cf); `src/shared/contract/schemas.json` regenerated (1,201 schemas). Typecheck clean.
 - `quote-lines.test.ts`: the line body is now checked as a subset of the contract (all required fields sent, no unknown keys); new optional fields (discounts, cost, vendor, charge kind) are omitted so the server keeps them.
 - Next: per-BE-ID inventory (Already integrated / Needs correction / Not integrated / Blocked) and PRs in the handoff order A–D.
+
+### 2026-12-21 — DELTA-1221 BE-153: agreed rate is fixed on quotation lines (branch `fix/agreed-rate-locked`)
+
+- Backend 5d7d4cf (`CommercialService.ResolveAndValidateLinePricingAsync`) rejects a Manual price with 400 when the customer has an agreed selling rate (negotiated or price list) unless an approved `pricingOverrideAuditId` is attached. The frontend typed over agreed rates and sent Manual with an auto reason, which now fails.
+- Price box on quotation / quick quote / sales-order lines: an agreed rate is read-only (title explains the override); the service's standard price and "no agreed rate" lines stay directly typable (Manual + default reason, still accepted). The line dialog refuses Manual when a rate was found. Line checks block a manual price over an agreed rate with an explanation.
+- Next (BE-153 PR-B): override request → approve → apply on a saved quotation (`POST /pricing/overrides`, `/approve`, `/reject`, line PUT with `rateSourceType` Override).
+- e2e: `production-quote-fast` (agreed rate read-only; standard price typed over), `production-commercial` (line 2 uses a service without an agreed rate), `production-entry-screens` (cost & margin test without an agreed rate); mock `noAgreedRate` list.

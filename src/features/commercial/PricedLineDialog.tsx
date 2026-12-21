@@ -126,6 +126,11 @@ export function PricedLineDialog({
               manualPriceReason: null,
             };
           } else if (mode === 'manual') {
+            // BE-153: a manual price over an agreed rate needs an approved price override.
+            if (found && (found.isMatch || candidates.length))
+              return setProblem(
+                'The customer has an agreed rate for this service. Use it — a different price needs an approved price override.',
+              );
             if (!(Number(manualPrice) >= 0) || manualPrice.trim() === '')
               return setProblem('Enter the price.');
             if (!reason.trim()) return setProblem('Give the reason for a manual price.');
@@ -328,7 +333,7 @@ export function PricedLineDialog({
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              hint="Not allowed when the customer has an agreed rate for this service."
+              hint="Only where the customer has no agreed rate for this service."
             />
           </div>
         ) : null}

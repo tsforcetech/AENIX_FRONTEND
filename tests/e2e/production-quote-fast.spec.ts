@@ -189,30 +189,15 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await expect(page.getByRole('textbox', { name: 'Termination notice (days)' })).toHaveValue('30');
 });
 
-test('quote fast: one price box — agreed rate, type over (reason optional), back to agreed, price later', async ({
-  page,
-}) => {
+test('quote fast: one price box — the agreed rate is fixed (BE-153), price later', async ({ page }) => {
   const { state, form } = await start(page);
   await pick(form.getByRole('combobox', { name: 'Service line 1' }), 'svc-cs');
   const price = form.getByRole('textbox', { name: 'Price line 1', exact: true });
   await expect(price).toHaveValue('12.5');
+  // The server rejects a manual price over an agreed rate without an approved override: the box is read-only.
+  await expect(price).toHaveAttribute('readonly', '');
+  await expect(form.getByText('Agreed rate · Selling Negotiated')).toBeVisible();
   await expect(form.getByRole('textbox', { name: 'Reason for this price (line 1)' })).toHaveCount(0);
-
-  // Typing a different price makes it manual: an optional reason box appears, showing the default reason.
-  await price.fill('9.75');
-  const reason = form.getByRole('textbox', { name: 'Reason for this price (line 1)' });
-  await expect(reason).toBeVisible();
-  await expect(reason).toHaveValue('');
-  await expect(reason).toHaveAttribute('placeholder', 'Reason (optional): Edited from rate 12.50');
-
-  // Typing the agreed rate back returns the line to the agreed rate.
-  await price.fill('12.5');
-  await expect(reason).toHaveCount(0);
-  await price.fill('9.75');
-  await form.getByRole('button', { name: 'Use agreed rate 12.50 line 1' }).click();
-  await expect(price).toHaveValue('12.5');
-  await price.fill('9.75');
-  await reason.fill('Volume commitment');
 
   // Line 2: price later, then undo, then later again.
   await page.getByRole('button', { name: 'Add new row' }).click();
@@ -230,14 +215,7 @@ test('quote fast: one price box — agreed rate, type over (reason optional), ba
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
   expect(created(state).lines).toMatchObject([
-    {
-      serviceId: 'svc-cs',
-      unitSellingPrice: 9.75,
-      rateSourceType: 'Manual',
-      rateCardId: null,
-      isUnpriced: false,
-      manualPriceReason: 'Volume commitment',
-    },
+    { serviceId: 'svc-cs', unitSellingPrice: 12.5, isUnpriced: false, manualPriceReason: null },
     { serviceId: 'svc-in', unitSellingPrice: 0, rateSourceType: 'UnpricedDraft', isUnpriced: true },
   ]);
 });
@@ -333,12 +311,13 @@ test('quote fast: with no agreed rate the service standard price fills the box a
   await expect(form.getByText('Standard price · from the service')).toBeVisible();
   await expect(price).toBeEditable();
 
-  // Line 2: overwrite the agreed rate straight away; the default reason is sent.
+  // Line 2: the same service — its standard price is typed over; the default reason is sent.
   await page.getByRole('button', { name: 'Add new row' }).click();
-  await pick(form.getByRole('combobox', { name: 'Service line 2' }), 'svc-in');
+  await pick(form.getByRole('combobox', { name: 'Service line 2' }), 'svc-std');
   const price2 = form.getByRole('textbox', { name: 'Price line 2', exact: true });
-  await expect(price2).toHaveValue('12.5');
-  await price2.fill('11');
+  await expect(price2).toHaveValue('4.5');
+  await price2.fill('5');
+  await expect(form.getByRole('textbox', { name: 'Reason for this price (line 2)' })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole('button', { name: 'Save as draft' }).click();
@@ -355,10 +334,10 @@ test('quote fast: with no agreed rate the service standard price fills the box a
       manualPriceReason: null,
     },
     {
-      serviceId: 'svc-in',
-      unitSellingPrice: 11,
+      serviceId: 'svc-std',
+      unitSellingPrice: 5,
       rateSourceType: 'Manual',
-      manualPriceReason: 'Edited from rate 12.50',
+      manualPriceReason: 'Edited from rate 4.50',
     },
   ]);
 });
