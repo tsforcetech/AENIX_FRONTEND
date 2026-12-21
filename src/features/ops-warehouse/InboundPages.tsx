@@ -267,7 +267,7 @@ function PlReconciliation({ pl }: { pl: Detail }) {
 
 /** OP010.03–.05 goods receipt — GET /grns/{id}; allocate, verify & post, putaway, correct, customer GRN. */
 export function GrnPage() {
-  const { id, q } = useDoc<Detail>('grns', 'grnNumber');
+  const { id, q } = useDoc<Detail>('grns');
   const can = useCan();
   const customers = useNames(CUSTOMER);
   const warehouses = useNames(WAREHOUSE);

@@ -217,7 +217,7 @@ export function TransferForm({ open, onClose }: { open: boolean; onClose: () => 
 
 /** Transfer — dispatch, receive, cancel. */
 export function TransferPage() {
-  const { id, q } = useDoc<Detail>('transfers', 'transferNumber');
+  const { id, q } = useDoc<Detail>('transfers');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -409,7 +409,7 @@ function ReceiveTransferDialog({ t, onClose }: { t: Detail; onClose: () => void 
 
 /** Stock count — POST /stock-counts (snapshot), record, review, then adjustments for variances. */
 export function StockCountPage() {
-  const { id, q } = useDoc<Detail>('stock-counts', 'countNumber');
+  const { id, q } = useDoc<Detail>('stock-counts');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -600,7 +600,7 @@ function RecordCountDialog({ c, onClose }: { c: Detail; onClose: () => void }) {
 
 /** Stock adjustment — approve and post (never by the person who prepared it). */
 export function AdjustmentPage() {
-  const { id, q } = useDoc<Row>('stock-adjustments', 'adjustmentNumber');
+  const { id, q } = useDoc<Row>('stock-adjustments');
   const can = useCan();
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
@@ -790,7 +790,7 @@ export function AdjustmentForm({
 
 /** Customer return — verify and post into stock. */
 export function ReturnPage() {
-  const { q } = useDoc<Detail>('returns', 'returnNumber');
+  const { q } = useDoc<Detail>('returns');
   const can = useCan();
   const [verifying, setVerifying] = useState(false);
   return (

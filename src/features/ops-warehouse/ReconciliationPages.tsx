@@ -74,11 +74,13 @@ export function ReconciliationsPage() {
           ? [
               {
                 label: 'Import vendor statement',
-                onSelect: () => void navigate({ to: '/imports/new', search: { type: 'VendorStockStatement' } as never }),
+                onSelect: () =>
+                  void navigate({ to: '/imports/new', search: { type: 'VendorStockStatement' } as never }),
               },
               {
                 label: 'Import customer statement',
-                onSelect: () => void navigate({ to: '/imports/new', search: { type: 'CustomerStockStatement' } as never }),
+                onSelect: () =>
+                  void navigate({ to: '/imports/new', search: { type: 'CustomerStockStatement' } as never }),
               },
             ]
           : []),
@@ -92,8 +94,20 @@ export function ReconciliationsPage() {
       }}
       filters={
         <>
-          <LookupPick label="Customer" spec={CUSTOMER} value={customerId} onChange={setCustomerId} allLabel="All customers" />
-          <LookupPick label="Warehouse" spec={WAREHOUSE} value={warehouseId} onChange={setWarehouseId} allLabel="All warehouses" />
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={setCustomerId}
+            allLabel="All customers"
+          />
+          <LookupPick
+            label="Warehouse"
+            spec={WAREHOUSE}
+            value={warehouseId}
+            onChange={setWarehouseId}
+            allLabel="All warehouses"
+          />
         </>
       }
     >
@@ -108,14 +122,25 @@ export function ReconciliationsPage() {
             rows={q.data}
             loading={q.isPending}
             rowKey={(r) => r.id}
-            onRowClick={(r) => void navigate({ to: '/ops/warehouse/reconciliations/$id', params: { id: r.id } })}
+            onRowClick={(r) =>
+              void navigate({ to: '/ops/warehouse/reconciliations/$id', params: { id: r.id } })
+            }
             emptyTitle="No comparisons yet"
             emptyDescription="Import a vendor or customer stock statement to compare it with our stock."
             columns={[
-              { key: 'n', header: 'Number', cell: (r) => <span className="font-medium">{r.reconciliationNumber}</span> },
+              {
+                key: 'n',
+                header: 'Number',
+                cell: (r) => <span className="font-medium">{r.reconciliationNumber}</span>,
+              },
               { key: 'p', header: 'Statement', cell: (r) => partyLabel(r.partyType) },
               { key: 'c', header: 'Customer', cell: (r) => customers[r.customerId] ?? '—' },
-              { key: 'w', header: 'Warehouse', hideOnMobile: true, cell: (r) => warehouses[r.warehouseId] ?? '—' },
+              {
+                key: 'w',
+                header: 'Warehouse',
+                hideOnMobile: true,
+                cell: (r) => warehouses[r.warehouseId] ?? '—',
+              },
               { key: 'a', header: 'As at', hideOnMobile: true, cell: (r) => dt(r.snapshotAsOfUtc) },
               { key: 'm', header: 'Matched', align: 'right', cell: (r) => qty(r.matchedCount) },
               {
@@ -123,7 +148,11 @@ export function ReconciliationsPage() {
                 header: 'Differences',
                 align: 'right',
                 cell: (r) =>
-                  reconIssues(r) ? <Badge tone="warning">{qty(reconIssues(r))}</Badge> : <Badge tone="success">None</Badge>,
+                  reconIssues(r) ? (
+                    <Badge tone="warning">{qty(reconIssues(r))}</Badge>
+                  ) : (
+                    <Badge tone="success">None</Badge>
+                  ),
               },
               { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
             ]}
@@ -146,13 +175,20 @@ function ThreeWayDialog({ runs, onClose }: { runs: ReconRun[]; onClose: () => vo
   const [customerRunId, setCustomerRunId] = useState('');
   const [asOf, setAsOf] = useState('');
   const [problem, setProblem] = useState<string>();
-  const scoped = runs.filter((r) => (!customerId || r.customerId === customerId) && (!warehouseId || r.warehouseId === warehouseId));
+  const scoped = runs.filter(
+    (r) => (!customerId || r.customerId === customerId) && (!warehouseId || r.warehouseId === warehouseId),
+  );
   const opts = (party: string) =>
     scoped
       .filter((r) => r.partyType === party)
       .map((r) => ({ value: r.id, label: `${r.reconciliationNumber} · ${dt(r.snapshotAsOfUtc)}` }));
   return (
-    <Dialog open onClose={onClose} title="Three-way comparison" description="Our stock against the vendor's and the customer's statements, side by side. Stock is not changed.">
+    <Dialog
+      open
+      onClose={onClose}
+      title="Three-way comparison"
+      description="Our stock against the vendor's and the customer's statements, side by side. Stock is not changed."
+    >
       <form
         noValidate
         className="space-y-4"
@@ -178,17 +214,39 @@ function ThreeWayDialog({ runs, onClose }: { runs: ReconRun[]; onClose: () => vo
                 toast({ title: 'Comparison ready' });
                 onClose();
                 const id = ((r as Row | undefined)?.header as Row | undefined)?.id;
-                if (typeof id === 'string') void navigate({ to: '/ops/warehouse/reconciliations/$id', params: { id } });
+                if (typeof id === 'string')
+                  void navigate({ to: '/ops/warehouse/reconciliations/$id', params: { id } });
               },
             },
           );
         }}
       >
         <LookupPick label="Customer" required spec={CUSTOMER} value={customerId} onChange={setCustomerId} />
-        <LookupPick label="Warehouse" required spec={WAREHOUSE} value={warehouseId} onChange={setWarehouseId} />
-        <PickField label="Vendor statement" options={[{ value: '', label: 'None' }, ...opts('Vendor')]} value={vendorRunId} onChange={setVendorRunId} />
-        <PickField label="Customer statement" options={[{ value: '', label: 'None' }, ...opts('Customer')]} value={customerRunId} onChange={setCustomerRunId} />
-        <TextField label="Compare as at (optional)" type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        <LookupPick
+          label="Warehouse"
+          required
+          spec={WAREHOUSE}
+          value={warehouseId}
+          onChange={setWarehouseId}
+        />
+        <PickField
+          label="Vendor statement"
+          options={[{ value: '', label: 'None' }, ...opts('Vendor')]}
+          value={vendorRunId}
+          onChange={setVendorRunId}
+        />
+        <PickField
+          label="Customer statement"
+          options={[{ value: '', label: 'None' }, ...opts('Customer')]}
+          value={customerRunId}
+          onChange={setCustomerRunId}
+        />
+        <TextField
+          label="Compare as at (optional)"
+          type="datetime-local"
+          value={asOf}
+          onChange={(e) => setAsOf(e.target.value)}
+        />
         {problem ? <p className="text-body-s text-danger">{problem}</p> : null}
         {write.error ? <ErrorNote error={write.error} /> : null}
         <div className="flex gap-2">
@@ -210,12 +268,26 @@ export function ReconciliationPage() {
   const can = useCan();
   const customers = useNames(CUSTOMER);
   const warehouses = useNames(WAREHOUSE);
-  const q = useWhGet<ReconDetail>(`${WH}/stock-reconciliations/${encodeURIComponent(String(id ?? ''))}`, !!id);
+  const q = useWhGet<ReconDetail>(
+    `${WH}/stock-reconciliations/${encodeURIComponent(String(id ?? ''))}`,
+    !!id,
+  );
   const [only, setOnly] = useState('');
   const [count, setCount] = useState(false);
   return (
     <DocFrame q={q} what="Stock reconciliation">
-      {(r) => <ReconBody r={r} only={only} setOnly={setOnly} count={count} setCount={setCount} can={can} customers={customers} warehouses={warehouses} />}
+      {(r) => (
+        <ReconBody
+          r={r}
+          only={only}
+          setOnly={setOnly}
+          count={count}
+          setCount={setCount}
+          can={can}
+          customers={customers}
+          warehouses={warehouses}
+        />
+      )}
     </DocFrame>
   );
 }
@@ -256,7 +328,11 @@ function ReconBody({
         meta={<StatusBadge s={h.status} />}
         actions={
           h.linkedStockCountId ? (
-            <Link to="/ops/warehouse/stock-counts/$id" params={{ id: h.linkedStockCountId }} className="text-brand underline">
+            <Link
+              to="/ops/warehouse/stock-counts/$id"
+              params={{ id: h.linkedStockCountId }}
+              className="text-brand underline"
+            >
               Open stock count
             </Link>
           ) : reconIssues(h) && can('stock_count') ? (
@@ -287,7 +363,10 @@ function ReconBody({
           level={2}
           framed={false}
           title="Lines"
-          views={[{ value: '', label: 'All lines' }, ...Object.entries(CLASSIFICATIONS).map(([value, c]) => ({ value, label: c.label }))]}
+          views={[
+            { value: '', label: 'All lines' },
+            ...Object.entries(CLASSIFICATIONS).map(([value, c]) => ({ value, label: c.label })),
+          ]}
           view={only}
           onView={setOnly}
           viewLabel="Result"
@@ -300,21 +379,57 @@ function ReconBody({
             rowKey={(l) => String(l.id)}
             emptyTitle="No lines"
             columns={[
-              { key: 'sku', header: 'SKU', cell: (l) => <span className="font-medium">{d(l.customerSku)}</span> },
-              { key: 'b', header: 'Batch · expiry', hideOnMobile: true, cell: (l) => `${d(l.batchLot)} · ${d(l.expiryDate)}` },
-              { key: 'in', header: 'Our stock', align: 'right', cell: (l) => `${qty(l.internalBaseQuantity)} ${d(l.baseUomCode)}` },
+              {
+                key: 'sku',
+                header: 'SKU',
+                cell: (l) => <span className="font-medium">{d(l.customerSku)}</span>,
+              },
+              {
+                key: 'b',
+                header: 'Batch · expiry',
+                hideOnMobile: true,
+                cell: (l) => `${d(l.batchLot)} · ${d(l.expiryDate)}`,
+              },
+              {
+                key: 'in',
+                header: 'Our stock',
+                align: 'right',
+                cell: (l) => `${qty(l.internalBaseQuantity)} ${d(l.baseUomCode)}`,
+              },
               ...(vendor
-                ? [{ key: 'v', header: 'Vendor says', align: 'right' as const, cell: (l: Row) => qty(l.vendorBaseQuantity) }]
+                ? [
+                    {
+                      key: 'v',
+                      header: 'Vendor says',
+                      align: 'right' as const,
+                      cell: (l: Row) => qty(l.vendorBaseQuantity),
+                    },
+                  ]
                 : []),
               ...(customer
-                ? [{ key: 'c', header: 'Customer says', align: 'right' as const, cell: (l: Row) => qty(l.customerBaseQuantity) }]
+                ? [
+                    {
+                      key: 'c',
+                      header: 'Customer says',
+                      align: 'right' as const,
+                      cell: (l: Row) => qty(l.customerBaseQuantity),
+                    },
+                  ]
                 : []),
               {
                 key: 'x',
                 header: 'Difference',
                 align: 'right',
                 cell: (l) => (
-                  <span className={Number(l.varianceQuantity) < 0 ? 'text-danger' : Number(l.varianceQuantity) > 0 ? 'text-warning' : ''}>
+                  <span
+                    className={
+                      Number(l.varianceQuantity) < 0
+                        ? 'text-danger'
+                        : Number(l.varianceQuantity) > 0
+                          ? 'text-warning'
+                          : ''
+                    }
+                  >
                     {qty(l.varianceQuantity)}
                   </span>
                 ),
@@ -367,13 +482,19 @@ function StockCountDialog({ run, onClose }: { run: ReconRun; onClose: () => void
                 toast({ title: 'Stock count created' });
                 onClose();
                 const id = ((r as Row | undefined)?.header as Row | undefined)?.id;
-                if (typeof id === 'string') void navigate({ to: '/ops/warehouse/stock-counts/$id', params: { id } });
+                if (typeof id === 'string')
+                  void navigate({ to: '/ops/warehouse/stock-counts/$id', params: { id } });
               },
             },
           );
         }}
       >
-        <TextareaField label="Notes (optional)" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <TextareaField
+          label="Notes (optional)"
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
         {write.error ? <ErrorNote error={write.error} /> : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={write.isPending}>

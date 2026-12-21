@@ -14,7 +14,13 @@ const SERVICE = { resource: 'services', value: 'id' } as const;
  * BE-178: which service is billed for each receiving exception type, optionally for one customer or
  * warehouse (PUT /masters/receiving-exception-mappings upserts by type + scope; needs master_manage).
  */
-export function ExceptionMappingsPanel({ warehouseId, customerId }: { warehouseId: string; customerId: string }) {
+export function ExceptionMappingsPanel({
+  warehouseId,
+  customerId,
+}: {
+  warehouseId: string;
+  customerId: string;
+}) {
   const can = useCan();
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
@@ -35,7 +41,15 @@ export function ExceptionMappingsPanel({ warehouseId, customerId }: { warehouseI
       'Leave customer and warehouse empty for the company-wide default. A charge is only created when someone confirms it on the receipt.',
     schema: 'UpsertReceivingExceptionMappingRequest',
     method: 'put',
-    include: ['exceptionType', 'serviceId', 'customerId', 'warehouseId', 'uomCode', 'isBillableByDefault', 'isActive'],
+    include: [
+      'exceptionType',
+      'serviceId',
+      'customerId',
+      'warehouseId',
+      'uomCode',
+      'isBillableByDefault',
+      'isActive',
+    ],
     required: ['exceptionType', 'serviceId'],
     options: { exceptionType: EXCEPTION_TYPES.map((t) => ({ value: t, label: exceptionLabel(t) })) },
     lookups: { serviceId: SERVICE, customerId: CUSTOMER, warehouseId: WAREHOUSE, uomCode: UOM },
@@ -65,10 +79,22 @@ export function ExceptionMappingsPanel({ warehouseId, customerId }: { warehouseI
         empty="No exception is mapped to a service yet"
         rows={(q.data ?? []) as unknown as Row[]}
         columns={[
-          col('t', 'Exception', (r) => <span className="font-medium">{exceptionLabel(r.exceptionType)}</span>),
+          col('t', 'Exception', (r) => (
+            <span className="font-medium">{exceptionLabel(r.exceptionType)}</span>
+          )),
           col('s', 'Service', (r) => services[String(r.serviceId)] ?? 'Service'),
-          col('c', 'Customer', (r) => (r.customerId ? (customers[String(r.customerId)] ?? '—') : 'All customers'), false),
-          col('w', 'Warehouse', (r) => (r.warehouseId ? (warehouses[String(r.warehouseId)] ?? '—') : 'All warehouses'), false),
+          col(
+            'c',
+            'Customer',
+            (r) => (r.customerId ? (customers[String(r.customerId)] ?? '—') : 'All customers'),
+            false,
+          ),
+          col(
+            'w',
+            'Warehouse',
+            (r) => (r.warehouseId ? (warehouses[String(r.warehouseId)] ?? '—') : 'All warehouses'),
+            false,
+          ),
           col('u', 'Unit', (r) => d(r.uomCode), false),
           col('b', 'Billing', (r) =>
             !r.isActive ? (
@@ -81,7 +107,11 @@ export function ExceptionMappingsPanel({ warehouseId, customerId }: { warehouseI
           ),
           col('x', '', (r) =>
             can('master_manage') ? (
-              <Button size="sm" variant="ghost" onClick={() => setAction(edit(r as unknown as ExceptionMapping))}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setAction(edit(r as unknown as ExceptionMapping))}
+              >
                 Change
               </Button>
             ) : null,

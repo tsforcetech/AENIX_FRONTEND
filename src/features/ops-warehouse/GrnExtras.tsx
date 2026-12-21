@@ -43,9 +43,18 @@ export function VerificationEventsPanel({ grn }: { grn: Detail & { verificationE
             (r) => `${qty(r.damagedQuantity)} · ${qty(r.heldQuantity)} · ${qty(r.quarantinedQuantity)}`,
             false,
           ),
-          col('b', 'Batch / pallet', (r) => [r.batchLot, r.palletReference].filter(Boolean).join(' · ') || '—', false),
+          col(
+            'b',
+            'Batch / pallet',
+            (r) => [r.batchLot, r.palletReference].filter(Boolean).join(' · ') || '—',
+            false,
+          ),
           col('p', 'Stock', (r) =>
-            r.isPosted ? <Badge tone="success">Posted {dt(r.postedAtUtc)}</Badge> : <Badge tone="warning">Not posted</Badge>,
+            r.isPosted ? (
+              <Badge tone="success">Posted {dt(r.postedAtUtc)}</Badge>
+            ) : (
+              <Badge tone="warning">Not posted</Badge>
+            ),
           ),
           col('why', 'Note', (r) => d(r.reason ?? r.verificationEvidence), false),
         ]}
@@ -84,7 +93,9 @@ export function ReceivingExceptionsPanel({ grn }: { grn: Detail }) {
         empty="No exceptions recorded"
         rows={(q.data ?? []) as unknown as Row[]}
         columns={[
-          col('t', 'Exception', (r) => <span className="font-medium">{exceptionLabel(r.exceptionType)}</span>),
+          col('t', 'Exception', (r) => (
+            <span className="font-medium">{exceptionLabel(r.exceptionType)}</span>
+          )),
           col('sku', 'SKU', (r) => d(sku(r.grnLineId))),
           col('q', 'Quantity', (r) => `${qty(r.quantity)} ${d(r.uomCode)}`),
           col('why', 'Reason', (r) => d(r.reason), false),
@@ -112,7 +123,11 @@ export function ReceivingExceptionsPanel({ grn }: { grn: Detail }) {
             const e = r as unknown as ReceivingException;
             if (e.linkedJobId)
               return (
-                <Link to="/ops/jobs/$jobId" params={{ jobId: e.linkedJobId }} className="text-brand underline">
+                <Link
+                  to="/ops/jobs/$jobId"
+                  params={{ jobId: e.linkedJobId }}
+                  className="text-brand underline"
+                >
                   Open job
                 </Link>
               );
@@ -288,8 +303,8 @@ function GenerateChargeDialog({
           />
           {!ready ? (
             <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
-              {s.help || `Billing status: ${words(e.billingEligibilityStatus)}.`} The server will check again and
-              say why if it still cannot create the charge.
+              {s.help || `Billing status: ${words(e.billingEligibilityStatus)}.`} The server will check again
+              and say why if it still cannot create the charge.
             </p>
           ) : null}
           {write.error ? <ErrorNote error={write.error} /> : null}
@@ -300,7 +315,11 @@ function GenerateChargeDialog({
                 write.mutate(
                   {
                     method: 'post',
-                    path: whPath('grns', grn.header.id, `/exceptions/${encodeURIComponent(e.id)}/generate-billable-service`),
+                    path: whPath(
+                      'grns',
+                      grn.header.id,
+                      `/exceptions/${encodeURIComponent(e.id)}/generate-billable-service`,
+                    ),
                   },
                   {
                     onSuccess: (r) => {

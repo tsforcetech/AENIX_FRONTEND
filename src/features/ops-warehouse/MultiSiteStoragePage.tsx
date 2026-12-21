@@ -76,10 +76,13 @@ export function MultiSiteStoragePage() {
     enabled: !!f.customerId,
     retry: false,
     queryFn: ({ signal }) =>
-      api.get<{ items?: { id: string; projectCode?: string; projectName?: string }[] }>('/api/v1/commercial/projects', {
-        signal,
-        query: { customerId: f.customerId, page: '1', pageSize: '100' },
-      }),
+      api.get<{ items?: { id: string; projectCode?: string; projectName?: string }[] }>(
+        '/api/v1/commercial/projects',
+        {
+          signal,
+          query: { customerId: f.customerId, page: '1', pageSize: '100' },
+        },
+      ),
   });
   const set = <K extends keyof MultiSiteInput>(k: K, v: MultiSiteInput[K]) => {
     setF((x) => ({ ...x, [k]: v }));
@@ -88,7 +91,10 @@ export function MultiSiteStoragePage() {
   if (!can('storage_calculate'))
     return (
       <div>
-        <PageHeader title="Storage billing — multi-site" crumbs={[{ label: 'Warehouse', to: '/ops/warehouse' }, { label: 'Multi-site storage' }]} />
+        <PageHeader
+          title="Storage billing — multi-site"
+          crumbs={[{ label: 'Warehouse', to: '/ops/warehouse' }, { label: 'Multi-site storage' }]}
+        />
         <StatusMessage kind="denied" title="You do not have permission to calculate storage charges" />
       </div>
     );
@@ -120,7 +126,9 @@ export function MultiSiteStoragePage() {
           hasPermission(principal, IMPORT_STAGE) ? (
             <Button
               variant="secondary"
-              onClick={() => void navigate({ to: '/imports/new', search: { type: 'VendorDailyPalletStatement' } as never })}
+              onClick={() =>
+                void navigate({ to: '/imports/new', search: { type: 'VendorDailyPalletStatement' } as never })
+              }
             >
               Import vendor daily pallets
             </Button>
@@ -148,15 +156,37 @@ export function MultiSiteStoragePage() {
             onChange={(v) => set('customerProjectId', v)}
             hint={f.customerId ? undefined : 'Choose the customer first.'}
           />
-          <LookupPick label="VAT rate" required spec={VAT_RATE} value={f.taxProfileId} onChange={(v) => set('taxProfileId', v)} />
-          <TextField label="From" type="date" required value={f.periodStart} onChange={(e) => set('periodStart', e.target.value)} />
-          <TextField label="To" type="date" required value={f.periodEnd} onChange={(e) => set('periodEnd', e.target.value)} />
+          <LookupPick
+            label="VAT rate"
+            required
+            spec={VAT_RATE}
+            value={f.taxProfileId}
+            onChange={(v) => set('taxProfileId', v)}
+          />
+          <TextField
+            label="From"
+            type="date"
+            required
+            value={f.periodStart}
+            onChange={(e) => set('periodStart', e.target.value)}
+          />
+          <TextField
+            label="To"
+            type="date"
+            required
+            value={f.periodEnd}
+            onChange={(e) => set('periodEnd', e.target.value)}
+          />
           <PickField
             label="Direction"
             required
             options={BILLING_DIRECTIONS.filter(
-              (x) => x === 'CustomerCharge' || hasPermission(principal, 'operations.billing.vendor_cost_view'),
-            ).map((x) => ({ value: x, label: x === 'CustomerCharge' ? 'Charge the customer' : 'Vendor cost' }))}
+              (x) =>
+                x === 'CustomerCharge' || hasPermission(principal, 'operations.billing.vendor_cost_view'),
+            ).map((x) => ({
+              value: x,
+              label: x === 'CustomerCharge' ? 'Charge the customer' : 'Vendor cost',
+            }))}
             value={f.direction}
             onChange={(v) => set('direction', v)}
           />
@@ -177,21 +207,36 @@ export function MultiSiteStoragePage() {
                 required
                 spec={WAREHOUSE}
                 value={s.warehouseId}
-                onChange={(v) => set('sites', f.sites.map((x, j) => (j === i ? { ...x, warehouseId: v } : x)))}
+                onChange={(v) =>
+                  set(
+                    'sites',
+                    f.sites.map((x, j) => (j === i ? { ...x, warehouseId: v } : x)),
+                  )
+                }
               />
               <PickField
                 label="Measured by"
                 required
                 options={MEASUREMENT_SOURCES.map((m) => ({ value: m, label: MEASUREMENT_LABEL[m]! }))}
                 value={s.measurementSource}
-                onChange={(v) => set('sites', f.sites.map((x, j) => (j === i ? { ...x, measurementSource: v } : x)))}
+                onChange={(v) =>
+                  set(
+                    'sites',
+                    f.sites.map((x, j) => (j === i ? { ...x, measurementSource: v } : x)),
+                  )
+                }
               />
               <Button
                 variant="ghost"
                 aria-label={`Remove warehouse ${i + 1}`}
                 icon={<Trash2 />}
                 disabled={f.sites.length === 1}
-                onClick={() => set('sites', f.sites.filter((_, j) => j !== i))}
+                onClick={() =>
+                  set(
+                    'sites',
+                    f.sites.filter((_, j) => j !== i),
+                  )
+                }
               />
             </li>
           ))}
@@ -201,7 +246,9 @@ export function MultiSiteStoragePage() {
           size="sm"
           variant="secondary"
           icon={<Plus />}
-          onClick={() => set('sites', [...f.sites, { warehouseId: '', measurementSource: 'ActualPalletPosition' }])}
+          onClick={() =>
+            set('sites', [...f.sites, { warehouseId: '', measurementSource: 'ActualPalletPosition' }])
+          }
         >
           Add warehouse
         </Button>
@@ -224,8 +271,8 @@ export function MultiSiteStoragePage() {
           ) : null}
         </div>
         <p className="mt-2 text-caption text-fg-muted">
-          Preview saves nothing. Save for review keeps the calculation so it can be confirmed; only confirming creates
-          charges.
+          Preview saves nothing. Save for review keeps the calculation so it can be confirmed; only confirming
+          creates charges.
         </p>
       </Panel>
       {calc && runRow ? (
@@ -248,7 +295,9 @@ export function MultiSiteStoragePage() {
           onDone={(c) => setResult({ calc: c, saved: true })}
         />
       ) : null}
-      {annexure && runRow?.id ? <AnnexureDialog runId={String(runRow.id)} onClose={() => setAnnexure(false)} /> : null}
+      {annexure && runRow?.id ? (
+        <AnnexureDialog runId={String(runRow.id)} onClose={() => setAnnexure(false)} />
+      ) : null}
     </div>
   );
 }
@@ -276,9 +325,18 @@ function SitesTable({ sites, caption }: { sites: Row[]; caption: string }) {
         {
           key: 'w',
           header: 'Warehouse',
-          cell: (s) => <span className="font-medium">{d(s.warehouseName) !== '—' ? d(s.warehouseName) : (warehouses[String(s.warehouseId)] ?? '—')}</span>,
+          cell: (s) => (
+            <span className="font-medium">
+              {d(s.warehouseName) !== '—' ? d(s.warehouseName) : (warehouses[String(s.warehouseId)] ?? '—')}
+            </span>
+          ),
         },
-        { key: 'm', header: 'Measured by', hideOnMobile: true, cell: (s) => MEASUREMENT_LABEL[String(s.measurementSource)] ?? words(s.measurementSource) },
+        {
+          key: 'm',
+          header: 'Measured by',
+          hideOnMobile: true,
+          cell: (s) => MEASUREMENT_LABEL[String(s.measurementSource)] ?? words(s.measurementSource),
+        },
         {
           key: 'u',
           header: 'Billable usage',
@@ -305,12 +363,28 @@ function DailyTable({ days }: { days: Row[] }) {
       emptyTitle="No daily detail"
       columns={[
         { key: 'd', header: 'Day', cell: (r) => d(r.businessDate) },
-        { key: 'w', header: 'Warehouse', cell: (r) => d(r.warehouseName) !== '—' ? d(r.warehouseName) : (warehouses[String(r.warehouseId)] ?? '—') },
-        { key: 'o', header: 'Opening', align: 'right', hideOnMobile: true, cell: (r) => qty(r.openingQuantity) },
+        {
+          key: 'w',
+          header: 'Warehouse',
+          cell: (r) =>
+            d(r.warehouseName) !== '—' ? d(r.warehouseName) : (warehouses[String(r.warehouseId)] ?? '—'),
+        },
+        {
+          key: 'o',
+          header: 'Opening',
+          align: 'right',
+          hideOnMobile: true,
+          cell: (r) => qty(r.openingQuantity),
+        },
         { key: 'i', header: 'In', align: 'right', hideOnMobile: true, cell: (r) => qty(r.inboundQuantity) },
         { key: 'x', header: 'Out', align: 'right', hideOnMobile: true, cell: (r) => qty(r.outboundQuantity) },
         { key: 'c', header: 'Closing', align: 'right', cell: (r) => qty(r.closingQuantity) },
-        { key: 'b', header: 'Billable', align: 'right', cell: (r) => `${qty(r.billableQuantity)} ${d(r.uomCode)}` },
+        {
+          key: 'b',
+          header: 'Billable',
+          align: 'right',
+          cell: (r) => `${qty(r.billableQuantity)} ${d(r.uomCode)}`,
+        },
         { key: 'r', header: 'Rate', align: 'right', hideOnMobile: true, cell: (r) => qty(r.appliedRate) },
         { key: 'n', header: 'Net', align: 'right', cell: (r) => money(r.netAmount, r.currencyCode) },
         { key: 'l', header: 'Note', hideOnMobile: true, cell: (r) => d(r.limitationsNote) },
@@ -340,8 +414,7 @@ function CalcResult({
   const [tab, setTab] = useState<'sites' | 'days'>('sites');
   const sites = calc.siteSummaries ?? [];
   const sum = siteTotals(sites);
-  const reconciles =
-    !sites.length || Math.abs(sum.net - Number(r.totalCalculatedAmount ?? 0)) < 0.005;
+  const reconciles = !sites.length || Math.abs(sum.net - Number(r.totalCalculatedAmount ?? 0)) < 0.005;
   const status = String(r.status ?? '');
   return (
     <Card>
@@ -377,7 +450,10 @@ function CalcResult({
           columns={3}
           items={[
             { label: 'Period', value: `${d(r.periodStart)} → ${d(r.periodEnd)}` },
-            { label: 'Charges', value: PRESENTATION_LABEL[String(r.presentationMode)] ?? words(r.presentationMode) },
+            {
+              label: 'Charges',
+              value: PRESENTATION_LABEL[String(r.presentationMode)] ?? words(r.presentationMode),
+            },
             { label: 'Billable usage', value: `${qty(r.netBillableUsage)} ${d(r.uomCode)}` },
             { label: 'Net', value: money(r.totalCalculatedAmount, r.currencyCode) },
             {
@@ -389,12 +465,16 @@ function CalcResult({
                 </span>
               ),
             },
-            { label: 'Gross', value: <span className="font-semibold">{money(r.grossCalculatedAmount, r.currencyCode)}</span> },
+            {
+              label: 'Gross',
+              value: <span className="font-semibold">{money(r.grossCalculatedAmount, r.currencyCode)}</span>,
+            },
           ]}
         />
         {!reconciles ? (
           <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-body-s">
-            The warehouse amounts ({sum.net}) do not add up to the total. Do not confirm; ask for a correction.
+            The warehouse amounts ({sum.net}) do not add up to the total. Do not confirm; ask for a
+            correction.
           </p>
         ) : null}
         {issues.length ? (
@@ -420,7 +500,11 @@ function CalcResult({
             onChange={(v) => setTab(v as 'sites' | 'days')}
           />
           <div className="mt-3">
-            {tab === 'sites' ? <SitesTable sites={sites} caption="By warehouse" /> : <DailyTable days={calc.dailyDetails ?? []} />}
+            {tab === 'sites' ? (
+              <SitesTable sites={sites} caption="By warehouse" />
+            ) : (
+              <DailyTable days={calc.dailyDetails ?? []} />
+            )}
           </div>
         </div>
       </CardBody>
@@ -455,7 +539,13 @@ function ReviewDialog({
         write.reset();
         onClose();
       }}
-      title={confirm ? 'Confirm storage charges?' : action === 'Reject' ? 'Reject this calculation?' : 'Ask for a correction?'}
+      title={
+        confirm
+          ? 'Confirm storage charges?'
+          : action === 'Reject'
+            ? 'Reject this calculation?'
+            : 'Ask for a correction?'
+      }
       description={
         confirm
           ? 'Creates billable charges for the billing workbench, as shown in this calculation. No invoice or ledger entry is made. If the stock or rates changed since, the server refuses and you calculate again.'
@@ -485,7 +575,9 @@ function ReviewDialog({
             {
               onSuccess: (r) => {
                 const res = r as Row | undefined;
-                const charges = (res?.confirmedCharges as Row[] | null | undefined) ?? (res?.confirmedCharge ? [res.confirmedCharge as Row] : []);
+                const charges =
+                  (res?.confirmedCharges as Row[] | null | undefined) ??
+                  (res?.confirmedCharge ? [res.confirmedCharge as Row] : []);
                 toast({ title: confirm ? `${charges.length} storage charge(s) confirmed` : 'Review saved' });
                 if (res?.calculation) onDone(res.calculation as unknown as StorageCalc);
                 onClose();
@@ -504,7 +596,11 @@ function ReviewDialog({
         />
         {write.error ? <ErrorNote error={write.error} /> : null}
         <div className="flex gap-2">
-          <Button type="submit" variant={action === 'Reject' ? 'danger' : 'primary'} disabled={write.isPending}>
+          <Button
+            type="submit"
+            variant={action === 'Reject' ? 'danger' : 'primary'}
+            disabled={write.isPending}
+          >
             {confirm ? 'Confirm charges' : action === 'Reject' ? 'Reject' : 'Send'}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -534,7 +630,10 @@ function AnnexureDialog({ runId, onClose }: { runId: string; onClose: () => void
               { label: 'Net', value: money(a.totalNetAmount, a.currencyCode) },
               { label: 'VAT', value: money(a.totalVatAmount, a.currencyCode) },
               { label: 'Gross', value: money(a.totalGrossAmount, a.currencyCode) },
-              { label: 'Linked charges', value: String(((a.linkedCharges as Row[] | undefined) ?? []).length) },
+              {
+                label: 'Linked charges',
+                value: String(((a.linkedCharges as Row[] | undefined) ?? []).length),
+              },
             ]}
           />
           <SitesTable sites={(a.siteSummaries as Row[] | undefined) ?? []} caption="Annexure by warehouse" />

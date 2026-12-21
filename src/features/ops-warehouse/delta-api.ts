@@ -90,7 +90,11 @@ export interface ReceivingException {
 
 /** Billing state of a receiving exception, in plain words (statuses from WarehouseService.SecondSlice.cs). */
 export const BILLING_STATE: Record<string, { label: string; tone: Tone; help: string }> = {
-  Pending: { label: 'Ready to bill', tone: 'info', help: 'A service and rate were found. Generate the charge.' },
+  Pending: {
+    label: 'Ready to bill',
+    tone: 'info',
+    help: 'A service and rate were found. Generate the charge.',
+  },
   LinkedToJobService: {
     label: 'Charge created',
     tone: 'success',
@@ -113,8 +117,9 @@ export const billingState = (s: unknown) =>
   };
 
 /** Whether "generate billable service" may be offered: only before a charge is linked and when not blocked. */
-export const canGenerateCharge = (e: Pick<ReceivingException, 'billingEligibilityStatus' | 'linkedBillableChargeId'>) =>
-  !e.linkedBillableChargeId && !['LinkedToJobService', 'NonBillable'].includes(e.billingEligibilityStatus);
+export const canGenerateCharge = (
+  e: Pick<ReceivingException, 'billingEligibilityStatus' | 'linkedBillableChargeId'>,
+) => !e.linkedBillableChargeId && !['LinkedToJobService', 'NonBillable'].includes(e.billingEligibilityStatus);
 
 /** ReceivingExceptionServiceMapping. */
 export interface ExceptionMapping {
@@ -268,7 +273,11 @@ export const STATEMENT_IMPORT_TYPES = [
 
 // ---------------------------------------------------------------- BE-185 multi-site storage
 
-export const MEASUREMENT_SOURCES = ['ActualPalletPosition', 'EquivalentPallet', 'VendorDailyPalletStatement'] as const;
+export const MEASUREMENT_SOURCES = [
+  'ActualPalletPosition',
+  'EquivalentPallet',
+  'VendorDailyPalletStatement',
+] as const;
 export const MEASUREMENT_LABEL: Record<string, string> = {
   ActualPalletPosition: 'Occupied pallet positions',
   EquivalentPallet: 'Equivalent pallets (from units)',

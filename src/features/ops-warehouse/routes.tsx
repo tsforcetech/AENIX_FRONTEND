@@ -18,8 +18,16 @@ export function opsWarehouseRoutes(parent: AppParentRoute) {
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/items', component: ItemsPage }),
     createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/stock', component: StockOnHandPage }),
     // DELTA-1221 warehouse operations (BE-045, BE-179, BE-182, BE-183, BE-185).
-    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/documents/$kind', component: DocListsPage }),
-    createRoute({ getParentRoute: () => parent, path: 'ops/warehouse/damage-report', component: DamageReportPage }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/documents/$kind',
+      component: DocListsPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'ops/warehouse/damage-report',
+      component: DamageReportPage,
+    }),
     createRoute({
       getParentRoute: () => parent,
       path: 'ops/warehouse/period-statement',

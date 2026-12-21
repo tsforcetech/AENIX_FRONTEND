@@ -298,8 +298,8 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
             </div>
           ) : (
             <p className="text-body-s text-fg-muted">
-              Calculate a period for this warehouse to review the storage charge before it goes to billing. For one
-              customer project stored in several warehouses, use{' '}
+              Calculate a period for this warehouse to review the storage charge before it goes to billing.
+              For one customer project stored in several warehouses, use{' '}
               <Link to="/ops/warehouse/storage-multi-site" className="text-brand underline">
                 multi-site storage billing
               </Link>

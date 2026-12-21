@@ -90,7 +90,11 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Stock reconciliation', '/ops/warehouse/reconciliations', 'operations.warehouse.stock_inquiry'),
     item('Stock statement', '/ops/warehouse/period-statement', 'operations.warehouse.stock_inquiry'),
     item('Damage report', '/ops/warehouse/damage-report', 'operations.warehouse.inbound_view'),
-    item('Multi-site storage billing', '/ops/warehouse/storage-multi-site', 'operations.warehouse.storage_calculate'),
+    item(
+      'Multi-site storage billing',
+      '/ops/warehouse/storage-multi-site',
+      'operations.warehouse.storage_calculate',
+    ),
     item('Billing workbench', '/ops/billing', 'operations.billing.view'),
   ]),
   mod('Purchases', ShoppingBag, [

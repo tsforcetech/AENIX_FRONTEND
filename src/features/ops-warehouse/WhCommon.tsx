@@ -34,7 +34,7 @@ export const StatusBadge = ({ s, label }: { s: unknown; label?: string }) =>
   ) : null;
 
 /** Loads `{kind}/{id}`. Lists of these documents come from the server (BE-045); nothing is kept locally. */
-export function useDoc<T = Detail>(kind: string, _numberField?: string) {
+export function useDoc<T = Detail>(kind: string) {
   const { id } = useParams({ strict: false });
   const docId = String(id ?? '');
   const q = useQuery<T>({

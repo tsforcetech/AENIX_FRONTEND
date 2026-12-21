@@ -83,8 +83,20 @@ export function DamageReportPage() {
       }}
       filters={
         <>
-          <LookupPick label="Customer" spec={CUSTOMER} value={customerId} onChange={setCustomerId} allLabel="All customers" />
-          <LookupPick label="Warehouse" spec={WAREHOUSE} value={warehouseId} onChange={setWarehouseId} allLabel="All warehouses" />
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={setCustomerId}
+            allLabel="All customers"
+          />
+          <LookupPick
+            label="Warehouse"
+            spec={WAREHOUSE}
+            value={warehouseId}
+            onChange={setWarehouseId}
+            allLabel="All warehouses"
+          />
         </>
       }
       actions={
@@ -105,8 +117,14 @@ export function DamageReportPage() {
           {q.error ? <ErrorNote error={q.error} /> : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <KpiCard label="Exceptions" value={r ? r.receiptDetails.length : '—'} />
-            <KpiCard label="Exception types" value={r ? new Set(r.summaryByType.map((x) => x.exceptionType)).size : '—'} />
-            <KpiCard label="Receipts affected" value={r ? new Set(r.receiptDetails.map((x) => x.grnId)).size : '—'} />
+            <KpiCard
+              label="Exception types"
+              value={r ? new Set(r.summaryByType.map((x) => x.exceptionType)).size : '—'}
+            />
+            <KpiCard
+              label="Receipts affected"
+              value={r ? new Set(r.receiptDetails.map((x) => x.grnId)).size : '—'}
+            />
           </div>
           <Card>
             <DataTable
@@ -117,11 +135,20 @@ export function DamageReportPage() {
               rowKey={(x) => `${x.customerId}|${x.warehouseId}|${x.exceptionType}|${x.uomCode}`}
               emptyTitle="No damage recorded this month"
               columns={[
-                { key: 't', header: 'Exception', cell: (x) => <span className="font-medium">{exceptionLabel(x.exceptionType)}</span> },
+                {
+                  key: 't',
+                  header: 'Exception',
+                  cell: (x) => <span className="font-medium">{exceptionLabel(x.exceptionType)}</span>,
+                },
                 { key: 'c', header: 'Customer', cell: (x) => x.customerName || x.customerCode },
                 { key: 'w', header: 'Warehouse', hideOnMobile: true, cell: (x) => x.warehouseName },
                 { key: 'n', header: 'Times', align: 'right', cell: (x) => qty(x.occurrenceCount) },
-                { key: 'q', header: 'Quantity', align: 'right', cell: (x) => `${qty(x.totalAffectedQuantity)} ${x.uomCode}` },
+                {
+                  key: 'q',
+                  header: 'Quantity',
+                  align: 'right',
+                  cell: (x) => `${qty(x.totalAffectedQuantity)} ${x.uomCode}`,
+                },
               ]}
             />
           </Card>
@@ -139,13 +166,22 @@ export function DamageReportPage() {
                   key: 'g',
                   header: 'GRN',
                   cell: (x) => (
-                    <Link to="/ops/warehouse/grns/$id" params={{ id: x.grnId }} className="font-medium text-brand underline">
+                    <Link
+                      to="/ops/warehouse/grns/$id"
+                      params={{ id: x.grnId }}
+                      className="font-medium text-brand underline"
+                    >
                       {x.grnNumber}
                     </Link>
                   ),
                 },
                 { key: 't', header: 'Exception', cell: (x) => exceptionLabel(x.exceptionType) },
-                { key: 'q', header: 'Quantity', align: 'right', cell: (x) => `${qty(x.quantity)} ${x.uomCode}` },
+                {
+                  key: 'q',
+                  header: 'Quantity',
+                  align: 'right',
+                  cell: (x) => `${qty(x.quantity)} ${x.uomCode}`,
+                },
                 { key: 'r', header: 'Reason', hideOnMobile: true, cell: (x) => d(x.reason) },
                 {
                   key: 'b',
@@ -190,7 +226,14 @@ export function periodColumns(showOwner: boolean) {
       ),
     },
     ...(showOwner
-      ? [{ key: 'c', header: 'Customer', hideOnMobile: true, cell: (r: PeriodRow) => r.customerName || r.customerCode }]
+      ? [
+          {
+            key: 'c',
+            header: 'Customer',
+            hideOnMobile: true,
+            cell: (r: PeriodRow) => r.customerName || r.customerCode,
+          },
+        ]
       : []),
     { key: 'w', header: 'Warehouse', hideOnMobile: true, cell: (r: PeriodRow) => r.warehouseName },
     {
@@ -201,8 +244,18 @@ export function periodColumns(showOwner: boolean) {
     },
     { key: 'cn', header: 'Condition', hideOnMobile: true, cell: (r: PeriodRow) => words(r.conditionCode) },
     { key: 'o', header: 'Opening', align: 'right' as const, cell: (r: PeriodRow) => qty(r.openingQuantity) },
-    { key: 'in', header: 'Received', align: 'right' as const, cell: (r: PeriodRow) => qty(r.receivedQuantity) },
-    { key: 'out', header: 'Released', align: 'right' as const, cell: (r: PeriodRow) => qty(r.releasedQuantity) },
+    {
+      key: 'in',
+      header: 'Received',
+      align: 'right' as const,
+      cell: (r: PeriodRow) => qty(r.receivedQuantity),
+    },
+    {
+      key: 'out',
+      header: 'Released',
+      align: 'right' as const,
+      cell: (r: PeriodRow) => qty(r.releasedQuantity),
+    },
     {
       key: 'tr',
       header: 'Transfers',
@@ -254,7 +307,10 @@ export function PeriodStatementPage() {
     warehouseId: warehouseId || undefined,
     batchLot: batchLot.trim() || undefined,
   };
-  const q = useWhGet<PeriodRow[] | PeriodRow>(withQuery(`${WH}/stock/period-statement`, query), allowed && valid);
+  const q = useWhGet<PeriodRow[] | PeriodRow>(
+    withQuery(`${WH}/stock/period-statement`, query),
+    allowed && valid,
+  );
   const rows = asList(q.data);
   const dl = useExportDownload();
   const exportAs = (format: 'XLSX' | 'CSV') =>
@@ -276,8 +332,20 @@ export function PeriodStatementPage() {
       }}
       filters={
         <>
-          <LookupPick label="Customer" spec={CUSTOMER} value={customerId} onChange={setCustomerId} allLabel="All customers" />
-          <LookupPick label="Warehouse" spec={WAREHOUSE} value={warehouseId} onChange={setWarehouseId} allLabel="All warehouses" />
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={setCustomerId}
+            allLabel="All customers"
+          />
+          <LookupPick
+            label="Warehouse"
+            spec={WAREHOUSE}
+            value={warehouseId}
+            onChange={setWarehouseId}
+            allLabel="All warehouses"
+          />
           <TextField label="Batch / lot" value={batchLot} onChange={(e) => setBatchLot(e.target.value)} />
         </>
       }
@@ -290,10 +358,22 @@ export function PeriodStatementPage() {
             <div className="w-40">
               <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </div>
-            <Button variant="secondary" icon={<Download />} busy={dl.isPending} disabled={!valid} onClick={() => exportAs('XLSX')}>
+            <Button
+              variant="secondary"
+              icon={<Download />}
+              busy={dl.isPending}
+              disabled={!valid}
+              onClick={() => exportAs('XLSX')}
+            >
               Excel
             </Button>
-            <Button variant="secondary" icon={<Download />} busy={dl.isPending} disabled={!valid} onClick={() => exportAs('CSV')}>
+            <Button
+              variant="secondary"
+              icon={<Download />}
+              busy={dl.isPending}
+              disabled={!valid}
+              onClick={() => exportAs('CSV')}
+            >
               CSV
             </Button>
           </div>
@@ -304,7 +384,9 @@ export function PeriodStatementPage() {
         <StatusMessage kind="denied" title="You do not have permission to see stock statements" />
       ) : (
         <>
-          {!valid ? <p className="px-5 py-3 text-body-s text-danger">The period ends before it starts.</p> : null}
+          {!valid ? (
+            <p className="px-5 py-3 text-body-s text-danger">The period ends before it starts.</p>
+          ) : null}
           {q.error ? <ErrorNote error={q.error} /> : null}
           {dl.error ? <ErrorNote error={dl.error} /> : null}
           <DataTable<PeriodRow>

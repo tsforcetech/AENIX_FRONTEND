@@ -34,7 +34,11 @@ import {
 import { ColumnMapper, Section, Stepper, useCan, useCapabilities } from './imports-ui';
 
 /** Document types whose batch carries a vendor (GRN optional; vendor statements required, BE-182/185). */
-const VENDOR_TYPES: ReadonlySet<string> = new Set(['GRN', 'VendorStockStatement', 'VendorDailyPalletStatement']);
+const VENDOR_TYPES: ReadonlySet<string> = new Set([
+  'GRN',
+  'VendorStockStatement',
+  'VendorDailyPalletStatement',
+]);
 const VENDOR_REQUIRED: ReadonlySet<string> = new Set(['VendorStockStatement', 'VendorDailyPalletStatement']);
 
 interface Setup {

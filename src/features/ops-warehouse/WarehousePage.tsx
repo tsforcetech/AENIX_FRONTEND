@@ -737,7 +737,8 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
   const q = useWhGet<Row[]>(withQuery(`${WH}/discrepancies`, { ...scope(ctx), status: status || undefined }));
   // BE-047: plain descriptions of the server's discrepancy categories.
   const cats = useDiscrepancyCategories().data;
-  const catLabel = (c: unknown) => categoryLabel([...(cats?.inboundCategories ?? []), ...(cats?.outboundCategories ?? [])], c);
+  const catLabel = (c: unknown) =>
+    categoryLabel([...(cats?.inboundCategories ?? []), ...(cats?.outboundCategories ?? [])], c);
   return (
     <Card>
       <ListPage

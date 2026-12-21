@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { TextField } from '@/shared/ui/Field';
 import { ListPage } from '@/shared/ui/ListPage';
@@ -65,18 +65,20 @@ export function WarehouseDocList({
     allowed,
   );
   // Status choices: the values the server has returned for this kind so far (no published list).
-  useEffect(() => {
-    const found = (q.data?.items ?? []).map((r) => String(r[spec.statusField] ?? '')).filter(Boolean);
-    if (found.some((s) => !seen.includes(s))) setSeen((prev) => [...new Set([...prev, ...found])].sort());
-  }, [q.data, spec.statusField, seen]);
+  const found = (q.data?.items ?? []).map((r) => String(r[spec.statusField] ?? '')).filter(Boolean);
+  if (found.some((s) => !seen.includes(s))) setSeen([...new Set([...seen, ...found])].sort());
   const reset = () => {
     setPage(1);
     setStatus('');
     setSeen([]);
   };
-  const filterCount = [status, from, to, fixedWarehouse == null ? warehouseId : '', fixedCustomer == null ? customerId : ''].filter(
-    Boolean,
-  ).length;
+  const filterCount = [
+    status,
+    from,
+    to,
+    fixedWarehouse == null ? warehouseId : '',
+    fixedCustomer == null ? customerId : '',
+  ].filter(Boolean).length;
   return (
     <ListPage
       level={level}
@@ -144,7 +146,10 @@ export function WarehouseDocList({
           ) : null}
           <PickField
             label="Status"
-            options={[{ value: '', label: 'Any status' }, ...seen.map((s) => ({ value: s, label: words(s) }))]}
+            options={[
+              { value: '', label: 'Any status' },
+              ...seen.map((s) => ({ value: s, label: words(s) })),
+            ]}
             value={status}
             onChange={(v) => {
               setStatus(v);
@@ -173,7 +178,10 @@ export function WarehouseDocList({
       }
     >
       {!allowed ? (
-        <StatusMessage kind="denied" title={`You do not have permission to see ${spec.title.toLowerCase()}`} />
+        <StatusMessage
+          kind="denied"
+          title={`You do not have permission to see ${spec.title.toLowerCase()}`}
+        />
       ) : (
         <>
           {q.error ? <ErrorNote error={q.error} /> : null}
@@ -195,8 +203,7 @@ export function WarehouseDocList({
               {
                 key: 'c',
                 header: 'Customer',
-                cell: (r) =>
-                  spec.customerField ? (customers[String(r[spec.customerField])] ?? '—') : '—',
+                cell: (r) => (spec.customerField ? (customers[String(r[spec.customerField])] ?? '—') : '—'),
               },
               {
                 key: 'w',
@@ -216,7 +223,12 @@ export function WarehouseDocList({
             ]}
             footer={
               q.data ? (
-                <Pagination page={page} pageSize={PAGE} total={Number(q.data.totalCount)} onPageChange={setPage} />
+                <Pagination
+                  page={page}
+                  pageSize={PAGE}
+                  total={Number(q.data.totalCount)}
+                  onPageChange={setPage}
+                />
               ) : null
             }
           />

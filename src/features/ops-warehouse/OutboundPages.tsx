@@ -259,7 +259,9 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
 export function OutboundRequestPage() {
   const { id, q } = useDoc<Detail>('outbound-requests');
   const can = useCan();
-  const outCats = categoryOptions(useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories);
+  const outCats = categoryOptions(
+    useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories,
+  );
   const customers = useNames(CUSTOMER);
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -819,7 +821,7 @@ function ReleaseOrderDialog({ o, onClose }: { o: Detail; onClose: () => void }) 
 
 /** OP010.09–.10 release order — issue, pick, pack, dispatch, cancel. */
 export function ReleaseOrderPage() {
-  const { id, q } = useDoc<Detail>('release-orders', 'releaseNumber');
+  const { id, q } = useDoc<Detail>('release-orders');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const customers = useNames(CUSTOMER);
@@ -1232,9 +1234,11 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
 
 /** Dispatch — GET /dispatches/{id}; record POD, record a return, record a loss. */
 export function DispatchPage() {
-  const { q } = useDoc<Detail>('dispatches', 'dispatchNumber');
+  const { q } = useDoc<Detail>('dispatches');
   const can = useCan();
-  const outCats = categoryOptions(useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories);
+  const outCats = categoryOptions(
+    useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories,
+  );
   const customers = useNames(CUSTOMER);
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
@@ -1651,7 +1655,7 @@ function ReturnDialog({ dp, onClose }: { dp: Detail; onClose: () => void }) {
 
 /** Proof of delivery — verify, correct, customer delivery confirmation. */
 export function PodPage() {
-  const { id, q } = useDoc<Detail>('pods', 'podNumber');
+  const { id, q } = useDoc<Detail>('pods');
   const can = useCan();
   const write = useWhWrite();
   const toast = useToast();
