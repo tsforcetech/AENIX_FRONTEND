@@ -13,7 +13,7 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { formatDateTime, formatRelative } from '@/shared/utils/format';
-import { ActionDialog, useOpsWrite, type ActionSpec } from '@/features/ops-shared/ops-ui';
+import { ActionDialog, newIdempotencyKey, useOpsWrite, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { ConfirmDialog, FormDialog, Problem, type ConfirmSpec } from '@/features/finance/accounts-d-ui';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import {
@@ -26,6 +26,7 @@ import {
   SCHEDULE_TYPES,
   WEEKDAYS,
   buildExpression,
+  catalogueBlocker,
   describeSchedule,
   formatDuration,
   handlerLabel,
@@ -34,6 +35,7 @@ import {
   schedulable,
   useAutoGet,
   type AutomationHealth,
+  type HandlerCatalogueItem,
   type JobDefinition,
   type JobSchedule,
   type ScheduleInput,
@@ -41,8 +43,11 @@ import {
   type WorkerInstance,
 } from './automation-api';
 import { DeadLettersTab, ExecutionsTab, MisfiresTab } from './automation-work';
+import { HandlersTab, OutboxTab } from './automation-delta';
+import { PostConfirm, type PostSpec } from '@/features/notifications/PostConfirm';
 
-type Tab = 'overview' | 'jobs' | 'schedules' | 'executions' | 'misfires' | 'dead-letters';
+type Tab =
+  'overview' | 'jobs' | 'handlers' | 'schedules' | 'executions' | 'outbox' | 'misfires' | 'dead-letters';
 
 /**
  * Automation monitor (FE-INT-07-A): health and workers, jobs, schedules, executions, misfires and
@@ -55,8 +60,10 @@ export function AutomationPage() {
   const tabs: { value: Tab; label: string; perm: string[] }[] = [
     { value: 'overview', label: 'Overview', perm: [PERM.health, PERM.dashboard] },
     { value: 'jobs', label: 'Jobs', perm: [PERM.jobsView] },
+    { value: 'handlers', label: 'Kinds of work', perm: [PERM.jobsView] },
     { value: 'schedules', label: 'Schedules', perm: [PERM.schedulesView] },
     { value: 'executions', label: 'Runs', perm: [PERM.executionsView] },
+    { value: 'outbox', label: 'System events', perm: [PERM.executionsView] },
     { value: 'misfires', label: 'Missed runs', perm: [PERM.schedulesView] },
     { value: 'dead-letters', label: 'Failed work', perm: [PERM.deadLettersView] },
   ];
@@ -89,6 +96,8 @@ export function AutomationPage() {
                 }}
               />
             ) : null}
+            {tab === 'handlers' ? <HandlersTab /> : null}
+            {tab === 'outbox' ? <OutboxTab /> : null}
             {tab === 'schedules' ? <SchedulesTab /> : null}
             {tab === 'executions' ? <ExecutionsTab jobFilter={jobFilter} onJobFilter={setJobFilter} /> : null}
             {tab === 'misfires' ? <MisfiresTab /> : null}
@@ -258,8 +267,12 @@ function JobsTab({ onRan }: { onRan: (jobCode: string) => void }) {
   const { principal } = useSession();
   const can = (p: string) => hasPermission(principal, p);
   const jobs = useAutoGet<JobDefinition[]>(`${AUTO}/jobs`);
+  // BE-088: the server's handler catalogue tightens which jobs may be started here.
+  const handlers = useAutoGet<HandlerCatalogueItem[]>(`${AUTO}/handlers`);
+  const handlerOf = (key: string) =>
+    (handlers.data ?? []).find((h) => h.handlerKey.toLowerCase() === key.toLowerCase());
   const write = useOpsWrite(AUTO_KEY);
-  const [confirm, setConfirm] = useState<ConfirmSpec>();
+  const [run, setRun] = useState<PostSpec>();
   const [action, setAction] = useState<ActionSpec>();
 
   const newJob: ActionSpec = {
@@ -367,7 +380,7 @@ function JobsTab({ onRan }: { onRan: (jobCode: string) => void }) {
               align: 'right',
               cell: (j) => {
                 if (!can(PERM.jobsRun)) return null;
-                const blocker = runNowBlocker(j);
+                const blocker = runNowBlocker(j) ?? catalogueBlocker(handlerOf(j.handlerKey));
                 return blocker ? (
                   <span className="text-caption text-fg-muted">{blocker}</span>
                 ) : (
@@ -377,14 +390,22 @@ function JobsTab({ onRan }: { onRan: (jobCode: string) => void }) {
                     icon={<Play aria-hidden="true" />}
                     aria-label={`Run now: ${j.jobName}`}
                     onClick={() =>
-                      setConfirm({
+                      setRun({
                         title: `Run “${j.jobName}” now?`,
-                        description:
-                          'The job is queued straight away and a worker picks it up within a minute.',
+                        message:
+                          'The job is queued straight away and a worker picks it up within a minute. Pressing again for the same request does not start a second run.',
                         confirm: 'Run now',
                         path: `${AUTO}/jobs/${encodeURIComponent(j.jobCode)}/run`,
-                        body: () => ({ payloadJson: null, sourceResourceType: null, sourceResourceId: null }),
+                        // One idempotency key per confirmation, so a repeated click is the same request.
+                        body: {
+                          payloadJson: null,
+                          sourceResourceType: null,
+                          sourceResourceId: null,
+                          idempotencyKey: newIdempotencyKey(),
+                        },
                         done: `${j.jobName} queued`,
+                        conflict:
+                          'This job is already queued or running. Wait for that run to finish before starting another.',
                         onDone: () => onRan(j.jobCode),
                       })
                     }
@@ -397,7 +418,7 @@ function JobsTab({ onRan }: { onRan: (jobCode: string) => void }) {
           ]}
         />
       </div>
-      <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} write={write} />
+      <PostConfirm spec={run} onClose={() => setRun(undefined)} writeKey={AUTO_KEY} />
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </Card>
   );

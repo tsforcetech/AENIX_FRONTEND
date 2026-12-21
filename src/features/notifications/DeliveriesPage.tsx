@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DataTable } from '@/shared/ui/DataTable';
-import { StatusBadge } from '@/shared/ui/Badge';
+import { Badge } from '@/shared/ui/Badge';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Tabs } from '@/shared/ui/Tabs';
 import { formatDateTime } from '@/shared/utils/format';
@@ -16,9 +16,10 @@ import {
   channelLabel,
   useCan,
   useNotifGet,
-  words,
   type NotificationDelivery,
 } from './notifications-api';
+import { deliveryState } from './delivery-state';
+import { PostConfirm, type PostSpec } from './PostConfirm';
 
 const PAGE_SIZE = 50;
 const OUTCOME_LABEL: Record<string, string> = {
@@ -42,6 +43,7 @@ export function DeliveriesPage() {
   });
   const write = useOpsWrite(NOTIF_KEY);
   const [action, setAction] = useState<ActionSpec>();
+  const [retry, setRetry] = useState<PostSpec>();
   const rows = list.data ?? [];
 
   const reconcile = (d: NotificationDelivery): ActionSpec => ({
@@ -80,7 +82,7 @@ export function DeliveriesPage() {
               { value: '', label: 'All' },
               ...DELIVERY_STATUSES.map((s) => ({
                 value: s,
-                label: s === 'Ambiguous' ? 'Needs checking' : words(s).replace('By', 'by'),
+                label: deliveryState(s).label,
               })),
             ]}
           />
@@ -118,12 +120,14 @@ export function DeliveriesPage() {
             {
               key: 'st',
               header: 'Status',
-              cell: (d) =>
-                d.deliveryStatus === 'Ambiguous' ? (
-                  <StatusBadge status="Needs checking" />
-                ) : (
-                  <StatusBadge status={d.deliveryStatus} />
-                ),
+              cell: (d) => {
+                const st = deliveryState(d.deliveryStatus);
+                return (
+                  <span title={st.note}>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </span>
+                );
+              },
             },
             {
               key: 'att',
@@ -154,9 +158,27 @@ export function DeliveriesPage() {
               header: <span className="sr-only">Actions</span>,
               align: 'right',
               cell: (d) =>
-                d.deliveryStatus === 'Ambiguous' && can(PERM.deliveriesReconcile) ? (
+                !can(PERM.deliveriesReconcile) ? null : d.deliveryStatus === 'Ambiguous' ? (
                   <Button size="sm" variant="secondary" onClick={() => setAction(reconcile(d))}>
                     Record outcome
+                  </Button>
+                ) : deliveryState(d.deliveryStatus).canRetry ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setRetry({
+                        title: 'Send this message again?',
+                        message: `“${d.subject || 'This message'}” to ${d.recipientAddress} is queued to be sent again. Only failed messages can be retried.`,
+                        confirm: 'Retry',
+                        path: `${NOTIF}/deliveries/${encodeURIComponent(d.id)}/retry`,
+                        done: 'Message queued to be sent again',
+                        conflict:
+                          'This message cannot be retried now — it was already sent, is being sent, or needs checking first.',
+                      })
+                    }
+                  >
+                    Retry
                   </Button>
                 ) : null,
             },
@@ -189,6 +211,7 @@ export function DeliveriesPage() {
         />
       </Card>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      <PostConfirm spec={retry} onClose={() => setRetry(undefined)} writeKey={NOTIF_KEY} />
     </div>
   );
 }

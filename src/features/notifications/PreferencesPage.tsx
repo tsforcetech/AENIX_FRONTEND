@@ -10,25 +10,21 @@ import { StickyActionBar } from '@/shared/ui/shortcuts';
 import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import {
-  CHANNELS,
   NOTIF,
   NOTIF_KEY,
   PERM,
-  channelLabel,
   prefKey,
+  preferenceChannels,
   preferenceGrid,
   useCan,
   useNotifGet,
-  words,
   type InternalNotification,
+  type NotificationCatalogue,
   type NotificationPreference,
   type NotificationTemplate,
   type PrefKey,
   type UpsertPreference,
 } from './notifications-api';
-
-/** Channels shown to everyone; other channels appear only when the user already has a choice for them. */
-const BASE_CHANNELS = ['Internal', 'Email'];
 
 /**
  * My notification preferences (FE-INT-07-A): one switch per kind of notification and channel.
@@ -37,7 +33,12 @@ const BASE_CHANNELS = ['Internal', 'Email'];
 export function PreferencesPage() {
   const can = useCan();
   const canSave = can(PERM.manage);
-  const prefs = useNotifGet<NotificationPreference[]>(`${NOTIF}/preferences`);
+  const prefs = useNotifGet<NotificationPreference[]>(`${NOTIF}/preferences`, true, {
+    page: 1,
+    pageSize: 200,
+  });
+  // BE-087: the server's list of kinds and channels; the grid falls back to received kinds without it.
+  const catalogue = useNotifGet<NotificationCatalogue>(`${NOTIF}/preferences/catalogue`);
   // Kinds the user has actually received, so they can switch them off before the next one arrives.
   const seen = useNotifGet<InternalNotification[]>(NOTIF, true, { page: 1, pageSize: 200 });
   const templates = useNotifGet<NotificationTemplate[]>(`${NOTIF}/templates`, can(PERM.templatesView));
@@ -49,15 +50,17 @@ export function PreferencesPage() {
 
   const grid = useMemo(
     () =>
-      preferenceGrid(prefs.data ?? [], [
-        ...(seen.data ?? []).map((n) => n.category),
-        ...(templates.data ?? []).filter((t) => t.audience === 'Internal').map((t) => t.category),
-      ]),
-    [prefs.data, seen.data, templates.data],
+      preferenceGrid(
+        prefs.data ?? [],
+        [
+          ...(seen.data ?? []).map((n) => n.category),
+          ...(templates.data ?? []).filter((t) => t.audience === 'Internal').map((t) => t.category),
+        ],
+        catalogue.data,
+      ),
+    [prefs.data, seen.data, templates.data, catalogue.data],
   );
-  const channels = CHANNELS.filter(
-    (c) => BASE_CHANNELS.includes(c) || (prefs.data ?? []).some((p) => p.channel === c),
-  );
+  const channels = preferenceChannels(prefs.data ?? [], catalogue.data);
 
   const value = (category: string, channel: string) => {
     const c = grid.cell(category, channel);
@@ -122,7 +125,7 @@ export function PreferencesPage() {
         <CardBody>
           {prefs.isError ? (
             <ErrorNote error={prefs.error} />
-          ) : prefs.isPending || seen.isPending ? (
+          ) : prefs.isPending || seen.isPending || catalogue.isPending ? (
             <StatusMessage kind="loading" title="Loading your preferences…" />
           ) : grid.categories.length === 0 ? (
             <StatusMessage
@@ -140,8 +143,8 @@ export function PreferencesPage() {
                       Kind of notification
                     </th>
                     {channels.map((c) => (
-                      <th key={c} scope="col" className="px-3 py-2 text-center font-medium">
-                        {channelLabel(c)}
+                      <th key={c.code} scope="col" className="px-3 py-2 text-center font-medium">
+                        {c.label}
                       </th>
                     ))}
                   </tr>
@@ -150,14 +153,19 @@ export function PreferencesPage() {
                   {grid.categories.map((cat) => (
                     <tr key={cat} className="border-b border-border-subtle last:border-0">
                       <th scope="row" className="py-3 pr-4 text-left font-medium text-fg">
-                        {words(cat)}
+                        {grid.label(cat)}
                         {grid.cell(cat, 'Internal').locked ? (
                           <span className="ml-2 inline-flex items-center gap-1 text-caption font-normal text-fg-muted">
                             <Lock aria-hidden="true" className="size-3" /> Always on
                           </span>
                         ) : null}
+                        {grid.description(cat) ? (
+                          <span className="block text-caption font-normal text-fg-muted">
+                            {grid.description(cat)}
+                          </span>
+                        ) : null}
                       </th>
-                      {channels.map((ch) => {
+                      {channels.map(({ code: ch, label: chLabel }) => {
                         const cell = grid.cell(cat, ch);
                         const on = value(cat, ch);
                         const changed = draft.has(prefKey(cat, ch));
@@ -168,7 +176,7 @@ export function PreferencesPage() {
                                 type="checkbox"
                                 role="switch"
                                 className="peer sr-only"
-                                aria-label={`${words(cat)} — ${channelLabel(ch)}`}
+                                aria-label={`${grid.label(cat)} — ${chLabel}`}
                                 checked={on}
                                 disabled={cell.locked || !canSave || saving}
                                 onChange={(e) => toggle(cat, ch, e.target.checked)}

@@ -204,6 +204,11 @@ export interface DeliveryRequest {
   attemptCount: number;
   outboxMessageId: string | null;
   requestedAtUtc: string;
+  /** BE-071 (WORKER-OPS-001 R1). */
+  failureReason?: string | null;
+  providerReference?: string | null;
+  lastAttemptAtUtc?: string | null;
+  normalizedStatus?: string | null;
 }
 
 /** GenerateDocumentRequest (DD) — also the body of POST /preview. */

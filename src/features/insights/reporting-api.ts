@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiFile } from '@/shared/api/http';
+import { formatDateTime } from '@/shared/utils/format';
 
 /**
  * Enterprise reporting and management dashboards (FE-INT-07-C). Bound to AENIX 99ffc21 / contract
@@ -271,6 +272,15 @@ export interface DashboardPreference {
   preferredDateRangePreset: string;
   preferredComparisonPreset: string;
   updatedAtUtc: string;
+  /** BE-014: true while the user has never saved a layout (the server's defaults are shown). */
+  isDefault?: boolean;
+}
+
+/** BE-014: tell the user whether they see the standard layout or one they saved. */
+export function preferenceState(p: DashboardPreference | null | undefined): string {
+  if (!p) return 'You are using the standard layout.';
+  if (p.isDefault !== false) return 'You are using the standard layout. Saving creates your own layout.';
+  return `Your own layout, saved ${formatDateTime(p.updatedAtUtc)}.`;
 }
 
 /** ScheduledReportDefinition (AutomationModels.cs) — fields the screen uses. */

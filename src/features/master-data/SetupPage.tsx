@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/shared/api/http';
@@ -24,6 +25,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { formatDateTime } from '@/shared/utils/format';
 import { FieldInput, RequiredNote, orderFields } from './master-ui';
 import { MasterIndex } from './GenericMasterPage';
+import { prerequisiteLabel } from './readiness';
 
 /**
  * Enterprise initialization (FE-INT-02-A, M001). Source (backend 6b001de):
@@ -51,6 +53,14 @@ interface Readiness {
   restrictedCategories?: string[] | null;
   administratorReadiness?: Record<string, unknown> | null;
   financialReadiness?: Record<string, unknown> | null;
+  /** BE-017: services that cannot be sold or billed yet, with what is missing (operations view only). */
+  incompleteServices?: IncompleteService[] | null;
+}
+interface IncompleteService {
+  serviceId: string;
+  serviceCode: string;
+  serviceName: string;
+  missingPrerequisites: string[];
 }
 type Company = Record<string, unknown> & { concurrencyStamp: string; trn?: string | null };
 
@@ -134,6 +144,7 @@ function ReadinessView({ r }: { r: Readiness }) {
           </li>
         ))}
       </ul>
+      {r.incompleteServices?.length ? <IncompleteServices list={r.incompleteServices} /> : null}
       {r.restrictedCategories?.length ? (
         <StatusMessage
           kind="empty"
@@ -157,6 +168,46 @@ function ReadinessView({ r }: { r: Readiness }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** BE-017: services with missing set-up, each linked to the services list where it can be completed. */
+function IncompleteServices({ list }: { list: IncompleteService[] }) {
+  return (
+    <section aria-labelledby="incomplete-services" className="rounded-lg border border-border-subtle p-4">
+      <h3 id="incomplete-services" className="mb-1 font-semibold">
+        Services not ready ({list.length})
+      </h3>
+      <p className="mb-3 text-caption text-fg-muted">
+        These services are missing set-up. Complete them under Services before using them on quotations and
+        jobs.
+      </p>
+      <ul className="divide-y divide-border-subtle">
+        {list.map((s) => (
+          <li key={s.serviceId} className="flex flex-wrap items-start justify-between gap-2 py-2">
+            <div>
+              <p className="font-medium">
+                {s.serviceName} <span className="text-caption text-fg-muted">{s.serviceCode}</span>
+              </p>
+              <p className="text-caption text-fg-muted">
+                Missing:{' '}
+                {s.missingPrerequisites.length
+                  ? s.missingPrerequisites.map(prerequisiteLabel).join(', ')
+                  : '—'}
+              </p>
+            </div>
+            <Link
+              to="/data/$resource"
+              params={{ resource: 'services' }}
+              className="text-body-s font-medium text-brand"
+              aria-label={`Open services to complete ${s.serviceName}`}
+            >
+              Open services
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -224,27 +224,71 @@ export interface PrefCell {
   row?: NotificationPreference;
 }
 
+/** GET /notifications/preferences/catalogue (BE-087): the supported kinds and channels. */
+export interface NotificationCatalogue {
+  categories: { code: string; displayName: string; isMandatory: boolean; description: string }[];
+  channels: {
+    code: string;
+    displayName: string;
+    supportsQuietHours: boolean;
+    isConfiguredInEnvironment: boolean;
+  }[];
+}
+
 /**
- * Rows of the preference grid: every category the user has a saved choice for or has received a
- * notification in. A cell with no saved choice is "on" (IsChannelEnabledForUserAsync defaults to
- * enabled); mandatory categories are locked on.
+ * Rows of the preference grid. With the server catalogue (BE-087) every supported kind is listed and the
+ * catalogue decides which are mandatory; without it (older server or error), every kind the user has a
+ * saved choice for or has received. A cell with no saved choice is "on" (IsChannelEnabledForUserAsync
+ * defaults to enabled); mandatory kinds are locked on.
  */
 export function preferenceGrid(
   prefs: NotificationPreference[],
   seenCategories: string[],
-): { categories: string[]; cell: (category: string, channel: string) => PrefCell } {
+  catalogue?: NotificationCatalogue,
+): {
+  categories: string[];
+  cell: (category: string, channel: string) => PrefCell;
+  label: (category: string) => string;
+  description: (category: string) => string | undefined;
+} {
   const byKey = new Map(prefs.map((p) => [prefKey(p.category, p.channel), p]));
-  const categories = [...new Set([...prefs.map((p) => p.category), ...seenCategories].filter(Boolean))].sort(
-    (a, b) => Number(isMandatoryCategory(a)) - Number(isMandatoryCategory(b)) || a.localeCompare(b),
+  const cat = new Map((catalogue?.categories ?? []).map((c) => [c.code.toLowerCase(), c]));
+  const mandatory = (c: string) => cat.get(c.toLowerCase())?.isMandatory ?? isMandatoryCategory(c);
+  const source = catalogue
+    ? [...catalogue.categories.map((c) => c.code), ...prefs.map((p) => p.category)]
+    : [...prefs.map((p) => p.category), ...seenCategories];
+  const categories = [...new Set(source.filter(Boolean))].sort(
+    (a, b) => Number(mandatory(a)) - Number(mandatory(b)) || a.localeCompare(b),
   );
   return {
     categories,
+    label: (c) => cat.get(c.toLowerCase())?.displayName || words(c),
+    description: (c) => cat.get(c.toLowerCase())?.description || undefined,
     cell: (category, channel) => {
       const row = byKey.get(prefKey(category, channel));
-      const locked = !!row?.isMandatory || isMandatoryCategory(category);
+      const locked = !!row?.isMandatory || mandatory(category);
       return { category, channel, row, locked, enabled: locked || !row || row.isEnabled };
     },
   };
+}
+
+/**
+ * Channels shown in the grid: with the catalogue, those set up on this server plus any the user already
+ * has a choice for; otherwise In the app and Email plus saved ones.
+ */
+export function preferenceChannels(
+  prefs: NotificationPreference[],
+  catalogue?: NotificationCatalogue,
+): { code: string; label: string }[] {
+  const saved = new Set(prefs.map((p) => p.channel));
+  if (catalogue)
+    return catalogue.channels
+      .filter((c) => c.isConfiguredInEnvironment || saved.has(c.code))
+      .map((c) => ({ code: c.code, label: channelLabel(c.code) }));
+  return CHANNELS.filter((c) => c === 'Internal' || c === 'Email' || saved.has(c)).map((c) => ({
+    code: c,
+    label: channelLabel(c),
+  }));
 }
 
 // ---------- queries ----------

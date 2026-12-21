@@ -5,6 +5,7 @@ import {
   notificationHref,
   parseVariables,
   placeholdersIn,
+  preferenceChannels,
   preferenceGrid,
   templateProblems,
   type NotificationPreference,
@@ -67,5 +68,42 @@ describe('preferenceGrid', () => {
     expect(g.cell('Reporting', 'Email')).toMatchObject({ enabled: false, locked: false });
     expect(g.cell('Reporting', 'Internal')).toMatchObject({ enabled: true, row: undefined });
     expect(g.cell('Security', 'Email')).toMatchObject({ enabled: true, locked: true });
+  });
+});
+
+describe('preference catalogue (BE-087)', () => {
+  const catalogue = {
+    categories: [
+      {
+        code: 'Security',
+        displayName: 'Security alerts',
+        isMandatory: true,
+        description: 'Sign-in and access',
+      },
+      { code: 'Operations', displayName: 'Operations', isMandatory: false, description: '' },
+    ],
+    channels: [
+      {
+        code: 'Internal',
+        displayName: 'In-App Notification',
+        supportsQuietHours: true,
+        isConfiguredInEnvironment: true,
+      },
+      { code: 'Email', displayName: 'Email', supportsQuietHours: true, isConfiguredInEnvironment: false },
+      { code: 'Sms', displayName: 'SMS', supportsQuietHours: true, isConfiguredInEnvironment: false },
+    ],
+  };
+  it('lists every catalogue kind, mandatory ones last and locked', () => {
+    const g = preferenceGrid([], [], catalogue);
+    expect(g.categories).toEqual(['Operations', 'Security']);
+    expect(g.cell('Security', 'Email').locked).toBe(true);
+    expect(g.label('Security')).toBe('Security alerts');
+  });
+  it('shows only configured channels plus ones the user already chose', () => {
+    expect(preferenceChannels([], catalogue).map((c) => c.code)).toEqual(['Internal']);
+    expect(preferenceChannels([pref({ channel: 'Email' })], catalogue).map((c) => c.code)).toEqual([
+      'Internal',
+      'Email',
+    ]);
   });
 });

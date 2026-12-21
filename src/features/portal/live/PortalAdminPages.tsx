@@ -19,6 +19,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { RowActions } from '@/shared/ui/RowActions';
 import { formatDate, formatDateTime } from '@/shared/utils/format';
 import { newIdempotencyKey, useOpsWrite } from '@/features/ops-shared/ops-ui';
+import { canResendInvitation, deliveryState } from '@/features/notifications/delivery-state';
 import { PickField } from '@/features/master-data/master-ui';
 import { useLookup } from '@/features/master-data/master-api';
 import { ResourceName } from '@/features/identity-admin/AccessForms';
@@ -304,12 +305,19 @@ function InvitationsTab() {
               key: 'd',
               header: 'Email',
               hideOnMobile: true,
-              cell: (i) =>
-                i.deliveryOutcome === 'Delivered'
-                  ? 'Sent'
-                  : i.deliveryOutcome === 'DeliveryDisabled'
-                    ? 'Not sent (email off)'
-                    : i.deliveryOutcome,
+              cell: (i) => {
+                const st = deliveryState(i.deliveryOutcome);
+                return (
+                  <span title={st.note}>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                    {st.ambiguous ? (
+                      <span className="block text-caption text-fg-muted">
+                        Check with the email provider before resending.
+                      </span>
+                    ) : null}
+                  </span>
+                );
+              },
             },
             { key: 's', header: 'Status', cell: (i) => <StatusBadge status={i.status} /> },
             {
@@ -321,18 +329,18 @@ function InvitationsTab() {
                   <RowActions
                     record={`invitation to ${i.invitedName}`}
                     actions={[
-                      {
+                      canResendInvitation(i) && {
                         kind: 'other',
                         verb: 'Resend',
                         icon: <Send />,
                         onClick: () =>
                           setSpec({
                             title: `Resend the invitation to ${i.invitedName}?`,
-                            description: `A new invitation email goes to ${i.invitedEmail}. The earlier link stops working.`,
+                            description: `A new invitation email is queued for ${i.invitedEmail}. The earlier link stops working.`,
                             confirm: 'Resend invitation',
                             path: `${A}/invitations/${encodeURIComponent(i.id)}/resend`,
                             body: () => undefined,
-                            done: 'Invitation sent again',
+                            done: 'Invitation queued to be sent again',
                           }),
                       },
                       {
@@ -428,7 +436,7 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
           },
           {
             onSuccess: () => {
-              toast({ title: 'Invitation sent' });
+              toast({ title: 'Invitation queued — the email is sent in the background' });
               close();
             },
           },
