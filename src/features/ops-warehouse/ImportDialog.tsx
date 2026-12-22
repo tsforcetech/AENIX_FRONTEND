@@ -9,7 +9,6 @@ import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick } from '@/features/ops-shared/LineGrid';
 import { d, newIdempotencyKey, type Row } from '@/features/ops-shared/ops-ui';
-import { rememberDoc } from './recent';
 import { CheckRow } from './WhForms';
 import { RowsTable, col, useCan } from './WhCommon';
 import { CUSTOMER, WAREHOUSE, WH, isoOrNull, qty, useWhWrite, words } from './wh-api';
@@ -219,8 +218,6 @@ export function ImportDialog({
           toast({ title: `${k.label} imported` });
           close();
           if (id) {
-            if (kind === 'GRN') rememberDoc('grns', id, undefined);
-            if (kind === 'POD') rememberDoc('pods', id, undefined);
             void navigate({ to: createdRoute(kind), params: { id } });
           }
         },

@@ -12,6 +12,7 @@ import { ActionDialog, d, type ActionSpec, type Row } from '@/features/ops-share
 import { useQuery } from '@tanstack/react-query';
 import { Panel, QueryActionDialog, RowsTable, col, useCan, type QueryAction } from './WhCommon';
 import { NewProductButton } from './WhForms';
+import { ExceptionMappingsPanel } from './ExceptionMappings';
 import type { Ctx } from './WarehousePage';
 import {
   VENDOR,
@@ -372,6 +373,7 @@ export function SetupTab({ ctx }: { ctx: Ctx }) {
           ]}
         />
       </Panel>
+      <ExceptionMappingsPanel warehouseId={ctx.warehouseId} customerId={ctx.customerId} />
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
       <QueryActionDialog action={qa} onClose={() => setQa(undefined)} />
     </div>

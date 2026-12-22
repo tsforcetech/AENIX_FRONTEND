@@ -20,7 +20,15 @@ import {
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
-import { rememberDoc } from './recent';
+import {
+  blankMeasures,
+  lineProblems,
+  measureCols,
+  measureExtras,
+  originCols,
+  useCountryOptions,
+} from './line-extras';
+import { containerList } from './stock-logic';
 import {
   CONDITIONS,
   CUSTOMER,
@@ -195,14 +203,18 @@ export function ProductListForm({ open, onClose }: { open: boolean; onClose: () 
     remarks: '',
   });
   const [confirm, setConfirm] = useState(true);
+  const countries = useCountryOptions();
   const products = useProducts(h.customerId);
   const blank: GridValue = {
     customerSku: '',
     expectedQuantity: '',
     sourceUomCode: '',
     expectedBatchLot: '',
+    expectedProductionDate: '',
     expectedExpiryDate: '',
     expectedConditionCode: 'GOOD',
+    originCountryCode: '',
+    hsCode: '',
   };
   const [rows, setRows] = useState<GridValue[]>([blank]);
   const [errors, setErrors] = useState<Record<number, string>>();
@@ -220,14 +232,21 @@ export function ProductListForm({ open, onClose }: { open: boolean; onClose: () 
     { key: 'expectedQuantity', label: 'Quantity', kind: 'number', required: true, width: '12%' },
     { key: 'sourceUomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '14%' },
     { key: 'expectedBatchLot', label: 'Batch / lot' },
+    { key: 'expectedProductionDate', label: 'Produced', kind: 'date' },
     { key: 'expectedExpiryDate', label: 'Expiry', kind: 'date' },
     { key: 'expectedConditionCode', label: 'Condition', kind: 'pick', options: conditionOptions },
+    ...originCols(countries),
   ];
   const set = (k: keyof typeof h) => (v: string) => setH((x) => ({ ...x, [k]: v }));
   const submit = () => {
     setProblem(undefined);
     if (!h.customerId || !h.warehouseId) return setProblem('Choose the customer and the warehouse.');
-    const errs = checkLines(rows, cols, ['expectedQuantity']);
+    const errs = lineProblems(
+      rows,
+      checkLines(rows, cols, ['expectedQuantity']),
+      { production: 'expectedProductionDate', expiry: 'expectedExpiryDate' },
+      false,
+    );
     setErrors(errs);
     if (Object.keys(errs).length) return;
     write.mutate(
@@ -374,8 +393,21 @@ export function GrnForm({
     vendorGrnReference: '',
     shipmentReference: String(plh?.shipmentReference ?? ''),
     receiptDateUtc: '',
+    supplierName: '',
+    supplierInvoiceNumber: '',
+    deliveryNoteNumber: '',
+    truckNumber: '',
+    driverName: '',
+    driverPhone: '',
+    containerNumbers: String(plh?.containerNumber ?? ''),
+    sealNumber: String(plh?.sealNumber ?? ''),
+    billOfEntryReference: String(plh?.billOfEntryRef ?? ''),
+    receivedByName: '',
+    receivingDockLocationId: '',
   });
   const [goodsBeforePl, setGoodsBeforePl] = useState(false);
+  const [measures, setMeasures] = useState(false);
+  const countries = useCountryOptions();
   const products = useProducts(h.customerId);
   const locations = useLocations(h.warehouseId);
   const locOptions = (locations.data ?? [])
@@ -389,9 +421,15 @@ export function GrnForm({
     reportedOtherConditionQuantity: '0',
     sourceUomCode: '',
     actualBatchLot: '',
+    actualProductionDate: '',
     actualExpiryDate: '',
+    originCountryCode: '',
+    hsCode: '',
+    palletReference: '',
+    containerReference: '',
     warehouseLocationId: '',
     productListLineId: '',
+    ...blankMeasures,
   };
   const [rows, setRows] = useState<GridValue[]>(() =>
     fromPl?.lines.length
@@ -402,7 +440,10 @@ export function GrnForm({
           reportedGoodQuantity: String(l.expectedQuantity ?? ''),
           sourceUomCode: String(l.sourceUomCode ?? ''),
           actualBatchLot: String(l.expectedBatchLot ?? ''),
+          actualProductionDate: String(l.expectedProductionDate ?? ''),
           actualExpiryDate: String(l.expectedExpiryDate ?? ''),
+          originCountryCode: String(l.originCountryCode ?? ''),
+          hsCode: String(l.hsCode ?? ''),
           productListLineId: String(l.id ?? ''),
         }))
       : [blank],
@@ -426,8 +467,13 @@ export function GrnForm({
     { key: 'reportedOtherConditionQuantity', label: 'Other', kind: 'number' },
     { key: 'sourceUomCode', label: 'Unit', kind: 'pick', options: uoms, required: true },
     { key: 'actualBatchLot', label: 'Batch / lot' },
+    { key: 'actualProductionDate', label: 'Produced', kind: 'date' },
     { key: 'actualExpiryDate', label: 'Expiry', kind: 'date' },
+    ...originCols(countries),
+    { key: 'palletReference', label: 'Pallet', minWidth: '7rem' },
+    { key: 'containerReference', label: 'Container', minWidth: '8rem' },
     { key: 'warehouseLocationId', label: 'Location', kind: 'pick', options: locOptions },
+    ...(measures ? measureCols : []),
   ];
   const set = (k: keyof typeof h) => (v: string) => setH((x) => ({ ...x, [k]: v }));
   const submit = () => {
@@ -451,6 +497,7 @@ export function GrnForm({
       )
         errs[i] = 'Good + damaged + other must equal the quantity received.';
     });
+    lineProblems(rows, errs, { production: 'actualProductionDate', expiry: 'actualExpiryDate' }, measures);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     write.mutate(
@@ -470,6 +517,17 @@ export function GrnForm({
           jobServiceLineId: plh?.jobServiceLineId ?? null,
           isGoodsBeforePl: goodsBeforePl,
           idempotencyKey: key,
+          supplierName: h.supplierName.trim() || null,
+          supplierInvoiceNumber: h.supplierInvoiceNumber.trim() || null,
+          deliveryNoteNumber: h.deliveryNoteNumber.trim() || null,
+          truckNumber: h.truckNumber.trim() || null,
+          driverName: h.driverName.trim() || null,
+          driverPhone: h.driverPhone.trim() || null,
+          containerNumbers: containerList(h.containerNumbers),
+          sealNumber: h.sealNumber.trim() || null,
+          billOfEntryReference: h.billOfEntryReference.trim() || null,
+          receivedByName: h.receivedByName.trim() || null,
+          receivingDockLocationId: h.receivingDockLocationId || null,
           lines: rows.map((r) => {
             const [l] = toLines([r], cols);
             const actual = Number(r.reportedActualQuantity);
@@ -486,6 +544,7 @@ export function GrnForm({
               reportedOtherConditionQuantity: Number(r.reportedOtherConditionQuantity || 0),
               actualConditionCode: 'GOOD',
               productListLineId: r.productListLineId || null,
+              ...(measures ? measureExtras(r) : {}),
             };
           }),
         },
@@ -496,7 +555,6 @@ export function GrnForm({
           toast({ title: 'Goods receipt recorded' });
           onClose();
           if (d?.header?.id) {
-            rememberDoc('grns', d.header.id, d.header.grnNumber);
             void navigate({ to: '/ops/warehouse/grns/$id', params: { id: d.header.id } });
           }
         },
@@ -572,14 +630,86 @@ export function GrnForm({
           hint="Blank = now."
         />
       </div>
+      <fieldset className="space-y-3">
+        <legend className="text-body font-semibold">Delivery details</legend>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField
+            label="Supplier"
+            value={h.supplierName}
+            onChange={(e) => set('supplierName')(e.target.value)}
+          />
+          <TextField
+            label="Supplier invoice number"
+            value={h.supplierInvoiceNumber}
+            onChange={(e) => set('supplierInvoiceNumber')(e.target.value)}
+          />
+          <TextField
+            label="Delivery note number"
+            value={h.deliveryNoteNumber}
+            onChange={(e) => set('deliveryNoteNumber')(e.target.value)}
+          />
+          <TextField
+            label="Truck number"
+            value={h.truckNumber}
+            onChange={(e) => set('truckNumber')(e.target.value)}
+          />
+          <TextField
+            label="Driver name"
+            value={h.driverName}
+            onChange={(e) => set('driverName')(e.target.value)}
+          />
+          <TextField
+            label="Driver phone"
+            type="tel"
+            value={h.driverPhone}
+            onChange={(e) => set('driverPhone')(e.target.value)}
+          />
+          <TextField
+            label="Container numbers"
+            value={h.containerNumbers}
+            onChange={(e) => set('containerNumbers')(e.target.value)}
+            hint="Separate several with commas."
+          />
+          <TextField
+            label="Seal number"
+            value={h.sealNumber}
+            onChange={(e) => set('sealNumber')(e.target.value)}
+          />
+          <TextField
+            label="Bill of entry"
+            value={h.billOfEntryReference}
+            onChange={(e) => set('billOfEntryReference')(e.target.value)}
+          />
+          <TextField
+            label="Received by"
+            value={h.receivedByName}
+            onChange={(e) => set('receivedByName')(e.target.value)}
+          />
+          <PickField
+            label="Receiving dock"
+            searchable
+            options={locOptions}
+            value={h.receivingDockLocationId}
+            onChange={set('receivingDockLocationId')}
+            hint="Where the truck was unloaded — not where the goods are stored."
+          />
+        </div>
+      </fieldset>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-body font-semibold">Goods received</h3>
           {fromPl ? null : <NewProductButton customerId={h.customerId} />}
         </div>
         <p className="text-caption text-fg-muted">
-          Leave “Good” blank to count everything not damaged or other as good.
+          Leave “Good” blank to count everything not damaged or other as good. Origin and HS code default to
+          the item&apos;s; change them when this lot differs.
         </p>
+        {bool(
+          'Record weights and CBM',
+          measures,
+          setMeasures,
+          'Otherwise the server works them out from the item’s pack levels.',
+        )}
         <LineGrid
           caption="Goods received"
           cols={cols}

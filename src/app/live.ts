@@ -119,6 +119,18 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.warehouse.stock_inquiry',
     ids: ['OP010.07'],
   },
+  // DELTA-1221 warehouse stock: lots & expiry (BE-173/175), pallets (BE-174), ageing (BE-184), shelf-life rules (BE-175).
+  ...[
+    '/ops/warehouse/lots',
+    '/ops/warehouse/pallets',
+    '/ops/warehouse/ageing',
+    '/ops/warehouse/shelf-life',
+  ].map((path) => ({
+    path,
+    actors: ['staff' as const],
+    permission: 'operations.warehouse.stock_inquiry',
+    ids: ['OP010.07'],
+  })),
   // Operations (FE-INT-03-E): billing workbench — unbilled charges, obligations, preparations, history.
   {
     path: '/ops/billing',

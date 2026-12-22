@@ -942,10 +942,12 @@ function ConfirmDialog({
     receiptDate: '',
     deliveryDate: '',
     recipientName: '',
+    statementAsOf: '',
     submitImmediately: false,
     approveImmediately: false,
   });
   const iso = (d: string) => (d ? new Date(d).toISOString() : null);
+  const isStatement = t === 'VendorStockStatement' || t === 'CustomerStockStatement';
   const m = useMutation({
     mutationFn: () =>
       importsApi.confirm(b.id, {
@@ -962,6 +964,7 @@ function ConfirmDialog({
         deliveryDateUtc: t === 'POD' ? iso(o.deliveryDate) : null,
         recipientName: t === 'POD' ? o.recipientName.trim() || null : null,
         idempotencyKey: key,
+        statementAsOfUtc: isStatement ? iso(o.statementAsOf) : null,
       }),
     onSuccess: onDone,
   });
@@ -1003,6 +1006,15 @@ function ConfirmDialog({
           ) : null}
           <li>No accounting entries are made by this import.</li>
         </ul>
+        {isStatement ? (
+          <TextField
+            label="Statement taken on (optional)"
+            type="datetime-local"
+            value={o.statementAsOf}
+            onChange={(e) => setO((x) => ({ ...x, statementAsOf: e.target.value }))}
+            hint="Our stock is compared as at this time. Nothing in stock is changed by the comparison."
+          />
+        ) : null}
         {t === 'GRN' ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField

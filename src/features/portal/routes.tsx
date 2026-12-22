@@ -7,6 +7,7 @@ import { VendorPoPrintPage } from './VendorExtras';
 import { VendorAssignmentsPage, VendorBillsPage, VendorPortalHome } from './VendorPortalPages';
 import { AcceptInvitationPage } from './live/AcceptInvitationPage';
 import * as Cu from './live/CustomerLive';
+import { CustomerDamageReportPage, CustomerPeriodStatementPage } from './live/CustomerWarehouseReports';
 import { PortalAdminPage, PortalSubmissionPage } from './live/PortalAdminPages';
 import {
   PortalDocumentsPage,
@@ -50,6 +51,8 @@ export function portalRoutes(parent: AppParentRoute) {
     r('portal/service-orders', Cu.CustomerServiceOrdersPage),
     r('portal/jobs', Cu.CustomerJobsPage),
     r('portal/stock', Cu.CustomerStockPage),
+    r('portal/stock-statement', CustomerPeriodStatementPage),
+    r('portal/damage-report', CustomerDamageReportPage),
     r('portal/statement', Cu.CustomerStatementPage),
     r('portal/report-problem', cs.problem),
     r('portal/documents', cs.documents),

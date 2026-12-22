@@ -4,6 +4,8 @@ import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
 import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
+import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
+import { handleWhStock } from './mocks/wh-stock';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -117,7 +119,16 @@ const cors = {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
 
-export async function mockApi(page: Page, user: MockUser, init: Partial<MockState> = {}): Promise<MockState> {
+/** DELTA-1221 warehouse operations mock (tests/e2e/mocks/wh-ops.ts); served only when seeded. */
+export interface WhOpsMockState {
+  whOps?: WhOpsMock;
+}
+
+export async function mockApi(
+  page: Page,
+  user: MockUser,
+  init: Partial<MockState & WhOpsMockState> = {},
+): Promise<MockState & WhOpsMockState> {
   const state: MockState = {
     authenticated: false,
     csrfHeadersSeen: [],
@@ -306,6 +317,32 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       const fdx = handleFinanceDelta(state, req, url, method);
       if (fdx) return json(route, fdx.status, fdx.body);
     }
+    // DELTA-1221 warehouse operations (served only when state.whOps is seeded).
+    if ((state as WhOpsMockState).whOps && state.authenticated) {
+      const r = handleWhOps(
+        (state as WhOpsMockState).whOps,
+        req,
+        url,
+        method,
+        user.permissions,
+        state.portal?.permissions,
+      );
+      if (r?.raw)
+        return route.fulfill({
+          status: r.status,
+          contentType: r.raw.contentType,
+          headers: {
+            ...cors,
+            'Access-Control-Expose-Headers': 'Content-Disposition',
+            'Content-Disposition': `attachment; filename="${r.raw.fileName}"`,
+          },
+          body: r.raw.body,
+        });
+      if (r) return json(route, r.status, r.body);
+    }
+    // DELTA-1221 warehouse products and stock (see mocks/wh-stock.ts).
+    const whs = handleWhStock(state, req, url, method, user.permissions);
+    if (whs) return json(route, whs.status, whs.body);
     // FE-INT-07-E: customer/vendor portals + portal admin (served only when seeded; see mock-portal.ts).
     if (state.portal) {
       const handled = handlePortal(state.portal, {
