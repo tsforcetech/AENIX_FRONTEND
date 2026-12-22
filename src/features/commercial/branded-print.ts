@@ -3,13 +3,14 @@ import type { Quotation } from './commercial-api';
 import type { SalesOrder } from './so-api';
 import {
   RELEASE_SENTENCE,
-  clauseText,
-  fromText,
   hasSections,
   minBillingText,
   startText,
   volumeText,
+  type Proposal,
 } from './proposal-format';
+import { chargeKindLabel, type RemittanceBankDto } from './proposal-api';
+import { clauseLine, fromQuotation, isStructured } from './proposal-structured';
 
 /**
  * Quotation and sales-order printouts in the company's own proposal design (owner's "Storage Proposal"
@@ -122,16 +123,103 @@ function linesTable(lines: Line[], currency: string, o: { qty: boolean; total?: 
 const vatNote = (currency: string) =>
   `<p class="muted">All rates are quoted in ${esc(currency)} and are exclusive of 5% VAT unless explicitly stated otherwise.</p>`;
 
-function acceptance(customer: string, company: string, what: string) {
-  const sig = (who: string, extra: string[]) =>
-    `<div class="sig"><p>For and on behalf of <b>${esc(who)}</b></p>${['Name', 'Position', ...extra]
-      .map((x) => `<p>${x}:</p>`)
+export interface Signatory {
+  name?: string | null;
+  position?: string | null;
+  date?: string | null;
+}
+
+function acceptance(customer: string, company: string, what: string, signed?: Signatory) {
+  const sig = (who: string, rows: [string, string][]) =>
+    `<div class="sig"><p>For and on behalf of <b>${esc(who)}</b></p>${rows
+      .map(([k, v]) => `<p>${k}:${v ? ` ${esc(v)}` : ''}</p>`)
       .join('')}<p>Stamp &amp; Signature: ____________________</p></div>`;
   return `<p>We hereby confirm that we have reviewed and understood the above terms and conditions. We accept the ${what} and agree to settle all associated costs as outlined in this document, in accordance with the agreed payment terms upon delivery of the services.</p><div class="sigs">${sig(
     customer,
-    ['Date'],
-  )}${sig(company, ['Mobile'])}</div>`;
+    [
+      ['Name', signed?.name ?? ''],
+      ['Position', signed?.position ?? ''],
+      ['Date', signed?.date ? docDate(signed.date) : ''],
+    ],
+  )}${sig(company, [
+    ['Name', ''],
+    ['Position', ''],
+    ['Mobile', ''],
+  ])}</div>`;
 }
+
+/** The remittance account as printed: masked number only (BE-138). */
+function bankSection(b: RemittanceBankDto | null | undefined): Section | undefined {
+  if (!b) return undefined;
+  return {
+    title: 'Payment & Banking',
+    html: facts([
+      ['Account name', b.accountName],
+      ['Bank', b.bankName ?? ''],
+      ['Account number', b.maskedAccountNumber ?? ''],
+      ['SWIFT / BIC', b.swiftBic ?? ''],
+      ['Currency', b.currencyCode],
+    ]),
+  };
+}
+
+/** Requirements, facility and scope sections of a proposal (shared by the quotation and the order). */
+function proposalSections(p: Proposal, structured: boolean): Section[] {
+  const out: Section[] = [];
+  const req = facts([
+    ['Storage Start Date', startText(p)],
+    ['Type of Cargo', p.cargo],
+    ['Total Volume', volumeText(p)],
+    ['Storage condition', p.condition],
+    ['Expected duration', p.durationMonths.trim() ? `${p.durationMonths.trim()} months` : ''],
+  ]);
+  if (req)
+    out.push({
+      title: 'Understanding of Requirements',
+      html: `<p>Based on our discussion, we understand the requirements as follows:</p>${req}`,
+    });
+  const fac = facts([
+    ['Storage Location', p.warehouseName],
+    ['Storage Type', p.storageType],
+    ['Handling Responsibility', p.handling],
+    [structured ? 'Facility notes' : 'Storage Location', p.location],
+    ['Pallet specification', p.palletSpec],
+  ]);
+  if (fac) out.push({ title: 'Offered facility details', html: fac });
+  const inc = p.inclusions.filter((x) => x.on).map((x) => x.text);
+  const exc = p.exclusions.filter((x) => x.on).map((x) => x.text);
+  if (inc.length || exc.length)
+    out.push({
+      title: 'Scope of Services',
+      html: `<table class="scope"><thead><tr><th>Inclusions</th><th>Exclusions</th></tr></thead><tbody><tr><td>${bullets(
+        inc,
+      )}</td><td>${bullets(exc)}</td></tr></tbody></table>`,
+    });
+  return out;
+}
+
+const conditionsHtml = (p: Proposal, cur: string, paymentDays: number | null | undefined) => {
+  const rows = [
+    ['Minimum billing', minBillingText(p, cur)],
+    ['Invoice Date', p.invoiceCycle === 'Month end' ? 'End of each month' : p.invoiceCycle],
+    ['Payment Terms', paymentText(paymentDays)],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`)
+    .join('');
+  return `${rows}${p.releaseCondition ? `<p>${esc(p.releaseText || RELEASE_SENTENCE)}</p>` : ''}`;
+};
+
+const docsOf = (p: Proposal) => [
+  ...p.docs.map((d) => d.name).filter(Boolean),
+  ...p.documents.filter((x) => x.on).map((x) => x.text),
+];
+
+/** A line's notes with its charge kind and rate text (BE-136). */
+const lineNotes = (l: { remarks?: unknown; chargeKind?: string | null; rateDisplayText?: string | null }) =>
+  [typeof l.remarks === 'string' ? l.remarks : '', chargeKindLabel(l.chargeKind), l.rateDisplayText ?? '']
+    .filter((x) => x && x.trim())
+    .join(' · ');
 
 const paymentText = (days: number | null | undefined) =>
   days == null
@@ -142,8 +230,9 @@ const paymentText = (days: number | null | undefined) =>
 
 /** A quotation: the storage-proposal layout when it carries proposal sections, else a priced quotation. */
 export function quotationDoc(q: Quotation, company: CompanyBlock): PrintDoc {
-  const p = fromText(q.remarks, q.commercialTerms);
-  const proposal = hasSections(p);
+  const structured = isStructured(q);
+  const p = fromQuotation(q);
+  const proposal = structured || hasSections(p);
   const cur = q.currency || 'AED';
   const lines: Line[] = (q.lines ?? []).map((l) => ({
     description: l.description || l.serviceName || '',
@@ -151,59 +240,23 @@ export function quotationDoc(q: Quotation, company: CompanyBlock): PrintDoc {
     qty: l.quantity,
     rate: l.isUnpriced ? null : l.unitSellingPrice,
     amount: l.isUnpriced ? null : l.lineAmount,
-    notes: l.remarks ?? '',
+    notes: lineNotes(l),
   }));
-  const sections: Section[] = [];
+  const sections: Section[] = proposal ? proposalSections(p, structured) : [];
   const party = q.customerName ?? q.customerCode ?? 'Customer';
-  if (proposal) {
-    const req = facts([
-      ['Storage Start Date', startText(p)],
-      ['Type of Cargo', p.cargo],
-      ['Total Volume', volumeText(p)],
-      ['Storage condition', p.condition],
-      ['Expected duration', p.durationMonths.trim() ? `${p.durationMonths.trim()} months` : ''],
-    ]);
-    if (req)
-      sections.push({
-        title: 'Understanding of Requirements',
-        html: `<p>Based on our discussion, we understand the requirements as follows:</p>${req}`,
-      });
-    const fac = facts([
-      ['Storage Type', p.storageType],
-      ['Handling Responsibility', p.handling],
-      ['Storage Location', p.location],
-      ['Pallet specification', p.palletSpec],
-    ]);
-    if (fac) sections.push({ title: 'Offered facility details', html: fac });
-    const inc = p.inclusions.filter((x) => x.on).map((x) => x.text);
-    const exc = p.exclusions.filter((x) => x.on).map((x) => x.text);
-    if (inc.length || exc.length)
-      sections.push({
-        title: 'Scope of Services',
-        html: `<table class="scope"><thead><tr><th>Inclusions</th><th>Exclusions</th></tr></thead><tbody><tr><td>${bullets(
-          inc,
-        )}</td><td>${bullets(exc)}</td></tr></tbody></table>`,
-      });
-  }
-  const conditions = [
-    ['Minimum billing', minBillingText(p, cur)],
-    ['Invoice Date', p.invoiceCycle === 'Month end' ? 'End of each month' : p.invoiceCycle],
-    ['Payment Terms', paymentText(q.paymentTermsDays)],
-  ]
-    .filter(([, v]) => v)
-    .map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`)
-    .join('');
   sections.push({
     title: proposal ? 'Commercial Proposal' : 'Services and rates',
     html: `${vatNote(cur)}${linesTable(lines, cur, {
       qty: !proposal,
       total: proposal ? null : q.subtotalAmount,
-    })}<div class="after">${conditions}${p.releaseCondition ? `<p>${esc(RELEASE_SENTENCE)}</p>` : ''}</div>`,
+    })}<div class="after">${conditionsHtml(p, cur, q.paymentTermsDays)}</div>`,
   });
-  const docs = p.documents.filter((x) => x.on).map((x) => x.text);
+  const bank = bankSection(q.remittanceBankAccount);
+  if (bank) sections.push(bank);
+  const docs = docsOf(p);
   if (docs.length) sections.push({ title: 'Required Documents from the client', html: bullets(docs) });
   const terms = proposal
-    ? p.clauses.map((c) => clauseText(c, q.validUntil)).filter(Boolean)
+    ? p.clauses.map((c) => clauseLine(c, q.validUntil)).filter(Boolean)
     : (q.commercialTerms ?? '')
         .split(/\r?\n/)
         .map((t) => t.replace(/^\d+[.)]\s+/, '').trim())
@@ -215,7 +268,11 @@ export function quotationDoc(q: Quotation, company: CompanyBlock): PrintDoc {
   if (notes) sections.push({ title: 'Notes', html: `<p class="pre">${esc(notes)}</p>` });
   sections.push({
     title: 'Customer Acceptance',
-    html: acceptance(party, company.name, 'quoted rates'),
+    html: acceptance(party, company.name, 'quoted rates', {
+      name: q.acceptedByName,
+      position: q.acceptedByDesignation,
+      date: q.acceptedDate,
+    }),
   });
   return {
     title: proposal ? 'STORAGE PROPOSAL' : 'QUOTATION',
@@ -233,8 +290,12 @@ export function quotationDoc(q: Quotation, company: CompanyBlock): PrintDoc {
   };
 }
 
-/** A sales order in the same design: order details, the services ordered, notes and acceptance. */
-export function salesOrderDoc(so: SalesOrder, company: CompanyBlock): PrintDoc {
+/**
+ * A sales order in the same design: order details, the services ordered, notes and acceptance. When the
+ * order came from a quotation that carries a proposal (and that quotation could be read), its scope,
+ * conditions, bank, required documents and terms are printed too, from the quotation as saved.
+ */
+export function salesOrderDoc(so: SalesOrder, company: CompanyBlock, quote?: Quotation): PrintDoc {
   const cur = so.currency || 'AED';
   const party = so.customerName ?? so.customerCode ?? 'Customer';
   const lines: Line[] = (so.lines ?? []).map((l) => ({
@@ -243,7 +304,7 @@ export function salesOrderDoc(so: SalesOrder, company: CompanyBlock): PrintDoc {
     qty: l.orderedQuantity,
     rate: l.isUnpriced ? null : l.unitSellingPrice,
     amount: l.isUnpriced ? null : l.commercialAmount,
-    notes: typeof l.remarks === 'string' ? l.remarks : '',
+    notes: lineNotes(l as { remarks?: unknown; chargeKind?: string | null; rateDisplayText?: string | null }),
   }));
   const route = [so.originLocation, so.destinationLocation].filter(Boolean).join(' → ');
   const sections: Section[] = [];
@@ -259,6 +320,23 @@ export function salesOrderDoc(so: SalesOrder, company: CompanyBlock): PrintDoc {
     title: 'Services ordered',
     html: `${vatNote(cur)}${linesTable(lines, cur, { qty: true, total: so.subtotalAmount })}`,
   });
+  const fromQuote = quote && quote.id === so.quotationId ? quote : undefined;
+  if (fromQuote && (isStructured(fromQuote) || hasSections(fromQuotation(fromQuote)))) {
+    const p = fromQuotation(fromQuote);
+    const structured = isStructured(fromQuote);
+    sections.splice(det ? 1 : 0, 0, ...proposalSections(p, structured));
+    const cond = conditionsHtml(p, cur, fromQuote.paymentTermsDays);
+    if (cond) sections.push({ title: 'Commercial conditions', html: cond });
+    const bank = bankSection(fromQuote.remittanceBankAccount);
+    if (bank) sections.push(bank);
+    const docs = docsOf(p);
+    if (docs.length) sections.push({ title: 'Required Documents from the client', html: bullets(docs) });
+    const terms = p.clauses
+      .filter((c) => c.kind !== 'validity')
+      .map((c) => clauseLine(c, fromQuote.validUntil))
+      .filter(Boolean);
+    if (terms.length) sections.push({ title: 'General Terms & Conditions', html: bullets(terms) });
+  }
   if (so.notes?.trim()) sections.push({ title: 'Notes', html: `<p class="pre">${esc(so.notes.trim())}</p>` });
   sections.push({ title: 'Customer Acceptance', html: acceptance(party, company.name, 'order') });
   return {

@@ -473,7 +473,9 @@ test('quotation: line actions enabled, Copy to new quotation prefills a new draf
   expect(created).toMatchObject({
     customerId: 'cust-1',
     paymentTermsDays: 45,
-    remarks: 'Copy me',
+    // A legacy free-text proposal is read back and saved structured (BE-133 fallback).
+    remarks: null,
+    proposalDetails: { additionalNotes: 'Copy me' },
     lines: [{ serviceId: 'svc-1', description: 'Pallet storage', quantity: 10, unitSellingPrice: 12.5 }],
   });
   expect(created.quotationNumber).not.toBe('QT-0001');

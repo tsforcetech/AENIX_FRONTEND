@@ -1037,3 +1037,13 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Backend gap to raise: `operations.warehouse.master_manage`, `master_approve` and `inbound_receive` are checked by WarehouseEndpoints.cs but are not seeded by any migration up to V000056, so nobody can register pallets or change shelf-life rules until they are granted.
 - Tests: unit `stock-logic.test.ts`; e2e `production-delta-wh-stock` (7 tests) with mock handlers in `tests/e2e/mocks/wh-stock.ts`; `production-items-soh` removed (superseded).
 - Next gate: lead runs the full e2e suite and merges; backend ledger entry requested; live retest D14–D18, D22.
+
+### 2026-12-22 — DELTA-1221 quotation proposal and templates (branch `feat/delta-proposal`, BE-199, 133–142)
+
+- Structured proposal: the editor, quick quote and a new "Edit proposal" page save `proposalDetails`, ordered `commercialTermClauses`, `requiredDocuments` (customer requirements + document types from the master), `warehouseId` and `remittanceBankAccountId`; the 2,000-character limit is gone. Older quotations are read back from their free text (`fromText` fallback) and replaced on save (`clear*` flags, `remarks` emptied).
+- Quick quote and editor save in one POST with `templateId`, lines (with `chargeKind` / `rateDisplayText`) and template packages. "Duplicate quotation" (`POST …/duplicate`), acceptance signatory (name, position, date) and "Save as template" on the quotation.
+- Server quotation templates replace the four built-in ones; new Settings page `/crm/quotation-templates` (list, create, edit, activate/deactivate; `commercial.config.view/manage`).
+- Remittance bank: masked list only (`finance.funding_account.select`, Bank accounts only). Quotation and sales-order printouts render the structured sections, masked bank, documents, numbered clauses and signatory.
+- Partial: BE-136 charge kind is not editable on already-saved lines (line pricing is another package).
+- e2e: new `production-delta-proposal` (4) + mock `tests/e2e/mocks/proposal.ts`; `production-quote-fast`, `production-quick-quote`, `production-branded-print`, `production-line-edit` updated for server templates.
+- Next gate: review/merge after CI; backend ledger entry requested.

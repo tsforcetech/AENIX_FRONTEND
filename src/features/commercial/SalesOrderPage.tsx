@@ -48,6 +48,7 @@ import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { useBrandedPrint } from './branded-print-hook';
 import { salesOrderDoc } from './branded-print';
+import type { Quotation } from './commercial-api';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
@@ -83,7 +84,13 @@ export function SalesOrderPage() {
   const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
   const [removing, setRemoving] = useState<SoLine>();
-  const branded = useBrandedPrint((c) => (q.data ? salesOrderDoc(q.data, c) : undefined));
+  // The source quotation's proposal (scope, conditions, documents, terms) prints with the order.
+  const fromQuote = q.data?.quotationId ?? '';
+  const sourceQuote = useComGet<Quotation>(
+    comPath('quotations', fromQuote),
+    !!fromQuote && can('quotation.view'),
+  );
+  const branded = useBrandedPrint((c) => (q.data ? salesOrderDoc(q.data, c, sourceQuote.data) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'SALES_ORDER', label: 'Sales order' }],
     sourceResourceId: q.data?.id,

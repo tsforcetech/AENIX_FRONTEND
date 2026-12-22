@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockApi, pick, signInReal } from './mock-api';
+import { seedTemplates } from './proposal-seed';
 
 /** PRINT-BRAND: quotation printout in the company's proposal design (new tab, print / save as PDF). */
 test('quotation Print / PDF opens the storage proposal in the company design', async ({ page }) => {
@@ -12,6 +13,7 @@ test('quotation Print / PDF opens the storage proposal in the company design', a
       'master.service.view',
       'master.reference.view',
       'master.company.view',
+      'commercial.config.view',
     ],
   });
   await page.clock.setFixedTime(new Date(2026, 11, 17, 10, 0, 0));
@@ -37,13 +39,14 @@ test('quotation Print / PDF opens the storage proposal in the company design', a
     },
   ];
   state.masters.uoms = [{ id: 'u-1', code: 'PLT', name: 'Pallet', isActive: true }];
+  seedTemplates(state);
   await signInReal(page);
   await page.goto('/crm/quotations/new');
   const form = page.getByRole('form', { name: 'New quotation' });
   await pick(form.getByRole('combobox', { name: /^Customer/ }), 'cust-1');
   await expect(form.getByRole('combobox', { name: 'Service line 1' })).toBeEnabled();
   await form.getByRole('button', { name: 'Valid for 15 days' }).click();
-  await form.getByRole('button', { name: 'Ambient food storage' }).click();
+  await form.getByRole('button', { name: 'Chiller storage' }).click();
   await form.getByRole('textbox', { name: 'Cargo type' }).fill('Canned food');
   await page.keyboard.press('Control+s');
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
@@ -58,6 +61,8 @@ test('quotation Print / PDF opens the storage proposal in the company design', a
   await expect(tab.getByRole('heading', { name: '1. Understanding of Requirements' })).toBeVisible();
   await expect(tab.getByText('Canned food')).toBeVisible();
   await expect(tab.getByRole('columnheader', { name: 'Inclusions' })).toBeVisible();
+  // Structured clauses print numbered with their headings (BE-140).
+  await expect(tab.getByText('Insurance: Goods are stored at the owner’s risk.')).toBeVisible();
   await expect(tab.getByRole('columnheader', { name: 'Rate (AED)' })).toBeVisible();
   await expect(tab.getByRole('heading', { name: /Customer Acceptance$/ })).toBeVisible();
   await expect(tab.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();

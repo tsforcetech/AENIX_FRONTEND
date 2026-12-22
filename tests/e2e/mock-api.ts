@@ -6,6 +6,7 @@ import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
+import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -20,7 +21,7 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState extends FinanceDeltaHost {
+export interface MockState extends FinanceDeltaHost, ProposalMockState {
   authenticated: boolean;
   /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
   pricingDelta?: PricingDeltaMock;
@@ -368,6 +369,8 @@ export async function mockApi(
         state.posts.push({ url: u, body: b, csrf }),
       );
     if (pd) return json(route, pd.status, pd.body);
+    const prop = handleProposal(state, req, url, method, user.permissions, csrf);
+    if (prop) return json(route, prop.status, prop.body);
     // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
     const rp = state.reporting;
     if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {

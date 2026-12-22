@@ -187,6 +187,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
   {
+    path: '/crm/quotation-templates',
+    actors: ['staff'],
+    permission: 'commercial.config.view',
+    ids: ['BE-142'],
+  },
+  {
     path: '/crm/contracts',
     actors: ['staff'],
     permission: 'commercial.contract.view',

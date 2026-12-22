@@ -6,6 +6,7 @@ import type { Tone } from '@/shared/ui/Badge';
 import { BUSINESS_LOCALE, formatDate } from '@/shared/utils/format';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
+import type { StructuredQuotation } from './proposal-api';
 
 /**
  * Commercial (FE-INT-04-A): enquiry pipelines, enquiries and quotations. Source (backend 6b001de):
@@ -254,6 +255,11 @@ export interface QuoteLine extends Row {
   estimatedProfitMarginPercent?: number | null;
   customerProjectId?: string | null;
   warehouseId?: string | null;
+  /** BE-136 line charge metadata. */
+  chargeKind?: string | null;
+  rateDisplayText?: string | null;
+  minimumCharge?: number | null;
+  chargingPeriod?: string | null;
 }
 
 /** Totals, discount and cost fields shared by QuotationDto / SalesOrderDto / ContractDto (Dec-21 delta). */
@@ -277,8 +283,8 @@ export interface CommercialTotals {
   warehouseId?: string | null;
 }
 
-/** QuotationDto (CD:127-154). */
-export interface Quotation extends Row, CommercialTotals {
+/** QuotationDto (CD:127-154; structured proposal fields COMMERCIAL-006). */
+export interface Quotation extends Row, CommercialTotals, StructuredQuotation {
   id: string;
   quotationNumber: string;
   quotationDate: string;
