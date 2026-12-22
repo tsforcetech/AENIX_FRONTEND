@@ -6,6 +6,7 @@ import type { Tone } from '@/shared/ui/Badge';
 import { BUSINESS_LOCALE, formatDate } from '@/shared/utils/format';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { useOpsWrite, type Row } from '@/features/ops-shared/ops-ui';
+import type { StructuredQuotation } from './proposal-api';
 
 /**
  * Commercial (FE-INT-04-A): enquiry pipelines, enquiries and quotations. Source (backend 6b001de):
@@ -232,10 +233,58 @@ export interface QuoteLine extends Row {
   pricingOverrideAuditId?: string | null;
   remarks?: string | null;
   manualPriceReason?: string | null;
+  // Dec-21 delta (openapi 5d7d4cf): discounts (BE-144/145/146), vendor and cost (BE-129/130/131), scope (BE-186).
+  discountType?: string | null;
+  discountValue?: number | null;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  lineGrossAmount?: number | null;
+  lineNetAmount?: number | null;
+  documentDiscountAllocation?: number | null;
+  plannedVendorId?: string | null;
+  plannedVendorName?: string | null;
+  estimatedUnitCost?: number | null;
+  estimatedTotalCost?: number | null;
+  costCurrency?: string | null;
+  costSourceType?: string | null;
+  costRateCardId?: string | null;
+  costRateLineId?: string | null;
+  costRateVersion?: number | null;
+  manualCostReason?: string | null;
+  estimatedProfit?: number | null;
+  estimatedProfitMarginPercent?: number | null;
+  customerProjectId?: string | null;
+  warehouseId?: string | null;
+  /** BE-136 line charge metadata. */
+  chargeKind?: string | null;
+  rateDisplayText?: string | null;
+  minimumCharge?: number | null;
+  chargingPeriod?: string | null;
 }
 
-/** QuotationDto (CD:127-154). */
-export interface Quotation extends Row {
+/** Totals, discount and cost fields shared by QuotationDto / SalesOrderDto / ContractDto (Dec-21 delta). */
+export interface CommercialTotals {
+  subTotal?: number | null;
+  lineDiscountTotal?: number | null;
+  documentDiscount?: number | null;
+  documentDiscountType?: string | null;
+  documentDiscountValue?: number | null;
+  documentDiscountPercent?: number | null;
+  netBeforeVat?: number | null;
+  vatAmount?: number | null;
+  grandTotal?: number | null;
+  hasUnresolvedVat?: boolean | null;
+  totalEstimatedCost?: number | null;
+  estimatedProfit?: number | null;
+  estimatedProfitMarginPercent?: number | null;
+  /** false/null: the caller may not see cost; cost fields are null (masked), not zero (BE-131). */
+  costVisible?: boolean | null;
+  customerProjectId?: string | null;
+  warehouseId?: string | null;
+}
+
+/** QuotationDto (CD:127-154; structured proposal fields COMMERCIAL-006). */
+export interface Quotation extends Row, CommercialTotals, StructuredQuotation {
   id: string;
   quotationNumber: string;
   quotationDate: string;

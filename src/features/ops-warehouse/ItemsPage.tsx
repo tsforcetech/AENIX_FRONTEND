@@ -2,8 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { api } from '@/shared/api/http';
-import { useSession } from '@/shared/auth/session';
-import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { DataTable } from '@/shared/ui/DataTable';
@@ -16,20 +14,34 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import type { LookupSpec } from '@/features/master-data/registry';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
-import { d } from '@/features/ops-shared/ops-ui';
+import { ActionDialog, d, type ActionSpec } from '@/features/ops-shared/ops-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { CheckRow, useUomOptions } from './WhForms';
 import {
-  conversionsToSave,
-  formatSplit,
-  packLevels,
-  packProblems,
+  PRODUCTS,
+  productPath,
+  useBalances,
+  useItems,
+  useLots,
+  useStockCan,
+  type ItemMaster,
+  type StockBalance,
+} from './stock-api';
+import {
+  blankLevel,
+  fmt,
+  packFormFrom,
+  packFormProblems,
+  packLevelsToSave,
   packSummary,
-  type PackLevel,
-  type UomConversion,
-} from './packs';
-import { CONVERSIONS, useStockData, type ItemMaster } from './stock-data';
-import { CUSTOMER, WH, WH_PERM, qty, whKey, type AvailableStock } from './wh-api';
+  palletTotal,
+  sumOf,
+  type LevelForm,
+  type PackForm,
+} from './stock-logic';
+import { CUSTOMER, WH_PERM, useWhWrite, whKey } from './wh-api';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
 
 const COUNTRY: LookupSpec = { resource: 'countries', value: 'isoAlpha2' };
 
@@ -38,37 +50,45 @@ const tracks = (p: ItemMaster) =>
     .filter(Boolean)
     .join(', ') || '—';
 
-const size = (p: ItemMaster) =>
-  [
-    p.lengthCm && p.widthCm && p.heightCm ? `${p.lengthCm}×${p.widthCm}×${p.heightCm} cm` : '',
-    p.weightKg ? `${qty(p.weightKg)} kg` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ') || '—';
+const size = (p: { lengthCm?: unknown; widthCm?: unknown; heightCm?: unknown }) =>
+  p.lengthCm && p.widthCm && p.heightCm ? `${fmt(p.lengthCm)}×${fmt(p.widthCm)}×${fmt(p.heightCm)} cm` : '—';
 
-/** Items (product master) per stock-owning customer, with their pack levels (OP010, M085). */
+const kg = (v: unknown) => (v == null || v === '' ? '—' : `${fmt(v)} kg`);
+
+/** On hand of one item from its server balances: one line shows the server's split, more show the total. */
+export function onHandText(rows: readonly StockBalance[], baseUom: string): string {
+  if (rows.length === 0) return '—';
+  if (rows.length === 1 && rows[0]?.displayQuantity) return rows[0].displayQuantity;
+  return `${fmt(sumOf(rows, (r) => r.physicalOnHand))} ${baseUom}`;
+}
+
+/** Items (product master) per stock-owning customer, with their server pack levels (BE-168/170/177). */
 export function ItemsPage() {
-  const { principal } = useSession();
+  const can = useStockCan();
   const [customerId, setCustomerId] = useState('');
   const [search, setSearch] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [open, setOpen] = useState<ItemMaster>();
-  const data = useStockData(customerId);
+  const [editing, setEditing] = useState<ItemMaster | 'new'>();
+  const [openId, setOpenId] = useState<string>();
+  const items = useItems(customerId, can.view);
+  const balances = useBalances({ customerId }, can.stock);
   const customers = useNames(CUSTOMER);
-  const canManage = hasPermission(principal, WH_PERM('manage'));
-  const onHand = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const s of data.stock.data ?? [])
-      m.set(s.productId, (m.get(s.productId) ?? 0) + Number(s.physicalOnHand));
+  const byItem = useMemo(() => {
+    const m = new Map<string, StockBalance[]>();
+    for (const b of balances.data ?? []) m.set(b.productId, [...(m.get(b.productId) ?? []), b]);
     return m;
-  }, [data.stock.data]);
+  }, [balances.data]);
   const rows = useMemo(() => {
     const t = search.trim().toLowerCase();
-    return (data.items.data ?? []).filter(
-      (p) => !t || `${p.customerSku} ${p.description} ${p.barcode ?? ''}`.toLowerCase().includes(t),
+    return (items.data ?? []).filter(
+      (p) =>
+        !t ||
+        `${p.customerSku} ${p.description} ${p.barcode ?? ''} ${p.brand ?? ''} ${p.secondaryCode ?? ''}`
+          .toLowerCase()
+          .includes(t),
     );
-  }, [data.items.data, search]);
-  if (!hasPermission(principal, WH_PERM('view')))
+  }, [items.data, search]);
+  const open = (items.data ?? []).find((p) => p.id === openId);
+  if (!can.view)
     return (
       <div>
         <PageHeader title="Items" />
@@ -81,10 +101,10 @@ export function ItemsPage() {
       description="Each customer's goods with their pack levels — pieces, cases and pallets. Stock, receipts and releases use these units."
       crumbs={[{ label: 'Warehouse', to: '/ops/warehouse' }, { label: 'Items' }]}
       newLabel="New item"
-      onNew={canManage ? () => setCreating(true) : undefined}
+      onNew={can.manage ? () => setEditing('new') : undefined}
       search={search}
       onSearch={setSearch}
-      searchPlaceholder="SKU, description or barcode…"
+      searchPlaceholder="SKU, description, barcode or brand…"
       filterCount={customerId ? 1 : 0}
       onClearFilters={() => setCustomerId('')}
       filters={
@@ -97,24 +117,24 @@ export function ItemsPage() {
         />
       }
       actions={
-        <Link to="/ops/warehouse/stock" className="text-body-s font-medium text-brand hover:underline">
-          Stock on hand
-        </Link>
+        <span className="flex flex-wrap gap-4">
+          <Link to="/ops/warehouse/stock" className="text-body-s font-medium text-brand hover:underline">
+            Stock on hand
+          </Link>
+          <Link to="/ops/warehouse/shelf-life" className="text-body-s font-medium text-brand hover:underline">
+            Shelf-life rules
+          </Link>
+        </span>
       }
     >
-      {data.items.error ? <ErrorNote error={data.items.error} /> : null}
-      {!data.canConv ? (
-        <p className="mx-5 mt-3 text-body-s text-fg-muted">
-          Pack levels are hidden: viewing unit conversions needs the reference-data view permission.
-        </p>
-      ) : null}
+      {items.error ? <ErrorNote error={items.error} /> : null}
       <DataTable
         caption="Items"
         exportName="Items"
         rows={rows}
-        loading={data.items.isPending}
+        loading={items.isPending}
         rowKey={(r) => r.id}
-        onRowClick={setOpen}
+        onRowClick={(r) => setOpenId(r.id)}
         rowLabel={(r) => `Open ${r.customerSku}`}
         emptyTitle="No items yet"
         emptyDescription="Add the customer's goods once; receipts and releases then pick them by SKU."
@@ -139,9 +159,7 @@ export function ItemsPage() {
             key: 'pk',
             header: 'Pack levels',
             cell: (r) =>
-              packSummary(data.levelsOf(r.id, r.baseUomCode)) || (
-                <span className="text-fg-muted">{r.baseUomCode} only</span>
-              ),
+              packSummary(r.packLevels) || <span className="text-fg-muted">{r.baseUomCode} only</span>,
           },
           { key: 'bc', header: 'Barcode', hideOnMobile: true, cell: (r) => d(r.barcode) },
           {
@@ -150,17 +168,29 @@ export function ItemsPage() {
             hideOnMobile: true,
             cell: (r) => [r.originCountryCode, r.hsCode].filter(Boolean).join(' · ') || '—',
           },
-          { key: 'tr', header: 'Tracks', hideOnMobile: true, cell: tracks },
-          ...(data.canStock
+          {
+            key: 'sl',
+            header: 'Shelf life',
+            hideOnMobile: true,
+            cell: (r) => (r.shelfLifeDays ? `${fmt(r.shelfLifeDays)} days` : '—'),
+          },
+          ...(can.stock
             ? [
                 {
                   key: 'oh',
                   header: 'On hand',
                   align: 'right' as const,
-                  cell: (r: ItemMaster) =>
-                    onHand.has(r.id)
-                      ? formatSplit(onHand.get(r.id)!, data.levelsOf(r.id, r.baseUomCode))
-                      : '—',
+                  cell: (r: ItemMaster) => onHandText(byItem.get(r.id) ?? [], r.baseUomCode),
+                },
+                {
+                  key: 'plt',
+                  header: 'Pallets',
+                  align: 'right' as const,
+                  hideOnMobile: true,
+                  cell: (r: ItemMaster) => {
+                    const p = palletTotal(byItem.get(r.id) ?? []);
+                    return p == null ? '—' : fmt(p);
+                  },
                 },
               ]
             : []),
@@ -174,150 +204,250 @@ export function ItemsPage() {
           },
         ]}
       />
-      {creating ? (
-        <NewItemDrawer
+      {editing ? (
+        <ItemFormDialog
+          item={editing === 'new' ? undefined : editing}
           customerId={customerId}
-          conversions={data.conversions.data}
-          onClose={() => setCreating(false)}
+          onClose={() => setEditing(undefined)}
           onSaved={(p) => {
-            setCreating(false);
-            setOpen(p);
+            setEditing(undefined);
+            setOpenId(p.id);
           }}
         />
       ) : null}
-      {open ? (
+      {open && !editing ? (
         <ItemDrawer
           item={open}
           owner={customers[open.stockOwnerCustomerId]}
-          levels={data.levelsOf(open.id, open.baseUomCode)}
-          stock={(data.stock.data ?? []).filter((s) => s.productId === open.id)}
-          canStock={data.canStock}
-          onClose={() => setOpen(undefined)}
+          canManage={can.manage}
+          canStock={can.stock}
+          onEdit={() => setEditing(open)}
+          onClose={() => setOpenId(undefined)}
         />
       ) : null}
     </ListPage>
   );
 }
 
-/** Save the pack levels as direct conversions to the base unit (skip ones that already exist). */
-async function saveLevels(
-  productId: string,
-  baseUom: string,
-  list: { fromUomCode: string; toUomCode: string; factor: number }[],
-  existing: readonly UomConversion[] | undefined,
-) {
-  const have = packLevels(productId, baseUom, existing);
-  for (const c of list) {
-    if (have.some((l) => l.uom === c.fromUomCode && l.perBase === c.factor)) continue;
-    await api.post(CONVERSIONS, { productId, ...c, precision: 4 });
-  }
+const str = (v: unknown) => (v == null ? '' : String(v));
+
+function initialForm(item: ItemMaster | undefined, customerId: string) {
+  return {
+    stockOwnerCustomerId: item?.stockOwnerCustomerId ?? customerId,
+    customerSku: item?.customerSku ?? '',
+    description: item?.description ?? '',
+    barcode: str(item?.barcode),
+    baseUomCode: item?.baseUomCode?.toUpperCase() ?? '',
+    receiptUom: str(item?.defaultReceiptUomCode),
+    releaseUom: str(item?.defaultReleaseUomCode),
+    lengthCm: str(item?.lengthCm),
+    widthCm: str(item?.widthCm),
+    heightCm: str(item?.heightCm),
+    weightKg: str(item?.weightKg),
+    originCountryCode: str(item?.originCountryCode),
+    hsCode: str(item?.hsCode),
+    brand: str(item?.brand),
+    secondaryCode: str(item?.secondaryCode),
+    netContentValue: str(item?.netContentValue),
+    netContentUom: str(item?.netContentUom),
+    storageClass: str(item?.storageClass),
+    commodity: str(item?.commodity),
+    shelfLifeDays: str(item?.shelfLifeDays),
+    minAtReceipt: str(item?.minRemainingShelfLifeDaysAtReceipt),
+    minAtRelease: str(item?.minRemainingShelfLifeDaysAtRelease),
+  };
 }
 
-function NewItemDrawer({
+/** Problems with the shelf-life days as typed (the server re-checks). */
+export function shelfLifeProblem(days: string, atReceipt: string, atRelease: string): string | undefined {
+  const n = (v: string) => (v.trim() === '' ? null : Number(v));
+  const life = n(days);
+  const rec = n(atReceipt);
+  const rel = n(atRelease);
+  if (life != null && !(Number.isInteger(life) && life > 0))
+    return 'Shelf life must be a whole number of days above zero.';
+  for (const v of [rec, rel])
+    if (v != null && !(Number.isInteger(v) && v >= 0))
+      return 'Minimum remaining days must be whole days, zero or more.';
+  if (life != null && ((rec != null && rec > life) || (rel != null && rel > life)))
+    return 'Minimum remaining days cannot be more than the shelf life.';
+  return undefined;
+}
+
+/** New item (POST) or edit (PUT with the concurrency stamp); pack levels go in the same request. */
+export function ItemFormDialog({
+  item,
   customerId,
-  conversions,
   onClose,
   onSaved,
 }: {
+  item?: ItemMaster;
   customerId: string;
-  conversions: UomConversion[] | undefined;
   onClose: () => void;
   onSaved: (p: ItemMaster) => void;
 }) {
-  const { principal } = useSession();
-  const canConvManage = hasPermission(principal, 'master.reference.manage');
   const qc = useQueryClient();
   const toast = useToast();
   const uoms = useUomOptions();
-  const [f, setF] = useState({
-    stockOwnerCustomerId: customerId,
-    customerSku: '',
-    description: '',
-    barcode: '',
-    baseUomCode: '',
-    caseUom: '',
-    perCase: '',
-    palletUom: '',
-    perPallet: '',
-    receiptUom: '',
-    releaseUom: '',
-    lengthCm: '',
-    widthCm: '',
-    heightCm: '',
-    weightKg: '',
-    originCountryCode: '',
-    hsCode: '',
+  const editing = !!item;
+  const [f, setF] = useState(() => initialForm(item, customerId));
+  const [pack, setPack] = useState<PackForm>(() =>
+    item
+      ? packFormFrom(item.packLevels, item.baseUomCode)
+      : { base: blankLevel(), case: blankLevel(), pallet: blankLevel() },
+  );
+  const [flags, setFlags] = useState({
+    trackBatch: item?.trackBatch ?? true,
+    trackExpiry: item?.trackExpiry ?? true,
+    trackSerial: item?.trackSerial ?? false,
   });
-  const [flags, setFlags] = useState({ trackBatch: true, trackExpiry: true, trackSerial: false });
   const [problem, setProblem] = useState<string>();
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const pack = {
-    caseUom: f.caseUom || undefined,
-    perCase: f.perCase ? Number(f.perCase) : undefined,
-    palletUom: f.palletUom || undefined,
-    perPallet: f.perPallet ? Number(f.perPallet) : undefined,
-  };
-  const toSave = f.baseUomCode ? conversionsToSave(f.baseUomCode, pack) : [];
-  const preview: PackLevel[] = f.baseUomCode
-    ? [
-        ...toSave
-          .map((c) => ({ uom: c.fromUomCode, perBase: c.factor }))
-          .sort((a, b) => b.perBase - a.perBase),
-        { uom: f.baseUomCode.toUpperCase(), perBase: 1 },
-      ]
-    : [];
-  const levelUnits = preview.map((l) => ({ value: l.uom, label: l.uom }));
+  const setLevel = (lv: keyof PackForm, k: keyof LevelForm) => (v: string) =>
+    setPack((p) => ({ ...p, [lv]: { ...p[lv], [k]: v } }));
+  const base = f.baseUomCode.toUpperCase();
+  const levelUnits = [base, pack.case.uomCode, pack.pallet.uomCode]
+    .filter(Boolean)
+    .map((u) => ({ value: u.toUpperCase(), label: u.toUpperCase() }));
   const n = (v: string) => (v.trim() === '' ? null : Number(v));
   const submit = async () => {
     setProblem(undefined);
     setError(undefined);
-    if (!f.stockOwnerCustomerId || !f.customerSku.trim() || !f.description.trim() || !f.baseUomCode)
+    if (!f.stockOwnerCustomerId || !f.customerSku.trim() || !f.description.trim() || !base)
       return setProblem('Enter the customer, SKU, description and base unit.');
-    const errs = packProblems(f.baseUomCode, pack);
+    const errs = packFormProblems(base, pack);
+    const shelf = shelfLifeProblem(f.shelfLifeDays, f.minAtReceipt, f.minAtRelease);
+    if (shelf) errs.push(shelf);
     if (errs.length) return setProblem(errs.join(' '));
-    if (toSave.length && !canConvManage)
-      return setProblem(
-        'Saving pack levels needs the reference-data manage permission. Clear the case and pallet units or ask an administrator.',
-      );
+    const common = {
+      description: f.description.trim(),
+      defaultReceiptUomCode: f.receiptUom || null,
+      defaultReleaseUomCode: f.releaseUom || null,
+      barcode: f.barcode.trim() || null,
+      lengthCm: n(f.lengthCm),
+      widthCm: n(f.widthCm),
+      heightCm: n(f.heightCm),
+      weightKg: n(f.weightKg),
+      productCategoryId: item?.productCategoryId ?? null,
+      packagingTypeId: item?.packagingTypeId ?? null,
+      handlingProfileId: item?.handlingProfileId ?? null,
+      originCountryCode: f.originCountryCode || null,
+      hsCode: f.hsCode.trim() || null,
+      brand: f.brand.trim() || null,
+      secondaryCode: f.secondaryCode.trim() || null,
+      netContentValue: n(f.netContentValue),
+      netContentUom: f.netContentUom || null,
+      storageClass: f.storageClass.trim() || null,
+      commodity: f.commodity.trim() || null,
+      shelfLifeDays: n(f.shelfLifeDays),
+      minRemainingShelfLifeDaysAtReceipt: n(f.minAtReceipt),
+      minRemainingShelfLifeDaysAtRelease: n(f.minAtRelease),
+      packLevels: packLevelsToSave(base, pack),
+      ...flags,
+    };
     setPending(true);
     try {
-      const p = await api.post<ItemMaster>(`${WH}/masters/products`, {
-        stockOwnerCustomerId: f.stockOwnerCustomerId,
-        customerSku: f.customerSku.trim(),
-        description: f.description.trim(),
-        baseUomCode: f.baseUomCode,
-        defaultReceiptUomCode: f.receiptUom || null,
-        defaultReleaseUomCode: f.releaseUom || null,
-        barcode: f.barcode.trim() || null,
-        lengthCm: n(f.lengthCm),
-        widthCm: n(f.widthCm),
-        heightCm: n(f.heightCm),
-        weightKg: n(f.weightKg),
-        originCountryCode: f.originCountryCode || null,
-        hsCode: f.hsCode.trim() || null,
-        ...flags,
-      });
-      await saveLevels(p.id, p.baseUomCode, toSave, conversions);
+      const p = item
+        ? await api.put<ItemMaster>(productPath(item.id), {
+            ...common,
+            concurrencyStamp: item.concurrencyStamp,
+          })
+        : await api.post<ItemMaster>(PRODUCTS, {
+            ...common,
+            stockOwnerCustomerId: f.stockOwnerCustomerId,
+            customerSku: f.customerSku.trim(),
+            baseUomCode: base,
+          });
       await qc.invalidateQueries({ queryKey: whKey });
       toast({ title: `Item ${p.customerSku} saved` });
       onSaved(p);
     } catch (e) {
       setError(e);
-      await qc.invalidateQueries({ queryKey: whKey });
     } finally {
       setPending(false);
     }
   };
+  const levelRow = (lv: keyof PackForm, label: string) => (
+    <fieldset className="space-y-3 rounded-lg border border-border-subtle p-3">
+      <legend className="px-1 text-body-s font-semibold">{label}</legend>
+      <div className="grid gap-3 sm:grid-cols-4">
+        {lv === 'base' && editing ? (
+          <TextField label="Base unit (smallest)" value={base} disabled hint="Fixed once the item exists." />
+        ) : lv === 'base' ? (
+          <PickField
+            label="Base unit (smallest)"
+            required
+            searchable
+            options={uoms}
+            value={f.baseUomCode}
+            onChange={set('baseUomCode')}
+            hint="e.g. PCS, BTL, BAG, KG"
+          />
+        ) : (
+          <>
+            <PickField
+              label={lv === 'case' ? 'Case unit' : 'Pallet unit'}
+              searchable
+              options={uoms}
+              value={pack[lv].uomCode}
+              onChange={setLevel(lv, 'uomCode')}
+              hint={lv === 'case' ? 'e.g. CTN, CS, BOX — optional' : 'e.g. PLT — optional'}
+            />
+            <TextField
+              label={
+                lv === 'case'
+                  ? `${base || 'Base units'} per ${pack.case.uomCode || 'case'}`
+                  : `${pack.case.uomCode || base || 'Units'} per ${pack.pallet.uomCode || 'pallet'}`
+              }
+              inputMode="decimal"
+              value={pack[lv].perParent}
+              disabled={!pack[lv].uomCode}
+              onChange={(e) => setLevel(lv, 'perParent')(e.target.value)}
+            />
+          </>
+        )}
+        <TextField
+          label={`${label} barcode`}
+          value={pack[lv].barcode}
+          onChange={(e) => setLevel(lv, 'barcode')(e.target.value)}
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-6">
+        {(
+          [
+            ['netWeightKg', 'Net kg'],
+            ['grossWeightKg', 'Gross kg'],
+            ['lengthCm', 'Length cm'],
+            ['widthCm', 'Width cm'],
+            ['heightCm', 'Height cm'],
+            ['cbm', 'CBM'],
+          ] as const
+        ).map(([k, l]) => (
+          <TextField
+            key={k}
+            label={`${label} ${l.toLowerCase()}`}
+            inputMode="decimal"
+            value={pack[lv][k]}
+            onChange={(e) => setLevel(lv, k)(e.target.value)}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
   return (
     <Dialog
       open
       onClose={onClose}
-      size="lg"
-      dirty={!!(f.customerSku || f.description)}
-      title="New item"
-      description="Goods belong to the customer who owns them. An SKU that already exists for this customer is reused."
+      size="xl"
+      dirty
+      title={editing ? `Edit ${item.customerSku}` : 'New item'}
+      description={
+        editing
+          ? 'Changes apply to new receipts and releases. Stock already received keeps the units it was booked in.'
+          : 'Goods belong to the customer who owns them. An SKU that already exists for this customer is reused.'
+      }
     >
       <form
         noValidate
@@ -328,18 +458,21 @@ function NewItemDrawer({
         }}
       >
         <section className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <LookupPick
-              label="Customer (stock owner)"
-              spec={CUSTOMER}
-              required
-              value={f.stockOwnerCustomerId}
-              onChange={set('stockOwnerCustomerId')}
-            />
-          </div>
+          {editing ? null : (
+            <div className="sm:col-span-2">
+              <LookupPick
+                label="Customer (stock owner)"
+                spec={CUSTOMER}
+                required
+                value={f.stockOwnerCustomerId}
+                onChange={set('stockOwnerCustomerId')}
+              />
+            </div>
+          )}
           <TextField
             label="SKU"
             required
+            disabled={editing}
             value={f.customerSku}
             onChange={(e) => set('customerSku')(e.target.value)}
           />
@@ -352,67 +485,33 @@ function NewItemDrawer({
               onChange={(e) => set('description')(e.target.value)}
             />
           </div>
+          <TextField label="Brand" value={f.brand} onChange={(e) => set('brand')(e.target.value)} />
+          <TextField
+            label="Secondary code"
+            hint="e.g. the supplier's own item code"
+            value={f.secondaryCode}
+            onChange={(e) => set('secondaryCode')(e.target.value)}
+          />
         </section>
 
         <section className="space-y-3">
           <h3 className="text-body font-semibold">Pack levels</h3>
           <p className="text-body-s text-fg-muted">
-            Up to three levels. Stock is kept in the base unit and shown as pallets + cases + pieces.
+            Up to three levels. The server keeps stock in the base unit and shows it as pallets + cases +
+            pieces. Weights and sizes per level are used for receipt and release weights and CBM.
           </p>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <PickField
-              label="Base unit (smallest)"
-              required
-              searchable
-              options={uoms}
-              value={f.baseUomCode}
-              onChange={set('baseUomCode')}
-              hint="e.g. PCS, BTL, BAG, KG"
-            />
-            <PickField
-              label="Case unit"
-              searchable
-              options={uoms}
-              value={f.caseUom}
-              onChange={set('caseUom')}
-              hint="e.g. CTN, CS, BOX — optional"
-            />
-            <TextField
-              label={`${f.baseUomCode || 'Base units'} per ${f.caseUom || 'case'}`}
-              inputMode="numeric"
-              value={f.perCase}
-              disabled={!f.caseUom}
-              onChange={(e) => set('perCase')(e.target.value)}
-            />
-            <div className="hidden sm:block" />
-            <PickField
-              label="Pallet unit"
-              searchable
-              options={uoms}
-              value={f.palletUom}
-              onChange={set('palletUom')}
-              hint="e.g. PLT — optional"
-            />
-            <TextField
-              label={`${f.caseUom || f.baseUomCode || 'Units'} per ${f.palletUom || 'pallet'}`}
-              inputMode="numeric"
-              value={f.perPallet}
-              disabled={!f.palletUom}
-              onChange={(e) => set('perPallet')(e.target.value)}
-            />
-          </div>
-          {preview.length > 1 ? (
+          {levelRow('base', 'Base unit')}
+          {levelRow('case', 'Case')}
+          {levelRow('pallet', 'Pallet')}
+          {packSummary(packLevelsToSave(base, pack)) ? (
             <p
               role="status"
               className="rounded-lg border border-border-subtle bg-surface-muted px-3 py-2 text-body-s"
             >
-              {packSummary(preview)}
-              {preview.length > 2
-                ? ` · 1 ${preview[0]?.uom} = ${qty(preview[0]?.perBase)} ${preview[preview.length - 1]?.uom}`
-                : ''}
+              {packSummary(packLevelsToSave(base, pack))}
             </p>
           ) : null}
-          {preview.length > 1 ? (
+          {levelUnits.length > 1 ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <PickField
                 label="Receive in"
@@ -431,7 +530,42 @@ function NewItemDrawer({
         </section>
 
         <section className="space-y-3">
-          <h3 className="text-body font-semibold">Size, weight and origin</h3>
+          <h3 className="text-body font-semibold">Origin, content and storage</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <LookupPick
+              label="Country of origin"
+              spec={COUNTRY}
+              value={f.originCountryCode}
+              onChange={set('originCountryCode')}
+              hint="Default for new lots; a receipt can record another origin per lot."
+            />
+            <TextField label="HS code" value={f.hsCode} onChange={(e) => set('hsCode')(e.target.value)} />
+            <TextField
+              label="Net content"
+              inputMode="decimal"
+              value={f.netContentValue}
+              onChange={(e) => set('netContentValue')(e.target.value)}
+              hint="e.g. 500 for a 500 ML bottle"
+            />
+            <PickField
+              label="Net content unit"
+              searchable
+              options={uoms}
+              value={f.netContentUom}
+              onChange={set('netContentUom')}
+            />
+            <TextField
+              label="Storage class"
+              hint="e.g. Ambient, Chilled, Frozen"
+              value={f.storageClass}
+              onChange={(e) => set('storageClass')(e.target.value)}
+            />
+            <TextField
+              label="Commodity"
+              value={f.commodity}
+              onChange={(e) => set('commodity')(e.target.value)}
+            />
+          </div>
           <div className="grid gap-4 sm:grid-cols-4">
             <TextField
               label="Length (cm)"
@@ -458,18 +592,34 @@ function NewItemDrawer({
               onChange={(e) => set('weightKg')(e.target.value)}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <LookupPick
-              label="Country of origin"
-              spec={COUNTRY}
-              value={f.originCountryCode}
-              onChange={set('originCountryCode')}
+          <p className="text-caption text-fg-muted">Size and weight here are per base unit.</p>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="text-body font-semibold">Shelf life</h3>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <TextField
+              label="Shelf life (days)"
+              inputMode="numeric"
+              value={f.shelfLifeDays}
+              onChange={(e) => set('shelfLifeDays')(e.target.value)}
             />
-            <TextField label="HS code" value={f.hsCode} onChange={(e) => set('hsCode')(e.target.value)} />
+            <TextField
+              label="Minimum days left at receipt"
+              inputMode="numeric"
+              value={f.minAtReceipt}
+              onChange={(e) => set('minAtReceipt')(e.target.value)}
+            />
+            <TextField
+              label="Minimum days left at release"
+              inputMode="numeric"
+              value={f.minAtRelease}
+              onChange={(e) => set('minAtRelease')(e.target.value)}
+            />
           </div>
           <p className="text-caption text-fg-muted">
-            Size and weight are per base unit. Origin per batch and production date are not stored by the
-            server yet (backend BE-171, BE-172).
+            The server refuses receipts and releases with less shelf life left. Approved customer rules on the
+            Shelf-life rules page also apply.
           </p>
         </section>
 
@@ -493,7 +643,7 @@ function NewItemDrawer({
         {error ? <ErrorNote error={error} /> : null}
         <div data-form-footer className="flex gap-2">
           <Button type="submit" disabled={pending}>
-            {pending ? 'Saving…' : 'Save item'}
+            {pending ? 'Saving…' : editing ? 'Save changes' : 'Save item'}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -507,156 +657,157 @@ function NewItemDrawer({
 function ItemDrawer({
   item,
   owner,
-  levels,
-  stock,
+  canManage,
   canStock,
+  onEdit,
   onClose,
 }: {
   item: ItemMaster;
   owner: string | undefined;
-  levels: PackLevel[];
-  stock: AvailableStock[];
+  canManage: boolean;
   canStock: boolean;
+  onEdit: () => void;
   onClose: () => void;
 }) {
   const { principal } = useSession();
-  const canConvManage = hasPermission(principal, 'master.reference.manage');
-  const qc = useQueryClient();
-  const toast = useToast();
-  const uoms = useUomOptions();
-  const [add, setAdd] = useState({ uom: '', per: '' });
-  const [problem, setProblem] = useState<string>();
-  const [error, setError] = useState<unknown>();
-  const [pending, setPending] = useState(false);
-  const base = item.baseUomCode.toUpperCase();
-  const total = stock.reduce((s, x) => s + Number(x.physicalOnHand), 0);
-  const free = stock.reduce((s, x) => s + Number(x.availableQuantity), 0);
-  const addLevel = async () => {
-    setProblem(undefined);
-    setError(undefined);
-    const uom = add.uom.toUpperCase();
-    const per = Number(add.per);
-    if (!uom || uom === base) return setProblem('Choose a unit other than the base unit.');
-    if (levels.some((l) => l.uom === uom)) return setProblem(`${uom} is already a level of this item.`);
-    if (!Number.isInteger(per) || per < 2)
-      return setProblem(`Enter how many ${base} one ${uom} holds (2 or more).`);
-    setPending(true);
-    try {
-      await api.post(CONVERSIONS, {
-        productId: item.id,
-        fromUomCode: uom,
-        toUomCode: base,
-        factor: per,
-        precision: 4,
-      });
-      await qc.invalidateQueries({ queryKey: whKey });
-      toast({ title: `${uom} added` });
-      setAdd({ uom: '', per: '' });
-    } catch (e) {
-      setError(e);
-    } finally {
-      setPending(false);
-    }
-  };
+  const write = useWhWrite();
+  const [action, setAction] = useState<ActionSpec>();
+  const lots = useLots(
+    { productId: item.id, customerId: item.stockOwnerCustomerId, pageSize: 200 },
+    canStock,
+  );
+  const lotRows = lots.data?.items ?? [];
+  const levels = [...(item.packLevels ?? [])]
+    .filter((l) => l.isActive !== false)
+    .sort((a, b) => Number(a.level) - Number(b.level));
+  const canDeactivate =
+    canManage && item.isActive && hasPermission(principal, WH_PERM('manage')) && !!item.concurrencyStamp;
   return (
     <Dialog open onClose={onClose} size="lg" title={`${item.customerSku} — ${item.description}`}>
       <div className="space-y-6">
+        {canManage ? (
+          <div className="flex flex-wrap gap-2">
+            {item.isActive ? (
+              <Button variant="secondary" onClick={onEdit}>
+                Edit item
+              </Button>
+            ) : null}
+            {canDeactivate ? (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  setAction({
+                    title: `Deactivate ${item.customerSku}`,
+                    description:
+                      'A deactivated item cannot be picked on new documents. Stock already in the warehouse is not changed.',
+                    schema: 'DeactivateProductRequest',
+                    include: ['reason'],
+                    extra: { concurrencyStamp: item.concurrencyStamp },
+                    path: productPath(item.id, '/deactivate'),
+                    submitLabel: 'Deactivate item',
+                    done: `${item.customerSku} deactivated`,
+                    tone: 'danger',
+                    cancelLabel: 'Keep item',
+                    onDone: onClose,
+                  })
+                }
+              >
+                Deactivate
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <DescriptionList
           items={[
             { label: 'Owner', value: owner ?? '—' },
             { label: 'Internal code', value: d(item.internalProductCode) },
             { label: 'Barcode', value: d(item.barcode) },
-            { label: 'Base unit', value: base },
+            { label: 'Brand', value: d(item.brand) },
+            { label: 'Secondary code', value: d(item.secondaryCode) },
+            { label: 'Base unit', value: item.baseUomCode.toUpperCase() },
             {
               label: 'Receive in · release in',
               value: `${d(item.defaultReceiptUomCode)} · ${d(item.defaultReleaseUomCode)}`,
             },
-            { label: 'Size · weight (per base unit)', value: size(item) },
-            { label: 'Country of origin', value: d(item.originCountryCode) },
-            { label: 'HS code', value: d(item.hsCode) },
+            { label: 'Size · weight (per base unit)', value: `${size(item)} · ${kg(item.weightKg)}` },
+            {
+              label: 'Net content',
+              value: item.netContentValue ? `${fmt(item.netContentValue)} ${d(item.netContentUom)}` : '—',
+            },
+            { label: 'Storage class · commodity', value: `${d(item.storageClass)} · ${d(item.commodity)}` },
+            {
+              label: 'Country of origin · HS code',
+              value: `${d(item.originCountryCode)} · ${d(item.hsCode)}`,
+            },
+            {
+              label: 'Shelf life',
+              value: item.shelfLifeDays
+                ? `${fmt(item.shelfLifeDays)} days (min ${d(item.minRemainingShelfLifeDaysAtReceipt)} at receipt, ${d(item.minRemainingShelfLifeDaysAtRelease)} at release)`
+                : '—',
+            },
             { label: 'Tracks', value: tracks(item) },
             { label: 'Status', value: item.isActive ? 'Active' : 'Inactive' },
           ]}
         />
         <section className="space-y-3">
           <h3 className="text-body font-semibold">Pack levels</h3>
-          <table className="w-full text-body-s">
-            <caption className="sr-only">Pack levels</caption>
-            <thead>
-              <tr className="text-left text-caption text-fg-muted">
-                <th className="py-1 font-medium">Unit</th>
-                <th className="py-1 text-right font-medium">{base} in one</th>
-              </tr>
-            </thead>
-            <tbody>
-              {levels.map((l) => (
-                <tr key={l.uom} className="border-t border-border-subtle">
-                  <td className="py-1.5 font-medium">{l.uom}</td>
-                  <td className="py-1.5 text-right">{qty(l.perBase)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {levels.length > 1 ? <p className="text-body-s text-fg-muted">{packSummary(levels)}</p> : null}
-          {canConvManage && levels.length < 3 ? (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="w-40">
-                <PickField
-                  label="Add unit"
-                  searchable
-                  options={uoms}
-                  value={add.uom}
-                  onChange={(v) => setAdd((x) => ({ ...x, uom: v }))}
-                />
-              </div>
-              <div className="w-40">
-                <TextField
-                  label={`${base} in one`}
-                  inputMode="numeric"
-                  value={add.per}
-                  onChange={(e) => setAdd((x) => ({ ...x, per: e.target.value }))}
-                />
-              </div>
-              <Button type="button" variant="secondary" disabled={pending} onClick={() => void addLevel()}>
-                {pending ? 'Adding…' : 'Add level'}
-              </Button>
-            </div>
+          <DataTable
+            caption="Pack levels"
+            rows={levels}
+            rowKey={(r) => String(r.level)}
+            emptyTitle={`${item.baseUomCode.toUpperCase()} only`}
+            emptyDescription="No case or pallet level is set for this item."
+            columns={[
+              { key: 'u', header: 'Unit', cell: (r) => <span className="font-medium">{r.uomCode}</span> },
+              { key: 't', header: 'Level', cell: (r) => r.levelType },
+              {
+                key: 'q',
+                header: `${item.baseUomCode.toUpperCase()} in one`,
+                align: 'right',
+                cell: (r) => fmt(r.conversionFactorToBase ?? (Number(r.level) === 1 ? 1 : null)),
+              },
+              { key: 'b', header: 'Barcode', hideOnMobile: true, cell: (r) => d(r.barcode) },
+              {
+                key: 'w',
+                header: 'Net · gross',
+                hideOnMobile: true,
+                cell: (r) => `${kg(r.netWeightKg)} · ${kg(r.grossWeightKg)}`,
+              },
+              { key: 's', header: 'Size', hideOnMobile: true, cell: (r) => size(r) },
+              { key: 'c', header: 'CBM', align: 'right', hideOnMobile: true, cell: (r) => fmt(r.cbm) },
+            ]}
+          />
+          {packSummary(item.packLevels) ? (
+            <p className="text-body-s text-fg-muted">{packSummary(item.packLevels)}</p>
           ) : null}
-          {problem ? (
-            <p role="alert" className="text-body-s text-danger">
-              {problem}
-            </p>
-          ) : null}
-          {error ? <ErrorNote error={error} /> : null}
         </section>
         {canStock ? (
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-body font-semibold">Stock</h3>
-              <span className="text-body-s text-fg-muted">
-                On hand {formatSplit(total, levels)} · free {formatSplit(free, levels)}
-              </span>
+              <h3 className="text-body font-semibold">Stock by lot</h3>
+              <Link to="/ops/warehouse/lots" className="text-body-s font-medium text-brand hover:underline">
+                All lots
+              </Link>
             </div>
+            {lots.error ? <ErrorNote error={lots.error} /> : null}
             <DataTable
               caption={`Stock of ${item.customerSku}`}
-              rows={stock}
+              rows={lotRows}
+              loading={lots.isPending}
               rowKey={(r) => r.stockIdentityId}
               emptyTitle="No stock of this item"
               columns={[
                 { key: 'b', header: 'Batch', cell: (r) => d(r.batchLot) },
-                { key: 'e', header: 'Expiry', cell: (r) => d(r.expiryDate?.slice(0, 10)) },
-                { key: 'c', header: 'Condition', cell: (r) => r.conditionCode },
-                {
-                  key: 'q',
-                  header: 'On hand',
-                  align: 'right',
-                  cell: (r) => formatSplit(Number(r.physicalOnHand), levels),
-                },
+                { key: 'p', header: 'Produced', hideOnMobile: true, cell: (r) => d(r.productionDate) },
+                { key: 'e', header: 'Expiry', cell: (r) => d(r.expiryDate) },
+                { key: 'c', header: 'Condition', hideOnMobile: true, cell: (r) => r.conditionCode },
+                { key: 'q', header: 'On hand', align: 'right', cell: (r) => d(r.displayQuantity) },
               ]}
             />
           </section>
         ) : null}
       </div>
+      <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </Dialog>
   );
 }

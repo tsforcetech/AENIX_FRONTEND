@@ -27,7 +27,7 @@ import {
   type ActionSpec,
   type Row,
 } from '@/features/ops-shared/ops-ui';
-import { VENDOR_LOOKUP } from './PoCreateForm';
+import { PO_VAT_HINT, VAT_CODE_LOOKUP, VENDOR_LOOKUP } from './PoCreateForm';
 import { AmendmentForm, DeleteLineConfirm, PoLineForm, VendorResponseForm } from './PoForms';
 import {
   PO_PERM,
@@ -156,6 +156,8 @@ export function PoDetailPage() {
               'vatCode',
               'remarks',
             ],
+            lookups: { vatCode: VAT_CODE_LOOKUP },
+            hints: { vatCode: PO_VAT_HINT },
             extra: {
               concurrencyStamp: po.concurrencyStamp,
               vendorContactId: po.vendorContactId,

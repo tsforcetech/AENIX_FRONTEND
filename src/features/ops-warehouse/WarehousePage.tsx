@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ImportDialog } from './ImportDialog';
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, TriangleAlert } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardList, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -8,13 +8,12 @@ import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
-import { TextField } from '@/shared/ui/Field';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { ListChromeReset, ListPage, statusViews } from '@/shared/ui/ListPage';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { Tabs } from '@/shared/ui/Tabs';
-import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import {
   ActionDialog,
   d,
@@ -25,7 +24,9 @@ import {
 } from '@/features/ops-shared/ops-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { OutboundForm } from './OutboundPages';
-import { DOC_LABEL, readRecent, type DocKind } from './recent';
+import type { DocKind } from './doc-lists';
+import { categoryLabel, useDiscrepancyCategories } from './delta-api';
+import { WarehouseDocList } from './DocListsPage';
 import { AdjustmentForm, TransferForm } from './StockControlPages';
 import { SetupTab } from './SetupTab';
 import { UsageTab } from './UsageTab';
@@ -76,7 +77,7 @@ export function WarehousePage() {
     { value: 'stock', label: 'Stock', show: can('stock_inquiry') },
     { value: 'movements', label: 'Movements', show: can('movement_view') },
     { value: 'discrepancies', label: 'Discrepancies', show: can('discrepancy_manage') },
-    { value: 'documents', label: 'Transfers, counts & documents', show: true },
+    { value: 'documents', label: 'Documents', show: true },
     { value: 'setup', label: 'Setup', show: true },
     {
       value: 'usage',
@@ -734,6 +735,10 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
   const [status, setStatus] = useState('');
   const [action, setAction] = useState<ActionSpec>();
   const q = useWhGet<Row[]>(withQuery(`${WH}/discrepancies`, { ...scope(ctx), status: status || undefined }));
+  // BE-047: plain descriptions of the server's discrepancy categories.
+  const cats = useDiscrepancyCategories().data;
+  const catLabel = (c: unknown) =>
+    categoryLabel([...(cats?.inboundCategories ?? []), ...(cats?.outboundCategories ?? [])], c);
   return (
     <Card>
       <ListPage
@@ -756,7 +761,7 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
             {
               key: 'c',
               header: 'Issue',
-              cell: (r) => <span className="font-medium">{words(r.category)}</span>,
+              cell: (r) => <span className="font-medium">{catLabel(r.category)}</span>,
             },
             {
               key: 'q',
@@ -805,7 +810,7 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
                     variant="secondary"
                     onClick={() =>
                       setAction({
-                        title: `Resolve: ${words(r.category)}`,
+                        title: `Resolve: ${catLabel(r.category)}`,
                         description: 'Record what was decided and by whom it was authorised.',
                         schema: 'RecordDiscrepancyDispositionRequest',
                         include: ['status', 'proposedResolution', 'authorizedDisposition'],
@@ -834,25 +839,12 @@ function DiscrepanciesTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
-const DOC_PATH: Record<DocKind, string> = {
-  grns: '/ops/warehouse/grns/$id',
-  'release-orders': '/ops/warehouse/release-orders/$id',
-  dispatches: '/ops/warehouse/dispatches/$id',
-  pods: '/ops/warehouse/pods/$id',
-  returns: '/ops/warehouse/returns/$id',
-  transfers: '/ops/warehouse/transfers/$id',
-  'stock-counts': '/ops/warehouse/stock-counts/$id',
-  'stock-adjustments': '/ops/warehouse/stock-adjustments/$id',
-};
-
 function DocumentsTab({ ctx, onNew }: { ctx: Ctx; onNew: (f: 'transfer' | 'adjust') => void }) {
   const can = useCan();
   const navigate = useNavigate();
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
   const [kind, setKind] = useState<DocKind>('grns');
-  const [docId, setDocId] = useState('');
-  const recent = readRecent();
   return (
     <div className="space-y-5">
       <Card>
@@ -921,61 +913,13 @@ function DocumentsTab({ ctx, onNew }: { ctx: Ctx; onNew: (f: 'transfer' | 'adjus
         </CardBody>
       </Card>
       <Card>
-        <CardBody>
-          <h2 className="text-title-s font-semibold">Recent documents</h2>
-          <p className="mb-3 text-body-s text-fg-muted">
-            Receipts, releases, dispatches, deliveries, returns, transfers, counts and adjustments you opened
-            on this device. The server does not list these yet.
-          </p>
-          {recent.length === 0 ? (
-            <p className="text-body-s text-fg-muted">None yet.</p>
-          ) : (
-            <ul className="divide-y divide-border-subtle">
-              {recent.map((r) => (
-                <li
-                  key={`${r.kind}-${r.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-body-s"
-                >
-                  <Link
-                    to={DOC_PATH[r.kind]}
-                    params={{ id: r.id }}
-                    className="font-medium text-brand underline"
-                  >
-                    {DOC_LABEL[r.kind]} {r.number}
-                  </Link>
-                  <span className="text-caption text-fg-muted">{dt(r.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <form
-            className="mt-4 flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const id = docId.trim();
-              if (id) void navigate({ to: DOC_PATH[kind], params: { id } });
-            }}
-          >
-            <div className="w-56">
-              <PickField
-                label="Document type"
-                required
-                options={(Object.keys(DOC_LABEL) as DocKind[]).map((k) => ({
-                  value: k,
-                  label: DOC_LABEL[k],
-                }))}
-                value={kind}
-                onChange={(v) => setKind(v as DocKind)}
-              />
-            </div>
-            <div className="w-80">
-              <TextField label="Document id" value={docId} onChange={(e) => setDocId(e.target.value)} />
-            </div>
-            <Button type="submit" variant="secondary" icon={<Boxes aria-hidden="true" />}>
-              Open
-            </Button>
-          </form>
-        </CardBody>
+        <WarehouseDocList
+          level={2}
+          kind={kind}
+          onKind={setKind}
+          warehouseId={ctx.warehouseId}
+          customerId={ctx.customerId}
+        />
       </Card>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>

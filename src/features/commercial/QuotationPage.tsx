@@ -27,16 +27,19 @@ import {
   day,
   money,
   span,
+  today,
   useComCan,
   useComGet,
   useComWrite,
   withQuery,
   words,
   type Quotation,
+  type Paged,
   type QuoteLine,
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { ProposalView } from './ProposalView';
+import { chargeKindLabel } from './proposal-api';
 import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
@@ -48,6 +51,22 @@ import { useToast } from '@/shared/ui/Toast';
 import { Plus } from 'lucide-react';
 import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
+import { DocumentDiscountDialog, NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { LineCostCell, ServerCostPanel } from './LineCostSection';
+import { COST_MANAGE_PERMS } from './line-cost-save';
+import { documentDiscountText, hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
+import {
+  OVERRIDES,
+  OVERRIDE_PERM,
+  appliedPricing,
+  canRequestOverride,
+  overrideForLine,
+  overrideState,
+  type PriceOverride,
+} from './price-override';
 
 const OPEN = ['Draft', 'Submitted', 'Approved', 'Issued', 'Rejected'];
 
@@ -77,7 +96,16 @@ export function QuotationPage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<QuoteLine>();
   const [removing, setRemoving] = useState<QuoteLine>();
+  const [proposing, setProposing] = useState<QuoteLine>();
+  const [docDiscount, setDocDiscount] = useState(false);
   const toast = useToast();
+  // BE-153: price override requests raised on this quotation (pricing.override or selling-rate view).
+  const { principal } = useSession();
+  const mayRequest = hasPermission(principal, OVERRIDE_PERM);
+  const overrides = useComGet<Paged<PriceOverride>>(
+    withQuery(OVERRIDES, { sourceDocumentType: 'Quotation', sourceDocumentId: qid, pageSize: '100' }),
+    !!qid && can('quotation.view') && (mayRequest || hasPermission(principal, 'pricing.selling_rate.view')),
+  );
   const branded = useBrandedPrint((c) => (q.data ? quotationDoc(q.data, c) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'QUOTATION', label: 'Quotation' }],
@@ -110,7 +138,38 @@ export function QuotationPage() {
   const blocked = submitBlock(x.lines);
   // PUT/DELETE …/lines/{lineId} (handoff v1.7 §6.1): draft quotations, commercial.quotation.manage.
   const quoteGate = lineGate({ permitted: can('quotation.manage'), statusAllows: draft });
+  // BE-131: cost only when the server says this user may see it (false/null = hidden, never zero).
+  const costVisible = x.costVisible === true;
+  const costProps = (l?: QuoteLine) => ({
+    visible: costVisible,
+    manual: COST_MANAGE_PERMS.some((p) => hasPermission(principal, p)),
+    vendorId: l?.plannedVendorId ?? null,
+    hasCost: !!l?.costSourceType,
+  });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
+  const ovrOf = (l: QuoteLine) => overrideState(l, overrideForLine(l, overrides.data?.items ?? []));
+  const applyOverride = (l: QuoteLine, o: PriceOverride) =>
+    write.mutate(
+      {
+        method: 'put',
+        path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(l.id)}`), {
+          concurrencyStamp: stamp,
+        }),
+        body: quoteLineBody(
+          l,
+          {
+            serviceId: l.serviceId,
+            description: l.description,
+            quantity: Number(l.quantity),
+            unitOfMeasure: l.unitOfMeasure,
+            pricing: appliedPricing(l, o),
+          },
+          x.currency,
+          stamp,
+        ),
+      },
+      { onSuccess: () => toast({ title: `Approved price applied to ${l.description}` }) },
+    );
   const submitSpec: ActionSpec = {
     title: 'Submit for approval',
     description: 'The quotation is locked for approval. Someone other than you must approve it.',
@@ -154,10 +213,16 @@ export function QuotationPage() {
               onClick: () =>
                 setAction({
                   title: 'Record customer acceptance',
-                  description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number).`,
+                  description: `Valid until ${day(x.validUntil)}. Give the evidence (signed copy reference, email, PO number) and who signed for the customer.`,
                   schema: 'AcceptQuotationRequest',
-                  include: ['acceptanceEvidence'],
+                  include: ['acceptanceEvidence', 'acceptedByName', 'acceptedByDesignation', 'acceptedDate'],
                   required: ['acceptanceEvidence'],
+                  initial: { acceptedDate: today() },
+                  labels: {
+                    acceptedByName: 'Signed by (name)',
+                    acceptedByDesignation: 'Position',
+                    acceptedDate: 'Date signed',
+                  },
                   extra: { concurrencyStamp: stamp },
                   path: viaQuery('/accept'),
                   submitLabel: 'Record acceptance',
@@ -171,11 +236,32 @@ export function QuotationPage() {
       ? () =>
           setAction({
             title: 'Edit quotation',
+            description: 'The proposal, terms, documents and bank are changed with “Edit proposal”.',
             schema: 'UpdateQuotationRequest',
             method: 'put',
+            include: [
+              'contactPerson',
+              'contactEmail',
+              'contactPhone',
+              'currency',
+              'validFrom',
+              'validUntil',
+              'paymentTermsDays',
+            ],
             initial: { ...x },
             lookups: { currency: CURRENCY },
-            extra: { concurrencyStamp: stamp },
+            // Omitted structured fields keep what is saved (COMMERCIAL-006 update semantics).
+            extra: {
+              concurrencyStamp: stamp,
+              proposalDetails: undefined,
+              requiredDocuments: undefined,
+              commercialTermClauses: undefined,
+              warehouseId: undefined,
+              remittanceBankAccountId: undefined,
+              commercialTermsId: undefined,
+              commercialTerms: undefined,
+              remarks: undefined,
+            },
             path: self,
             submitLabel: 'Save',
             done: 'Quotation saved',
@@ -194,6 +280,7 @@ export function QuotationPage() {
           <>
             <Badge tone="neutral">Revision {x.currentRevisionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
+            <UnresolvedVatBadge d={x} />
           </>
         }
         subtitle={x.customerName ?? x.customerCode ?? undefined}
@@ -202,6 +289,31 @@ export function QuotationPage() {
         primary={primary}
         moreBusy={pe.busy}
         more={[
+          can('quotation.manage') && {
+            label: 'Duplicate quotation',
+            onSelect: () =>
+              setAction({
+                title: 'Duplicate quotation',
+                description:
+                  'Makes a new draft with the same customer, proposal and lines. Approvals, the enquiry link and orders are not copied; rates are checked again unless you untick it.',
+                schema: 'DuplicateQuotationRequest',
+                include: ['quotationDate', 'validFrom', 'validUntil', 'revalidateRates'],
+                initial: { quotationDate: today(), validFrom: today(), revalidateRates: true },
+                extra: { newQuotationNumber: null },
+                labels: { revalidateRates: 'Look up the rates again' },
+                path: comPath('quotations', x.id, '/duplicate'),
+                submitLabel: 'Duplicate',
+                done: 'Quotation duplicated',
+                onDone: (r: unknown) => {
+                  const id = (r as { id?: string } | null)?.id;
+                  if (id) void navigate({ to: '/crm/quotations/$id', params: { id } });
+                },
+              }),
+          },
+          can('config.manage') && {
+            label: 'Save as template',
+            onSelect: () => void navigate({ to: '/crm/quotation-templates/new', search: { from: x.id } }),
+          },
           can('quotation.manage') && {
             label: 'Copy to new quotation',
             onSelect: () => void navigate({ to: '/crm/quotations/new', search: { copyFrom: x.id } }),
@@ -302,6 +414,16 @@ export function QuotationPage() {
             ),
           },
           { label: 'Currency', value: x.currency },
+          ...(x.acceptedByName || x.acceptedDate
+            ? [
+                {
+                  label: 'Accepted by',
+                  value:
+                    [x.acceptedByName, x.acceptedByDesignation].filter(Boolean).join(', ') +
+                    (x.acceptedDate ? ` · ${day(x.acceptedDate)}` : ''),
+                },
+              ]
+            : []),
         ]}
       />
       {write.error && !action ? <ErrorNote error={write.error} /> : null}
@@ -312,6 +434,13 @@ export function QuotationPage() {
           <>
             {canAddLine || canAddPackage ? (
               <div className="flex flex-wrap gap-2">
+                {canAddLine && x.lines.length ? (
+                  <Button size="sm" variant="secondary" onClick={() => setDocDiscount(true)}>
+                    {documentDiscountText(x)
+                      ? `Discount on total (${documentDiscountText(x)})`
+                      : 'Discount on total'}
+                  </Button>
+                ) : null}
                 {canAddPackage ? (
                   <Button
                     size="sm"
@@ -383,7 +512,12 @@ export function QuotationPage() {
                   <span className="font-medium">{l.description}</span>
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {d(l.serviceName)}
+                    {l.chargeKind ? ` · ${chargeKindLabel(l.chargeKind)}` : ''}
+                    {l.rateDisplayText ? ` · ${l.rateDisplayText}` : ''}
                   </span>
+                  {l.plannedVendorName ? (
+                    <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -394,13 +528,31 @@ export function QuotationPage() {
               header: 'Priced from',
               hideOnMobile: true,
               cell: (l) => (
-                <Badge tone={l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
-                  {l.isUnpriced || l.rateSourceType === 'UnpricedDraft'
-                    ? 'Not priced yet'
-                    : words(l.rateSourceType)}
-                </Badge>
+                <div>
+                  <Badge tone={l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? 'warning' : 'neutral'}>
+                    {l.isUnpriced || l.rateSourceType === 'UnpricedDraft'
+                      ? 'Not priced yet'
+                      : l.rateSourceType === 'Override'
+                        ? 'Approved price'
+                        : words(l.rateSourceType)}
+                  </Badge>
+                  {l.rateSourceType === 'Override' ? null : (
+                    <OverrideBadge st={ovrOf(l)} currency={x.currency} />
+                  )}
+                </div>
               ),
             },
+            ...(x.lines.some((l) => lineDiscountText(l, x.currency))
+              ? [
+                  {
+                    key: 'disc',
+                    header: 'Discount',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: QuoteLine) => lineDiscountText(l, l.currency) ?? '—',
+                  },
+                ]
+              : []),
             {
               key: 'a',
               header: 'Amount',
@@ -409,9 +561,20 @@ export function QuotationPage() {
                 l.isUnpriced || l.rateSourceType === 'UnpricedDraft' ? (
                   <span className="text-fg-muted">Not priced</span>
                 ) : (
-                  money(l.lineAmount, l.currency)
+                  <NetAmount l={l} currency={l.currency} />
                 ),
             },
+            ...(costVisible
+              ? [
+                  {
+                    key: 'cost',
+                    header: 'Cost & margin',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: QuoteLine) => <LineCostCell l={l} currency={x.currency} />,
+                  },
+                ]
+              : []),
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
               name: (l) => l.description,
@@ -425,48 +588,84 @@ export function QuotationPage() {
                 write.reset();
                 setRemoving(l);
               },
+              extra: (l) => {
+                if (!draft) return null;
+                const st = ovrOf(l);
+                if (st.kind === 'approved' && can('quotation.manage'))
+                  return (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={write.isPending}
+                      aria-label={`Apply approved price to line ${x.lines.indexOf(l) + 1}`}
+                      onClick={() => {
+                        write.reset();
+                        applyOverride(l, st.o);
+                      }}
+                    >
+                      Apply approved price
+                    </Button>
+                  );
+                return mayRequest && canRequestOverride(l, st) ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Request a different price for line ${x.lines.indexOf(l) + 1}`}
+                    onClick={() => setProposing(l)}
+                  >
+                    Request a different price
+                  </Button>
+                ) : null;
+              },
             }),
           ]}
         />
         {/* A priced subtotal is never presented as the quotation total while lines are unpriced. */}
         <TotalsPanel
           rows={
-            totals.complete || !x.lines.length
-              ? [
-                  { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
-                  { label: 'VAT', value: 'Added on the invoice', muted: true },
-                  {
-                    label: `Total before VAT (${x.currency})`,
-                    value: money(x.subtotalAmount, x.currency),
-                    total: true,
-                  },
-                ]
-              : [
-                  {
-                    label: `Priced lines (${totals.pricedCount} of ${x.lines.length})`,
-                    value: money(totals.pricedSubtotal, x.currency),
-                  },
-                  {
-                    label: 'Not priced yet',
-                    value: `${unpriced} line${unpriced > 1 ? 's' : ''}`,
-                    muted: true,
-                  },
-                  {
-                    label: `Total (${x.currency})`,
-                    value: 'Incomplete until every line is priced',
-                    total: true,
-                  },
-                ]
+            totals.complete && hasServerTotals(x)
+              ? serverTotalRows(x)
+              : totals.complete || !x.lines.length
+                ? [
+                    { label: 'Sub total', value: money(x.subtotalAmount, x.currency) },
+                    { label: 'VAT', value: 'Added on the invoice', muted: true },
+                    {
+                      label: `Total before VAT (${x.currency})`,
+                      value: money(x.subtotalAmount, x.currency),
+                      total: true,
+                    },
+                  ]
+                : [
+                    {
+                      label: `Priced lines (${totals.pricedCount} of ${x.lines.length})`,
+                      value: money(totals.pricedSubtotal, x.currency),
+                    },
+                    {
+                      label: 'Not priced yet',
+                      value: `${unpriced} line${unpriced > 1 ? 's' : ''}`,
+                      muted: true,
+                    },
+                    {
+                      label: `Total (${x.currency})`,
+                      value: 'Incomplete until every line is priced',
+                      total: true,
+                    },
+                  ]
           }
         />
       </DocumentSection>
-      <DocumentSection title="Proposal and terms">
-        <ProposalView
-          remarks={x.remarks}
-          terms={x.commercialTerms}
-          currency={x.currency}
-          paymentDays={x.paymentTermsDays}
-        />
+      {costVisible && x.lines.length ? <ServerCostPanel d={x} /> : null}
+      <DocumentSection
+        title="Proposal and terms"
+        actions={
+          draft && can('quotation.manage') ? (
+            <ButtonLink to="/crm/quotations/$id/proposal" params={{ id: x.id }} size="sm" variant="secondary">
+              Edit proposal
+            </ButtonLink>
+          ) : undefined
+        }
+      >
+        <ProposalView q={x} />
       </DocumentSection>
       <Tabs
         label="Quotation sections"
@@ -537,6 +736,9 @@ export function QuotationPage() {
           effectiveDate={x.validFrom}
           manual={can('quotation.manual_price')}
           rateLookup={can('quotation.view')}
+          discount={{ suggest: true }}
+          cost={costProps()}
+          scope={{ projectId: x.customerProjectId, warehouseId: x.warehouseId }}
           onClose={() => setAdding(false)}
           write={write}
           submit={(l) => ({
@@ -554,6 +756,7 @@ export function QuotationPage() {
               remarks: null,
               concurrencyStamp: x.concurrencyStamp,
               ...l.pricing,
+              ...l.extra,
             },
           })}
         />
@@ -566,6 +769,15 @@ export function QuotationPage() {
           effectiveDate={x.validFrom}
           manual={can('quotation.manual_price')}
           rateLookup={can('quotation.view')}
+          discount={{
+            type: editing.discountType ?? (editing.discountAmount ? 'Amount' : null),
+            value: editing.discountValue ?? editing.discountAmount,
+          }}
+          cost={costProps(editing)}
+          scope={{
+            projectId: editing.customerProjectId ?? x.customerProjectId,
+            warehouseId: editing.warehouseId ?? x.warehouseId,
+          }}
           onClose={() => setEditing(undefined)}
           write={write}
           initial={{
@@ -583,6 +795,15 @@ export function QuotationPage() {
             }),
             body: quoteLineBody(editing, l, x.currency, stamp),
           })}
+        />
+      ) : null}
+      {docDiscount ? <DocumentDiscountDialog q={x} onClose={() => setDocDiscount(false)} /> : null}
+      {proposing ? (
+        <RequestOverrideDialog
+          quotation={x}
+          line={proposing}
+          label={`Line ${x.lines.indexOf(proposing) + 1} · ${proposing.description}`}
+          onClose={() => setProposing(undefined)}
         />
       ) : null}
       {removing ? (

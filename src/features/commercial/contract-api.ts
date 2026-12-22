@@ -1,6 +1,6 @@
 import type { LookupSpec } from '@/features/master-data/registry';
 import type { Row } from '@/features/ops-shared/ops-ui';
-import { COM } from './commercial-api';
+import { COM, type CommercialTotals } from './commercial-api';
 
 /**
  * Contracts (OP004) and customer projects (OP005) — CommercialEndpoints.cs (CE:1054-1500),
@@ -78,10 +78,18 @@ export interface ContractLine extends Row {
   estimatedQuantity: number | null;
   sourceRateType: string | null;
   remarks: string | null;
+  // Dec-21 delta: carried-forward discount (BE-147), planned vendor / cost (BE-129–131).
+  discountType?: string | null;
+  discountValue?: number | null;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  plannedVendorId?: string | null;
+  plannedVendorName?: string | null;
+  estimatedTotalCost?: number | null;
 }
 
 /** ContractDto (CD:336-367). */
-export interface Contract extends Row {
+export interface Contract extends Row, CommercialTotals {
   id: string;
   contractNumber: string;
   contractName: string;

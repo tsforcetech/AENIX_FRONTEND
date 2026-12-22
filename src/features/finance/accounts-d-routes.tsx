@@ -1,6 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 import type { AppParentRoute } from '@/app/routes-base';
-import { BankRecPage, BankRecSessionPage, BankStatementsPage } from './BankRecPages';
+import { BankRecPage, BankRecSessionPage, BankStatementPage, BankStatementsPage } from './BankRecPages';
 import {
   CustomerAdvancePage,
   CustomerAdvancesPage,
@@ -62,6 +62,11 @@ export function accountsDRoutes(parent: AppParentRoute) {
       getParentRoute: () => parent,
       path: 'finance/bank-statements',
       component: BankStatementsPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'finance/bank-statements/$id',
+      component: BankStatementPage,
     }),
     createRoute({
       getParentRoute: () => parent,

@@ -474,6 +474,8 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
       vatTypeId: { resource: 'vat-types', value: 'id' },
       vatRateId: { resource: 'vat-rates', value: 'id' },
       defaultExecutionMethodId: { resource: 'execution-methods', value: 'id' },
+      // BE-143: preferred vendor, suggested as the planned vendor on new quotation lines.
+      defaultVendorId: { resource: 'vendors', value: 'id' },
     },
     // GET masks these without master.service.cost_view (MaskServiceCost M2619); PUT overwrites them.
     costFields: {
@@ -1319,6 +1321,14 @@ export const LOOKUP_ONLY: Record<
     view: 'commercial.config.view',
     codeField: 'code',
     nameField: 'name',
+  },
+  // BE-186: customer projects as a picker (project-scoped selling rates and quotation lines).
+  'customer-projects': {
+    path: '/api/v1/commercial/projects',
+    view: 'commercial.project.view',
+    paged: true,
+    codeField: 'projectCode',
+    nameField: 'projectName',
   },
   'lost-enquiry-reasons': {
     path: '/api/v1/commercial/lost-enquiry-reasons',

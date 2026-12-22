@@ -44,8 +44,8 @@ describe('quotation line edit (FE-INT-08)', () => {
       'AED',
       'stamp-1',
     );
-    // Every key is a contract field and every required field is sent; newer optional fields
-    // (discounts, cost, vendor, charge kind — Dec-21 delta) are omitted so the server keeps them.
+    // Every key is a contract field and every required field is sent; the discount, planned vendor and
+    // cost (cleared by the server when left out — Dec-21 delta) are sent back as they are.
     const fields = contractFields('AddQuotationLineRequest');
     const names = new Set(fields.map((f) => f.name));
     for (const k of Object.keys(body)) expect(names.has(k)).toBe(true);

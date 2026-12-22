@@ -17,6 +17,7 @@ import { ReportError, reportErrorText } from './insights-ui';
 import {
   DASHBOARDS,
   dashboardPermission,
+  preferenceState,
   reportingApi,
   rptKey,
   useDashboard,
@@ -310,6 +311,9 @@ export function DashboardPage({ code: fixed }: { code?: string }) {
         }
       >
         <div className="space-y-4">
+          <p className="text-body-s text-fg-muted" data-testid="dashboard-pref-state">
+            {preferenceState(pref.data)}
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
               label="Default period"

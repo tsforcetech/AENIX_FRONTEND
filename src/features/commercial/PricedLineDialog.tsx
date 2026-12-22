@@ -7,7 +7,23 @@ import { useToast } from '@/shared/ui/Toast';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { d, type Row, type WriteVars } from '@/features/ops-shared/ops-ui';
-import { COM, SERVICE, UOM, money, today, useComWrite, words, type RatePick } from './commercial-api';
+import {
+  COM,
+  SERVICE,
+  UOM,
+  money,
+  today,
+  useComGet,
+  useComWrite,
+  words,
+  type RatePick,
+} from './commercial-api';
+import { SelectField } from '@/shared/ui/Field';
+import { DISCOUNT_TYPE_OPTIONS } from './DiscountUi';
+import { LineCostSection } from './LineCostSection';
+import { WAREHOUSE } from '@/features/ops-warehouse/wh-api';
+import { costFields, costProblem, type CostChoice } from './line-cost-save';
+import { discountFields, discountProblem, suggestionSourceLabel, type DiscountSuggestion } from './discounts';
 
 export interface PricedLine {
   serviceId: string;
@@ -16,6 +32,8 @@ export interface PricedLine {
   unitOfMeasure: string;
   /** unitSellingPrice, rateSourceType, rateCard/Line/Version, isUnpriced, manualPriceReason. */
   pricing: Record<string, unknown>;
+  /** Line discount (BE-144) and the confirmed customer default discount (BE-151), when offered. */
+  extra?: Record<string, unknown>;
 }
 
 /**
@@ -34,6 +52,9 @@ export function PricedLineDialog({
   write,
   submit,
   initial,
+  discount,
+  cost,
+  scope,
 }: {
   customerId: string;
   currency: string;
@@ -47,6 +68,21 @@ export function PricedLineDialog({
   submit: (l: PricedLine) => WriteVars;
   /** Editing a saved line (quotations, FE-INT-08): prefilled; "Keep the current price" resends its pricing. */
   initial?: PricedLine & { label: string };
+  /**
+   * Offer a line discount (BE-144; quotation lines). `suggest`: look up the customer's default discount
+   * (GET /commercial/customers/{id}/discount-suggestion, BE-151) and offer it — never applied silently.
+   */
+  discount?: { type?: string | null; value?: number | string | null; suggest?: boolean };
+  /**
+   * Planned vendor and saved estimated cost (BE-129/130/132). `visible` comes from the document's
+   * costVisible (false/null: cost is hidden, never zero); `manual` = may type a cost.
+   */
+  cost?: { visible: boolean; manual: boolean; vendorId?: string | null; hasCost?: boolean };
+  /**
+   * BE-186: project / site the line is for (defaults from the line or the document). Sent to the rate
+   * lookup and on the line; project- or site-specific rates only match when they are given.
+   */
+  scope?: { projectId?: string | null; warehouseId?: string | null };
 }) {
   const find = useComWrite();
   const serviceNames = useNames(SERVICE);
@@ -69,6 +105,28 @@ export function PricedLineDialog({
   );
   const [reason, setReason] = useState(initManual ? String(initPricing?.manualPriceReason ?? '') : '');
   const [problem, setProblem] = useState<string>();
+  const [discType, setDiscType] = useState(discount?.type ?? 'Percent');
+  const [discValue, setDiscValue] = useState(
+    discount?.value != null && Number(discount.value) > 0 ? String(discount.value) : '',
+  );
+  const sugg = useComGet<DiscountSuggestion>(
+    `${COM}/customers/${encodeURIComponent(customerId)}/discount-suggestion`,
+    !!discount?.suggest && !!customerId,
+  );
+  const suggestion = sugg.data?.hasSuggestion || sugg.data?.hasConflict ? sugg.data : undefined;
+  const [useDefault, setUseDefault] = useState('');
+  const [projectId, setProjectId] = useState(scope?.projectId ?? '');
+  const [siteId, setSiteId] = useState(scope?.warehouseId ?? '');
+  const projects = useComGet<{ items: Row[] }>(
+    `${COM}/projects?customerId=${encodeURIComponent(customerId)}&page=1&pageSize=100`,
+    !!scope && !!customerId,
+  );
+  const [costChoice, setCostChoice] = useState<CostChoice>({
+    vendorId: cost?.vendorId ?? '',
+    source: cost?.hasCost ? 'keep' : '',
+    manualCost: '',
+    reason: '',
+  });
   const close = () => {
     write.reset();
     find.reset();
@@ -154,6 +212,27 @@ export function PricedLineDialog({
               manualPriceReason: null,
             };
           }
+          let extra: Record<string, unknown> | undefined;
+          if (discount) {
+            const unpricedLine = mode === 'later';
+            const dp = unpricedLine ? undefined : discountProblem(discType, discValue);
+            if (dp) return setProblem(dp);
+            extra = unpricedLine ? discountFields('', '') : discountFields(discType, discValue);
+            // BE-151: the default is applied only when the user ticks it, and only without a typed discount.
+            if (!unpricedLine && useDefault && !extra.discountType)
+              extra = { ...extra, applyDefaultDiscount: true, defaultDiscountSource: useDefault };
+          }
+          if (scope) extra = { ...extra, customerProjectId: projectId || null, warehouseId: siteId || null };
+          if (cost) {
+            const cp = cost.visible ? costProblem(costChoice) : undefined;
+            if (cp) return setProblem(cp);
+            extra = {
+              ...extra,
+              ...(costChoice.source === 'keep' || !cost.visible
+                ? { plannedVendorId: costChoice.vendorId || null }
+                : costFields(costChoice, currency)),
+            };
+          }
           write.mutate(
             submit({
               serviceId,
@@ -161,6 +240,7 @@ export function PricedLineDialog({
               quantity: Number(quantity),
               unitOfMeasure: uom,
               pricing,
+              extra,
             }),
             {
               onSuccess: () => {
@@ -215,6 +295,39 @@ export function PricedLineDialog({
               hint="Shown to the customer."
             />
           </div>
+          {scope ? (
+            <>
+              <SelectField
+                label="Customer project"
+                value={projectId}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  setFound(undefined);
+                  setPick(undefined);
+                }}
+                options={[
+                  { value: '', label: 'No project (general rates)' },
+                  ...(projects.data?.items ?? [])
+                    .filter((p) => !['Cancelled', 'Closed'].includes(String(p.status)))
+                    .map((p) => ({
+                      value: String(p.id),
+                      label: `${String(p.projectCode)} · ${String(p.projectName)}`,
+                    })),
+                ]}
+              />
+              <LookupPick
+                label="Site"
+                spec={WAREHOUSE}
+                value={siteId}
+                onChange={(v) => {
+                  setSiteId(v);
+                  setFound(undefined);
+                  setPick(undefined);
+                }}
+                hint="Project or site rates apply only when chosen here."
+              />
+            </>
+          ) : null}
         </div>
         <fieldset className="space-y-2">
           <legend className="text-body-s font-semibold">Price</legend>
@@ -275,6 +388,7 @@ export function PricedLineDialog({
                       selectedRateLineId: null,
                       selectedRateVersion: null,
                       quantity: Number(quantity) || null,
+                      ...(scope ? { customerProjectId: projectId || null, warehouseId: siteId || null } : {}),
                     },
                   },
                   { onSuccess: (r) => setFound(r as unknown as RatePick) },
@@ -310,6 +424,10 @@ export function PricedLineDialog({
                           />
                           {d(c.rateCardCode)} · {money(c.unitRate, c.currency)} / {d(c.unitOfMeasure)} ·{' '}
                           {words(c.rateSourceType)}
+                          {c.customerProjectId
+                            ? ` · project ${d(c.customerProjectCode ?? c.customerProjectName)}`
+                            : ''}
+                          {c.warehouseId ? ` · site ${d(c.warehouseCode ?? c.warehouseName)}` : ''}
                         </label>
                       </li>
                     ))}
@@ -342,6 +460,79 @@ export function PricedLineDialog({
             The line is added without a price. The document cannot be submitted or confirmed until every line
             has a price.
           </p>
+        ) : null}
+        {discount && mode !== 'later' ? (
+          <fieldset className="space-y-2">
+            <legend className="text-body-s font-semibold">Discount</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Discount as"
+                value={discType}
+                onChange={(e) => setDiscType(e.target.value)}
+                options={DISCOUNT_TYPE_OPTIONS}
+              />
+              <TextField
+                label={discType === 'Percent' ? 'Line discount (%)' : `Line discount (${currency})`}
+                inputMode="decimal"
+                value={discValue}
+                onChange={(e) => setDiscValue(e.target.value)}
+                hint="Leave empty for no discount. The server works out the net amount."
+              />
+            </div>
+            {suggestion && !discValue.trim() ? (
+              suggestion.hasConflict ? (
+                <div className="space-y-1 text-body-s" role="group" aria-label="Default discount">
+                  <p>The customer and its category have different default discounts. Apply one?</p>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="default-discount"
+                      checked={!useDefault}
+                      onChange={() => setUseDefault('')}
+                    />{' '}
+                    No default discount
+                  </label>
+                  {suggestion.choices.map((c) => (
+                    <label key={c.source} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="default-discount"
+                        checked={useDefault === c.source}
+                        onChange={() => setUseDefault(c.source)}
+                      />{' '}
+                      {c.discountPercent}% — {suggestionSourceLabel(c.source)}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <label className="flex items-center gap-2 text-body-s">
+                  <input
+                    type="checkbox"
+                    checked={!!useDefault}
+                    onChange={(e) =>
+                      setUseDefault(e.target.checked ? (suggestion.suggestedSource ?? 'Customer') : '')
+                    }
+                  />
+                  Apply the {suggestionSourceLabel(suggestion.suggestedSource)} discount of{' '}
+                  {String(suggestion.suggestedDiscountPercent)}%
+                </label>
+              )
+            ) : null}
+          </fieldset>
+        ) : null}
+        {cost ? (
+          <LineCostSection
+            value={costChoice}
+            onChange={setCostChoice}
+            visible={cost.visible}
+            manual={cost.manual}
+            hasSaved={!!cost.hasCost}
+            serviceId={serviceId}
+            uom={uom}
+            currency={currency}
+            date={effectiveDate || today()}
+            quantity={Number(quantity) || undefined}
+          />
         ) : null}
         {problem ? (
           <p role="alert" className="text-body-s text-danger">

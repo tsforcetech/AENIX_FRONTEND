@@ -141,6 +141,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     links: [
       { label: 'Enquiry pipelines', to: '/crm/pipelines', permission: 'commercial.config.view' },
       {
+        label: 'Quotation templates',
+        to: '/crm/quotation-templates',
+        permission: 'commercial.config.view',
+        keywords: 'proposal template quote',
+      },
+      {
         label: 'Customer categories',
         to: '/masters/customer-categories',
         permission: 'master.reference.view',

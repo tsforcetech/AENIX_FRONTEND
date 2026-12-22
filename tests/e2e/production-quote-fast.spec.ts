@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
+import { seedTemplates } from './proposal-seed';
 
 /** QUOTE-FAST: a storage proposal in seconds — templates, proposal sections and the one price box. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -19,6 +20,8 @@ const perms = (manual: boolean) => ({
     'master.service.view',
     'master.reference.view',
     'master.warehouse.view',
+    'commercial.config.view',
+    'document.config.view',
   ],
 });
 
@@ -73,6 +76,21 @@ function seed(state: MockState) {
     { id: 'u-2', code: 'UNIT', name: 'Unit', isActive: true },
   ];
   state.masters.warehouses = [{ id: 'wh-1', code: 'WH1', name: 'Main warehouse', status: 'Active' }];
+  state.masters['document-types'] = [
+    { id: 'dt-tl', code: 'TL', name: 'Trade licence', isActive: true },
+    { id: 'dt-vat', code: 'VAT', name: 'VAT certificate', isActive: true },
+  ];
+  seedTemplates(state, [
+    {
+      id: 'pdr-1',
+      partyType: 'Customer',
+      partyCategoryCode: null,
+      documentTypeId: 'dt-tl',
+      isRequired: true,
+      applicableStage: 'Quotation',
+      isActive: true,
+    },
+  ]);
 }
 
 async function start(page: Page, manual = true, more?: (state: MockState) => Promise<void>) {
@@ -92,51 +110,51 @@ async function start(page: Page, manual = true, more?: (state: MockState) => Pro
 const created = (state: MockState) =>
   state.posts.find((x) => x.url === '/api/v1/commercial/quotations')!.body as Record<string, unknown>;
 
-test('quote fast: "Chiller storage" fills the proposal and the lines; saved as text; reopens as sections', async ({
+test('quote fast: a server template fills the proposal and the lines; saved structured; reopens as sections', async ({
   page,
 }) => {
   const { state, form } = await start(page);
-  // Services load with the table; the template matches them by name.
   await expect(form.getByRole('combobox', { name: 'Service line 1' })).toBeEnabled();
+  // BE-142: the company's active server templates are offered; retired ones are not.
+  await expect(form.getByRole('button', { name: 'Retired template' })).toHaveCount(0);
   await form.getByRole('button', { name: 'Chiller storage' }).click();
   await expect(form.getByRole('button', { name: 'Chiller storage' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Lines: storage, inbound, outbound and deposit found; the rest are listed as missing.
-  await expect(form.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Chiller food storage');
-  await expect(form.getByRole('textbox', { name: 'Description line 4' })).toHaveValue(
-    'Refundable security deposit',
-  );
+  // Lines: the template's services; a service not in the list is reported, never invented.
+  await expect(form.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Chiller storage');
+  await expect(form.getByRole('textbox', { name: 'Description line 4' })).toHaveValue('Security deposit');
   await expect(form.getByRole('combobox', { name: 'Service line 5' })).toHaveCount(0);
-  await expect(form.getByText(/^Not in your services: Wrapping charges, Sorting charges/)).toBeVisible();
+  await expect(form.getByText('Not added: Wrapping charges.')).toBeVisible();
   await expect(form.getByRole('textbox', { name: 'Price line 1', exact: true })).toHaveValue('12.5');
-  await expect(form.getByText('Agreed rate · Selling Negotiated').first()).toBeVisible();
 
-  // Sections collapse to one-line summaries; Requirements is open.
+  // Sections collapse to one-line summaries filled from the template.
   const sub = (name: string) => form.getByRole('button', { name: new RegExp(`^${name}`) });
   await expect(sub('Requirements')).toHaveAttribute('aria-expanded', 'true');
-  await expect(sub('Scope of services')).toHaveAttribute('aria-expanded', 'false');
-  await expect(sub('Scope of services')).toContainText('6 included · 4 excluded');
   await expect(sub('Commercial conditions')).toContainText('minimum AED 1,500 per month');
-  await expect(sub('General terms')).toContainText('11 clauses · valid until 1 Jan 2027');
+  await expect(sub('General terms')).toContainText('4 clauses · valid until 1 Jan 2027');
   await form.getByRole('textbox', { name: 'Cargo type' }).fill('Fresh produce');
   await expect(sub('Requirements')).toContainText(
     'Chiller +7 °C · Fresh produce · TBD volume · starts immediately',
   );
 
-  // Open the rest and adjust: a custom inclusion, a shorter notice, one clause fewer.
+  // Facility from the warehouse master, a custom inclusion, documents from the master, ordered clauses.
   await sub('Offered facility').click();
-  await form.getByRole('combobox', { name: 'Location' }).fill('Main warehouse');
+  await form.getByRole('combobox', { name: 'Warehouse' }).selectOption({ label: 'Main warehouse' });
   await sub('Scope of services').click();
   await form.getByRole('textbox', { name: 'Add item to included' }).fill('Temperature log on request');
   await form.getByRole('textbox', { name: 'Add item to included' }).press('Enter');
-  await sub('Commercial conditions').click();
   await sub('Required documents').click();
+  await form.getByRole('checkbox', { name: 'Trade licence' }).check();
+  await form.getByRole('combobox', { name: 'Add another document type' }).selectOption({
+    label: 'VAT certificate',
+  });
   await sub('General terms').click();
   await form.getByRole('textbox', { name: 'Termination notice (days)' }).fill('30');
-  await form.getByRole('button', { name: 'Remove clause 11' }).click();
   await form.getByRole('button', { name: 'Move clause 2 down' }).click();
-  await form.getByRole('textbox', { name: 'Notes' }).fill('Rates agreed on the site visit.');
-  await expect(form.getByText(/^Proposal text [\d,]+ \/ 2,000$/)).toBeVisible();
+  await form.getByRole('button', { name: 'Remove clause 3' }).click();
+  await form.getByRole('textbox', { name: 'Notes', exact: true }).fill('Rates agreed on the site visit.');
+  // TEXT_LIMIT is gone: no character counter.
+  await expect(form.getByText(/^Proposal text/)).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   // Ctrl+S works even with focus on an open section's toggle.
@@ -144,28 +162,63 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await page.keyboard.press('Control+s');
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
   const body = created(state);
-  const remarks = String(body.remarks);
-  expect(remarks).toContain(
-    'REQUIREMENTS\n- Start date: Immediate\n- Cargo type: Fresh produce\n- Volume: TBD',
+  expect(body).toMatchObject({
+    templateId: 'tpl-cs',
+    remarks: null,
+    warehouseId: 'wh-1',
+    proposalDetails: {
+      serviceStartNote: 'Immediate',
+      cargoType: 'Fresh produce',
+      estimatedVolumeUnit: 'TBD',
+      storageType: 'Chiller +7 °C',
+      offeredWarehouseId: 'wh-1',
+      minimumBillingAmount: 1500,
+      minimumBillingPeriod: 'month',
+      invoiceCycle: 'Month end',
+      additionalNotes: 'Rates agreed on the site visit.',
+    },
+  });
+  const details = body.proposalDetails as Record<string, unknown>;
+  expect(details.scopeInclusions).toEqual(expect.arrayContaining(['Temperature log on request']));
+  expect(details.scopeExclusions).toEqual(expect.arrayContaining(['Customs clearance and duties']));
+  expect(body.commercialTermClauses).toEqual([
+    {
+      commercialTermsId: null,
+      title: 'Validity',
+      formattedText: 'This quotation is valid until 1 Jan 2027.',
+      displayOrder: 1,
+    },
+    {
+      commercialTermsId: null,
+      title: 'Insurance',
+      formattedText: 'Goods are stored at the owner’s risk.',
+      displayOrder: 2,
+    },
+    {
+      commercialTermsId: null,
+      title: '',
+      formattedText: "Either party can terminate this contract by giving 30 days' written notice.",
+      displayOrder: 3,
+    },
+  ]);
+  expect(body.requiredDocuments).toMatchObject([
+    { partyDocumentRequirementId: 'pdr-1', documentTypeId: 'dt-tl', documentName: 'Trade licence' },
+    { partyDocumentRequirementId: null, documentTypeId: 'dt-vat', documentName: 'VAT certificate' },
+  ]);
+  expect(String(body.commercialTerms).split('\n')[0]).toBe(
+    '1. Validity: This quotation is valid until 1 Jan 2027.',
   );
-  expect(remarks).toContain('FACILITY\n- Storage type: Chiller +7 °C\n- Location: Main warehouse');
-  expect(remarks).toContain('- Temperature log on request');
-  expect(remarks).toContain(
-    'COMMERCIAL CONDITIONS\n- Minimum billing: AED 1,500 per month\n- Invoice cycle: Month end',
-  );
-  expect(remarks).toContain('REQUIRED DOCUMENTS\n- Trade licence and VAT certificate');
-  expect(remarks.endsWith('NOTES\nRates agreed on the site visit.')).toBe(true);
-  const terms = String(body.commercialTerms).split('\n');
-  expect(terms[0]).toBe('1. Validity: This quotation is valid until 1 Jan 2027.');
-  expect(terms[1]).toBe('2. We keep a single SKU and a single expiry on one pallet.');
-  expect(terms[2]).toBe('3. All space is subject to availability.');
-  expect(terms).toContain("4. Either party can terminate this contract by giving 30 days' written notice.");
-  expect(terms).toHaveLength(10);
   expect(body.lines).toMatchObject([
-    { serviceId: 'svc-cs', description: 'Chiller food storage', remarks: 'Per pallet per day occupied' },
-    { serviceId: 'svc-in' },
-    { serviceId: 'svc-out' },
-    { serviceId: 'svc-dep', unitOfMeasure: 'UNIT' },
+    {
+      serviceId: 'svc-cs',
+      description: 'Chiller storage',
+      remarks: 'Per pallet per day occupied',
+      chargeKind: 'Recurring',
+      rateDisplayText: 'per pallet / day',
+    },
+    { serviceId: 'svc-in', chargeKind: 'OneTime' },
+    { serviceId: 'svc-out', chargeKind: 'OneTime' },
+    { serviceId: 'svc-dep', unitOfMeasure: 'UNIT', chargeKind: 'RefundableDeposit' },
   ]);
 
   // The detail page shows the sections, not one block of text.
@@ -174,8 +227,9 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await expect(view).toContainText('Fresh produce');
   await expect(view.getByRole('heading', { name: 'Scope — excluded' })).toBeVisible();
   await expect(view.getByRole('listitem').filter({ hasText: 'Customs clearance and duties' })).toBeVisible();
-  await expect(view).toContainText('Within 30 days of the invoice date');
-  await expect(view).not.toContainText('REQUIREMENTS');
+  await expect(view.getByRole('heading', { name: 'Required documents' })).toBeVisible();
+  await expect(view).toContainText('VAT certificate');
+  await expect(view).toContainText('Insurance');
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   // Copy to a new quotation: the sections round-trip into the editor.
@@ -183,8 +237,10 @@ test('quote fast: "Chiller storage" fills the proposal and the lines; saved as t
   await page.getByRole('menuitem', { name: 'Copy to new quotation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New quotation' })).toBeVisible();
   await expect(sub('Requirements')).toContainText('Chiller +7 °C · Fresh produce');
-  await expect(sub('Scope of services')).toContainText('7 included · 4 excluded');
-  await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Rates agreed on the site visit.');
+  await expect(sub('Required documents')).toContainText('2 documents');
+  await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue(
+    'Rates agreed on the site visit.',
+  );
   await sub('General terms').click();
   await expect(page.getByRole('textbox', { name: 'Termination notice (days)' })).toHaveValue('30');
 });
@@ -238,22 +294,15 @@ test('quote fast: without the manual-price permission the agreed rate is read-on
   ]);
 });
 
-test('quote fast: proposal text over 2,000 characters blocks saving and says what to shorten', async ({
-  page,
-}) => {
+test('quote fast: a long proposal saves in full — no 2,000-character limit', async ({ page }) => {
   const { state, form } = await start(page);
-  await form.getByRole('button', { name: 'Ambient food storage' }).click();
-  await form.getByRole('textbox', { name: 'Notes' }).fill('x'.repeat(1500));
-  await expect(form.getByText(/^Proposal text 2,\d{3} \/ 2,000$/)).toBeVisible();
-  await page.getByRole('button', { name: 'Save as draft' }).click();
-  const summary = page.locator('[data-error-summary]');
-  await expect(summary).toContainText(
-    /The proposal text is 2,\d{3} characters; the limit is 2,000\. Shorten Notes/,
-  );
-  expect(state.posts.some((x) => x.url === '/api/v1/commercial/quotations')).toBe(false);
-  await form.getByRole('textbox', { name: 'Notes' }).fill('Short note.');
+  await expect(form.getByRole('combobox', { name: 'Service line 1' })).toBeEnabled();
+  await form.getByRole('button', { name: 'Dry storage (CBM)' }).click();
+  await form.getByRole('textbox', { name: 'Notes', exact: true }).fill('x'.repeat(3000));
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Quotation QT-/ })).toBeVisible();
+  const details = created(state).proposalDetails as Record<string, unknown>;
+  expect(String(details.additionalNotes)).toHaveLength(3000);
 });
 
 test('quote fast: customer, template, save — saving straight away waits for the agreed rates', async ({
@@ -268,7 +317,8 @@ test('quote fast: customer, template, save — saving straight away waits for th
   expect(body.lines).toMatchObject([
     {
       serviceId: 'svc-cs',
-      description: 'Dry storage',
+      description: 'Chiller storage',
+      unitOfMeasure: 'CBM',
       rateSourceType: 'SellingNegotiated',
       unitSellingPrice: 12.5,
     },
@@ -276,7 +326,7 @@ test('quote fast: customer, template, save — saving straight away waits for th
     { serviceId: 'svc-out', rateSourceType: 'SellingNegotiated' },
     { serviceId: 'svc-dep', rateSourceType: 'SellingNegotiated' },
   ]);
-  expect(String(body.remarks)).toContain('SCOPE — INCLUDED\n- Receipt, put-away and rack/floor storage');
+  expect(body).toMatchObject({ templateId: 'tpl-dry', proposalDetails: { storageCondition: 'Ambient' } });
   expect(String(body.commercialTerms)).toMatch(/^1\. Validity: This quotation is valid until 1 Jan 2027\./);
 });
 

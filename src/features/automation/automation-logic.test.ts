@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildExpression,
+  catalogueBlocker,
+  outboxCanRetry,
+  outboxEventLabel,
   describeSchedule,
   formatDuration,
   isFinanceHandler,
@@ -67,5 +70,35 @@ describe('schedule expressions', () => {
     expect(formatDuration(42_000)).toBe('42 s');
     expect(formatDuration(65_000)).toBe('1 min 5 s');
     expect(formatDuration(null)).toBe('—');
+  });
+});
+
+describe('DELTA-1221 automation (BE-086 / BE-088)', () => {
+  const item = {
+    handlerKey: 'reminders.workflow_alerts',
+    displayName: 'Workflow Reminders',
+    category: 'Notifications',
+    requiredPermission: 'automation.jobs.run',
+    affectsFinance: false,
+    requiresExplicitApproval: false,
+    isEnabledInConfiguration: true,
+    payloadSchemaDescription: '{}',
+    supportedSourceResourceType: null,
+  };
+  it('blocks handlers the catalogue marks as finance, approval-only or switched off', () => {
+    expect(catalogueBlocker(item)).toBeUndefined();
+    expect(catalogueBlocker({ ...item, affectsFinance: true })).toMatch(/billing workbench/);
+    expect(catalogueBlocker({ ...item, isEnabledInConfiguration: false })).toMatch(/switched off/);
+    expect(catalogueBlocker({ ...item, requiresExplicitApproval: true })).toMatch(/approval/);
+  });
+  it('offers outbox retry only for failed or parked messages', () => {
+    expect(outboxCanRetry('Failed')).toBe(true);
+    expect(outboxCanRetry('DeadLettered')).toBe(true);
+    expect(outboxCanRetry('Processed')).toBe(false);
+    expect(outboxCanRetry('Processing')).toBe(false);
+  });
+  it('labels outbox events in plain words', () => {
+    expect(outboxEventLabel('portal.invitation.deliver')).toBe('Portal invitation email');
+    expect(outboxEventLabel('SomethingNew')).toBe('Something New');
   });
 });

@@ -274,6 +274,8 @@ export interface StageBody extends FilePayload {
   customerId: string;
   warehouseId: string;
   vendorId: string | null;
+  /** Vendor daily pallet statements only (StageImportV2Request.customerProjectId, BE-185). */
+  customerProjectId?: string | null;
   sourceDispatchId: string | null;
   sourceDocumentRef: string | null;
   sheetName: string | null;
@@ -326,6 +328,8 @@ export interface ConfirmBody {
   deliveryDateUtc: string | null;
   recipientName: string | null;
   idempotencyKey: string;
+  /** Stock statements (BE-182): the date the statement was taken; the server defaults to now. */
+  statementAsOfUtc?: string | null;
 }
 export interface CreateMappingBody {
   code: string;
@@ -449,6 +453,21 @@ export const DOC_TYPES: Record<string, { label: string; blurb: string; creates: 
     blurb: 'Delivered, rejected and damaged quantities for a dispatch.',
     creates: 'a proof of delivery',
   },
+  VendorStockStatement: {
+    label: 'Vendor stock statement',
+    blurb: "A warehouse vendor's stock list, compared line by line with our stock. Stock is never adjusted.",
+    creates: 'a stock reconciliation',
+  },
+  CustomerStockStatement: {
+    label: 'Customer stock statement',
+    blurb: "The customer's own stock list, compared line by line with our stock. Stock is never adjusted.",
+    creates: 'a stock reconciliation',
+  },
+  VendorDailyPalletStatement: {
+    label: 'Vendor daily pallet statement',
+    blurb: 'Opening, in, out and closing pallets per day from a warehouse vendor, used for storage billing.',
+    creates: 'daily pallet records for storage billing',
+  },
 };
 export const docLabel = (t: string) => DOC_TYPES[t]?.label ?? readable(t);
 
@@ -456,13 +475,18 @@ export const docLabel = (t: string) => DOC_TYPES[t]?.label ?? readable(t);
  * FIN-001 guard. Confirm is offered only for document types reviewed to create operational
  * documents with no finance posting (WarehouseImportAdapters.cs: product list, GRN, outbound
  * request, POD — none touch the ledger). A type the server adds later stays unconfirmable here
- * until it is reviewed (API-ISS-024 item 9).
+ * until it is reviewed (API-ISS-024 item 9). DELTA-1221 reviewed: vendor/customer stock statements create
+ * a reconciliation run only (no stock adjustment, BE-182); vendor daily pallet statements store daily
+ * pallet evidence for the storage calculation (no charge, invoice or posting, BE-185).
  */
 export const OPERATIONAL_ONLY_TYPES: ReadonlySet<string> = new Set([
   'ProductList',
   'GRN',
   'OutboundRequest',
   'POD',
+  'VendorStockStatement',
+  'CustomerStockStatement',
+  'VendorDailyPalletStatement',
 ]);
 export const canConfirmType = (t: string) => OPERATIONAL_ONLY_TYPES.has(t);
 
@@ -472,6 +496,8 @@ export const CREATED_ROUTE: Record<string, string> = {
   GRN: '/ops/warehouse/grns/$id',
   OutboundRequest: '/ops/warehouse/outbound/$id',
   POD: '/ops/warehouse/pods/$id',
+  VendorStockStatement: '/ops/warehouse/reconciliations/$id',
+  CustomerStockStatement: '/ops/warehouse/reconciliations/$id',
 };
 
 const FIELD_LABELS: Record<string, string> = {

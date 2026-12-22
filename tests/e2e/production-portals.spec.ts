@@ -271,7 +271,10 @@ test('staff portal admin: invite, cancel with a reason, review a submission (tex
   await invite.getByRole('textbox', { name: 'Email' }).fill('sara@acme.example');
   await pick(invite.getByRole('combobox', { name: 'Role' }), 'r-portal');
   await invite.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByText('Invitation sent', { exact: true })).toBeVisible();
+  // BE-008: the email is queued, not sent, when the server answers.
+  await expect(
+    page.getByText('Invitation queued — the email is sent in the background', { exact: true }),
+  ).toBeVisible();
   expect(state.posts.find((p) => p.url === '/api/v1/portal/admin/invitations')?.body).toMatchObject({
     partyType: 'Customer',
     partyId: 'cu-9',

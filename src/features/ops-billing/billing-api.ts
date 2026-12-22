@@ -101,7 +101,89 @@ export interface Preparation {
   reservations: Row[];
   warnings: string[];
   canReserve: boolean;
+  /** BE-010: invoices that took (some of) the reserved charges. */
+  linkedInvoices?: LinkedInvoice[] | null;
 }
+
+/** LinkedInvoiceSummaryDto (WORKBENCH-001 BE-010/052/053). */
+export interface LinkedInvoice {
+  invoiceDocumentId: string;
+  invoiceNumber: string;
+  invoiceType: string;
+  invoiceStatus: string;
+  allocatedAmount: number | string;
+  currencyCode: string;
+}
+
+/** BillingPreparationSummaryDto / BillingPreparationsListResponse (BE-052). */
+export interface PreparationSummary {
+  session: Row & {
+    id: string;
+    preparationNumber: string;
+    direction: string;
+    customerId: string | null;
+    vendorId: string | null;
+    currencyCode: string;
+    requestedBillingDate: string;
+    operationalSubtotal: number | string;
+    status: string;
+    createdAtUtc: string;
+  };
+  reservationCount: number | string;
+  linkedInvoices: LinkedInvoice[];
+}
+export interface PreparationList {
+  items: PreparationSummary[];
+  totalCount: number | string;
+  page: number | string;
+  pageSize: number | string;
+}
+
+/** BillingExceptionRecord (BE-052 assign / resolve). */
+export interface BillingException extends Row {
+  id: string;
+  exceptionCode: string;
+  reason: string;
+  customerId: string | null;
+  chargeId: string | null;
+  responsibleUserId: string | null;
+  status: string;
+  resolutionNotes: string | null;
+  createdAtUtc: string;
+  concurrencyStamp: string;
+}
+
+/** BillingLedgerSummaryDto (BE-053). Cost and margin are null without profitability rights — not zero. */
+export interface LedgerSummary {
+  currencyCode: string;
+  billableAmount: number | string;
+  reservedAmount: number | string;
+  draftInvoicedAmount: number | string;
+  postedInvoicedAmount: number | string;
+  remainingAmount: number | string;
+  billingLedgerAvailable: boolean;
+  chargeCount: number | string;
+  estimatedCostAmount?: number | string | null;
+  committedCostAmount?: number | string | null;
+  verifiedCostAmount?: number | string | null;
+  estimatedMargin?: number | string | null;
+  actualMargin?: number | string | null;
+}
+
+/**
+ * In-app address of a linked invoice, or undefined when there is no screen for that kind (e.g. an
+ * external invoice). Sales and purchase invoices open in Accounts.
+ */
+export function linkedInvoiceHref(inv: Pick<LinkedInvoice, 'invoiceType'>): string | undefined {
+  const t = inv.invoiceType.toLowerCase();
+  if (t.includes('credit')) return undefined;
+  if (t === 'salesinvoice' || t === 'sales invoice') return 'sales-invoices';
+  if (t === 'purchaseinvoice' || t === 'purchase invoice') return 'purchase-invoices';
+  return undefined;
+}
+
+/** Billing exception statuses the server can resolve (Open / Assigned). */
+export const exceptionOpen = (status: string) => status !== 'Resolved' && status !== 'Closed';
 
 /**
  * Unbilled (available) quantity and amount: the server's availableQuantity/availableAmount when sent
@@ -135,6 +217,7 @@ const TONES: Record<string, Tone> = {
   Open: 'danger',
   Resolved: 'success',
   Applied: 'success',
+  Assigned: 'info',
   Prepared: 'warning',
   PendingFin001: 'warning',
   ProfileSnapshotOnly: 'info',

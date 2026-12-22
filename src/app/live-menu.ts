@@ -52,6 +52,10 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Selling rate cards', '/pricing/selling', 'pricing.selling_rate.view'),
     item('Buying rate cards', '/pricing/buying', 'pricing.buying_rate.view'),
     item('Rate lookup', '/pricing/lookup', 'pricing.price_list.view'),
+    {
+      ...item('Price overrides', '/pricing/overrides'),
+      anyPermission: ['pricing.override', 'pricing.selling_rate.view'],
+    },
   ]),
   mod('Sales', BadgeDollarSign, [
     item('Customers', '/data/customers', 'master.customer.view'),
@@ -84,8 +88,22 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Fleet & trips', '/ops/fleet', 'operations.fleet.trip_view'),
     item('Warehouse', '/ops/warehouse', 'operations.warehouse.view'),
     item('Stock on hand', '/ops/warehouse/stock', 'operations.warehouse.stock_inquiry'),
+    item('Lots & expiry', '/ops/warehouse/lots', 'operations.warehouse.stock_inquiry'),
+    item('Pallets', '/ops/warehouse/pallets', 'operations.warehouse.stock_inquiry'),
+    item('Stock ageing', '/ops/warehouse/ageing', 'operations.warehouse.stock_inquiry'),
     item('Items', '/ops/warehouse/items', 'operations.warehouse.view'),
+    // DELTA-1221 warehouse operations (BE-045, BE-182, BE-183, BE-179, BE-185).
+    item('Warehouse documents', '/ops/warehouse/documents/grns', 'operations.warehouse.grn_view'),
+    item('Stock reconciliation', '/ops/warehouse/reconciliations', 'operations.warehouse.stock_inquiry'),
+    item('Stock statement', '/ops/warehouse/period-statement', 'operations.warehouse.stock_inquiry'),
+    item('Damage report', '/ops/warehouse/damage-report', 'operations.warehouse.inbound_view'),
+    item(
+      'Multi-site storage billing',
+      '/ops/warehouse/storage-multi-site',
+      'operations.warehouse.storage_calculate',
+    ),
     item('Billing workbench', '/ops/billing', 'operations.billing.view'),
+    item('Exceptions', '/ops/exceptions', 'operations.warehouse.outbound_view'),
   ]),
   mod('Purchases', ShoppingBag, [
     item('Vendors', '/data/vendors', 'master.vendor.view'),
@@ -104,6 +122,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
   ]),
   mod('Banking', Landmark, [
     item('Bank & cash accounts', '/data/company-bank-accounts', 'finance.funding_account.select'),
+    item('Remittance accounts', '/finance/remittance-accounts', 'finance.funding_account.manage'),
     item('Bank statements', '/finance/bank-statements', ACC_D.bankRec.view),
     item('Bank reconciliation', '/finance/bank-reconciliation', ACC_D.bankRec.view),
     item('Cheques received', '/finance/received-cheques', ACC_D.receivedCheque),

@@ -83,6 +83,8 @@ export interface Detail {
   header: Row & { id: string; concurrencyStamp: string };
   lines: Row[];
   allocations?: Row[];
+  /** GoodsVerificationEvent[] on a GRN (pallet splits carry `palletReference`, BE-174). */
+  verificationEvents?: Row[];
   reservations?: Row[];
   hasInsufficientStockWarning?: boolean;
   availabilityWarnings?: string[] | null;

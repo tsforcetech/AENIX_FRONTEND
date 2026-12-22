@@ -157,7 +157,7 @@ test('billing: select charges, preview, reserve for invoicing, then cancel to re
     eligibilityState: 'Eligible',
   });
 
-  // It stays findable on this device.
+  // It is listed by the server (BE-052).
   await page.goto('/ops/billing');
   await page.getByRole('tab', { name: 'Preparations' }).click();
   await expect(page.getByRole('link', { name: 'PREP-20261208-000001' })).toBeVisible();

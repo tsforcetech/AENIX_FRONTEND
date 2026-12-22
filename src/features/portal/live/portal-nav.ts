@@ -12,6 +12,7 @@ import {
   MessageSquare,
   MessageSquareWarning,
   PackageCheck,
+  PackageX,
   Receipt,
   Scale,
   Truck,
@@ -45,6 +46,8 @@ export const CUSTOMER_PORTAL_NAV: NavGroup[] = [
       item('Service orders', '/portal/service-orders', ClipboardCheck, PP.c.serviceOrder),
       item('My jobs', '/portal/jobs', Truck, PP.c.job),
       item('My stock', '/portal/stock', Boxes, PP.c.warehouseView),
+      item('Stock statement', '/portal/stock-statement', ClipboardList, PP.c.warehouseView),
+      item('Damage report', '/portal/damage-report', PackageX, PP.c.warehouseView),
     ],
   },
   {

@@ -206,6 +206,9 @@ export const bankLabel = (b: CompanyBank) =>
 /** ContraTransferRecord (GLM:59-87). */
 export interface ContraTransfer {
   id: string;
+  /** BE-019: kept by the server since V000042. */
+  cancellationReason?: string | null;
+  reversalReason?: string | null;
   financialDocumentId: string;
   transferType: string;
   sourceCompanyBankAccountId: string;
@@ -512,56 +515,4 @@ export interface Cheque extends Row {
 export interface ChequeDetail {
   instrument: Cheque;
   events: ChequeEvent[];
-}
-
-/* ---------------- Device-remembered reconciliation sessions ---------------- */
-
-/**
- * The server has no list of reconciliation sessions (API-ISS-020 item 9). Sessions created or opened on this
- * device are remembered locally (ids and labels only, no amounts or credentials) so people can find them again.
- */
-export interface RememberedSession {
-  id: string;
-  sessionNumber: string;
-  companyBankAccountId: string;
-  periodFrom: string;
-  periodTo: string;
-  status: string;
-}
-
-const REC_KEY = 'aenix.bank-rec.sessions';
-
-export function rememberedSessions(): RememberedSession[] {
-  try {
-    const raw = window.localStorage.getItem(REC_KEY);
-    const v = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(v) ? (v as RememberedSession[]).filter((s) => typeof s?.id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-export function rememberSession(s: RecSession) {
-  try {
-    const entry: RememberedSession = {
-      id: s.id,
-      sessionNumber: s.sessionNumber,
-      companyBankAccountId: s.companyBankAccountId,
-      periodFrom: s.periodFrom,
-      periodTo: s.periodTo,
-      status: s.status,
-    };
-    const rest = rememberedSessions().filter((x) => x.id !== s.id);
-    window.localStorage.setItem(REC_KEY, JSON.stringify([entry, ...rest].slice(0, 50)));
-  } catch {
-    /* storage unavailable (private window): the list simply stays empty */
-  }
-}
-
-export function forgetSession(id: string) {
-  try {
-    window.localStorage.setItem(REC_KEY, JSON.stringify(rememberedSessions().filter((x) => x.id !== id)));
-  } catch {
-    /* ignore */
-  }
 }

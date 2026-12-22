@@ -1,10 +1,10 @@
 /**
  * Storage proposal sections on a quotation (QUOTE-FAST, owner 2026-12-17).
  *
- * Interim storage — until the backend adds structured proposal fields (BE-133…BE-140, see
- * docs/integration/API-DISCREPANCIES.md API-ISS-QF-001) the quotation has only two free-text fields,
- * `remarks` and `commercialTerms`, of 2,000 characters each. The proposal is saved as readable plain
- * text so it prints and reads well anywhere:
+ * LEGACY READER. Since COMMERCIAL-006 (BE-133…BE-140) the proposal is saved structured
+ * (proposal-structured.ts). Quotations saved before that kept the proposal as readable plain text in
+ * `remarks` and `commercialTerms`; `fromText` still reads those so old quotations open, show and print
+ * as sections. The text layout was:
  *
  * - `commercialTerms` ← the numbered terms clauses: "1. …\n2. …".
  * - `remarks` ← the other sections under fixed headings (REQUIREMENTS, FACILITY, SCOPE — INCLUDED,
@@ -16,18 +16,30 @@
  * Notes. Payment days are not repeated here: they are the quotation's own `paymentTermsDays`.
  */
 
-export const TEXT_LIMIT = 2000;
-
 export type StartNote = '' | 'Immediate' | 'Tentative';
 export interface CheckItem {
   text: string;
   on: boolean;
 }
 export type ClauseKind = 'validity' | 'notice' | 'hours' | 'text';
-/** A terms clause. For `notice` the text is the number of days; for `hours` the opening hours. */
+/**
+ * A terms clause. For `notice` the text is the number of days; for `hours` the opening hours. A clause
+ * from the commercial terms library (BE-140) keeps its `commercialTermsId`; `title` is the clause heading.
+ */
 export interface Clause {
   kind: ClauseKind;
   text: string;
+  title?: string;
+  commercialTermsId?: string | null;
+}
+
+/** A required document picked from the master (BE-139): a customer document requirement or a document type. */
+export interface DocItem {
+  partyDocumentRequirementId: string | null;
+  documentTypeId: string | null;
+  name: string;
+  isRequired: boolean;
+  notes?: string;
 }
 
 export interface Proposal {
@@ -48,9 +60,19 @@ export interface Proposal {
   minBillingPer: string;
   invoiceCycle: string;
   releaseCondition: boolean;
+  /** Legacy free-text documents (quotations saved before BE-139); shown, not re-saved. */
   documents: CheckItem[];
   clauses: Clause[];
   notes: string;
+  /** Offered warehouse (BE-134); `location` holds the facility notes. */
+  warehouseId: string;
+  warehouseName: string;
+  /** Required documents from the master (BE-139). */
+  docs: DocItem[];
+  /** Remittance bank account (BE-138), a company bank account id; shown masked. */
+  bankId: string;
+  /** The saved goods-release text when it is not the standard sentence. */
+  releaseText?: string;
 }
 
 export const VOLUME_UNITS = ['Pallets', 'CBM', 'Sq ft', 'TBD'] as const;
@@ -114,6 +136,10 @@ export const emptyProposal = (): Proposal => ({
   documents: [],
   clauses: [],
   notes: '',
+  warehouseId: '',
+  warehouseName: '',
+  docs: [],
+  bankId: '',
 });
 
 // ---- dates ("30 Dec 2026"), fixed English so the text reads the same everywhere ----
@@ -383,22 +409,4 @@ export function withStandard(items: CheckItem[], standard: readonly string[]): C
     ...standard.map((s) => ({ text: s, on: have.get(low(s))?.on ?? false })),
     ...items.filter((x) => !standard.some((s) => low(s) === low(x.text))),
   ];
-}
-
-/** Which sections make the remarks long, largest first (for the over-limit message). */
-export function largestSections(p: Proposal, currency: string): { name: string; size: number }[] {
-  const names: Record<SectionKey, string> = {
-    req: 'Requirements',
-    facility: 'Offered facility',
-    inc: 'Scope',
-    exc: 'Scope',
-    cond: 'Commercial conditions',
-    docs: 'Required documents',
-    notes: 'Notes',
-  };
-  const size = new Map<string, number>();
-  for (const s of remarksSections(p, currency))
-    size.set(names[s.key], (size.get(names[s.key]) ?? 0) + s.text.length + 2);
-  if (p.notes.trim()) size.set('Notes', p.notes.trim().length);
-  return [...size.entries()].map(([name, n]) => ({ name, size: n })).sort((a, b) => b.size - a.size);
 }

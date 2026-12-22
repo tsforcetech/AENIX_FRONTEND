@@ -50,7 +50,32 @@ const FROM_VA_SHOWN = [
 ];
 export const VENDOR_LOOKUP: LookupSpec = { resource: 'vendors', value: 'id' };
 export const CURRENCY_LOOKUP: LookupSpec = { resource: 'currencies', value: 'isoCode' };
-export const PO_LOOKUPS: Record<string, LookupSpec> = { vendorId: VENDOR_LOOKUP, currency: CURRENCY_LOOKUP };
+/** BE-002: PO VAT codes are validated against active VAT rates (master.vat-rates, by code). */
+export const VAT_CODE_LOOKUP: LookupSpec = { resource: 'vat-rates', value: 'code' };
+export const PO_VAT_HINT =
+  'VAT rate from tax setup. Leave blank for no VAT. Lines use the same code as the order.';
+export const PO_LOOKUPS: Record<string, LookupSpec> = {
+  vendorId: VENDOR_LOOKUP,
+  currency: CURRENCY_LOOKUP,
+  vatCode: VAT_CODE_LOOKUP,
+};
+
+/** The server rejects a PO whose line VAT codes differ from the header's (400, no partial save). */
+export function mixedVatProblem(header: unknown, lines: { vatCode?: unknown }[]): string | undefined {
+  const h = String(header ?? '')
+    .trim()
+    .toUpperCase();
+  const bad = lines.findIndex((l) => {
+    const c = String(l.vatCode ?? '')
+      .trim()
+      .toUpperCase();
+    return c !== '' && c !== h;
+  });
+  if (bad < 0) return undefined;
+  return h
+    ? `Line ${bad + 1} uses a different VAT code. Every line must use the order's VAT code (${h}) or leave VAT blank.`
+    : `Line ${bad + 1} has a VAT code but the order has none. Set the same VAT code on the order, or clear it on the line.`;
+}
 const NULLS = {
   vendorContactId: null,
   vendorAddressId: null,
@@ -134,6 +159,8 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
   if (!vendorId) header.vendorId = 'Choose a vendor';
   if (!String(v.procurementPurpose ?? '').trim()) header.procurementPurpose = 'Enter the procurement purpose';
   if (String(v.currency ?? '').trim().length !== 3) header.currency = 'Enter a 3-letter currency code';
+  const mixed = mixedVatProblem(v.vatCode, lines);
+  if (mixed) header.vatCode = mixed;
   const lineErrs = lines.map(validatePoLine);
   const val = useFormValidation(
     { ...header, lines: !lines.length && 'Add at least one line.', ...lineRulesOf(lineErrs) },
@@ -180,7 +207,7 @@ function DirectForm({ onDone }: { onDone: (id?: string) => void }) {
               f={f}
               value={v[f.name] ?? ''}
               error={val.error(f.name)}
-              hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
+              hint={f.name === 'vatCode' ? PO_VAT_HINT : undefined}
               onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
             />
           ))}
@@ -308,11 +335,11 @@ function FromAssignmentsForm({ onDone }: { onDone: (id?: string) => void }) {
           {fields.map((f) => (
             <OpsFieldInput
               key={f.name}
-              r={{}}
+              r={{ lookups: { vatCode: VAT_CODE_LOOKUP } }}
               f={f}
               value={v[f.name] ?? ''}
               error={val.error(f.name)}
-              hint={f.name === 'vatCode' ? 'Tax code from pricing setup. Leave blank for no VAT.' : undefined}
+              hint={f.name === 'vatCode' ? PO_VAT_HINT : undefined}
               onChange={(x) => setV((p) => ({ ...p, [f.name]: x }))}
             />
           ))}

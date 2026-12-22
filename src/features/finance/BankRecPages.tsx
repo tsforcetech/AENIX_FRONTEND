@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { decisionIcon } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
@@ -12,23 +12,20 @@ import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
-import { RowActions } from '@/shared/ui/RowActions';
+import { ErrorNote } from '@/features/master-data/master-ui';
 import { today } from '@/features/commercial/commercial-api';
 import { LineGrid, checkLines, type GridCol, type GridValue } from '@/features/ops-shared/LineGrid';
 import { Loadable, Section, d, dt } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, useFinWrite, type Journal, type JournalLine } from './finance-api';
+import type { Row } from '@/features/ops-shared/ops-ui';
 import {
   PERM,
   P,
   REC_OPEN,
   cents,
-  forgetSession,
   qs,
-  rememberSession,
-  rememberedSessions,
   type RecDetail,
   type RecSession,
-  type RememberedSession,
   type StatementLine,
 } from './accounts-d-api';
 import {
@@ -155,8 +152,149 @@ export function BankStatementsPage() {
           }
         />
       </ListPage>
+      <StatementImports bankId={f.companyBankAccountId} name={banks.name} />
       {importing ? <ImportForm onClose={() => setImporting(false)} /> : null}
     </>
+  );
+}
+
+/* ---------------- Imported statements (BE-058) ---------------- */
+
+/** BankStatementImportSummaryDto. */
+interface StatementImport extends Row {
+  id: string;
+  companyBankAccountId: string;
+  statementNumber: string;
+  periodFrom: string;
+  periodTo: string;
+  currencyCode: string;
+  openingBalance: number;
+  closingBalance: number;
+  computedClosingBalance: number;
+  rowCount: number;
+  matchedLineCount: number;
+  unmatchedLineCount: number;
+  status: string;
+  createdAtUtc: string;
+}
+
+/** GET /bank-reconciliation/statements (paged; filtered by bank account like the lines below it). */
+function StatementImports({ bankId, name }: { bankId: string; name: (id: unknown) => string }) {
+  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const q = useFinGet<{ items: StatementImport[]; totalCount: number }>(
+    `${P.bankRec}/statements?${qs({ companyBankAccountId: bankId, page, pageSize: 10 })}`,
+  );
+  return (
+    <Section title="Imported statements">
+      <Card>
+        <DataTable
+          caption="Imported statements"
+          rows={q.data?.items}
+          loading={q.isPending}
+          error={q.error}
+          rowKey={(s) => s.id}
+          onRowClick={(s) => void navigate({ to: '/finance/bank-statements/$id', params: { id: s.id } })}
+          emptyTitle="No statements imported yet"
+          columns={[
+            {
+              key: 'n',
+              header: 'Statement',
+              cell: (s) => <RowLink to={`/finance/bank-statements/${s.id}`}>{s.statementNumber}</RowLink>,
+            },
+            {
+              key: 'b',
+              header: 'Bank account',
+              cell: (s) => name(s.companyBankAccountId),
+              hideOnMobile: true,
+            },
+            { key: 'p', header: 'Period', cell: (s) => `${s.periodFrom} – ${s.periodTo}` },
+            {
+              key: 'c',
+              header: 'Closing balance',
+              align: 'right',
+              cell: (s) => <Money v={s.closingBalance} cur={s.currencyCode} />,
+            },
+            {
+              key: 'm',
+              header: 'Matched',
+              cell: (s) => `${s.matchedLineCount} of ${s.rowCount}`,
+              hideOnMobile: true,
+            },
+            { key: 'st', header: 'Status', cell: (s) => <StatusBadge s={s.status} /> },
+          ]}
+          footer={
+            q.data && q.data.totalCount > 10 ? (
+              <Pagination page={page} pageSize={10} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </Card>
+    </Section>
+  );
+}
+
+/** GET /bank-reconciliation/statements/{importId}: the statement's totals and its lines. */
+export function BankStatementPage() {
+  const { id } = useParams({ strict: false });
+  const can = useFinCan();
+  const allowed = can(PERM.bankRec.view);
+  const banks = useCompanyBanks(allowed);
+  const q = useFinGet<{ import: StatementImport; lines: StatementLine[] }>(
+    `${P.bankRec}/statements/${encodeURIComponent(String(id ?? ''))}`,
+    allowed,
+  );
+  if (!allowed) return <Denied title="Bank statement" />;
+  return (
+    <div className="space-y-5">
+      <Loadable q={q}>
+        {({ import: s, lines }) => (
+          <>
+            <PageHeader
+              title={`Statement ${s.statementNumber}`}
+              crumbs={[...crumbs, { label: 'Bank statements', to: '/finance/bank-statements' }]}
+              description={banks.name(s.companyBankAccountId)}
+              meta={<StatusBadge s={s.status} />}
+            />
+            <Card className="p-5">
+              <DescriptionList
+                columns={3}
+                items={[
+                  { label: 'Period', value: `${s.periodFrom} – ${s.periodTo}` },
+                  { label: 'Opening balance', value: <Money v={s.openingBalance} cur={s.currencyCode} /> },
+                  { label: 'Closing balance', value: <Money v={s.closingBalance} cur={s.currencyCode} /> },
+                  {
+                    label: 'Closing from the lines',
+                    value: <Money v={s.computedClosingBalance} cur={s.currencyCode} />,
+                  },
+                  { label: 'Lines', value: `${s.rowCount} (${s.unmatchedLineCount} not matched)` },
+                  { label: 'Imported', value: dt(s.createdAtUtc) },
+                ]}
+              />
+            </Card>
+            <Section title={`Lines (${lines.length})`}>
+              <Card>
+                <DataTable
+                  caption="Statement lines"
+                  exportName={`Statement ${s.statementNumber}`}
+                  rows={lines}
+                  rowKey={(l) => l.id}
+                  emptyTitle="No lines"
+                  columns={[
+                    { key: 'dt', header: 'Date', cell: (l) => l.transactionDate },
+                    { key: 'r', header: 'Reference', cell: (l) => d(l.bankReference) },
+                    { key: 'ds', header: 'Description', cell: (l) => d(l.description), hideOnMobile: true },
+                    { key: 'in', header: 'Money in', align: 'right', cell: (l) => inOut(l, 'Credit') },
+                    { key: 'out', header: 'Money out', align: 'right', cell: (l) => inOut(l, 'Debit') },
+                    { key: 'st', header: 'Matching', cell: (l) => <StatusBadge s={l.matchStatus} /> },
+                  ]}
+                />
+              </Card>
+            </Section>
+          </>
+        )}
+      </Loadable>
+    </div>
   );
 }
 
@@ -402,90 +540,168 @@ function ImportForm({ onClose }: { onClose: () => void }) {
 
 /* ---------------- Reconciliation sessions ---------------- */
 
+/** Session statuses resume accepts (BRS ResumeSessionAsync: Closed and Approved must be reopened first). */
+export const canResume = (status: string) => status !== 'Closed' && status !== 'Approved';
+const SESSION_STATUSES = ['Draft', 'InProgress', 'Review', 'Approved', 'Closed', 'Reopened'];
+
+/**
+ * Reconciliation sessions from the server (BE-058, GET /bank-reconciliation/sessions, paged and filtered)
+ * with Resume (POST …/sessions/{id}/resume, finance.bank_rec.match), which moves a draft to In progress.
+ */
 export function BankRecPage() {
   const can = useFinCan();
   const navigate = useNavigate();
+  const toast = useToast();
   const allowed = can(PERM.bankRec.view);
   const banks = useCompanyBanks(allowed);
   const [creating, setCreating] = useState(false);
-  const [list, setList] = useState<RememberedSession[]>(() => rememberedSessions());
-  const printCol = usePrintColumn<RememberedSession>(
+  const [f, setF] = useState({ companyBankAccountId: '', status: '', fromDate: '', toDate: '' });
+  const [page, setPage] = useState(1);
+  const badDates = !!(f.fromDate && f.toDate && f.toDate < f.fromDate);
+  const q = useFinGet<{ items: RecSession[]; totalCount: number }>(
+    `${P.bankRec}/sessions?${qs({ ...f, page, pageSize: PAGE })}`,
+    allowed && !badDates,
+  );
+  const w = useFinWrite();
+  const printCol = usePrintColumn<RecSession>(
     'BANK_RECONCILIATION',
     (s) => s.id,
     (s) => s.sessionNumber,
   );
   if (!allowed) return <Denied title="Bank reconciliation" />;
   const open = (id: string) => void navigate({ to: '/finance/bank-reconciliation/$id', params: { id } });
+  const set = (k: keyof typeof f) => (v: string) => {
+    setPage(1);
+    setF((o) => ({ ...o, [k]: v }));
+  };
+  const resume = (s: RecSession) =>
+    w.mutate(
+      { method: 'post', path: `${P.bankRec}/sessions/${encodeURIComponent(s.id)}/resume` },
+      {
+        onSuccess: () => {
+          toast({ title: `${s.sessionNumber} resumed` });
+          open(s.id);
+        },
+      },
+    );
   return (
-    <div className="space-y-5">
-      <PageHeader
+    <>
+      <ListPage
         title="Bank reconciliation"
         crumbs={crumbs}
         description="Agree the bank statement with the ledger: match statement lines to ledger entries, then a second person approves and closes the reconciliation."
-        actions={
-          can(PERM.bankRec.match) ? (
-            <Button onClick={() => setCreating(true)}>New reconciliation</Button>
-          ) : null
+        newLabel="New reconciliation"
+        onNew={can(PERM.bankRec.match) ? () => setCreating(true) : undefined}
+        filterCount={Object.values(f).filter(Boolean).length}
+        onClearFilters={() => {
+          setPage(1);
+          setF({ companyBankAccountId: '', status: '', fromDate: '', toDate: '' });
+        }}
+        filters={
+          <>
+            <ComboboxField
+              label="Bank account"
+              options={[{ value: '', label: 'All accounts' }, ...banks.options]}
+              value={f.companyBankAccountId}
+              onChange={set('companyBankAccountId')}
+            />
+            <SelectField
+              label="Status"
+              value={f.status}
+              onChange={(e) => set('status')(e.target.value)}
+              options={[
+                { value: '', label: 'All statuses' },
+                ...SESSION_STATUSES.map((s) => ({ value: s, label: s === 'InProgress' ? 'In progress' : s })),
+              ]}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <TextField
+                label="From"
+                type="date"
+                value={f.fromDate}
+                onChange={(e) => set('fromDate')(e.target.value)}
+              />
+              <TextField
+                label="To"
+                type="date"
+                value={f.toDate}
+                onChange={(e) => set('toDate')(e.target.value)}
+                error={badDates ? 'The end date is before the start date.' : undefined}
+              />
+            </div>
+          </>
         }
-      />
-      <Section title="Reconciliations opened on this device">
-        <Card>
-          <DataTable
-            caption="Reconciliations opened on this device"
-            exportName="Bank reconciliations"
-            rows={list}
-            rowKey={(s) => s.id}
-            onRowClick={(s) => open(s.id)}
-            emptyTitle="No reconciliations here yet"
-            emptyDescription="Start a new reconciliation, or open one from a link a colleague shared."
-            columns={[
-              {
-                key: 'n',
-                header: 'Number',
-                cell: (s) => <RowLink to={`/finance/bank-reconciliation/${s.id}`}>{s.sessionNumber}</RowLink>,
-              },
-              { key: 'b', header: 'Bank account', cell: (s) => banks.name(s.companyBankAccountId) },
-              { key: 'p', header: 'Period', cell: (s) => `${s.periodFrom} – ${s.periodTo}` },
-              { key: 'st', header: 'Last seen status', cell: (s) => <StatusBadge s={s.status} /> },
-              {
-                key: 'x',
-                header: <span className="sr-only">Remove</span>,
-                cell: (s) => (
-                  <RowActions
-                    record={s.sessionNumber}
-                    actions={[
-                      {
-                        kind: 'remove',
-                        label: `Remove ${s.sessionNumber} from this list`,
-                        onClick: () => {
-                          forgetSession(s.id);
-                          setList(rememberedSessions());
-                        },
-                      },
-                    ]}
-                  />
-                ),
-              },
-              ...printCol,
-            ]}
-          />
-        </Card>
-        <p className="text-body-s text-fg-muted">
-          The server does not list reconciliations yet, so this list shows the ones started or opened on this
-          device. Share a reconciliation&apos;s page link to let a colleague open it.
-        </p>
-      </Section>
+      >
+        {w.error ? <ErrorNote error={w.error} /> : null}
+        <DataTable
+          caption="Bank reconciliations"
+          exportName="Bank reconciliations"
+          rows={badDates ? [] : q.data?.items}
+          loading={q.isPending && !badDates}
+          error={q.error}
+          rowKey={(s) => s.id}
+          onRowClick={(s) => open(s.id)}
+          emptyTitle="No reconciliations found"
+          emptyDescription="Start a new reconciliation for a bank account and period."
+          columns={[
+            {
+              key: 'n',
+              header: 'Number',
+              cell: (s) => <RowLink to={`/finance/bank-reconciliation/${s.id}`}>{s.sessionNumber}</RowLink>,
+            },
+            { key: 'b', header: 'Bank account', cell: (s) => banks.name(s.companyBankAccountId) },
+            {
+              key: 'p',
+              header: 'Period',
+              cell: (s) => `${s.periodFrom} – ${s.periodTo}`,
+              hideOnMobile: true,
+            },
+            {
+              key: 'd',
+              header: 'Difference',
+              align: 'right',
+              cell: (s) => <Money v={s.unexplainedDifference} />,
+              hideOnMobile: true,
+            },
+            { key: 'st', header: 'Status', cell: (s) => <StatusBadge s={s.status} /> },
+            {
+              key: 'x',
+              header: <span className="sr-only">Actions</span>,
+              cell: (s) =>
+                can(PERM.bankRec.match) && canResume(s.status) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    busy={w.isPending && w.variables?.path.includes(s.id)}
+                    aria-label={`Resume ${s.sessionNumber}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resume(s);
+                    }}
+                  >
+                    Resume
+                  </Button>
+                ) : null,
+            },
+            ...printCol,
+          ]}
+          footer={
+            q.data && q.data.totalCount > PAGE ? (
+              <Pagination page={page} pageSize={PAGE} total={q.data.totalCount} onPageChange={setPage} />
+            ) : null
+          }
+        />
+      </ListPage>
       {creating ? (
         <SessionForm
           onClose={() => setCreating(false)}
           onDone={(s) => {
             setCreating(false);
-            rememberSession(s);
             open(s.id);
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -612,9 +828,6 @@ export function BankRecSessionPage() {
   const [act, setAct] = useState<ConfirmSpec>();
   const [match, setMatch] = useState<MatchTarget>();
   const [tolerance, setTolerance] = useState('5');
-  useEffect(() => {
-    if (q.data?.session) rememberSession(q.data.session);
-  }, [q.data]);
   if (!allowed) return <Denied title="Bank reconciliation" />;
   return (
     <div className="space-y-5">

@@ -334,3 +334,86 @@ export const schedulable = (job: Pick<JobDefinition, 'handlerKey' | 'isActive'>)
   job.isActive &&
   !isFinanceHandler(job.handlerKey) &&
   RUNNABLE_WITHOUT_PAYLOAD.has(job.handlerKey.toLowerCase());
+
+// ---------- DELTA-1221: handler catalogue (BE-088) and outbox monitor (BE-086) ----------
+
+/** GET /automation/handlers — AutomationHandlerCatalogueItemDto. */
+export interface HandlerCatalogueItem {
+  handlerKey: string;
+  displayName: string;
+  category: string;
+  requiredPermission: string;
+  affectsFinance: boolean;
+  requiresExplicitApproval: boolean;
+  isEnabledInConfiguration: boolean;
+  payloadSchemaDescription: string;
+  supportedSourceResourceType: string | null;
+}
+
+/**
+ * The server catalogue tightens "Run now": a handler that affects finance, needs explicit approval or is
+ * switched off in this server's configuration is never offered, whatever the job row says.
+ */
+export function catalogueBlocker(item: HandlerCatalogueItem | undefined): string | undefined {
+  if (!item) return undefined;
+  if (item.affectsFinance) return 'Billing jobs create charges and are started from the billing workbench.';
+  if (!item.isEnabledInConfiguration) return 'This kind of job is switched off on this server.';
+  if (item.requiresExplicitApproval) return 'This job needs explicit approval and is not started from here.';
+  return undefined;
+}
+
+/** GET /automation/outbox — OutboxMessageSummaryDto. */
+export interface OutboxMessage {
+  id: string;
+  eventType: string;
+  aggregateType: string | null;
+  aggregateId: string | null;
+  status: string;
+  retryCount: number;
+  maxRetries: number;
+  failureCategory: string | null;
+  lastError: string | null;
+  availableAtUtc: string;
+  nextAttemptAtUtc: string | null;
+  createdAtUtc: string;
+  processedAtUtc: string | null;
+}
+
+/** OutboxProcessorService statuses. */
+export const OUTBOX_STATUSES = [
+  'Pending',
+  'Processing',
+  'Processed',
+  'RetryScheduled',
+  'Failed',
+  'DeadLettered',
+  'Quarantined',
+] as const;
+export const OUTBOX_STATUS_LABEL: Record<string, string> = {
+  Pending: 'Waiting',
+  Processing: 'Processing',
+  Processed: 'Done',
+  Dispatched: 'Done',
+  RetryScheduled: 'Retry scheduled',
+  Failed: 'Failed',
+  DeadLettered: 'Gave up',
+  Quarantined: 'Set aside',
+};
+/** RetryOutboxMessageAsync resets only these (409 for processed / processing). */
+const OUTBOX_RETRYABLE = new Set(['Failed', 'DeadLettered', 'Quarantined', 'RetryScheduled']);
+export const outboxCanRetry = (status: string) => OUTBOX_RETRYABLE.has(status);
+
+/** Event types written by the outbox producers (WORKER-OPS-001 §2). */
+export const OUTBOX_EVENT_LABEL: Record<string, string> = {
+  QuotationIssued: 'Quotation issued',
+  JobStatusChanged: 'Job status changed',
+  SalesInvoicePosted: 'Sales invoice posted',
+  PurchaseOrderIssued: 'Purchase order issued',
+  DocumentShared: 'Document shared',
+  PortalSubmissionApproved: 'Portal submission approved',
+  BillingExceptionDetected: 'Billing exception raised',
+  'documents.artifact.deliver': 'Document email',
+  'portal.invitation.deliver': 'Portal invitation email',
+};
+export const outboxEventLabel = (t: string) =>
+  OUTBOX_EVENT_LABEL[t] ?? t.replace(/[._]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');

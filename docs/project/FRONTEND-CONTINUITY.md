@@ -985,3 +985,69 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - BE-005: fuel types / maintenance types no longer force the optional class/unit fields.
 - BE-169 (stock on hand) moves to the warehouse batch: `/stock/available` has no server quantities; the page needs `/stock/balances` or `/stock/lots`.
 - e2e updated: production-parties (service edit without cost rights), production-accounts-d (customer refund preparer cannot approve).
+
+### 2026-12-21 — DELTA-1221 platform / workbench (branch `feat/delta-platform`, base e6934a2)
+
+- BE-008 invitations, BE-071 document email deliveries, BE-087 notification deliveries share one reading of delivery outcomes (`src/features/notifications/delivery-state.ts`): Queued ≠ Accepted by provider ≠ Delivered ≠ Outcome unknown; retry/resend only where the server allows it, never for an ambiguous outcome. 409s on retry/run are explained (`PostConfirm`).
+- BE-010/052/053: server-paged preparations (browser-kept list no longer shown), preparation lines/warnings/linked invoices, paged history with linked invoices, billing exception assign/resolve, read-only billing-ledger panel on sales order, contract and job.
+- BE-039: new central exceptions register `/ops/exceptions` (one menu line, one route line, one live-route entry). Assign only — the contract has no resolve for this register.
+- BE-011 hard-close open-controls check; BE-014 dashboard `isDefault`; BE-017 incomplete services list.
+- BE-075: typed report filters from `filterMetadata`; "Open record" by resourceType/resourceId.
+- BE-086/088: automation "System events" (outbox) with retry; "Kinds of work" (handler catalogue); Run now idempotency key and duplicate-run 409 message. No automation was run against live.
+- e2e: `production-delta-platform` (7 tests) with mocks in `tests/e2e/mocks/platform.ts`.
+- Not covered by e2e (unit tests only): BE-014, BE-017, BE-011, BE-075 runner, BE-071 document page, BE-053 ledger panel on SO/contract/job.
+- Next gate: lead merge + full e2e; retest D02/D08/D09/D11/D12/D13 on Development; backend ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 commercial pricing (branch `feat/delta-pricing`, base e6934a2)
+
+- BE-153: "Request a different price" on saved agreed-rate quotation lines (POST `/pricing/overrides`, Selling, quotation id, rate card/line/version), override status on the line (GET `/pricing/overrides?sourceDocumentType=Quotation&sourceDocumentId=`), new **Price overrides** page (`/pricing/overrides`, menu Items & pricing; approve/reject with reason, `pricing.override.approve`; 409 shown as returned), "Apply approved price" (line PUT `rateSourceType` Override + `pricingOverrideAuditId`, price = proposed rate). The backend has no self-approval rule; the page only marks "Requested by you".
+- Line PUT now sends back the discount, planned vendor and visible cost: `UpdateQuotationLineAsync` clears them when omitted (`keptLineFields`).
+- BE-144/145/146/147/151: line discount (type/value) and confirmed customer default discount in the line dialog; discount on the whole quotation; server totals block (sub total, line/document discount, net before VAT, VAT, total) on quotation, sales order and contract; `hasUnresolvedVat` badge; carried-forward discounts read-only on SO, contract and invoice lines.
+- BE-129–132/143: planned vendor and saved estimated cost (vendor rate via buying lookup, standard cost, typed cost with reason for cost managers) in the quotation line dialog; server cost/profit/margin only when `costVisible` is true; service default vendor picker.
+- BE-186: project/site pickers on selling rate cards and lines (scope shown); quotation line dialog sends project/site to select-rate and saves them on the line.
+- BE-150: Print dialog "Net prices only" → `showNetPricesOnly`.
+- Not done: document discount editing on SO/contract (display only); the new-quotation/quick-quote editors still show the unsaved client cost estimate; company-design (branded) printout totals untouched (proposal agent's area).
+- Tests: unit `price-override`, `discounts`, `line-cost-save`, `print-choice`; e2e `production-delta-pricing` (8) + net-prices step in `production-print`; mocks in `tests/e2e/mocks/pricing.ts`.
+- Next gate: lead's full e2e run; AENIX ledger/continuity entry requested; live retest D21/D22/D27/D30.
+
+### 2026-12-22 — DELTA-1221 finance (branch `feat/delta-finance`, base e6934a2)
+
+- BE-155/156/157/158/164: sales invoice form (create + draft edit) sends service period (header and lines), customer contact, issuing branch, remittance bank (masked, approved / currency / branch filtered) and customer project; emptied values send the contract's `clear…` flags (project has none). Detail page reads back the server snapshots (bank number masked). `src/features/finance/invoice-extras.ts`, `InvoiceExtraFields.tsx`.
+- BE-158: Remittance accounts page (`/finance/remittance-accounts`, `finance.funding_account.manage`); full details only inside the editor, never cached.
+- BE-159: plain messages for `UnsafeAnnexureArtifact` / `ArtifactUnavailable`; "Create sales invoice" on a reserved customer billing preparation (`POST /sales-invoices/from-billing`).
+- BE-006: customer credit notes (create from a posted invoice, submit, independent approve, detail, print); credit notes in the sales invoice register open their own page. No posting (FIN-001).
+- BE-002: PO VAT code from VAT rates, mixed-code check. BE-019: contra FX override gated by `finance.fx_override`; reason readbacks. BE-058: server reconciliation list with Resume; imported statements list and statement page.
+- Checks: format, lint, typecheck clean; unit 75 files / 469 tests passed; e2e `production-delta-finance` + `production-accounts-d` 24 passed; earlier run of accounts-docs / accounts / billing / portals / purchase-orders / line-edit passed (accounts-d bank test then fixed by a sessions list in the mock).
+- Next gate: lead runs the full e2e suite and live retest D-xx; AENIX ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 warehouse operations (branch `feat/delta-wh-ops`, base `e6934a2`)
+
+- BE-045: eight server-paged warehouse document lists (`/ops/warehouse/documents/$kind`, also the Warehouse → Documents tab); the browser-local recent list (`recent.ts`) is removed. Status filter offers the values the server returned (no published status list).
+- BE-047: GRN verification history; discrepancy category pickers from `GET /discrepancy-categories`. BE-178: receiving exceptions on the GRN (one batch idempotency key + per-line client keys kept across retries; 409 offers "Send as a new submission"), exception → service mappings in Setup, "Create charge" only after a confirm step. BE-179/183: damage report and period stock statement (ops + customer portal, server XLSX/CSV export). BE-180/181: dispatch driver/phone/delivery note/release status; export packing list documents. BE-182: vendor/customer stock statement import types, reconciliation list/detail, three-way, create stock count. BE-185: multi-site storage page (Preview = `persistRun:false`, then Save for review, then Confirm with fingerprint), annexure, vendor daily pallet import; the single-site screen stays and is labelled. BE-042: job warehouse context lists documents.
+- Tests: unit `delta-api.test.ts`; e2e `production-delta-wh-ops` (10 tests, mocks in `tests/e2e/mocks/wh-ops.ts`).
+- Not done: dispatch line measurements (BE-177 agent), POD print id (BE-009), exception photo upload.
+- Next gate: lead review/PR; backend ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 warehouse products and stock (branch `feat/delta-wh-stock`, BE-168..177, BE-184)
+
+- Items: pack levels come from `ProductMaster.packLevels` and are saved in the same POST/PUT (`ProductPackLevelInput[]`); the old per-level `POST /master/uom-conversions` calls and the browser pack maths (`packs.ts`, `stock-data.ts`) are removed. Edit item (PUT with `concurrencyStamp`, 409 shown) and Deactivate (stamp + reason). Extended fields (BE-170) and per-level weights/size/CBM (BE-177).
+- Stock on hand reads `GET /stock/balances` and shows the server `displayQuantity` / `palletEquivalent`; totals across several stock lines are shown in the base unit (pallet equivalents are summed, never recomputed).
+- New pages (permission-gated menu + route entries, `stock_inquiry`): Lots & expiry (`/stock/lots`, receipt provenance, near-expiry `expiringWithinDays`), Pallets (`/pallets`, register needs `inbound_receive`), Stock ageing (`/stock/ageing`), Shelf-life rules (`/masters/shelf-life-settings`, edit `master_manage`, approve `master_approve`).
+- Lines: production dates, origin/HS overrides, pallet and container references, measured weights/CBM with override reason on PL / GRN / verify / outbound; GRN delivery details (BE-176) on the form and detail page; verify can split a line into pallets (sum must equal counted).
+- Backend gap to raise: `operations.warehouse.master_manage`, `master_approve` and `inbound_receive` are checked by WarehouseEndpoints.cs but are not seeded by any migration up to V000056, so nobody can register pallets or change shelf-life rules until they are granted.
+- Tests: unit `stock-logic.test.ts`; e2e `production-delta-wh-stock` (7 tests) with mock handlers in `tests/e2e/mocks/wh-stock.ts`; `production-items-soh` removed (superseded).
+- Next gate: lead runs the full e2e suite and merges; backend ledger entry requested; live retest D14–D18, D22.
+
+### 2026-12-22 — DELTA-1221 quotation proposal and templates (branch `feat/delta-proposal`, BE-199, 133–142)
+
+- Structured proposal: the editor, quick quote and a new "Edit proposal" page save `proposalDetails`, ordered `commercialTermClauses`, `requiredDocuments` (customer requirements + document types from the master), `warehouseId` and `remittanceBankAccountId`; the 2,000-character limit is gone. Older quotations are read back from their free text (`fromText` fallback) and replaced on save (`clear*` flags, `remarks` emptied).
+- Quick quote and editor save in one POST with `templateId`, lines (with `chargeKind` / `rateDisplayText`) and template packages. "Duplicate quotation" (`POST …/duplicate`), acceptance signatory (name, position, date) and "Save as template" on the quotation.
+- Server quotation templates replace the four built-in ones; new Settings page `/crm/quotation-templates` (list, create, edit, activate/deactivate; `commercial.config.view/manage`).
+- Remittance bank: masked list only (`finance.funding_account.select`, Bank accounts only). Quotation and sales-order printouts render the structured sections, masked bank, documents, numbered clauses and signatory.
+- Partial: BE-136 charge kind is not editable on already-saved lines (line pricing is another package).
+- e2e: new `production-delta-proposal` (4) + mock `tests/e2e/mocks/proposal.ts`; `production-quote-fast`, `production-quick-quote`, `production-branded-print`, `production-line-edit` updated for server templates.
+- Next gate: review/merge after CI; backend ledger entry requested.
+
+### DELTA-1221 C — combined delta release (2026-12-22)
+
+Six packages (pricing, proposal, finance, warehouse stock, warehouse operations, platform) built in parallel on `e6934a2` and merged into `feat/delta-all` on top of `4e33829` (PR 72). Full gate on the combined tree: format, lint, typecheck clean; Vitest 85 files / 530 tests passed; build OK; Playwright 357 passed, 2 skipped (9.9m). Still open: BE-136 charge kind on saved lines (partial); backend asks recorded in the data-reset/permissions request (missing `operations.warehouse.master_manage` / `master_approve` / `inbound_receive`, override self-approval, exceptions resolve endpoint). Next gate: D01–D40 retest on Development; AENIX ledger/continuity entry requested.

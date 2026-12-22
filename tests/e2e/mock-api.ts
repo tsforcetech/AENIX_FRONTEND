@@ -1,6 +1,12 @@
 import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
+import { handlePlatform, type PlatformMock } from './mocks/platform';
+import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
+import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
+import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
+import { handleWhStock } from './mocks/wh-stock';
+import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
  * Test harness only: simulates the AENIX identity + M012 endpoints at the network layer so the
@@ -15,8 +21,10 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState {
+export interface MockState extends FinanceDeltaHost, ProposalMockState {
   authenticated: boolean;
+  /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
+  pricingDelta?: PricingDeltaMock;
   /** Services the customer has no agreed rate for (select-rate returns no match). */
   noAgreedRate?: string[];
   csrfHeadersSeen: (string | null)[];
@@ -112,7 +120,16 @@ const cors = {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
 
-export async function mockApi(page: Page, user: MockUser, init: Partial<MockState> = {}): Promise<MockState> {
+/** DELTA-1221 warehouse operations mock (tests/e2e/mocks/wh-ops.ts); served only when seeded. */
+export interface WhOpsMockState {
+  whOps?: WhOpsMock;
+}
+
+export async function mockApi(
+  page: Page,
+  user: MockUser,
+  init: Partial<MockState & WhOpsMockState> = {},
+): Promise<MockState & WhOpsMockState> {
   const state: MockState = {
     authenticated: false,
     csrfHeadersSeen: [],
@@ -246,6 +263,10 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         environment: 'Test',
         timestampUtc: '2026-12-05T00:00:00Z',
       });
+    // DELTA-1221 platform (served only when a spec seeds `platform`; see mocks/platform.ts).
+    const platform = (state as MockState & { platform?: PlatformMock }).platform;
+    const pr = platform && handlePlatform(platform, req, url, method, user.permissions);
+    if (pr) return json(route, pr.status, pr.body);
     if (path === '/api/v1/identity/auth/login') {
       const body = req.postDataJSON() as { userNameOrEmail: string; password: string };
       if (body.password !== 'correct-password') return json(route, 401, { error: 'Invalid credentials.' });
@@ -293,6 +314,36 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
     }
+    {
+      const fdx = handleFinanceDelta(state, req, url, method);
+      if (fdx) return json(route, fdx.status, fdx.body);
+    }
+    // DELTA-1221 warehouse operations (served only when state.whOps is seeded).
+    if ((state as WhOpsMockState).whOps && state.authenticated) {
+      const r = handleWhOps(
+        (state as WhOpsMockState).whOps,
+        req,
+        url,
+        method,
+        user.permissions,
+        state.portal?.permissions,
+      );
+      if (r?.raw)
+        return route.fulfill({
+          status: r.status,
+          contentType: r.raw.contentType,
+          headers: {
+            ...cors,
+            'Access-Control-Expose-Headers': 'Content-Disposition',
+            'Content-Disposition': `attachment; filename="${r.raw.fileName}"`,
+          },
+          body: r.raw.body,
+        });
+      if (r) return json(route, r.status, r.body);
+    }
+    // DELTA-1221 warehouse products and stock (see mocks/wh-stock.ts).
+    const whs = handleWhStock(state, req, url, method, user.permissions);
+    if (whs) return json(route, whs.status, whs.body);
     // FE-INT-07-E: customer/vendor portals + portal admin (served only when seeded; see mock-portal.ts).
     if (state.portal) {
       const handled = handlePortal(state.portal, {
@@ -312,6 +363,14 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
     }
     if (!state.authenticated) return route.fulfill({ status: 401, headers: cors, body: '' });
     if (path === '/api/v1/identity/auth/me') return json(route, 200, me());
+    const pd =
+      state.pricingDelta &&
+      handlePricingDelta(state.pricingDelta, req, url, method, user.permissions, (u, b) =>
+        state.posts.push({ url: u, body: b, csrf }),
+      );
+    if (pd) return json(route, pd.status, pd.body);
+    const prop = handleProposal(state, req, url, method, user.permissions, csrf);
+    if (prop) return json(route, prop.status, prop.body);
     // FE-INT-07-C: reports and dashboards (ReportingEndpoints.cs + reporting automation); served only when seeded.
     const rp = state.reporting;
     if (rp && /^\/api\/v1\/(reports|dashboards)(\/|$)/.test(path)) {
@@ -2892,6 +2951,14 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
           const c = charges.find((x) => x.id === cg[1]);
           return c ? json(route, 200, detailOf(c)) : route.fulfill({ status: 404, headers: cors, body: '' });
         }
+        // BE-052: paged server list of preparations.
+        if (sub === '/preparations')
+          return json(route, 200, {
+            items: preps.map((p) => ({ session: p.session, reservationCount: 0, linkedInvoices: [] })),
+            totalCount: preps.length,
+            page: 1,
+            pageSize: 25,
+          });
         const pg = sub.match(/^\/preparations\/([^/]+)$/);
         if (pg) {
           const p = preps.find((x) => (x.session as Record<string, unknown>).id === pg[1]);
@@ -4780,6 +4847,15 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         const m = url.searchParams.get('matchStatus');
         const items = lines.filter(
           (l) => (!b || l.companyBankAccountId === b) && (!m || l.matchStatus === m),
+        );
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
+      }
+      // BE-058: the server now lists sessions (paged, filtered by bank account and status).
+      if (rest === 'sessions' && method === 'GET') {
+        const b = url.searchParams.get('companyBankAccountId');
+        const st = url.searchParams.get('status');
+        const items = sessions.filter(
+          (s) => (!b || s.companyBankAccountId === b) && (!st || s.status === st),
         );
         return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
       }

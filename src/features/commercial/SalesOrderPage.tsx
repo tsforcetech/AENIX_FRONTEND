@@ -40,14 +40,19 @@ import {
 } from './commercial-api';
 import { NextStep } from './commercial-ui';
 import { PricedLineDialog } from './PricedLineDialog';
+import { NetAmount, UnresolvedVatBadge } from './DiscountUi';
+import { LineCostCell, ServerCostPanel } from './LineCostSection';
+import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import { SoBadge } from './SalesOrdersPage';
 import { AMENDMENT_TYPES, type SalesOrder, type SoLine } from './so-api';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { useBrandedPrint } from './branded-print-hook';
 import { salesOrderDoc } from './branded-print';
+import type { Quotation } from './commercial-api';
 import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
+import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -79,7 +84,13 @@ export function SalesOrderPage() {
   const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
   const [removing, setRemoving] = useState<SoLine>();
-  const branded = useBrandedPrint((c) => (q.data ? salesOrderDoc(q.data, c) : undefined));
+  // The source quotation's proposal (scope, conditions, documents, terms) prints with the order.
+  const fromQuote = q.data?.quotationId ?? '';
+  const sourceQuote = useComGet<Quotation>(
+    comPath('quotations', fromQuote),
+    !!fromQuote && can('quotation.view'),
+  );
+  const branded = useBrandedPrint((c) => (q.data ? salesOrderDoc(q.data, c, sourceQuote.data) : undefined));
   const pe = usePrintExport({
     documents: [{ code: 'SALES_ORDER', label: 'Sales order' }],
     sourceResourceId: q.data?.id,
@@ -214,6 +225,7 @@ export function SalesOrderPage() {
             <Badge tone="neutral">Execution: {words(so.executionStatus)}</Badge>
             <Badge tone="neutral">Version {so.currentVersionNumber}</Badge>
             {unpriced ? <Badge tone="warning">{unpriced} unpriced</Badge> : null}
+            <UnresolvedVatBadge d={so} />
           </>
         }
         subtitle={so.customerName ?? so.customerCode ?? undefined}
@@ -361,6 +373,9 @@ export function SalesOrderPage() {
                   <span className="block text-caption text-fg-muted">
                     {d(l.serviceCode)} · {words(l.serviceCategory)}
                   </span>
+                  {l.plannedVendorName ? (
+                    <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
+                  ) : null}
                 </div>
               ),
             },
@@ -381,12 +396,41 @@ export function SalesOrderPage() {
                 </Badge>
               ),
             },
+            // BE-147: the discount carried from the quotation/contract, read-only.
+            ...(so.lines.some((l) => lineDiscountText(l, so.currency))
+              ? [
+                  {
+                    key: 'disc',
+                    header: 'Discount',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: SoLine) => lineDiscountText(l, l.currency) ?? '—',
+                  },
+                ]
+              : []),
             {
               key: 'a',
               header: 'Amount',
               align: 'right',
-              cell: (l) => money(l.commercialAmount, l.currency),
+              cell: (l) => (
+                <NetAmount
+                  l={{ ...l, lineAmount: l.lineNetAmount ?? l.commercialAmount }}
+                  currency={l.currency}
+                />
+              ),
             },
+            // BE-131: cost columns only when the server shows cost to this user.
+            ...(so.costVisible === true
+              ? [
+                  {
+                    key: 'cost',
+                    header: 'Cost & margin',
+                    align: 'right' as const,
+                    hideOnMobile: true,
+                    cell: (l: SoLine) => <LineCostCell l={l} currency={so.currency} />,
+                  },
+                ]
+              : []),
             lineActionsColumn<SoLine>({
               n: (l) => so.lines.indexOf(l) + 1,
               name: (l) => l.description,
@@ -405,16 +449,21 @@ export function SalesOrderPage() {
           ]}
         />
         <TotalsPanel
-          rows={[
-            { label: 'Sub total', value: money(so.subtotalAmount, so.currency) },
-            { label: 'VAT', value: 'Added on the invoice', muted: true },
-            {
-              label: `Total before VAT (${so.currency})`,
-              value: money(so.subtotalAmount, so.currency),
-              total: true,
-            },
-          ]}
+          rows={
+            hasServerTotals(so)
+              ? serverTotalRows(so)
+              : [
+                  { label: 'Sub total', value: money(so.subtotalAmount, so.currency) },
+                  { label: 'VAT', value: 'Added on the invoice', muted: true },
+                  {
+                    label: `Total before VAT (${so.currency})`,
+                    value: money(so.subtotalAmount, so.currency),
+                    total: true,
+                  },
+                ]
+          }
         />
+        {so.costVisible === true && so.lines.length ? <ServerCostPanel d={so} /> : null}
       </DocumentSection>
       <Tabs
         label="Sales order sections"
@@ -434,6 +483,7 @@ export function SalesOrderPage() {
       />
       {tab === 'execution' ? <Execution q={execution} /> : null}
       {tab === 'billing' ? <Billing q={billing} /> : null}
+      {tab === 'billing' ? <LedgerSummaryPanel scope={{ salesOrderId: sid }} /> : null}
       {tab === 'amendments' ? <Amendments so={so} q={amendments} /> : null}
       {tab === 'versions' ? (
         <DataTable

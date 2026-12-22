@@ -22,7 +22,6 @@ import {
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
-import { rememberDoc } from './recent';
 import {
   DocFrame,
   Panel,
@@ -151,7 +150,6 @@ export function TransferForm({ open, onClose }: { open: boolean; onClose: () => 
               toast({ title: 'Transfer created' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('transfers', dd.header.id, dd.header.transferNumber);
                 void navigate({ to: '/ops/warehouse/transfers/$id', params: { id: dd.header.id } });
               }
             },
@@ -219,7 +217,7 @@ export function TransferForm({ open, onClose }: { open: boolean; onClose: () => 
 
 /** Transfer — dispatch, receive, cancel. */
 export function TransferPage() {
-  const { id, q } = useDoc<Detail>('transfers', 'transferNumber');
+  const { id, q } = useDoc<Detail>('transfers');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -411,7 +409,7 @@ function ReceiveTransferDialog({ t, onClose }: { t: Detail; onClose: () => void 
 
 /** Stock count — POST /stock-counts (snapshot), record, review, then adjustments for variances. */
 export function StockCountPage() {
-  const { id, q } = useDoc<Detail>('stock-counts', 'countNumber');
+  const { id, q } = useDoc<Detail>('stock-counts');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -515,10 +513,6 @@ export function StockCountPage() {
                             path: `${WH}/stock-adjustments`,
                             submitLabel: 'Prepare adjustment',
                             done: 'Adjustment prepared',
-                            onDone: (res) => {
-                              if (typeof res?.id === 'string')
-                                rememberDoc('stock-adjustments', res.id, res.adjustmentNumber);
-                            },
                           })
                         }
                       >
@@ -606,7 +600,7 @@ function RecordCountDialog({ c, onClose }: { c: Detail; onClose: () => void }) {
 
 /** Stock adjustment — approve and post (never by the person who prepared it). */
 export function AdjustmentPage() {
-  const { id, q } = useDoc<Row>('stock-adjustments', 'adjustmentNumber');
+  const { id, q } = useDoc<Row>('stock-adjustments');
   const can = useCan();
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
@@ -746,7 +740,6 @@ export function AdjustmentForm({
               toast({ title: 'Adjustment prepared' });
               onClose();
               if (typeof r?.id === 'string') {
-                rememberDoc('stock-adjustments', r.id, r.adjustmentNumber);
                 void navigate({ to: '/ops/warehouse/stock-adjustments/$id', params: { id: r.id } });
               }
             },
@@ -797,7 +790,7 @@ export function AdjustmentForm({
 
 /** Customer return — verify and post into stock. */
 export function ReturnPage() {
-  const { q } = useDoc<Detail>('returns', 'returnNumber');
+  const { q } = useDoc<Detail>('returns');
   const can = useCan();
   const [verifying, setVerifying] = useState(false);
   return (

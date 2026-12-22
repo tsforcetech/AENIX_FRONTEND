@@ -10,6 +10,7 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { RowActions } from '@/shared/ui/RowActions';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
+import { hardCloseProblem } from './period-rules';
 import {
   FIN,
   PERIOD_MOVES,
@@ -156,7 +157,7 @@ export function PeriodsPage() {
     return {
       title: `Change status of ${p.periodCode}`,
       description:
-        'Soft close stops new postings but can be reopened (with a reason). Hard close is final. Closing is refused while unposted documents remain in the period. Leave the ledger controls empty to follow the status.',
+        'Soft close stops new postings but can be reopened (with a reason). Hard close is final and needs the payables, receivables and ledger controls closed. Closing is refused while unposted documents remain in the period. Leave the ledger controls empty to follow the status.',
       schema: 'UpdateFinancialPeriodStatusRequest',
       exclude: ['concurrencyStamp'],
       extra: { concurrencyStamp: p.concurrencyStamp },
@@ -175,7 +176,7 @@ export function PeriodsPage() {
           ? 'Choose one of the offered statuses.'
           : b.status === 'Reopened' && !String(b.reason ?? '').trim()
             ? 'Give the reason for reopening.'
-            : undefined,
+            : hardCloseProblem(b),
     };
   };
 
@@ -223,7 +224,14 @@ export function PeriodsPage() {
             { key: 'from', header: 'From', cell: (y) => y.startDate },
             { key: 'to', header: 'To', cell: (y) => y.endDate },
             { key: 'status', header: 'Status', cell: (y) => badge(y.status) },
-            { key: 'closed', header: 'Closed', cell: (y) => dt(y.closedAtUtc), hideOnMobile: true },
+            {
+              key: 'closed',
+              header: 'Closed',
+              hideOnMobile: true,
+              // BE-019: the closure reason the server now keeps.
+              cell: (y) =>
+                y.closureReason ? `${dt(y.closedAtUtc)} · ${String(y.closureReason)}` : dt(y.closedAtUtc),
+            },
             {
               key: 'act',
               header: <span className="sr-only">Actions</span>,

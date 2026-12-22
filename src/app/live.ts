@@ -119,12 +119,31 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'operations.warehouse.stock_inquiry',
     ids: ['OP010.07'],
   },
+  // DELTA-1221 warehouse stock: lots & expiry (BE-173/175), pallets (BE-174), ageing (BE-184), shelf-life rules (BE-175).
+  ...[
+    '/ops/warehouse/lots',
+    '/ops/warehouse/pallets',
+    '/ops/warehouse/ageing',
+    '/ops/warehouse/shelf-life',
+  ].map((path) => ({
+    path,
+    actors: ['staff' as const],
+    permission: 'operations.warehouse.stock_inquiry',
+    ids: ['OP010.07'],
+  })),
   // Operations (FE-INT-03-E): billing workbench — unbilled charges, obligations, preparations, history.
   {
     path: '/ops/billing',
     actors: ['staff'],
     permission: 'operations.billing.view',
     ids: ['OP011.01', 'OP011.02', 'OP011.03', 'OP011.04', 'OP011.05', 'OP011.06', 'OP011.07', 'OP012.01'],
+  },
+  // DELTA-1221 BE-039: central exceptions register (assign needs operations.warehouse.discrepancy_resolve).
+  {
+    path: '/ops/exceptions',
+    actors: ['staff'],
+    permission: 'operations.warehouse.outbound_view',
+    ids: ['BE-039'],
   },
   // Data imports (FE-INT-07-D): shared import centre — history, wizard, batch check/confirm, mapping profiles.
   {
@@ -145,6 +164,8 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/pricing/price-lists', actors: ['staff'], permission: 'pricing.price_list.view', ids: ['M031'] },
   { path: '/pricing/buying', actors: ['staff'], permission: 'pricing.buying_rate.view', ids: ['M032'] },
   { path: '/pricing/lookup', actors: ['staff'], ids: ['FE-INT-02-B'] },
+  // BE-153: price override requests and approvals (pricing.override or pricing.selling_rate.view to read).
+  { path: '/pricing/overrides', actors: ['staff'], ids: ['BE-153'] },
   // Commercial (FE-INT-04-A): enquiries (with stage board and activities), quotations, pipelines.
   {
     path: '/crm/enquiries',
@@ -165,6 +186,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     ids: ['OP003.01'],
   },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
+  {
+    path: '/crm/quotation-templates',
+    actors: ['staff'],
+    permission: 'commercial.config.view',
+    ids: ['BE-142'],
+  },
   {
     path: '/crm/contracts',
     actors: ['staff'],

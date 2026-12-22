@@ -6,8 +6,8 @@ import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { ComboboxField } from '@/shared/ui/Combobox';
-import { FieldShell, inputClasses, TextField } from '@/shared/ui/Field';
-import type { FilterSpec, FilterValues } from './report-logic';
+import { FieldShell, inputClasses, SelectField, TextField } from '@/shared/ui/Field';
+import { humanize, type FilterSpec, type FilterValues } from './report-logic';
 
 type Opt = { value: string; label: string };
 
@@ -146,6 +146,17 @@ export function FilterFields({
             label={f.label}
             value={values[f.name] ?? ''}
             onChange={(e) => onChange(f.name, e.target.value)}
+          />
+        ) : f.kind === 'choice' ? (
+          <SelectField
+            key={f.name}
+            label={f.label}
+            value={values[f.name] ?? ''}
+            onChange={(e) => onChange(f.name, e.target.value)}
+            options={[
+              { value: '', label: f.required ? 'Choose…' : 'Any' },
+              ...(f.options ?? []).map((o) => ({ value: o, label: humanize(o) })),
+            ]}
           />
         ) : f.kind === 'lookup' ? (
           <LookupFilter key={f.name} spec={f} values={values} onChange={(v) => onChange(f.name, v)} />

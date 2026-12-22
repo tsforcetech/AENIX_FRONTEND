@@ -32,41 +32,24 @@ import { CustomerPick } from './CustomerPick';
 import { CostMarginPanel, useMarginToggle } from './CostMargin';
 import { useCostBasis } from './line-cost';
 import { customerTermsDays, primaryContact, useCompanyCurrency } from './entry-defaults';
-import {
-  STANDARD_DOCUMENTS,
-  STANDARD_EXCLUSIONS,
-  STANDARD_INCLUSIONS,
-  TEXT_LIMIT,
-  VOLUME_UNITS,
-  toRemarks,
-  toTerms,
-  withStandard,
-  type Proposal,
-} from './proposal-format';
-import {
-  TEMPLATES,
-  matchTemplateLines,
-  proposalFrom,
-  templateById,
-  type TemplateId,
-} from './proposal-templates';
+import { VOLUME_UNITS, emptyProposal, type Proposal } from './proposal-format';
+import { createBody } from './proposal-structured';
+import { useQuotationTemplates, type ChargeMeta } from './proposal-api';
+import { templateLines, templatesNote, withStd, type PackagePick } from './proposal-apply';
 
 /**
  * Quick quote (owner rule: "within seconds we need to give one quotation"). One screen:
  * customer → what (template) → how much and how long → prices with cost and margin → save → print.
- * Saves exactly what the full editor saves: POST /commercial/quotations with the lines inline
- * (CreateQuotationRequest), the proposal as text in `remarks`/`commercialTerms` (proposal-format.ts),
- * then optionally POST /quotations/{id}/submit. No new endpoint; BE-199 would make the proposal structured.
+ * Saves exactly what the full editor saves, in one call (BE-199): POST /commercial/quotations with the
+ * lines and template packages inline, the structured proposal (`proposalDetails`, clauses, documents,
+ * bank) and `templateId` (CreateQuotationRequest), then optionally POST /quotations/{id}/submit.
+ * The types offered are the company's server quotation templates (BE-142).
  */
 const VALIDITY = [7, 15, 30] as const;
 const MONTHS = ['1', '3', '6', '12'] as const;
 
-const withStd = (p: Proposal): Proposal => ({
-  ...p,
-  inclusions: withStandard(p.inclusions, STANDARD_INCLUSIONS),
-  exclusions: withStandard(p.exclusions, STANDARD_EXCLUSIONS),
-  documents: withStandard(p.documents, STANDARD_DOCUMENTS),
-});
+const blankProposal = (): Proposal =>
+  withStd({ ...emptyProposal(), clauses: [{ kind: 'validity', text: '', title: 'Validity' }] });
 
 /** "Per pallet per day" style storage notes: the monthly estimate multiplies by 30 days. */
 export const perDay = (note: string | undefined) =>
@@ -100,8 +83,12 @@ export function QuickQuotePage() {
   const [filledFor, setFilledFor] = useState('');
   const [contact, setContact] = useState({ person: '', email: '', phone: '' });
   const [paymentDays, setPaymentDays] = useState('30');
-  const [template, setTemplate] = useState<TemplateId | ''>('');
-  const [proposal, setProposal] = useState<Proposal>(() => withStd(proposalFrom(templateById('blank')!)));
+  const [template, setTemplate] = useState('');
+  const [proposal, setProposal] = useState<Proposal>(blankProposal);
+  const [packages, setPackages] = useState<PackagePick[]>([]);
+  const [meta, setMeta] = useState<Record<number, ChargeMeta>>({});
+  const templates = useQuotationTemplates(allowed);
+  const active = (templates.data ?? []).filter((t) => t.template.isActive);
   const [volume, setVolume] = useState('');
   const [months, setMonths] = useState('');
   const [validDays, setValidDays] = useState<number>(15);
@@ -128,24 +115,24 @@ export function QuickQuotePage() {
     });
   }
 
-  const choose = (id: TemplateId) => {
-    const t = templateById(id)!;
+  const choose = (id: string) => {
+    const dto = active.find((t) => t.template.id === id);
+    if (!dto) return;
+    const m = templateLines(dto, services.data ?? [], id);
     setTemplate(id);
-    const p = withStd(proposalFrom(t));
-    setProposal({ ...p, volume, durationMonths: months || p.durationMonths });
+    const p = withStd(m.proposal);
+    setProposal({
+      ...p,
+      volume: volume || p.volume,
+      volumeUnit: volume && !p.volumeUnit ? 'Pallets' : p.volumeUnit,
+      durationMonths: months || p.durationMonths,
+    });
     if (months === '' && p.durationMonths) setMonths(p.durationMonths);
-    const m = matchTemplateLines(t, services.data ?? []);
+    if (m.validityDays) setValidDays(m.validityDays);
     setMissing(m.missing);
-    const added = m.lines.map(({ line, service }, i) => ({
-      ...blankLine(),
-      serviceId: service.id,
-      description: line.description,
-      uom: service.uomCode ?? '',
-      remarks: line.note ?? '',
-      quantity: i === 0 && Number(volume) > 0 ? volume : '1',
-      mode: line.later ? ('later' as const) : ('rate' as const),
-      origin: id,
-    }));
+    setPackages(m.packages);
+    setMeta((x) => ({ ...x, ...m.meta }));
+    const added = m.lines.map((l, i) => (i === 0 && Number(volume) > 0 ? { ...l, quantity: volume } : l));
     setStorageKey(added[0]?.key);
     setLines((ls) => {
       const keep = ls.filter((l) => !l.origin && !isBlankLine(l));
@@ -172,17 +159,10 @@ export function QuickQuotePage() {
   const { subtotal, unpriced } = summarise(lines);
   const storage = lines.find((l) => l.key === storageKey);
   const monthly = monthlyEstimate(storage);
-  const remarksText = toRemarks(proposal, currency || 'AED');
-  const termsText = toTerms(proposal, validUntil);
   const rules = (andSubmit: boolean) => ({
     customerId: !customerId && 'Choose the customer.',
     currency: !currency && 'The company currency is not set; use the full editor to choose one.',
     ...lineRules(lines, andSubmit),
-    remarks:
-      remarksText.length > TEXT_LIMIT &&
-      'The proposal text is too long for one quotation; open the full editor to shorten it.',
-    commercialTerms:
-      termsText.length > TEXT_LIMIT && 'The terms are too long; open the full editor to remove some clauses.',
   });
   const v = useFormValidation(rules(submitAfter), { serverError: write.error });
   const pending = !!customerId && ratesPending(lines);
@@ -206,8 +186,8 @@ export function QuickQuotePage() {
       validFrom: date,
       validUntil,
       paymentTermsDays: paymentDays.trim() ? Number(paymentDays) : null,
-      commercialTerms: termsText.trim() || null,
-      remarks: remarksText.trim() || null,
+      ...createBody(proposal, validUntil),
+      templateId: template || null,
       lines: lines.map((l) => ({
         serviceId: l.serviceId,
         description: l.description.trim(),
@@ -216,7 +196,11 @@ export function QuickQuotePage() {
         currency,
         remarks: l.remarks.trim() || null,
         ...linePricing(l),
+        ...meta[l.key],
       })),
+      packages: packages.length
+        ? packages.map((p) => ({ servicePackageId: p.servicePackageId, quantityMultiplier: p.quantity }))
+        : null,
     };
     mutateNumbered(
       write,
@@ -274,7 +258,9 @@ export function QuickQuotePage() {
     setLines([blankLine()]);
     setStorageKey(undefined);
     setMissing([]);
-    setProposal(withStd(proposalFrom(templateById('blank')!)));
+    setPackages([]);
+    setMeta({});
+    setProposal(blankProposal());
     write.reset();
   };
 
@@ -409,13 +395,21 @@ export function QuickQuotePage() {
 
         <Card>
           <CardBody>
-            {step(2, 'What are you quoting?', 'Fills the lines and the proposal text')}
+            {step(2, 'What are you quoting?', 'Fills the lines and the proposal')}
+            {active.length ? null : (
+              <p className="text-body-s text-fg-muted">
+                {templates.isPending && templates.allowed
+                  ? 'Loading quotation templates…'
+                  : templatesNote(templates.allowed, can('config.manage'))}{' '}
+                Add the lines below.
+              </p>
+            )}
             <div
               role="group"
               aria-label="Quotation type"
               className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5"
             >
-              {TEMPLATES.map((t) => (
+              {active.map(({ template: t }) => (
                 <button
                   key={t.id}
                   type="button"
@@ -428,12 +422,12 @@ export function QuickQuotePage() {
                       : 'bg-surface text-fg ring-border hover:bg-surface-muted'
                   }`}
                 >
-                  {t.label}
+                  {t.name}
                 </button>
               ))}
             </div>
             {missing.length ? (
-              <p className="mt-2 text-caption text-fg-muted">Not in your services: {missing.join(', ')}.</p>
+              <p className="mt-2 text-caption text-fg-muted">Not added: {missing.join(', ')}.</p>
             ) : null}
           </CardBody>
         </Card>

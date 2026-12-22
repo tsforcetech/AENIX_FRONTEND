@@ -65,6 +65,8 @@ export function useBrandedRowPrint<T extends { id: string }>(
 ) {
   const company = useCompanyBlock();
   const toast = useToast();
+  const principal = useSession().principal;
+  const canQuote = !!principal && hasPermission(principal, 'commercial.quotation.view');
   return (row: T): RowAction => ({
     kind: 'print',
     label: `Print ${number(row)}`,
@@ -83,7 +85,7 @@ export function useBrandedRowPrint<T extends { id: string }>(
           const doc =
             kind === 'quotations'
               ? quotationDoc(await api.get<Quotation>(comPath('quotations', row.id)), company)
-              : salesOrderDoc(await api.get<SalesOrder>(comPath('sales-orders', row.id)), company);
+              : await salesOrderWithQuote(row.id, company, canQuote);
           openPrint(doc, tab);
         } catch {
           tab.close();
@@ -95,4 +97,13 @@ export function useBrandedRowPrint<T extends { id: string }>(
       })();
     },
   });
+}
+
+/** A sales order printout with its source quotation's proposal, when that quotation can be read. */
+async function salesOrderWithQuote(id: string, company: CompanyBlock, canQuote: boolean) {
+  const so = await api.get<SalesOrder>(comPath('sales-orders', id));
+  let quote: Quotation | undefined;
+  if (so.quotationId && canQuote)
+    quote = await api.get<Quotation>(comPath('quotations', so.quotationId)).catch(() => undefined);
+  return salesOrderDoc(so, company, quote);
 }

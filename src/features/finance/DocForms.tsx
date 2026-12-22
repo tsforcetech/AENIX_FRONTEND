@@ -28,6 +28,14 @@ import {
 import { today } from '@/features/commercial/commercial-api';
 import { FIN, aed, useFinCan, useFinGet, useFinWrite } from './finance-api';
 import { KINDS, type DocDetail, type DocKind, type FinLine } from './docs-api';
+import { InvoiceExtraFields } from './InvoiceExtraFields';
+import {
+  createExtras,
+  extrasOf,
+  servicePeriodProblem,
+  updateExtras,
+  type InvoiceExtras,
+} from './invoice-extras';
 
 const CUSTOMER: LookupSpec = { resource: 'customers', value: 'id' };
 const VENDOR: LookupSpec = { resource: 'vendors', value: 'id' };
@@ -437,16 +445,19 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
     reason: d?.directExpenseReason ?? '',
     evidenceReference: d?.originalEvidenceFileName ?? '',
   });
+  // INVOICE-001: service period, contact, branch, remittance bank, project (BE-155–158, BE-164).
+  const savedExtras = useMemo(() => extrasOf(d), [d]);
+  const [x, setX] = useState<InvoiceExtras>(savedExtras);
   const cols: GridCol[] = [
     {
       key: 'serviceId',
       label: 'Service',
       kind: 'pick',
       options: services,
-      width: '16%',
+      width: '14%',
       onPick: serviceDefaults,
     },
-    { key: 'description', label: 'Description', required: true, width: '20%' },
+    { key: 'description', label: 'Description', required: true, width: '16%' },
     { key: 'quantity', label: 'Qty', kind: 'number', required: true, width: '7%' },
     { key: 'uomCode', label: 'Unit', kind: 'pick', options: uoms, required: true, width: '9%' },
     { key: 'unitRate', label: 'Rate', kind: 'number', required: true, width: '9%' },
@@ -458,7 +469,9 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
       hint: '0 or 10%',
       percentOf: (r) => Number(r.quantity || 0) * Number(r.unitRate || 0),
     },
-    { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '22%' },
+    { key: 'vat', label: 'VAT', kind: 'pick', options: vat, required: true, width: '18%' },
+    { key: 'servicePeriodFrom', label: 'Period from', kind: 'date', width: '9%', minWidth: '8.5rem' },
+    { key: 'servicePeriodTo', label: 'Period to', kind: 'date', width: '9%', minWidth: '8.5rem' },
   ];
   const blank: GridValue = {
     serviceId: '',
@@ -468,6 +481,8 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
     unitRate: '',
     discountAmount: '0',
     vat: '',
+    servicePeriodFrom: '',
+    servicePeriodTo: '',
   };
   const [rows, setRows] = useState<GridValue[]>(
     edit?.lines.length
@@ -479,6 +494,8 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
           unitRate: num(l.unitRate),
           discountAmount: num(l.discountAmount),
           vat: l.vatTypeId && l.vatRateId ? `${l.vatTypeId}|${l.vatRateId}` : '',
+          servicePeriodFrom: String(l.servicePeriodFrom ?? '').slice(0, 10),
+          servicePeriodTo: String(l.servicePeriodTo ?? '').slice(0, 10),
           billingChargeId: String(l.billingChargeId ?? ''),
           billingReservationId: String(l.billingReservationId ?? ''),
         }))
@@ -496,10 +513,19 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
       !h.evidenceReference.trim() &&
       'Give the evidence reference (contract, order, job or signed document).',
     transactionCurrencyCode: !h.transactionCurrencyCode && 'Choose the currency.',
-    lines: rs.some((r) => Number(r.unitRate) < 0) && 'Rates cannot be negative.',
+    servicePeriodTo: servicePeriodProblem(x.servicePeriodFrom, x.servicePeriodTo),
+    lines:
+      (rs.some((r) => Number(r.unitRate) < 0) && 'Rates cannot be negative.') ||
+      rs
+        .map((r, i) => {
+          const p = servicePeriodProblem(r.servicePeriodFrom ?? '', r.servicePeriodTo ?? '');
+          return p ? `Line ${i + 1}: ${p}` : '';
+        })
+        .find(Boolean) ||
+      false,
   });
   const v = useDocValidation(rules(rows), checkLines(rows, cols, ['quantity']), w.error);
-  const dirty = useDirty({ h, rows });
+  const dirty = useDirty({ h, rows, x });
   const submit = (rs: GridValue[] = rows) => {
     const errs = checkLines(rs, cols, ['quantity']);
     setErrors(errs);
@@ -531,6 +557,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             dueDate: nul(h.dueDate),
             isTaxInclusive,
             lines,
+            ...updateExtras(savedExtras, x),
           }
         : {
             customerId: h.customerId,
@@ -541,7 +568,6 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             contractId: null,
             salesOrderId: null,
             jobId: null,
-            customerProjectId: null,
             invoiceDate: h.invoiceDate,
             accountingDate: h.accountingDate,
             taxDate: h.taxDate,
@@ -553,6 +579,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             reason: h.reason.trim(),
             evidenceReference: h.evidenceReference.trim(),
             lines,
+            ...createExtras(x),
           },
       `${FIN}/sales-invoices/direct-or-milestone`,
     );
@@ -602,7 +629,11 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
               spec={CUSTOMER}
               value={h.customerId}
               error={v.error('customerId')}
-              onChange={set('customerId')}
+              onChange={(id) => {
+                set('customerId')(id);
+                // Contact and project belong to the customer.
+                setX((o) => ({ ...o, customerContactId: '', customerProjectId: '' }));
+              }}
             />
             <SelectField
               label="Invoice type"
@@ -683,6 +714,13 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
             />
           </>
         )}
+        <InvoiceExtraFields
+          customerId={edit?.document.customerId ?? h.customerId}
+          currency={h.transactionCurrencyCode}
+          value={x}
+          onChange={setX}
+          error={v.error}
+        />
       </div>
       <h3 className="border-t border-border-subtle pt-5 text-body font-semibold">Item table</h3>
       <LineGrid
@@ -695,6 +733,7 @@ export function SalesInvoiceForm({ open, onClose, edit, onDone, line }: FormProp
         onChange={setRows}
         addLabel="Add new row"
         amount={(r) => aed(lineNet(r))}
+        minWidth={1040}
       />
       <Totals rows={rows} currency={h.transactionCurrencyCode} />
     </Shell>

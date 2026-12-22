@@ -12,6 +12,7 @@ import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import { formatDateTime } from '@/shared/utils/format';
 import { AttachmentsPanel } from './AttachmentsPanel';
+import { DeliveryHistory } from './DeliveryHistory';
 import {
   AUDIENCE_LABEL,
   PERM,
@@ -178,6 +179,7 @@ export function ArtifactPage() {
           onOpen={(id) => void navigate({ to: '/documents/$artifactId', params: { artifactId: id } })}
         />
       ) : null}
+      {can(PERM.historyView) ? <DeliveryHistory artifactId={a.id} /> : null}
       {can(PERM.attachmentUpload) || can(PERM.attachmentView) ? (
         <Card>
           <CardBody>
@@ -549,7 +551,7 @@ function DeliverDialog({
       description={
         confirming
           ? `${label} will be emailed to ${name.trim() ? `${name.trim()} <${email.trim()}>` : email.trim()}. This cannot be recalled once sent.`
-          : 'The email is queued and sent by the server.'
+          : 'The email is queued and sent by the server in the background; check “Email deliveries” for the outcome. Drafts and unapproved financial documents cannot be emailed.'
       }
     >
       {open ? (
@@ -573,7 +575,7 @@ function DeliverDialog({
                 },
                 {
                   onSuccess: () => {
-                    toast({ title: 'Email queued', body: `To ${email.trim()}` });
+                    toast({ title: 'Email queued — not sent yet', body: `To ${email.trim()}` });
                     close();
                   },
                 },

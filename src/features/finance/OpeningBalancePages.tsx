@@ -553,6 +553,13 @@ export function OpeningPage() {
                     { label: 'Balance', value: <Balanced dr={b.totalDebitAed} cr={b.totalCreditAed} /> },
                     { label: 'Evidence', value: d(b.evidenceReference) },
                     { label: 'Notes', value: d(b.notes) },
+                    // BE-019: reasons the server now keeps.
+                    ...(b.cancellationReason
+                      ? [{ label: 'Cancellation reason', value: String(b.cancellationReason) }]
+                      : []),
+                    ...(b.reversalReason
+                      ? [{ label: 'Reversal reason', value: String(b.reversalReason) }]
+                      : []),
                     { label: 'Created', value: dt(b.createdAtUtc) },
                   ]}
                 />

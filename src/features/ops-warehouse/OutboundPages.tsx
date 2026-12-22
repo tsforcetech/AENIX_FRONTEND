@@ -27,7 +27,14 @@ import {
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
-import { rememberDoc } from './recent';
+import {
+  blankMeasures,
+  lineProblems,
+  measureCols,
+  measureExtras,
+  originCols,
+  useCountryOptions,
+} from './line-extras';
 import {
   DocFrame,
   Panel,
@@ -66,6 +73,13 @@ import {
   type Detail,
 } from './wh-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { categoryOptions, useDiscrepancyCategories } from './delta-api';
+
+/** BE-181: packing lists the renderer builds from a dispatch or release order (no internal costs). */
+const PACKING_LISTS = [
+  { code: 'EXPORT_PACKING_LIST', label: 'Export packing list' },
+  { code: 'PACKING_LIST', label: 'Packing list' },
+];
 
 const num = (r: GridValue, k: string) => Number(r[k] || 0);
 
@@ -97,8 +111,16 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
     sourceUomCode: '',
     batchPreference: '',
     expiryRequirementDate: '',
+    productionDateFrom: '',
+    productionDateTo: '',
+    originCountryCode: '',
+    hsCode: '',
+    palletReference: '',
     remarks: '',
+    ...blankMeasures,
   };
+  const [measures, setMeasures] = useState(false);
+  const countries = useCountryOptions();
   const [rows, setRows] = useState<GridValue[]>([blank]);
   const [errors, setErrors] = useState<Record<number, string>>();
   const [problem, setProblem] = useState<string>();
@@ -116,7 +138,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
     { key: 'sourceUomCode', label: 'Unit', kind: 'pick', options: uoms, required: true },
     { key: 'batchPreference', label: 'Batch wanted' },
     { key: 'expiryRequirementDate', label: 'Expiry not before', kind: 'date' },
+    { key: 'productionDateFrom', label: 'Produced from', kind: 'date' },
+    { key: 'productionDateTo', label: 'Produced to', kind: 'date' },
+    ...originCols(countries),
+    { key: 'palletReference', label: 'Pallet', minWidth: '7rem' },
     { key: 'remarks', label: 'Remarks' },
+    ...(measures ? measureCols : []),
   ];
   const set = (k: keyof typeof h) => (v: string) => setH((x) => ({ ...x, [k]: v }));
   return (
@@ -132,7 +159,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
       onSubmit={() => {
         setProblem(undefined);
         if (!h.customerId || !h.warehouseId) return setProblem('Choose the customer and the warehouse.');
-        const errs = checkLines(rows, cols, ['requestedQuantity']);
+        const errs = lineProblems(
+          rows,
+          checkLines(rows, cols, ['requestedQuantity']),
+          { from: 'productionDateFrom', to: 'productionDateTo' },
+          measures,
+        );
         setErrors(errs);
         if (Object.keys(errs).length) return;
         write.mutate(
@@ -153,7 +185,10 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
               submitImmediately: submitNow || approveNow,
               approveImmediately: approveNow,
               idempotencyKey: key,
-              lines: toLines(rows, cols),
+              lines: toLines(rows, cols).map((l, i) => ({
+                ...l,
+                ...(measures ? measureExtras(rows[i] ?? {}) : {}),
+              })),
             },
           },
           {
@@ -238,6 +273,12 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
           errors={errors}
           onChange={(r) => setRows(withSkuDefaults(r, products.data, 'sourceUomCode'))}
         />
+        {CheckRow(
+          'Record weights and CBM',
+          measures,
+          setMeasures,
+          'Otherwise the server works them out from the item’s pack levels.',
+        )}
       </div>
       <div className="flex flex-wrap gap-6">
         {CheckRow('Submit now', submitNow, setSubmitNow, 'Sends it for approval.')}
@@ -253,6 +294,9 @@ export function OutboundForm({ open, onClose }: { open: boolean; onClose: () => 
 export function OutboundRequestPage() {
   const { id, q } = useDoc<Detail>('outbound-requests');
   const can = useCan();
+  const outCats = categoryOptions(
+    useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories,
+  );
   const customers = useNames(CUSTOMER);
   const warehouses = useNames(WAREHOUSE);
   const write = useWhWrite();
@@ -331,6 +375,8 @@ export function OutboundRequestPage() {
                             'evidenceReference',
                           ],
                           required: ['category', 'expectedQuantity', 'actualQuantity', 'uomCode'],
+                          // BE-047: categories come from the server (GET /discrepancy-categories).
+                          options: outCats.length ? { category: outCats } : undefined,
                           lookups: { uomCode: { resource: 'uoms', value: 'code' } },
                           extra: { outboundRequestId: id },
                           path: `${WH}/outbound-discrepancies`,
@@ -414,6 +460,22 @@ export function OutboundRequestPage() {
                     'b',
                     'Batch / expiry',
                     (r) => `${d(r.batchPreference)} · ${d(r.expiryRequirementDate)}`,
+                    false,
+                  ),
+                  col(
+                    'pd',
+                    'Produced',
+                    (r) =>
+                      r.productionDateFrom || r.productionDateTo
+                        ? `${d(r.productionDateFrom)} – ${d(r.productionDateTo)}`
+                        : d(r.productionDatePreference),
+                    false,
+                  ),
+                  col(
+                    'or',
+                    'Origin · HS · pallet',
+                    (r) =>
+                      [r.originCountryCode, r.hsCode, r.palletReference].filter(Boolean).join(' · ') || '—',
                     false,
                   ),
                 ]}
@@ -753,7 +815,6 @@ function ReleaseOrderDialog({ o, onClose }: { o: Detail; onClose: () => void }) 
               toast({ title: 'Release order created' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('release-orders', dd.header.id, dd.header.releaseNumber);
                 void navigate({ to: '/ops/warehouse/release-orders/$id', params: { id: dd.header.id } });
               }
             },
@@ -811,7 +872,7 @@ function ReleaseOrderDialog({ o, onClose }: { o: Detail; onClose: () => void }) 
 
 /** OP010.09–.10 release order — issue, pick, pack, dispatch, cancel. */
 export function ReleaseOrderPage() {
-  const { id, q } = useDoc<Detail>('release-orders', 'releaseNumber');
+  const { id, q } = useDoc<Detail>('release-orders');
   const can = useCan();
   const warehouses = useNames(WAREHOUSE);
   const customers = useNames(CUSTOMER);
@@ -836,7 +897,7 @@ export function ReleaseOrderPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <PrintExportActions
-                    documents={[{ code: 'RELEASE_ORDER', label: 'Release order' }]}
+                    documents={[{ code: 'RELEASE_ORDER', label: 'Release order' }, ...PACKING_LISTS]}
                     sourceResourceId={String(h.id)}
                     sourceLabel={String(h.releaseNumber ?? 'Release order')}
                   />
@@ -1083,6 +1144,13 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
     destinationAddress: String(ro.header.deliveryDestination ?? ''),
     carrierVendorId: '',
     evidenceReference: '',
+    // BE-180 dispatch details; export references default from the release order (BE-181).
+    driverName: '',
+    driverPhone: '',
+    deliveryNoteNumber: '',
+    invoiceReference: String(ro.header.invoiceReference ?? ''),
+    incoterms: String(ro.header.incoterms ?? ''),
+    handlingInstructions: String(ro.header.handlingInstructions ?? ''),
   });
   const [errors, setErrors] = useState<Record<number, string>>();
   const [key] = useState(newIdempotencyKey);
@@ -1117,6 +1185,12 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
               destinationAddress: f.destinationAddress.trim() || null,
               carrierVendorId: f.carrierVendorId || null,
               evidenceReference: f.evidenceReference.trim() || null,
+              driverName: f.driverName.trim() || null,
+              driverPhone: f.driverPhone.trim() || null,
+              deliveryNoteNumber: f.deliveryNoteNumber.trim() || null,
+              invoiceReference: f.invoiceReference.trim() || null,
+              incoterms: f.incoterms.trim() || null,
+              handlingInstructions: f.handlingInstructions.trim() || null,
               completeLinkedJobService: false,
               idempotencyKey: key,
               lines: rows.map((r) => ({
@@ -1133,7 +1207,6 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
               toast({ title: 'Dispatch posted' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('dispatches', dd.header.id, dd.header.dispatchNumber);
                 void navigate({ to: '/ops/warehouse/dispatches/$id', params: { id: dd.header.id } });
               }
             },
@@ -1178,6 +1251,30 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
           value={f.evidenceReference}
           onChange={(e) => set('evidenceReference')(e.target.value)}
         />
+        <TextField label="Driver" value={f.driverName} onChange={(e) => set('driverName')(e.target.value)} />
+        <TextField
+          label="Driver phone"
+          type="tel"
+          value={f.driverPhone}
+          onChange={(e) => set('driverPhone')(e.target.value)}
+        />
+        <TextField
+          label="Delivery note number"
+          value={f.deliveryNoteNumber}
+          onChange={(e) => set('deliveryNoteNumber')(e.target.value)}
+        />
+        <TextField
+          label="Invoice reference"
+          value={f.invoiceReference}
+          onChange={(e) => set('invoiceReference')(e.target.value)}
+          hint="Printed on the export packing list."
+        />
+        <TextField label="Incoterms" value={f.incoterms} onChange={(e) => set('incoterms')(e.target.value)} />
+        <TextField
+          label="Handling instructions"
+          value={f.handlingInstructions}
+          onChange={(e) => set('handlingInstructions')(e.target.value)}
+        />
       </div>
     </DocDialog>
   );
@@ -1185,8 +1282,11 @@ function DispatchDialog({ ro, onClose }: { ro: Detail; onClose: () => void }) {
 
 /** Dispatch — GET /dispatches/{id}; record POD, record a return, record a loss. */
 export function DispatchPage() {
-  const { q } = useDoc<Detail>('dispatches', 'dispatchNumber');
+  const { q } = useDoc<Detail>('dispatches');
   const can = useCan();
+  const outCats = categoryOptions(
+    useDiscrepancyCategories(can('discrepancy_manage')).data?.outboundCategories,
+  );
   const customers = useNames(CUSTOMER);
   const write = useWhWrite();
   const [action, setAction] = useState<ActionSpec>();
@@ -1220,7 +1320,11 @@ export function DispatchPage() {
               }
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <PrintExportActions sourceLabel={String(h.dispatchNumber ?? 'Dispatch')} />
+                  <PrintExportActions
+                    documents={PACKING_LISTS}
+                    sourceResourceId={String(h.id)}
+                    sourceLabel={String(h.dispatchNumber ?? 'Dispatch')}
+                  />
                   {open && can('pod_manage') ? (
                     <Button onClick={() => setDialog('pod')}>Record delivery (POD)</Button>
                   ) : null}
@@ -1241,7 +1345,7 @@ export function DispatchPage() {
                         setAction({
                           title: 'Record a transit loss or shortage',
                           description:
-                            'Category “ConfirmedTransitLoss” on a line closes that quantity once the discrepancy is resolved.',
+                            'A confirmed transit loss on a line closes that quantity once the discrepancy is resolved.',
                           schema: 'RecordOutboundDiscrepancyRequest',
                           include: [
                             'category',
@@ -1253,6 +1357,7 @@ export function DispatchPage() {
                           ],
                           required: ['category', 'expectedQuantity', 'actualQuantity', 'uomCode'],
                           options: {
+                            ...(outCats.length ? { category: outCats } : {}),
                             dispatchLineId: dp.lines.map((l) => ({
                               value: String(l.id),
                               label: `Line ${d(l.lineNumber)} · ${qty(l.dispatchedBaseQuantity)} ${d(l.baseUomCode)}`,
@@ -1279,6 +1384,24 @@ export function DispatchPage() {
                   { label: 'Dispatched', value: dt(h.actualDispatchDateUtc) },
                   { label: 'Vehicle', value: d(h.vehicleReference) },
                   { label: 'Destination', value: d(h.destinationAddress) },
+                  { label: 'Driver', value: d(h.driverName) },
+                  { label: 'Driver phone', value: d(h.driverPhone) },
+                  { label: 'Delivery note', value: d(h.deliveryNoteNumber) },
+                  {
+                    label: 'Release status',
+                    value: h.actualReleaseStatus ? <StatusBadge s={h.actualReleaseStatus} /> : '—',
+                  },
+                  { label: 'Invoice reference', value: d(h.invoiceReference) },
+                  { label: 'Incoterms', value: d(h.incoterms) },
+                  { label: 'Handling instructions', value: d(h.handlingInstructions) },
+                  {
+                    label: 'Net · gross weight',
+                    value:
+                      h.totalNetWeightKg == null && h.totalGrossWeightKg == null
+                        ? '—'
+                        : `${qty(h.totalNetWeightKg)} · ${qty(h.totalGrossWeightKg)} kg`,
+                  },
+                  { label: 'Volume', value: h.totalVolumeCbm == null ? '—' : `${qty(h.totalVolumeCbm)} CBM` },
                   {
                     label: 'Release order',
                     value: (
@@ -1432,7 +1555,6 @@ function PodDialog({ dp, onClose }: { dp: Detail; onClose: () => void }) {
               toast({ title: 'Delivery recorded' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('pods', dd.header.id, dd.header.podNumber);
                 void navigate({ to: '/ops/warehouse/pods/$id', params: { id: dd.header.id } });
               }
             },
@@ -1553,7 +1675,6 @@ function ReturnDialog({ dp, onClose }: { dp: Detail; onClose: () => void }) {
               toast({ title: 'Return recorded' });
               onClose();
               if (dd?.header?.id) {
-                rememberDoc('returns', dd.header.id, dd.header.returnNumber);
                 void navigate({ to: '/ops/warehouse/returns/$id', params: { id: dd.header.id } });
               }
             },
@@ -1582,7 +1703,7 @@ function ReturnDialog({ dp, onClose }: { dp: Detail; onClose: () => void }) {
 
 /** Proof of delivery — verify, correct, customer delivery confirmation. */
 export function PodPage() {
-  const { id, q } = useDoc<Detail>('pods', 'podNumber');
+  const { id, q } = useDoc<Detail>('pods');
   const can = useCan();
   const write = useWhWrite();
   const toast = useToast();
