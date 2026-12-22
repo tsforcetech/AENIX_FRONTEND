@@ -475,12 +475,15 @@ test('print: detail Print opens the same dialog; preview, Download PDF and other
   await systemPrint(page);
   const d = printDialog(page);
   await d.getByRole('combobox', { name: 'Layout' }).selectOption('tpl-brand');
+  // BE-150: net prices only (no discount column) is offered on quotations and sent when ticked.
+  await d.getByRole('checkbox', { name: 'Net prices only (no discount column)' }).check();
   await d.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(d.getByTestId('document-preview')).toBeVisible();
   expect(state.posts.at(-1)!.body).toMatchObject({
     sourceResourceId: 'qt-1',
     templateId: 'tpl-brand',
     isDraftPreview: true,
+    showNetPricesOnly: true,
   });
   await expect((await axe(page).analyze()).violations).toEqual([]);
   const before = generated(state).length;

@@ -63,29 +63,29 @@ Backend candidate `5d7d4cf` (Development, V000056; `/api/v1/meta/version` confir
 
 ## COMMERCIAL-001 … 006
 
-| BE               | Status                          | Gap / work                                                                                                       |
-| ---------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 199              | Correction                      | Quick quote saves in one call; move proposal to `proposalDetails`; duplicate action                              |
-| 153              | Correction (bug, fixed in PR 1) | Manual over an agreed rate now needs an approved override; override request/approve/apply flow still to build    |
-| 185 (commercial) | Integrated                      | Check the stale-calculation 409 message                                                                          |
-| 144              | Not integrated                  | Line discount type/value; gross / discount / net                                                                 |
-| 145              | Mostly integrated               | Show allocated package discount and server subtotal                                                              |
-| 147              | Not integrated                  | Show carried-forward discounts on SO / contract / invoice                                                        |
-| 143              | Not integrated                  | Service default vendor                                                                                           |
-| 129              | Not integrated                  | Planned vendor on lines                                                                                          |
-| 130              | Not integrated                  | Saved estimated cost; server profit / margin (replaces the client estimate)                                      |
-| 131              | Not integrated                  | `costVisible` gate in commercial                                                                                 |
-| 132              | Partial                         | Buying rate lookup with vendor for cost                                                                          |
-| 186              | Not integrated                  | Project / site rate cards and scoped selection                                                                   |
-| 146              | Not integrated                  | Document discount; server totals block                                                                           |
-| 150              | Not integrated                  | Net-prices-only print                                                                                            |
-| 151              | Not integrated                  | Customer default discount suggestion; `hasUnresolvedVat` badge                                                   |
-| 133–137          | Not integrated                  | Structured proposal (`proposalDetails`), charge kinds, billing conditions; remove the 2,000-character text limit |
-| 138              | Not integrated                  | Remittance bank (masked) on quotation                                                                            |
-| 139              | Not integrated                  | Required documents from the master                                                                               |
-| 140              | Not integrated                  | Ordered term clauses                                                                                             |
-| 141              | Correction                      | Acceptance signatory fields                                                                                      |
-| 142              | Not integrated                  | Server quotation templates (replace the 4 built-in ones)                                                         |
+| BE               | Status                  | Gap / work                                                                                                                                                                                                       |
+| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 199              | Correction              | Quick quote saves in one call; move proposal to `proposalDetails`; duplicate action                                                                                                                              |
+| 153              | Integrated — retest D27 | Request (popup) on saved agreed-rate quotation lines, status on the line, Price overrides page (approve/reject), apply approved price as Override                                                                |
+| 185 (commercial) | Integrated              | Check the stale-calculation 409 message                                                                                                                                                                          |
+| 144              | Integrated — retest D21 | Line discount type/value in the quotation line dialog; gross/discount/net from the server                                                                                                                        |
+| 145              | Integrated — retest D21 | Allocated package discount shown per line; server subtotal/totals block                                                                                                                                          |
+| 147              | Integrated — retest D21 | Carried-forward discount read-only on sales order, contract and invoice lines                                                                                                                                    |
+| 143              | Integrated — retest D22 | Default vendor on the service master (vendor picker)                                                                                                                                                             |
+| 129              | Integrated — retest D22 | Planned vendor in the quotation line dialog; shown on quotation/SO/contract lines                                                                                                                                |
+| 130              | Integrated — retest D22 | Saved estimated cost (vendor rate / standard / typed with reason) on quotation lines; server cost, profit and margin (quotation, SO, contract). The new-quotation editor still shows its unsaved client estimate |
+| 131              | Integrated — retest D22 | Cost and margin only when costVisible is true; hidden otherwise (never zero)                                                                                                                                     |
+| 132              | Integrated — retest D22 | Buying rate lookup (rateType Buying, optional vendor) picks the cost rate in the line dialog                                                                                                                     |
+| 186              | Integrated — retest D30 | Project/site on selling rate cards and lines (pickers, scope shown); quotation line dialog sends project/site to select-rate and on the line                                                                     |
+| 146              | Integrated — retest D21 | Discount on the whole quotation (PUT clearDocumentDiscount); server totals block on quotation/SO/contract. SO/contract document-discount editing not added                                                       |
+| 150              | Integrated — retest D21 | Print dialog "Net prices only" sends showNetPricesOnly (quotation, contract, SO, invoice). Client company-design printout (branded-print) not changed                                                            |
+| 151              | Integrated — retest D21 | Customer default discount offered in the add-line dialog (applyDefaultDiscount + source on conflict); hasUnresolvedVat badge and VAT row                                                                         |
+| 133–137          | Not integrated          | Structured proposal (`proposalDetails`), charge kinds, billing conditions; remove the 2,000-character text limit                                                                                                 |
+| 138              | Not integrated          | Remittance bank (masked) on quotation                                                                                                                                                                            |
+| 139              | Not integrated          | Required documents from the master                                                                                                                                                                               |
+| 140              | Not integrated          | Ordered term clauses                                                                                                                                                                                             |
+| 141              | Correction              | Acceptance signatory fields                                                                                                                                                                                      |
+| 142              | Not integrated          | Server quotation templates (replace the 4 built-in ones)                                                                                                                                                         |
 
 ## INVOICE-001
 

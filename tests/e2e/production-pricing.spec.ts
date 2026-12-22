@@ -97,7 +97,7 @@ test('pricing: create a selling rate card, add a rate, edit and deactivate it', 
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('textbox', { name: 'Code' }).fill('ACME-2026');
   await dlg.getByRole('textbox', { name: 'Name' }).fill('Acme 2026');
-  await pick(dlg.getByLabel('Customer'), 'cust-1');
+  await pick(dlg.getByLabel('Customer', { exact: true }), 'cust-1');
   await dlg.getByLabel('Currency').fill('AED');
   await dlg.getByLabel('Effective from').fill('2026-12-01');
   await dlg.getByRole('button', { name: 'Create' }).click();
@@ -150,7 +150,7 @@ test('pricing: a price list is assigned to a customer and removed again', async 
   await expect(page.getByRole('heading', { level: 1, name: 'STD-2026 · Standard 2026' })).toBeVisible();
   await page.getByRole('button', { name: 'Assign customer' }).click();
   const dlg = page.getByRole('dialog');
-  await pick(dlg.getByLabel('Customer'), 'cust-1');
+  await pick(dlg.getByLabel('Customer', { exact: true }), 'cust-1');
   await dlg.getByLabel('Effective from').fill('2026-12-01');
   await dlg.getByRole('button', { name: 'Assign' }).click();
   await expect(page.getByText('Customer assigned')).toBeVisible();

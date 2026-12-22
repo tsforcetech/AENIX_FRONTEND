@@ -997,3 +997,15 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - e2e: `production-delta-platform` (7 tests) with mocks in `tests/e2e/mocks/platform.ts`.
 - Not covered by e2e (unit tests only): BE-014, BE-017, BE-011, BE-075 runner, BE-071 document page, BE-053 ledger panel on SO/contract/job.
 - Next gate: lead merge + full e2e; retest D02/D08/D09/D11/D12/D13 on Development; backend ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 commercial pricing (branch `feat/delta-pricing`, base e6934a2)
+
+- BE-153: "Request a different price" on saved agreed-rate quotation lines (POST `/pricing/overrides`, Selling, quotation id, rate card/line/version), override status on the line (GET `/pricing/overrides?sourceDocumentType=Quotation&sourceDocumentId=`), new **Price overrides** page (`/pricing/overrides`, menu Items & pricing; approve/reject with reason, `pricing.override.approve`; 409 shown as returned), "Apply approved price" (line PUT `rateSourceType` Override + `pricingOverrideAuditId`, price = proposed rate). The backend has no self-approval rule; the page only marks "Requested by you".
+- Line PUT now sends back the discount, planned vendor and visible cost: `UpdateQuotationLineAsync` clears them when omitted (`keptLineFields`).
+- BE-144/145/146/147/151: line discount (type/value) and confirmed customer default discount in the line dialog; discount on the whole quotation; server totals block (sub total, line/document discount, net before VAT, VAT, total) on quotation, sales order and contract; `hasUnresolvedVat` badge; carried-forward discounts read-only on SO, contract and invoice lines.
+- BE-129–132/143: planned vendor and saved estimated cost (vendor rate via buying lookup, standard cost, typed cost with reason for cost managers) in the quotation line dialog; server cost/profit/margin only when `costVisible` is true; service default vendor picker.
+- BE-186: project/site pickers on selling rate cards and lines (scope shown); quotation line dialog sends project/site to select-rate and saves them on the line.
+- BE-150: Print dialog "Net prices only" → `showNetPricesOnly`.
+- Not done: document discount editing on SO/contract (display only); the new-quotation/quick-quote editors still show the unsaved client cost estimate; company-design (branded) printout totals untouched (proposal agent's area).
+- Tests: unit `price-override`, `discounts`, `line-cost-save`, `print-choice`; e2e `production-delta-pricing` (8) + net-prices step in `production-print`; mocks in `tests/e2e/mocks/pricing.ts`.
+- Next gate: lead's full e2e run; AENIX ledger/continuity entry requested; live retest D21/D22/D27/D30.
