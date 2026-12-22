@@ -1009,3 +1009,13 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Not done: document discount editing on SO/contract (display only); the new-quotation/quick-quote editors still show the unsaved client cost estimate; company-design (branded) printout totals untouched (proposal agent's area).
 - Tests: unit `price-override`, `discounts`, `line-cost-save`, `print-choice`; e2e `production-delta-pricing` (8) + net-prices step in `production-print`; mocks in `tests/e2e/mocks/pricing.ts`.
 - Next gate: lead's full e2e run; AENIX ledger/continuity entry requested; live retest D21/D22/D27/D30.
+
+### 2026-12-22 — DELTA-1221 finance (branch `feat/delta-finance`, base e6934a2)
+
+- BE-155/156/157/158/164: sales invoice form (create + draft edit) sends service period (header and lines), customer contact, issuing branch, remittance bank (masked, approved / currency / branch filtered) and customer project; emptied values send the contract's `clear…` flags (project has none). Detail page reads back the server snapshots (bank number masked). `src/features/finance/invoice-extras.ts`, `InvoiceExtraFields.tsx`.
+- BE-158: Remittance accounts page (`/finance/remittance-accounts`, `finance.funding_account.manage`); full details only inside the editor, never cached.
+- BE-159: plain messages for `UnsafeAnnexureArtifact` / `ArtifactUnavailable`; "Create sales invoice" on a reserved customer billing preparation (`POST /sales-invoices/from-billing`).
+- BE-006: customer credit notes (create from a posted invoice, submit, independent approve, detail, print); credit notes in the sales invoice register open their own page. No posting (FIN-001).
+- BE-002: PO VAT code from VAT rates, mixed-code check. BE-019: contra FX override gated by `finance.fx_override`; reason readbacks. BE-058: server reconciliation list with Resume; imported statements list and statement page.
+- Checks: format, lint, typecheck clean; unit 75 files / 469 tests passed; e2e `production-delta-finance` + `production-accounts-d` 24 passed; earlier run of accounts-docs / accounts / billing / portals / purchase-orders / line-edit passed (accounts-d bank test then fixed by a sessions list in the mock).
+- Next gate: lead runs the full e2e suite and live retest D-xx; AENIX ledger entry requested.

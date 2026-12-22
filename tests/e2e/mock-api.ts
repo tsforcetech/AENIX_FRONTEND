@@ -4810,6 +4810,15 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
         );
         return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
       }
+      // BE-058: the server now lists sessions (paged, filtered by bank account and status).
+      if (rest === 'sessions' && method === 'GET') {
+        const b = url.searchParams.get('companyBankAccountId');
+        const st = url.searchParams.get('status');
+        const items = sessions.filter(
+          (s) => (!b || s.companyBankAccountId === b) && (!st || s.status === st),
+        );
+        return json(route, 200, { items, totalCount: items.length, page: 1, pageSize: 50 });
+      }
       if (rest === 'sessions' && method === 'POST') {
         const s = {
           ...body,
