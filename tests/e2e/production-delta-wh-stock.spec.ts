@@ -213,6 +213,9 @@ test('stock on hand uses server quantities; lots page filters near expiry and sh
   await expect(lots.getByRole('row', { name: /LOT-A/ })).toContainText('1 PLT');
   await expect(lots.getByRole('row', { name: /LOT-B/ })).toContainText('several receipts');
   await expect(lots.getByRole('row', { name: /LOT-B/ })).toContainText('10 d left');
+  // Let the menu's active-item colour transition (150ms) finish before measuring contrast.
+  await expect(page.getByRole('link', { name: 'Lots & expiry' })).toHaveAttribute('aria-current', 'page');
+  await page.waitForTimeout(400);
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page
