@@ -1047,3 +1047,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Partial: BE-136 charge kind is not editable on already-saved lines (line pricing is another package).
 - e2e: new `production-delta-proposal` (4) + mock `tests/e2e/mocks/proposal.ts`; `production-quote-fast`, `production-quick-quote`, `production-branded-print`, `production-line-edit` updated for server templates.
 - Next gate: review/merge after CI; backend ledger entry requested.
+
+### DELTA-1221 C — combined delta release (2026-12-22)
+
+Six packages (pricing, proposal, finance, warehouse stock, warehouse operations, platform) built in parallel on `e6934a2` and merged into `feat/delta-all` on top of `4e33829` (PR 72). Full gate on the combined tree: format, lint, typecheck clean; Vitest 85 files / 530 tests passed; build OK; Playwright 357 passed, 2 skipped (9.9m). Still open: BE-136 charge kind on saved lines (partial); backend asks recorded in the data-reset/permissions request (missing `operations.warehouse.master_manage` / `master_approve` / `inbound_receive`, override self-approval, exceptions resolve endpoint). Next gate: D01–D40 retest on Development; AENIX ledger/continuity entry requested.
