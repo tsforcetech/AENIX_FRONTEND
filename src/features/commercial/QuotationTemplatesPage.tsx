@@ -183,7 +183,7 @@ export function QuotationTemplateEditorPage() {
     if (!templates.data) return <StatusMessage kind="loading" title="Loading template…" />;
     const t = templates.data.find((x) => x.template.id === id);
     if (!t) return <StatusMessage kind="error" title="This template was not found" />;
-    return <TemplateForm key={t.template.concurrencyStamp} existing={t} crumbs={crumbs} title={title} />;
+    return <TemplateForm key={t.template.id} existing={t} crumbs={crumbs} title={title} />;
   }
   if (from) {
     if (source.error) return <ErrorNote error={source.error} />;

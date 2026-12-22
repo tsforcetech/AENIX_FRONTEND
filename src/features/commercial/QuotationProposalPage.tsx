@@ -62,7 +62,7 @@ export function QuotationProposalPage() {
     );
   return (
     <Editor
-      key={q.data.concurrencyStamp}
+      key={q.data.id}
       x={q.data}
       crumbs={crumbs}
       canManageTemplates={can('config.manage')}

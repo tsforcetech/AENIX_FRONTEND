@@ -974,3 +974,13 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Next (BE-153 PR-B): override request → approve → apply on a saved quotation (`POST /pricing/overrides`, `/approve`, `/reject`, line PUT with `rateSourceType` Override).
 - e2e: `production-quote-fast` (agreed rate read-only; standard price typed over), `production-commercial` (line 2 uses a service without an agreed rate), `production-entry-screens` (cost & margin test without an agreed rate); mock `noAgreedRate` list.
 - Generated forms (master, ops and contract forms) hide optional record-reference fields the delta added without a picker (e.g. "Customer project" on rate cards), via `isOrphanReference` in `src/shared/contract/schema.ts`. The saved value still round-trips on edit. Pickers come with the matching BE packages (BE-186 project/site, BE-129 vendor, BE-158 bank, BE-156/157 contact/branch).
+
+### 2026-12-22 — DELTA-1221 quotation proposal and templates (branch `feat/delta-proposal`, BE-199, 133–142)
+
+- Structured proposal: the editor, quick quote and a new "Edit proposal" page save `proposalDetails`, ordered `commercialTermClauses`, `requiredDocuments` (customer requirements + document types from the master), `warehouseId` and `remittanceBankAccountId`; the 2,000-character limit is gone. Older quotations are read back from their free text (`fromText` fallback) and replaced on save (`clear*` flags, `remarks` emptied).
+- Quick quote and editor save in one POST with `templateId`, lines (with `chargeKind` / `rateDisplayText`) and template packages. "Duplicate quotation" (`POST …/duplicate`), acceptance signatory (name, position, date) and "Save as template" on the quotation.
+- Server quotation templates replace the four built-in ones; new Settings page `/crm/quotation-templates` (list, create, edit, activate/deactivate; `commercial.config.view/manage`).
+- Remittance bank: masked list only (`finance.funding_account.select`, Bank accounts only). Quotation and sales-order printouts render the structured sections, masked bank, documents, numbered clauses and signatory.
+- Partial: BE-136 charge kind is not editable on already-saved lines (line pricing is another package).
+- e2e: new `production-delta-proposal` (4) + mock `tests/e2e/mocks/proposal.ts`; `production-quote-fast`, `production-quick-quote`, `production-branded-print`, `production-line-edit` updated for server templates.
+- Next gate: review/merge after CI; backend ledger entry requested.
