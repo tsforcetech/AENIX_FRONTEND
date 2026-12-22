@@ -846,10 +846,7 @@ export function ReleaseOrderPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <PrintExportActions
-                    documents={[
-                      { code: 'RELEASE_ORDER', label: 'Release order' },
-                      ...PACKING_LISTS,
-                    ]}
+                    documents={[{ code: 'RELEASE_ORDER', label: 'Release order' }, ...PACKING_LISTS]}
                     sourceResourceId={String(h.id)}
                     sourceLabel={String(h.releaseNumber ?? 'Release order')}
                   />

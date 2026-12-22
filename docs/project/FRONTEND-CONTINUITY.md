@@ -985,6 +985,7 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - BE-005: fuel types / maintenance types no longer force the optional class/unit fields.
 - BE-169 (stock on hand) moves to the warehouse batch: `/stock/available` has no server quantities; the page needs `/stock/balances` or `/stock/lots`.
 - e2e updated: production-parties (service edit without cost rights), production-accounts-d (customer refund preparer cannot approve).
+
 ### 2026-12-21 — DELTA-1221 warehouse operations (branch `feat/delta-wh-ops`, base `e6934a2`)
 
 - BE-045: eight server-paged warehouse document lists (`/ops/warehouse/documents/$kind`, also the Warehouse → Documents tab); the browser-local recent list (`recent.ts`) is removed. Status filter offers the values the server returned (no published status list).
