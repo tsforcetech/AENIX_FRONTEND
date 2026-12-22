@@ -2897,6 +2897,14 @@ export async function mockApi(page: Page, user: MockUser, init: Partial<MockStat
           const c = charges.find((x) => x.id === cg[1]);
           return c ? json(route, 200, detailOf(c)) : route.fulfill({ status: 404, headers: cors, body: '' });
         }
+        // BE-052: paged server list of preparations.
+        if (sub === '/preparations')
+          return json(route, 200, {
+            items: preps.map((p) => ({ session: p.session, reservationCount: 0, linkedInvoices: [] })),
+            totalCount: preps.length,
+            page: 1,
+            pageSize: 25,
+          });
         const pg = sub.match(/^\/preparations\/([^/]+)$/);
         if (pg) {
           const p = preps.find((x) => (x.session as Record<string, unknown>).id === pg[1]);

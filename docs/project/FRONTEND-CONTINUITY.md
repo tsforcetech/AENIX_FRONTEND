@@ -985,3 +985,15 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - BE-005: fuel types / maintenance types no longer force the optional class/unit fields.
 - BE-169 (stock on hand) moves to the warehouse batch: `/stock/available` has no server quantities; the page needs `/stock/balances` or `/stock/lots`.
 - e2e updated: production-parties (service edit without cost rights), production-accounts-d (customer refund preparer cannot approve).
+
+### 2026-12-21 — DELTA-1221 platform / workbench (branch `feat/delta-platform`, base e6934a2)
+
+- BE-008 invitations, BE-071 document email deliveries, BE-087 notification deliveries share one reading of delivery outcomes (`src/features/notifications/delivery-state.ts`): Queued ≠ Accepted by provider ≠ Delivered ≠ Outcome unknown; retry/resend only where the server allows it, never for an ambiguous outcome. 409s on retry/run are explained (`PostConfirm`).
+- BE-010/052/053: server-paged preparations (browser-kept list no longer shown), preparation lines/warnings/linked invoices, paged history with linked invoices, billing exception assign/resolve, read-only billing-ledger panel on sales order, contract and job.
+- BE-039: new central exceptions register `/ops/exceptions` (one menu line, one route line, one live-route entry). Assign only — the contract has no resolve for this register.
+- BE-011 hard-close open-controls check; BE-014 dashboard `isDefault`; BE-017 incomplete services list.
+- BE-075: typed report filters from `filterMetadata`; "Open record" by resourceType/resourceId.
+- BE-086/088: automation "System events" (outbox) with retry; "Kinds of work" (handler catalogue); Run now idempotency key and duplicate-run 409 message. No automation was run against live.
+- e2e: `production-delta-platform` (7 tests) with mocks in `tests/e2e/mocks/platform.ts`.
+- Not covered by e2e (unit tests only): BE-014, BE-017, BE-011, BE-075 runner, BE-071 document page, BE-053 ledger panel on SO/contract/job.
+- Next gate: lead merge + full e2e; retest D02/D08/D09/D11/D12/D13 on Development; backend ledger entry requested.
