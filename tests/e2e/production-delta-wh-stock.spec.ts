@@ -398,7 +398,9 @@ test('pallets, ageing and shelf-life rules', async ({ page }) => {
   await expect(rule.getByText('Enter the days needed at receipt, at release or both.')).toBeVisible();
   await rule.getByRole('textbox', { name: 'Days left at release' }).fill('60');
   await rule.getByRole('button', { name: 'Save rule' }).click();
-  await expect(page.getByRole('table', { name: 'Shelf-life rules' })).toContainText('Approved');
+  await expect(
+    page.getByRole('table', { name: 'Shelf-life rules' }).getByRole('row', { name: /Test Foods/ }),
+  ).toContainText('Approved');
   const put = state.posts.find((p) => p.url.endsWith('/masters/shelf-life-settings'))!;
   expect(put.body).toMatchObject({
     customerId: 'cust-1',

@@ -40,26 +40,26 @@ Backend candidate `5d7d4cf` (Development, V000056; `/api/v1/meta/version` confir
 
 ## WAREHOUSE-STOCK-001 / -002 / STORAGE-185
 
-| BE       | Status         | Gap / work                                                                                                                 |
-| -------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 168      | Correction     | Product `packLevels[]` in POST/PUT; edit + deactivate with stamp                                                           |
-| 169      | Correction     | Stock on hand computes packs/pallets in the browser; use server `displayQuantity` / `palletEquivalent` / `levelQuantities` |
-| 170      | Not integrated | Extended product fields                                                                                                    |
-| 171      | Not integrated | Production dates on product list / GRN / outbound                                                                          |
-| 172      | Partial        | Lot-level origin / HS overrides on lines                                                                                   |
-| 173      | Not integrated | Lots page with receipt provenance                                                                                          |
-| 174      | Not integrated | Pallets / LPN, split on verify                                                                                             |
-| 175      | Not integrated | Shelf-life settings, FEFO, near-expiry                                                                                     |
-| 176      | Not integrated | GRN supplier / truck / container / dock details                                                                            |
-| 177      | Not integrated | Weights, dimensions, CBM, overrides                                                                                        |
-| 178 (P0) | Integrated     | Retest: GRN exceptions (idempotent), Setup mappings, charge only after confirm                                             |
-| 179      | Integrated     | Retest: /ops/warehouse/damage-report and /portal/damage-report                                                             |
-| 180      | Integrated     | Retest: driver, phone, delivery note, release status (line measurements: BE-177)                                           |
-| 181      | Integrated     | Retest: export packing list in release-order and dispatch print/export                                                     |
-| 182 (P0) | Integrated     | Retest: statement imports, /ops/warehouse/reconciliations, three-way, stock count                                          |
-| 183      | Integrated     | Retest: /ops/warehouse/period-statement + XLSX/CSV; /portal/stock-statement                                                |
-| 184      | Not integrated | Stock ageing                                                                                                               |
-| 185 (P0) | Integrated     | Retest: /ops/warehouse/storage-multi-site preview → save → confirm; single-site kept                                       |
+| BE       | Status                  | Gap / work                                                                                                                     |
+| -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 168      | Integrated — retest D14 | Items: `packLevels[]` sent with POST/PUT (no separate UOM conversions); Edit item (PUT + stamp, 409 shown); Deactivate (stamp) |
+| 169      | Integrated — retest D15 | Stock on hand reads `/stock/balances`; shows server `displayQuantity` / `palletEquivalent` (client pack maths removed)         |
+| 170      | Integrated — retest D14 | Item form + detail: brand, secondary code, net content, storage class, commodity, shelf-life days and minimums                 |
+| 171      | Integrated — retest D15 | Production date on PL / GRN / verify lines; produced-from/to on outbound lines; expiry-after-production checked                |
+| 172      | Integrated — retest D15 | Origin / HS per line on PL, GRN, verify and outbound (defaults from item); shown on lots and line tables                       |
+| 173      | Integrated — retest D15 | Lots & expiry page (`/stock/lots`, paged) with production/expiry, origin/HS, pallet, location, receipt provenance              |
+| 174      | Integrated — retest D16 | Pallets page (list + register); GRN verify split into pallets (sum = counted); pallet on GRN/outbound lines                    |
+| 175      | Integrated — retest D17 | Shelf-life rules page (GET/PUT, approve); near-expiry filter `expiringWithinDays` on Lots; FEFO stays server-side              |
+| 176      | Integrated — retest D18 | GRN form + detail: supplier, invoice, delivery note, truck, driver, containers, seal, bill of entry, received by, dock         |
+| 177      | Integrated — retest D18 | Pack-level weights/size/CBM on items; measured weights/CBM + override reason on GRN and outbound lines; GRN totals             |
+| 178 (P0) | Integrated              | Retest: GRN exceptions (idempotent), Setup mappings, charge only after confirm                                                 |
+| 179      | Integrated              | Retest: /ops/warehouse/damage-report and /portal/damage-report                                                                 |
+| 180      | Integrated              | Retest: driver, phone, delivery note, release status (line measurements: BE-177)                                               |
+| 181      | Integrated              | Retest: export packing list in release-order and dispatch print/export                                                         |
+| 182 (P0) | Integrated              | Retest: statement imports, /ops/warehouse/reconciliations, three-way, stock count                                              |
+| 183      | Integrated              | Retest: /ops/warehouse/period-statement + XLSX/CSV; /portal/stock-statement                                                    |
+| 184      | Integrated — retest D22 | Stock ageing page (`/stock/ageing`, as-of date, age bands, Unknown kept separate)                                              |
+| 185 (P0) | Integrated              | Retest: /ops/warehouse/storage-multi-site preview → save → confirm; single-site kept                                           |
 
 ## COMMERCIAL-001 … 006
 

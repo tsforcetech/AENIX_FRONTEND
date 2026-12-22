@@ -993,3 +993,13 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 - Tests: unit `delta-api.test.ts`; e2e `production-delta-wh-ops` (10 tests, mocks in `tests/e2e/mocks/wh-ops.ts`).
 - Not done: dispatch line measurements (BE-177 agent), POD print id (BE-009), exception photo upload.
 - Next gate: lead review/PR; backend ledger entry requested.
+
+### 2026-12-21 — DELTA-1221 warehouse products and stock (branch `feat/delta-wh-stock`, BE-168..177, BE-184)
+
+- Items: pack levels come from `ProductMaster.packLevels` and are saved in the same POST/PUT (`ProductPackLevelInput[]`); the old per-level `POST /master/uom-conversions` calls and the browser pack maths (`packs.ts`, `stock-data.ts`) are removed. Edit item (PUT with `concurrencyStamp`, 409 shown) and Deactivate (stamp + reason). Extended fields (BE-170) and per-level weights/size/CBM (BE-177).
+- Stock on hand reads `GET /stock/balances` and shows the server `displayQuantity` / `palletEquivalent`; totals across several stock lines are shown in the base unit (pallet equivalents are summed, never recomputed).
+- New pages (permission-gated menu + route entries, `stock_inquiry`): Lots & expiry (`/stock/lots`, receipt provenance, near-expiry `expiringWithinDays`), Pallets (`/pallets`, register needs `inbound_receive`), Stock ageing (`/stock/ageing`), Shelf-life rules (`/masters/shelf-life-settings`, edit `master_manage`, approve `master_approve`).
+- Lines: production dates, origin/HS overrides, pallet and container references, measured weights/CBM with override reason on PL / GRN / verify / outbound; GRN delivery details (BE-176) on the form and detail page; verify can split a line into pallets (sum must equal counted).
+- Backend gap to raise: `operations.warehouse.master_manage`, `master_approve` and `inbound_receive` are checked by WarehouseEndpoints.cs but are not seeded by any migration up to V000056, so nobody can register pallets or change shelf-life rules until they are granted.
+- Tests: unit `stock-logic.test.ts`; e2e `production-delta-wh-stock` (7 tests) with mock handlers in `tests/e2e/mocks/wh-stock.ts`; `production-items-soh` removed (superseded).
+- Next gate: lead runs the full e2e suite and merges; backend ledger entry requested; live retest D14–D18, D22.
