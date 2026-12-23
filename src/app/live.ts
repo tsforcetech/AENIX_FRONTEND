@@ -31,6 +31,8 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/settings', actors: ['staff'], ids: ['UX-002-A'] },
   // Own MFA devices and recovery codes (FE-INT-01-C); any signed-in staff user.
   { path: '/account/security', actors: ['staff'], ids: ['FE-INT-01-C', 'MFA-MULTIDEVICE'] },
+  // In-app help guide (HELP-001): static text, no API calls; any signed-in staff user.
+  { path: '/help', actors: ['staff'], ids: ['HELP-001'] },
   // Customer and vendor portals + internal portal administration (FE-INT-07-E).
   ...PORTAL_LIVE_ROUTES,
   {
