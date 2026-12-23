@@ -1052,7 +1052,6 @@ Append-only. Each entry: date, work package, branch/PR/SHAs, what changed, tests
 
 Six packages (pricing, proposal, finance, warehouse stock, warehouse operations, platform) built in parallel on `e6934a2` and merged into `feat/delta-all` on top of `4e33829` (PR 72). Full gate on the combined tree: format, lint, typecheck clean; Vitest 85 files / 530 tests passed; build OK; Playwright 357 passed, 2 skipped (9.9m). Still open: BE-136 charge kind on saved lines (partial); backend asks recorded in the data-reset/permissions request (missing `operations.warehouse.master_manage` / `master_approve` / `inbound_receive`, override self-approval, exceptions resolve endpoint). Next gate: D01–D40 retest on Development; AENIX ledger/continuity entry requested.
 
-
 ## HELP-001 — in-app help guide (2026-12-23)
 
 - Top-bar "?" button on every staff screen opens help for that screen (where, what, steps, permission); full searchable guide at `/help` (account menu → Help guide). Static text only, no API calls; registered in `live.ts`.
