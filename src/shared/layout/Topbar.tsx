@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import clsx from 'clsx';
 import {
   Bell,
+  CircleHelp,
   CornerDownLeft,
   ChevronDown,
   LogOut,
@@ -21,6 +22,7 @@ import { formatRelative } from '@/shared/utils/format';
 import { protoDb, useProtoDb } from '@/prototype/store';
 import { PROTO_TODAY } from '@/prototype/seed';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { HelpButton } from '@/features/help/HelpPanel';
 import { matchEntries, type PaletteAction } from './CommandPalette';
 import { usePopover } from './usePopover';
 
@@ -200,6 +202,11 @@ function UserMenu({ principal, showSettings }: { principal: SessionPrincipal; sh
           {showSettings ? (
             <Link to="/settings" onClick={() => setOpen(false)} className={row}>
               <Settings aria-hidden="true" className="size-4 text-fg-muted" /> Settings
+            </Link>
+          ) : null}
+          {principal.actorType === 'staff' ? (
+            <Link to="/help" onClick={() => setOpen(false)} className={row}>
+              <CircleHelp aria-hidden="true" className="size-4 text-fg-muted" /> Help guide
             </Link>
           ) : null}
           {!PROTOTYPE_MODE && principal.actorType === 'staff' ? (
@@ -483,6 +490,7 @@ export function Topbar({
           </span>
         ) : null}
         <CreateMenu items={quickCreate} />
+        {principal.actorType === 'staff' ? <HelpButton className={iconBtn} /> : null}
         {PROTOTYPE_MODE ? (
           <Notifications principal={principal} />
         ) : (
