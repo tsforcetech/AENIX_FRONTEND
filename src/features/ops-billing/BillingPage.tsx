@@ -40,6 +40,7 @@ import { linkedInvoiceSummary } from './billing-delta';
 import { RowActions } from '@/shared/ui/RowActions';
 import { PrepareDialog } from './PrepareDialog';
 import { ReconciliationTab } from './ReconciliationTab';
+import { AutomationRunsTab, useRunCan } from './AutomationRunsTab';
 
 const CUSTOMER = { resource: 'customers', value: 'id' };
 const VENDOR = { resource: 'vendors', value: 'id' };
@@ -47,7 +48,14 @@ const WAREHOUSE = { resource: 'warehouses', value: 'id' };
 const PAGE = 25;
 
 type Tab =
-  'workbench' | 'obligations' | 'preparations' | 'history' | 'reconciliation' | 'contribution' | 'exceptions';
+  | 'workbench'
+  | 'obligations'
+  | 'preparations'
+  | 'history'
+  | 'reconciliation'
+  | 'contribution'
+  | 'exceptions'
+  | 'automation';
 
 export const FinNote = () => (
   <p
@@ -66,6 +74,7 @@ export const StateBadge = ({ s }: { s: unknown }) =>
 /** OP011 billing workbench — /ops/billing. */
 export function BillingPage() {
   const can = useBillCan();
+  const canRuns = useRunCan();
   const [tab, setTab] = useState<Tab>('workbench');
   if (!can('view'))
     return (
@@ -82,6 +91,7 @@ export function BillingPage() {
     { value: 'reconciliation', label: 'Completed-job check', show: true },
     { value: 'contribution', label: 'Contribution', show: can('profitability_view') },
     { value: 'exceptions', label: 'Exceptions', show: can('exception_manage') },
+    { value: 'automation', label: 'Automation runs', show: canRuns('view') },
   ];
   return (
     <ListPage
@@ -104,6 +114,7 @@ export function BillingPage() {
           {tab === 'reconciliation' ? <ReconciliationPanel /> : null}
           {tab === 'contribution' ? <ContributionTab /> : null}
           {tab === 'exceptions' ? <ExceptionsTab /> : null}
+          {tab === 'automation' ? <AutomationRunsTab /> : null}
         </ListChromeReset>
       </div>
     </ListPage>

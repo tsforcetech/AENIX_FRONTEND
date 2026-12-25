@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
-import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { useToast } from '@/shared/ui/Toast';
@@ -49,6 +48,7 @@ import {
   distinctProductLists,
 } from './wh-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import { OutputDialog } from './GapWhViews';
 
 /** OP010.02 product list — GET /product-lists/{id}; confirm, amend, close, receive (GRN). */
 export function ProductListPage() {
@@ -493,23 +493,7 @@ export function GrnPage() {
             {dialog === 'putaway' || dialog === 'correct' ? (
               <ReceiptEventDialog grn={g} mode={dialog} onClose={() => setDialog(undefined)} />
             ) : null}
-            <Dialog open={!!output} onClose={() => setOutput(undefined)} title="Customer GRN">
-              {output ? (
-                <div className="space-y-3 text-body-s">
-                  <DescriptionList
-                    items={[
-                      { label: 'Number', value: d(output.customerGrnNumber) },
-                      { label: 'Version', value: d(output.outputVersion) },
-                      { label: 'Generated', value: dt(output.generatedAtUtc) },
-                      { label: 'PDF', value: 'Preview only — printable copy comes with document templates.' },
-                    ]}
-                  />
-                  <Button variant="secondary" onClick={() => setOutput(undefined)}>
-                    Close
-                  </Button>
-                </div>
-              ) : null}
-            </Dialog>
+            <OutputDialog kind="customer-grn" output={output} onClose={() => setOutput(undefined)} />
           </>
         );
       }}
