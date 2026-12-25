@@ -7,6 +7,7 @@ import { FinanceHomePage } from './FinanceHomePage';
 import { JournalPage, JournalsPage } from './JournalsPage';
 import { PayablesPage, ReceivablesPage } from './LedgersPage';
 import { PeriodsPage } from './PeriodsPage';
+import { ProFormaPage } from './ProFormaPages';
 import { RemittanceAccountsPage } from './RemittanceAccountsPage';
 import { ReportsPage } from './ReportsPage';
 import { VatPage } from './VatPage';
@@ -41,6 +42,7 @@ export function financeRoutes(parent: AppParentRoute) {
       path: 'finance/credit-notes/$id',
       component: CreditNotePage,
     }),
+    createRoute({ getParentRoute: () => parent, path: 'finance/pro-forma/$id', component: ProFormaPage }),
     createRoute({
       getParentRoute: () => parent,
       path: 'finance/remittance-accounts',

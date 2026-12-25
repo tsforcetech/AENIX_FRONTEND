@@ -1,10 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Badge } from '@/shared/ui/Badge';
 import { DecisionButton } from '@/shared/ui/DecisionButton';
 import { Button } from '@/shared/ui/Button';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
-import { Dialog } from '@/shared/ui/Dialog';
 import { TextField, TextareaField } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { useToast } from '@/shared/ui/Toast';
@@ -56,6 +54,7 @@ import {
   withSkuDefaults,
 } from './WhForms';
 import { ImportDialog } from './ImportDialog';
+import { OutputDialog, VendorViewDialog } from './GapWhViews';
 import {
   CUSTOMER,
   OPERATOR_TYPES,
@@ -878,6 +877,7 @@ export function ReleaseOrderPage() {
   const customers = useNames(CUSTOMER);
   const [qa, setQa] = useState<QueryAction>();
   const [dialog, setDialog] = useState<'pick' | 'pack' | 'dispatch'>();
+  const [vendorView, setVendorView] = useState(false);
   return (
     <DocFrame q={q} what="Release order">
       {(ro) => {
@@ -901,6 +901,11 @@ export function ReleaseOrderPage() {
                     sourceResourceId={String(h.id)}
                     sourceLabel={String(h.releaseNumber ?? 'Release order')}
                   />
+                  {can('outbound_view') ? (
+                    <Button variant="secondary" onClick={() => setVendorView(true)}>
+                      Vendor view
+                    </Button>
+                  ) : null}
                   {st === 'Draft' && can('release_manage') ? (
                     <Button
                       onClick={() =>
@@ -1000,6 +1005,12 @@ export function ReleaseOrderPage() {
             ) : null}
             {dialog === 'dispatch' ? <DispatchDialog ro={ro} onClose={() => setDialog(undefined)} /> : null}
             <QueryActionDialog action={qa} onClose={() => setQa(undefined)} />
+            <VendorViewDialog
+              open={vendorView}
+              releaseId={String(h.id ?? id)}
+              vendorId={h.operatorVendorId ? String(h.operatorVendorId) : null}
+              onClose={() => setVendorView(false)}
+            />
           </>
         );
       }}
@@ -1843,21 +1854,7 @@ export function PodPage() {
               />
             </Panel>
             <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
-            <Dialog open={!!output} onClose={() => setOutput(undefined)} title="Delivery confirmation">
-              {output ? (
-                <div className="space-y-3">
-                  <DescriptionList
-                    items={[
-                      { label: 'Number', value: d(output.deliveryConfirmationNumber) },
-                      { label: 'Version', value: d(output.outputVersion) },
-                      { label: 'Generated', value: dt(output.generatedAtUtc) },
-                      { label: 'PDF', value: 'Preview only — printable copy comes with document templates.' },
-                    ]}
-                  />
-                  <Badge tone="info">Ready to share with the customer</Badge>
-                </div>
-              ) : null}
-            </Dialog>
+            <OutputDialog kind="delivery" output={output} onClose={() => setOutput(undefined)} />
           </>
         );
       }}

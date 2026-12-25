@@ -4,8 +4,10 @@ import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
 import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
+import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
+import { handleGapC, type GapCMock } from './mocks/gap-c';
 import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
@@ -21,7 +23,7 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState extends FinanceDeltaHost, ProposalMockState {
+export interface MockState extends FinanceDeltaHost, FinanceGapHost, ProposalMockState {
   authenticated: boolean;
   /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
   pricingDelta?: PricingDeltaMock;
@@ -314,9 +316,17 @@ export async function mockApi(
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
     }
+    // GAP-C warehouse outputs, vendor view, occupancy rebuild, billing runs (see mocks/gap-c.ts).
+    const gapC = (state as MockState & { gapC?: GapCMock }).gapC;
+    if (gapC && state.authenticated) {
+      const g = handleGapC(gapC, req, url, method, user.permissions);
+      if (g) return json(route, g.status, g.body);
+    }
     {
       const fdx = handleFinanceDelta(state, req, url, method);
       if (fdx) return json(route, fdx.status, fdx.body);
+      const fgx = state.authenticated ? handleFinanceGap(state, req, url, method) : undefined;
+      if (fgx) return json(route, fgx.status, fgx.body);
     }
     // DELTA-1221 warehouse operations (served only when state.whOps is seeded).
     if ((state as WhOpsMockState).whOps && state.authenticated) {
@@ -2396,6 +2406,37 @@ export async function mockApi(
         sos.push(created);
         return json(route, 201, created);
       }
+      if (method === 'POST' && id === 'from-contract') {
+        // GAP-A: PrepareSalesOrderFromContractRequest — Active contracts only.
+        const con = (state.masters.contracts ?? []).find((c) => c.id === body!.contractId);
+        if (!con) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (con.status !== 'Active')
+          return json(route, 422, { title: 'Validation', status: 422, detail: 'Contract must be Active.' });
+        const cls = con.lines as Record<string, unknown>[];
+        const lines = (body!.lines as Record<string, unknown>[]).map((sel, i) => {
+          const cl = cls.find((l) => l.id === sel.contractLineId)!;
+          return {
+            ...mkLine(
+              {
+                ...cl,
+                orderedQuantity: sel.orderedQuantity,
+                unitSellingPrice: cl.agreedUnitSellingPrice,
+                rateSourceType: 'Contract',
+                isUnpriced: false,
+              },
+              i + 1,
+            ),
+            sourceContractLineId: cl.id,
+          };
+        });
+        const created = header(
+          { ...body!, customerId: con.customerId, currency: con.currency },
+          { sourceType: 'Contract', contractNumber: con.contractNumber, lines, subtotalAmount: 0 },
+        );
+        total(created);
+        sos.push(created);
+        return json(route, 201, created);
+      }
       const x = sos.find((r) => r.id === id);
       if (!x) return json(route, 404, { message: 'Sales order not found.' });
       const lines = x.lines as Record<string, unknown>[];
@@ -3842,6 +3883,70 @@ export async function mockApi(
           assignedEmployeeIds: [],
           concurrencyStamp: 'js-1',
           services: lines,
+        };
+        jobs.push(created);
+        return json(route, 201, created);
+      }
+      if (method === 'POST' && (id === 'from-sales-order' || id === 'from-contract')) {
+        // GAP-A: CreateJobFromSalesOrderRequest / CreateJobFromContractRequest.
+        if (!user.permissions.includes('operations.job.convert'))
+          return json(route, 403, { title: 'Forbidden', status: 403 });
+        const fromSo = id === 'from-sales-order';
+        const src = fromSo
+          ? (state.masters.salesOrders ?? []).find((o) => o.id === body!.salesOrderId)
+          : (state.masters.contracts ?? []).find((c) => c.id === body!.contractId);
+        if (!src) return json(route, 404, { title: 'NotFound', status: 404 });
+        const okStatus = fromSo ? src.commercialStatus === 'Confirmed' : src.status === 'Active';
+        if (!okStatus)
+          return json(route, 422, {
+            title: 'Validation',
+            status: 422,
+            detail: fromSo ? 'Sales Order must be Confirmed.' : 'Contract must be Active.',
+          });
+        const srcLines = src.lines as Record<string, unknown>[];
+        const picked = fromSo
+          ? srcLines.map((l) => ({ l, q: l.remainingQuantity }))
+          : (body!.lines as Record<string, unknown>[]).map((sel) => ({
+              l: srcLines.find((l) => l.id === sel.contractLineId)!,
+              q: sel.orderedQuantity,
+            }));
+        const created = {
+          ...body,
+          id: `job-${jobs.length + 1}`,
+          jobDate: body!.jobDate ?? '2026-12-25',
+          customerId: src.customerId,
+          customerName: 'Acme Trading',
+          sourceType: fromSo ? 'SalesOrder' : 'Contract',
+          salesOrderNumber: fromSo ? src.orderNumber : null,
+          contractNumber: fromSo ? (src.contractNumber ?? null) : src.contractNumber,
+          currency: src.currency ?? 'AED',
+          ownerUserId: 'u-1',
+          operationalStatus: 'Draft',
+          billingStatus: 'Unavailable',
+          completionProgressPercent: 0,
+          assignedEmployeeIds: [],
+          concurrencyStamp: 'js-1',
+          services: picked.map(({ l, q }, i) => ({
+            id: `line-${i + 1}`,
+            serviceId: l.serviceId,
+            serviceCode: l.serviceCode ?? 'STOR',
+            serviceName: l.serviceName ?? 'Storage',
+            description: l.description,
+            serviceCategory: 'Warehouse',
+            orderedQuantity: q,
+            completedQuantity: 0,
+            remainingQuantity: q,
+            unitOfMeasure: l.unitOfMeasure,
+            currency: l.currency ?? 'AED',
+            unitSellingPrice: l.unitSellingPrice ?? l.agreedUnitSellingPrice,
+            commercialAmount: '0.00',
+            rateSourceType: fromSo ? 'SalesOrder' : 'Contract',
+            estimatedCostAmount: null,
+            executionMethodCode: 'Internal',
+            operationalStatus: 'Draft',
+            isAdditionalService: false,
+            concurrencyStamp: `ls-${i + 1}`,
+          })),
         };
         jobs.push(created);
         return json(route, 201, created);

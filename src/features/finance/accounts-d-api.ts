@@ -509,6 +509,8 @@ export interface Cheque extends Row {
   clearedAtDate?: string | null;
   bounceReason?: string | null;
   status: string;
+  /** Guards the GAP-B custody / present / handover steps (ReceivedChequeInstrument, IssuedChequeInstrument). */
+  concurrencyStamp?: string;
   createdAtUtc: string;
 }
 

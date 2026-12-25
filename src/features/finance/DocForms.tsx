@@ -65,7 +65,7 @@ function useServiceDefaults(rate: 'standardSellingPrice' | 'standardCost') {
   }, [q.data, rate]);
 }
 
-function useOpts(resource: string, value = 'id', enabled = true): ComboOption[] {
+export function useOpts(resource: string, value = 'id', enabled = true): ComboOption[] {
   const q = useLookup(resource, value, enabled);
   return useMemo(
     () => (q.data?.options ?? []).filter((o) => !o.inactive).map((o) => ({ value: o.value, label: o.label })),
@@ -83,7 +83,7 @@ interface VatRate {
 }
 
 /** One VAT pick per line: "type|rate", labelled "Type — Rate (5%)" (vat-types + vat-rates, tax.config.view). */
-function useVatOpts(): ComboOption[] {
+export function useVatOpts(): ComboOption[] {
   const types = useLookup('vat-types', 'id', true);
   const rates = useFinGet<VatRate[]>('/api/v1/master/vat-rates');
   return useMemo(() => {
@@ -98,7 +98,7 @@ function useVatOpts(): ComboOption[] {
   }, [types.data, rates.data]);
 }
 
-const vatPair = (v: string | undefined) => {
+export const vatPair = (v: string | undefined) => {
   const [t, r] = (v ?? '').split('|');
   return { vatTypeId: t || null, vatRateId: r || null };
 };

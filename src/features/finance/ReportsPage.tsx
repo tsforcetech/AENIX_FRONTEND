@@ -12,6 +12,14 @@ import { FIN, aed, useFinCan, useFinGet, words } from './finance-api';
 import { Amt, NeedInput, Totals, firstOfYear, right } from './finance-ui';
 import { today } from '@/features/commercial/commercial-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
+import {
+  AdvanceBalancesTab,
+  CollectionsTab,
+  RealizedFxTab,
+  RevenueRecognitionTab,
+  SettlementReconciliations,
+} from './GapReports';
+import { GAP_PERM } from './gap-b-api';
 
 /**
  * Financial reports (FE-INT-05-B), read only. Source GeneralLedgerEndpoints.cs (GLE:446-490), AdvancedFinanceEndpoints.cs
@@ -619,6 +627,7 @@ function ReconciliationTab() {
           )}
         </Loadable>
       ) : null}
+      {asOf ? <SettlementReconciliations asOf={asOf} /> : null}
     </div>
   );
 }
@@ -691,15 +700,25 @@ const TABS = [
   { value: 'gl', label: 'Account statement', perm: 'finance.journal.view', C: AccountStatementTab },
   { value: 'rec', label: 'Reconciliations', perm: 'finance.reconciliation.view', C: ReconciliationTab },
   { value: 'cash', label: 'Cash & bank', perm: 'finance.collection.view', C: CashBankTab },
+  { value: 'coll', label: 'Collections', perm: GAP_PERM.collections, C: CollectionsTab },
+  { value: 'adv', label: 'Advance balances', perm: GAP_PERM.advanceBalances, C: AdvanceBalancesTab },
+  { value: 'fx', label: 'Realised FX', perm: GAP_PERM.realizedFx, C: RealizedFxTab },
+  { value: 'rev', label: 'Unbilled & deferred', perm: GAP_PERM.revenue, C: RevenueRecognitionTab },
 ] as const;
 
-export const REPORT_PERMS = [...new Set(TABS.map((t) => t.perm)), 'finance.vat.view'];
+export const REPORT_PERMS = [...new Set(TABS.map((t) => t.perm)), 'finance.vat.view', GAP_PERM.apSettlement];
 
-/** Financial reports: trial balance, P&L, balance sheet, account statement, reconciliations, cash & bank. */
+/**
+ * Financial reports: trial balance, P&L, balance sheet, account statement, reconciliations, cash & bank, and
+ * (GAP-B) customer collections, advance balances, realised FX, unbilled & deferred revenue.
+ */
 export function ReportsPage() {
   const can = useFinCan();
   const tabs = TABS.filter(
-    (t) => can(t.perm) || (t.value === 'rec' && (can('finance.vat.view') || can('finance.statement.view'))),
+    (t) =>
+      can(t.perm) ||
+      (t.value === 'rec' &&
+        (can('finance.vat.view') || can('finance.statement.view') || can(GAP_PERM.apSettlement))),
   );
   const [tab, setTab] = useState<string>(tabs[0]?.value ?? '');
   const cur = tabs.find((t) => t.value === tab) ?? tabs[0];
