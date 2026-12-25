@@ -18,6 +18,7 @@ import {
 } from '@/features/ops-shared/ops-ui';
 import { useNames } from '@/features/ops-shared/LineGrid';
 import { Panel, RowsTable, StatusBadge, col, useCan } from './WhCommon';
+import { ReconstructOccupancyDialog } from './GapWhViews';
 import type { Ctx } from './WarehousePage';
 import { BILLING_DIRECTIONS, normalizeHandlingResult } from '@/features/ops-billing/charge-results';
 import { CUSTOMER, WH, qty, useWhGet, useWhWrite, withQuery, words } from './wh-api';
@@ -39,6 +40,7 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
   const [to, setTo] = useState(today());
   const [run, setRun] = useState<Row>();
   const [charge, setCharge] = useState<Row>();
+  const [rebuild, setRebuild] = useState(false);
   const wid = ctx.warehouseId;
   const util = useWhGet<Row[]>(
     withQuery(`${WH}/capacity/utilization`, { warehouseId: wid }),
@@ -154,7 +156,14 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
         </Panel>
       ) : null}
       {can('usage_view') ? (
-        <Panel title="Daily occupancy">
+        <Panel
+          title="Daily occupancy"
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setRebuild(true)}>
+              Rebuild occupancy
+            </Button>
+          }
+        >
           {history.error ? <ErrorNote error={history.error} /> : null}
           <RowsTable
             caption="Occupancy history"
@@ -402,6 +411,19 @@ export function UsageTab({ ctx }: { ctx: Ctx }) {
         </Panel>
       ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      {rebuild && can('usage_view') ? (
+        <ReconstructOccupancyDialog
+          open
+          onClose={() => setRebuild(false)}
+          warehouseId={wid}
+          customerId={ctx.customerId ?? ''}
+          fromDate={from}
+          toDate={to}
+          dimensions={(rules.data ?? []).map((x) =>
+            String((x.rule as Row | undefined)?.measurementDimension ?? ''),
+          )}
+        />
+      ) : null}
     </div>
   );
 }

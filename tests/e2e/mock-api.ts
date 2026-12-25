@@ -7,6 +7,7 @@ import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta
 import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
+import { handleGapC, type GapCMock } from './mocks/gap-c';
 import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
@@ -314,6 +315,12 @@ export async function mockApi(
     if (path === '/api/v1/identity/auth/logout') {
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
+    }
+    // GAP-C warehouse outputs, vendor view, occupancy rebuild, billing runs (see mocks/gap-c.ts).
+    const gapC = (state as MockState & { gapC?: GapCMock }).gapC;
+    if (gapC && state.authenticated) {
+      const g = handleGapC(gapC, req, url, method, user.permissions);
+      if (g) return json(route, g.status, g.body);
     }
     {
       const fdx = handleFinanceDelta(state, req, url, method);

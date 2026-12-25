@@ -1079,4 +1079,17 @@ Branch `feat/gap-conv` from `2f20001`. Three conversion endpoints from AENIX `co
 - `POST /api/v1/operations/jobs/from-contract` (`CreateJobFromContractRequest`) — contract detail, More actions → Create job (Active contract, `operations.job.convert`); same dialog.
 - Permission codes are the ones JobEndpoints.cs / SalesOrderEndpoints.cs check (seeded in V000020); the server stays the authority. The responses (`JobDto`, `SalesOrderDto`) carry no "existing conversion" flag, so an idempotent replay simply opens the returned record.
 - Help text updated (Sales orders, Contracts, Jobs). Tests: unit `conversions.test.ts` (bodies checked against the published schemas); e2e `production-conversions` (3) with mock handlers in `tests/e2e/mock-api.ts`.
+
+## GAP-C — warehouse outputs and billing runs (2026-12-25)
+
+Branch `feat/gap-wh` from `main` 2f20001. Contract: AENIX `contracts/openapi/openapi-v1.json` (same as the repo copy). Permission codes are the ones the backend endpoints check (read from AENIX `WarehouseEndpoints.cs`, `StorageBillingEndpoints.cs`, `AutomationEndpoints.cs`; not in the OpenAPI document).
+
+- Warehouse outputs: `GET /operations/warehouse/customer-outputs/{outputId}` (`customer_grn_output`) and `GET …/delivery-outputs/{outputId}` (`delivery_output`). No list or detail DTO carries an output id, so the GRN "Customer GRN" and POD "Delivery confirmation" actions now open `OutputDialog`, which reads the saved record back by the id the generate POST returned (number, versions, PDF status, evidence counts, frozen snapshot fields).
+- Release order: "Vendor view" button (`outbound_view`) opens `GET …/release-orders/{releaseId}/vendor-view`, with `vendorId` = the release's `operatorVendorId` when set.
+- Capacity & billing tab: "Rebuild occupancy" (`POST …/occupancy/reconstruct`, server checks `usage_view`). Default is preview (`persistSnapshots: false`, the contract default); saving snapshots asks a second time. Shows daily points, segment count and server limitations.
+- Billing workbench `/ops/billing`: "Automation runs" tab (`billing.automation.view`) — `GET /billing/automation-runs?page&pageSize` (bare array, so paging is newer/older) and `GET …/{runId}/items` in a drawer. "Run now" (`billing.automation.run`) → `POST …/run`. The request has **no dry-run/preview flag** in the contract, so the dialog says so and needs an explicit acknowledgement; `prorationPolicyMode` is never sent (FIN-001). Run types from the service: ContractRecurring, WarehouseStorage, HandlingOperational.
+- Not done: contract selector on Run now (no contract lookup wired; `contractId` sent as null); PDF download of outputs (no endpoint).
+- Backend asks: describe `ReconstructOccupancyRequest` / `RunRecurringBillingRequest` in the contract (permission, run-type enum); a dry-run option for billing runs; a list of outputs per GRN/POD so saved outputs can be reopened later.
+- Tests: unit `gap-wh-logic.test.ts`, `automation-runs.test.ts`; e2e `production-gap-c` (2, axe) with mock `tests/e2e/mocks/gap-c.ts`.
+- Gate (on this branch): format, lint, typecheck clean; Vitest 88 files / 540 tests passed; build OK; Playwright 363 passed, 2 skipped (11.5m).
 - Next gate: lead review and merge; AENIX ledger/continuity entry requested.
