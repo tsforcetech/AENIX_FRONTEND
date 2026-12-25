@@ -55,6 +55,10 @@ import { Plus } from 'lucide-react';
 import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
 import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { ContractConvertDialog, type ContractConvertKind } from './ContractConvertDialog';
+import { PERM_JOB_CONVERT } from './conversions';
 
 type Can = (p: string) => boolean;
 
@@ -136,6 +140,8 @@ export function ContractPage() {
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const [action, setAction] = useState<ActionSpec>();
   const [dialog, setDialog] = useState<'line' | 'amend' | 'renew'>();
+  const [converting, setConverting] = useState<ContractConvertKind>();
+  const { principal } = useSession();
   const pe = usePrintExport({
     documents: [{ code: 'CONTRACT', label: 'Contract' }],
     sourceResourceId: q.data?.id,
@@ -208,6 +214,10 @@ export function ContractPage() {
       done: 'Status changed',
     });
   const amend = c.status === 'Active' && can('contract.amend');
+  // GAP-A conversions: the server accepts only an Active contract with at least one line.
+  const convertible = c.status === 'Active' && c.lines.length > 0;
+  const toSalesOrder = convertible && can('sales_order.convert');
+  const toJob = convertible && hasPermission(principal, PERM_JOB_CONVERT);
   // One primary workflow action (UX-002-C): status change (activate …) for a draft or when nothing else
   // applies; a new amendment for an active contract. The rules are unchanged.
   const primary: HeaderAction | undefined =
@@ -250,6 +260,8 @@ export function ContractPage() {
               label: 'New amendment',
               onSelect: () => setDialog('amend'),
             },
+          toSalesOrder && { label: 'Create sales order', onSelect: () => setConverting('salesOrder') },
+          toJob && { label: 'Create job', onSelect: () => setConverting('job') },
           can('contract.renew') &&
             ['Active', 'Expired'].includes(c.status) && {
               label: 'New renewal',
@@ -743,6 +755,9 @@ export function ContractPage() {
       ) : null}
       {dialog === 'amend' ? <AmendmentDialog c={c} onClose={() => setDialog(undefined)} /> : null}
       {dialog === 'renew' ? <RenewalDialog c={c} onClose={() => setDialog(undefined)} /> : null}
+      {converting ? (
+        <ContractConvertDialog contract={c} kind={converting} onClose={() => setConverting(undefined)} />
+      ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
     </div>
   );

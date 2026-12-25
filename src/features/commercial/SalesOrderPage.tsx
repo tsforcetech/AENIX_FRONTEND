@@ -1,4 +1,4 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { DecisionButton } from '@/shared/ui/DecisionButton';
@@ -32,6 +32,7 @@ import {
   comPath,
   day,
   money,
+  today,
   useComCan,
   useComGet,
   useComWrite,
@@ -53,6 +54,15 @@ import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
 import { editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
+import {
+  JOBS_FROM_SALES_ORDER,
+  PERM_JOB_ALLOCATE,
+  PERM_JOB_CONVERT,
+  jobFromSalesOrderExtra,
+} from './conversions';
 
 const LINE_KEEP = [
   'pricingOverrideAuditId',
@@ -72,6 +82,8 @@ export function SalesOrderPage() {
   const can = useComCan();
   const write = useComWrite();
   const toast = useToast();
+  const navigate = useNavigate();
+  const { principal } = useSession();
   const self = comPath('sales-orders', sid);
   const q = useComGet<SalesOrder>(self, !!sid && can('sales_order.view'));
   const [tab, setTab] = useState('execution');
@@ -211,6 +223,39 @@ export function SalesOrderPage() {
       : so.commercialStatus === 'Confirmed' && can('sales_order.amend')
         ? { label: 'New amendment', onClick: () => setAmending(true) }
         : undefined;
+  // GAP-A: POST /operations/jobs/from-sales-order. The server accepts only a Confirmed order and allocates
+  // the remaining quantity of every line when no allocations are sent.
+  const createJob =
+    so.commercialStatus === 'Confirmed' &&
+    hasPermission(principal, PERM_JOB_CONVERT) &&
+    hasPermission(principal, PERM_JOB_ALLOCATE)
+      ? () =>
+          setAction({
+            title: 'Create job',
+            description:
+              'Creates a draft job with the remaining quantity of every line on this order. It is refused when nothing is left to allocate.',
+            schema: 'CreateJobFromSalesOrderRequest',
+            autoNumber: { field: 'jobNumber', prefix: 'JOB' },
+            include: [
+              'jobNumber',
+              'jobDate',
+              'plannedStartUtc',
+              'plannedCompletionUtc',
+              'priority',
+              'remarks',
+            ],
+            required: ['jobNumber'],
+            initial: { jobDate: today() },
+            extra: jobFromSalesOrderExtra(so.id, newIdempotencyKey()),
+            path: JOBS_FROM_SALES_ORDER,
+            submitLabel: 'Create job',
+            done: 'Job created as draft',
+            onDone: (r) => {
+              if (typeof r?.id === 'string')
+                void navigate({ to: '/ops/jobs/$jobId', params: { jobId: r.id } });
+            },
+          })
+      : undefined;
   // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
   const openEdit = manage ? () => setAction(editSpec) : undefined;
   return (
@@ -234,6 +279,7 @@ export function SalesOrderPage() {
         primary={primary}
         moreBusy={pe.busy}
         more={[
+          createJob && { label: 'Create job', onSelect: createJob },
           ...pe.menuItems,
           so.commercialStatus !== 'Cancelled' &&
             can('sales_order.cancel') && {
@@ -266,8 +312,10 @@ export function SalesOrderPage() {
         </NextStep>
       ) : so.commercialStatus === 'Confirmed' ? (
         <NextStep>
-          Confirmed. Operations creates the jobs from this order; follow them on the Execution tab. Use New
-          amendment to change prices or quantities.
+          {createJob
+            ? 'Confirmed. Create the job from this order (More actions → Create job); follow jobs on the Execution tab.'
+            : 'Confirmed. Operations creates the jobs from this order; follow them on the Execution tab.'}{' '}
+          Use New amendment to change prices or quantities.
         </NextStep>
       ) : null}
       <DocumentSummary

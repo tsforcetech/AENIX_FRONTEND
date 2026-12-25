@@ -1058,3 +1058,14 @@ Six packages (pricing, proposal, finance, warehouse stock, warehouse operations,
 - Content: `src/features/help/help-content.ts`; route → screen map `help-routes.ts` (longest prefix; `/data/*` falls back to Masters). Unit tests check every mapped name exists.
 - Finding: `UpdateEnquiryRequest` has no `pipelineId` — an enquiry saved without a pipeline can never get one. Backend request raised; frontend adds a Pipeline field to Edit once the contract has it.
 - Gate: format, lint, typecheck clean; Vitest 86 files / 533 tests; build OK; Playwright 357 passed, 2 skipped.
+
+## GAP-A — conversions (2026-12-25)
+
+Branch `feat/gap-conv` from `2f20001`. Three conversion endpoints from AENIX `contracts/openapi` wired (request bodies built in `src/features/commercial/conversions.ts`, every required key sent):
+
+- `POST /api/v1/operations/jobs/from-sales-order` (`CreateJobFromSalesOrderRequest`) — sales order detail, More actions → Create job. Shown on a Confirmed order with `operations.job.convert` + `operations.job.allocate`; `lineAllocations: null` (server allocates the remaining quantity of every line); auto job number; opens the new job.
+- `POST /api/v1/commercial/sales-orders/from-contract` (`PrepareSalesOrderFromContractRequest`) — contract detail, More actions → Create sales order (Active contract with lines, `commercial.sales_order.convert`). Small centred dialog: order date, service date (inside the contract period), quantity per contract line; opens the new order.
+- `POST /api/v1/operations/jobs/from-contract` (`CreateJobFromContractRequest`) — contract detail, More actions → Create job (Active contract, `operations.job.convert`); same dialog.
+- Permission codes are the ones JobEndpoints.cs / SalesOrderEndpoints.cs check (seeded in V000020); the server stays the authority. The responses (`JobDto`, `SalesOrderDto`) carry no "existing conversion" flag, so an idempotent replay simply opens the returned record.
+- Help text updated (Sales orders, Contracts, Jobs). Tests: unit `conversions.test.ts` (bodies checked against the published schemas); e2e `production-conversions` (3) with mock handlers in `tests/e2e/mock-api.ts`.
+- Next gate: lead review and merge; AENIX ledger/continuity entry requested.
