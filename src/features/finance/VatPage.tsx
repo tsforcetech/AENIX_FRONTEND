@@ -10,6 +10,8 @@ import { Section, d } from '@/features/ops-shared/ops-ui';
 import { FIN, aed, useFinCan, useFinGet, words } from './finance-api';
 import { right } from './finance-ui';
 import { PrintExportActions, usePrintColumn } from '@/features/documents/PrintButton';
+import { TaxFactsSection } from './TaxFactsSection';
+import { GAP_PERM } from './gap-b-api';
 
 /**
  * VAT register and reporting periods (FE-INT-05-B), read only. Source AdvancedFinanceEndpoints.cs (AFE:18-56),
@@ -198,6 +200,7 @@ export function VatPage() {
           }
         />
       </Section>
+      {can(GAP_PERM.tax) ? <TaxFactsSection periods={(periods.data ?? []).map((p) => p.periodCode)} /> : null}
     </div>
   );
 }

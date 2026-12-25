@@ -41,6 +41,8 @@ import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH, OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { CN_PERM, CreditNoteForm } from './CreditNotePages';
 import { extrasReadback } from './invoice-extras';
+import { ProFormaForm } from './ProFormaPages';
+import { GAP_PERM } from './gap-b-api';
 
 /** Credit notes share the sales invoice register (SalesInvoiceService list) but open on their own page. */
 const isCreditNote = (x: FinDoc) => x.documentType === 'CustomerCreditNote';
@@ -115,6 +117,7 @@ export function DocsListPage() {
   const [f, setF] = useState({ party: '', number: '', documentStatus: '', fromDate: '', toDate: '' });
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [proForma, setProForma] = useState(false);
   const toast = useToast();
   const allowed = !!k && can(k.perm.view);
   const partyName = useNames(k?.party === 'vendor' ? 'vendors' : 'customers', allowed && !!k?.party);
@@ -168,6 +171,13 @@ export function DocsListPage() {
         onView={set('documentStatus')}
         newLabel={`New ${k.one.toLowerCase()}`}
         onNew={can(k.perm.create) ? () => setCreating(true) : undefined}
+        actions={
+          k.kind === 'sales-invoices' && can(GAP_PERM.proFormaManage) ? (
+            <Button variant="secondary" onClick={() => setProForma(true)}>
+              New pro-forma
+            </Button>
+          ) : undefined
+        }
         search={f.number}
         onSearch={set('number')}
         searchPlaceholder={k.kind === 'journal-vouchers' ? 'Number or narration…' : 'Document number…'}
@@ -313,6 +323,7 @@ export function DocsListPage() {
           }
         />
       </ListPage>
+      {proForma ? <ProFormaForm open={proForma} onClose={() => setProForma(false)} /> : null}
       {creating ? (
         <DocForm
           kind={k.kind}

@@ -205,6 +205,7 @@ export const HELP_MODULES: HelpModule[] = [
           'Fill service period, contact, branch and pay-to bank; lines can carry their own period.',
           'Submit → approve → post. Print Invoice; the tax invoice appears once posted with VAT.',
           'For a posted invoice: More actions → Create credit note.',
+          'New pro-forma gives the customer a priced document with estimated VAT; it is not a tax invoice and does not post.',
         ],
         perm: 'finance.sales_invoice.view / prepare / approve',
       },
@@ -496,6 +497,7 @@ export const HELP_MODULES: HelpModule[] = [
         s: [
           'Record the cheque or transfer, then deposit, clear or bounce it as it happens.',
           'A contra between currencies may use an exchange-rate override only with the FX override permission.',
+          'On a cheque: Move custody, Present to bank (received) or Hand over / Mark presented (issued) record the step only; clearing and bouncing post and wait for sign-off.',
         ],
         perm: 'finance cheque / contra / vendor bank',
       },
@@ -542,7 +544,10 @@ export const HELP_MODULES: HelpModule[] = [
         n: 'VAT',
         p: 'Accountant → VAT',
         w: 'VAT return figures and VAT on documents.',
-        s: ['Choose the period and review boxes.'],
+        s: [
+          'Choose the period and review boxes.',
+          'Tax facts lists the sales and purchase VAT facts per period and party (finance.tax.review).',
+        ],
         perm: 'finance.vat.view',
       },
       {
@@ -563,7 +568,10 @@ export const HELP_MODULES: HelpModule[] = [
         n: 'Financial reports',
         p: 'Accountant → Financial reports',
         w: 'Trial balance, profit and loss, balance sheet, ledgers.',
-        s: ['Pick the report and period; export or print.'],
+        s: [
+          'Pick the report and period; export or print.',
+          'Also: collections, advance balances, realised FX, unbilled and deferred revenue, and settlement reconciliations (read only).',
+        ],
         perm: 'finance.statement.view',
       },
     ],

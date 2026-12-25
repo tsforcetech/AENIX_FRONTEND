@@ -4,6 +4,7 @@ import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
 import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
+import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
 import { handleProposal, type ProposalMockState } from './mocks/proposal';
@@ -21,7 +22,7 @@ export interface MockUser {
   mfa: 'none' | 'challenge' | 'enroll';
 }
 
-export interface MockState extends FinanceDeltaHost, ProposalMockState {
+export interface MockState extends FinanceDeltaHost, FinanceGapHost, ProposalMockState {
   authenticated: boolean;
   /** DELTA-1221 pricing (overrides, discount suggestion, buying lookup); served only when seeded. */
   pricingDelta?: PricingDeltaMock;
@@ -317,6 +318,8 @@ export async function mockApi(
     {
       const fdx = handleFinanceDelta(state, req, url, method);
       if (fdx) return json(route, fdx.status, fdx.body);
+      const fgx = state.authenticated ? handleFinanceGap(state, req, url, method) : undefined;
+      if (fgx) return json(route, fgx.status, fgx.body);
     }
     // DELTA-1221 warehouse operations (served only when state.whOps is seeded).
     if ((state as WhOpsMockState).whOps && state.authenticated) {

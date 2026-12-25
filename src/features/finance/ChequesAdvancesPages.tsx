@@ -25,15 +25,16 @@ import { PrintExportActions, usePrintExport } from '@/features/documents/PrintBu
 import { DocumentHeader } from '@/shared/ui/DocumentHeader';
 import { usePrintRowAction } from '@/features/ops-shared/row-print';
 import { actionsColumn } from '@/shared/ui/RowActions';
+import { ChequeSteps } from './ChequeSteps';
 
 /**
  * Read-only registers (FE-INT-05-D): received cheques (CSE:320-337), issued cheques (VSE:318-336), customer
- * advances (CSE:165-182) and vendor advances (VSE:181-198). Every action on these records can post a journal,
- * settle AR/AP or change tax facts (deposit/clear/bounce/replace/cancel, allocate, consume, transfer-restriction),
- * so none is offered until an accountant signs off the posting rules (FIN-001).
+ * advances (CSE:165-182) and vendor advances (VSE:181-198). Actions that post a journal, settle AR/AP or change
+ * tax facts (clear/bounce/replace/cancel, allocate, consume, transfer-restriction) are not offered until an
+ * accountant signs off the posting rules (FIN-001). GAP-B adds the status-only cheque steps (ChequeSteps.tsx).
  */
 const READ_ONLY =
-  'Read only. Depositing, clearing, bouncing and replacing cheques post to the ledger and wait for accountant sign-off (FIN-001).';
+  'Clearing, bouncing, replacing and cancelling cheques post to the ledger and wait for accountant sign-off (FIN-001). Custody, hand-over and presentation steps are recorded here; they post nothing.';
 const ADV_READ_ONLY =
   'Read only. Applying an advance to an invoice or moving its restriction changes the ledger or needs a second approver, and waits for accountant sign-off (FIN-001).';
 
@@ -160,7 +161,12 @@ export function ReceivedChequePage() {
               crumbs={[...crumbs, { label: 'Cheques received', to: '/finance/received-cheques' }]}
               meta={<StatusBadge s={c.status} />}
               description={READ_ONLY}
-              actions={<PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />}
+              actions={
+                <>
+                  <ChequeSteps cheque={c} side="received" />
+                  <PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />
+                </>
+              }
             />
             <Card className="p-5">
               <DescriptionList
@@ -344,7 +350,12 @@ export function IssuedChequePage() {
               crumbs={[...crumbs, { label: 'Cheques issued', to: '/finance/issued-cheques' }]}
               meta={<StatusBadge s={c.status} />}
               description={READ_ONLY}
-              actions={<PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />}
+              actions={
+                <>
+                  <ChequeSteps cheque={c} side="issued" />
+                  <PrintExportActions sourceLabel={`Cheque ${c.chequeNumber}`} />
+                </>
+              }
             />
             <Card className="p-5">
               <DescriptionList

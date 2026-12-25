@@ -1058,3 +1058,14 @@ Six packages (pricing, proposal, finance, warehouse stock, warehouse operations,
 - Content: `src/features/help/help-content.ts`; route → screen map `help-routes.ts` (longest prefix; `/data/*` falls back to Masters). Unit tests check every mapped name exists.
 - Finding: `UpdateEnquiryRequest` has no `pipelineId` — an enquiry saved without a pipeline can never get one. Backend request raised; frontend adds a Pipeline field to Edit once the contract has it.
 - Gate: format, lint, typecheck clean; Vitest 86 files / 533 tests; build OK; Playwright 357 passed, 2 skipped.
+
+## GAP-B — finance read-only and cheque steps (2026-12-25)
+
+- Branch `feat/gap-fin` from `main` `2f20001`. Bound to AENIX `openapi-latest` (API `1.0.0-p12-002`); permission codes taken from the endpoint source on AENIX `main` `e1c9d4b` (the OpenAPI document names none).
+- Financial reports: new tabs Collections (`GET /accounts/reports/customer-collections`, `finance.collection.view`), Advance balances (`/reports/advance-balances`, `finance.advance.view`), Realised FX (`/reports/realized-fx`, `finance.collection.view`), Unbilled & deferred (`/revenue-recognition/unbilled` and `/deferred`, `finance.revenue.review`). The Reconciliations tab adds AR & revenue and customer settlement controls (`finance.reconciliation.view`) and the AP settlement control (`finance.ap_settlement.view`).
+- VAT: Tax facts section (`/tax/sales-facts`, `/tax/purchase-facts`, `finance.tax.review`) with side, tax period and party filters.
+- Pro-forma: "New pro-forma" on Sales invoices (`POST /accounts/pro-forma`, `finance.proforma.manage`) and a detail page `/finance/pro-forma/$id` (`GET`, `finance.sales_invoice.view`). No list endpoint exists, so pro-formas are reached from the create flow.
+- Cheques: Move custody and Present to bank on received cheques (`finance.pdc.custody`, `finance.pdc.present`); Hand over and Mark presented on issued cheques (`finance.issued_pdc.handover`, `finance.issued_pdc.present`). The backend services only change status and add an event (no journal), checked in `ReceivedChequeService` / `IssuedChequeService` on AENIX `main`.
+- Not wired (FIN-001: they post, recognise revenue or create an invoice): cheque clear / bounce / replace / cancel, `pro-forma/{id}/convert`, `revenue-recognition/recognize`, `revenue-recognition/deferred/earn`.
+- Tests: unit `gap-b-api.test.ts`; e2e `production-gap-finance` (6 tests incl. axe) with mocks in `tests/e2e/mocks/finance-gap.ts`; help entries updated (Invoices, Cheques, VAT, Financial reports).
+- Next gate: lead review and PR; accountant review of the report labels; AENIX ledger/continuity entry requested.
