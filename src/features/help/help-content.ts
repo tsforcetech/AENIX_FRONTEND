@@ -172,8 +172,9 @@ export const HELP_MODULES: HelpModule[] = [
           'Create from an accepted quotation, or new.',
           'Use Amend for changes; the history stays.',
           'The Overview tab shows the billing summary.',
+          'On an active contract, More actions → Create sales order or Create job: enter the service date and a quantity per service.',
         ],
-        perm: 'commercial.contract.view / manage',
+        perm: 'commercial.contract.view / manage; sales_order.convert; operations.job.convert',
       },
       {
         n: 'Projects',
@@ -193,8 +194,9 @@ export const HELP_MODULES: HelpModule[] = [
           'Create from an accepted quotation, or New sales order.',
           'Check lines and discounts carried from the quotation.',
           'Confirm; the Billing tab shows what has been invoiced.',
+          'On a confirmed order, More actions → Create job makes a draft job with the remaining quantities and opens it.',
         ],
-        perm: 'commercial.sales_order.view / manage',
+        perm: 'commercial.sales_order.view / manage; operations.job.convert + allocate',
       },
       {
         n: 'Invoices',
@@ -261,6 +263,7 @@ export const HELP_MODULES: HelpModule[] = [
         w: 'A job is the work order: what is done for the customer, linked to the sales order.',
         s: [
           'Create from a sales order, or New job.',
+          'From a confirmed sales order or an active contract, use More actions → Create job there; the new job opens as a draft.',
           'The Fleet, warehouse & billing tab lists linked GRNs, dispatches, trips and the billing ledger.',
           'Close the job when the work is complete.',
         ],

@@ -2399,6 +2399,37 @@ export async function mockApi(
         sos.push(created);
         return json(route, 201, created);
       }
+      if (method === 'POST' && id === 'from-contract') {
+        // GAP-A: PrepareSalesOrderFromContractRequest — Active contracts only.
+        const con = (state.masters.contracts ?? []).find((c) => c.id === body!.contractId);
+        if (!con) return json(route, 404, { title: 'NotFound', status: 404 });
+        if (con.status !== 'Active')
+          return json(route, 422, { title: 'Validation', status: 422, detail: 'Contract must be Active.' });
+        const cls = con.lines as Record<string, unknown>[];
+        const lines = (body!.lines as Record<string, unknown>[]).map((sel, i) => {
+          const cl = cls.find((l) => l.id === sel.contractLineId)!;
+          return {
+            ...mkLine(
+              {
+                ...cl,
+                orderedQuantity: sel.orderedQuantity,
+                unitSellingPrice: cl.agreedUnitSellingPrice,
+                rateSourceType: 'Contract',
+                isUnpriced: false,
+              },
+              i + 1,
+            ),
+            sourceContractLineId: cl.id,
+          };
+        });
+        const created = header(
+          { ...body!, customerId: con.customerId, currency: con.currency },
+          { sourceType: 'Contract', contractNumber: con.contractNumber, lines, subtotalAmount: 0 },
+        );
+        total(created);
+        sos.push(created);
+        return json(route, 201, created);
+      }
       const x = sos.find((r) => r.id === id);
       if (!x) return json(route, 404, { message: 'Sales order not found.' });
       const lines = x.lines as Record<string, unknown>[];
@@ -3845,6 +3876,70 @@ export async function mockApi(
           assignedEmployeeIds: [],
           concurrencyStamp: 'js-1',
           services: lines,
+        };
+        jobs.push(created);
+        return json(route, 201, created);
+      }
+      if (method === 'POST' && (id === 'from-sales-order' || id === 'from-contract')) {
+        // GAP-A: CreateJobFromSalesOrderRequest / CreateJobFromContractRequest.
+        if (!user.permissions.includes('operations.job.convert'))
+          return json(route, 403, { title: 'Forbidden', status: 403 });
+        const fromSo = id === 'from-sales-order';
+        const src = fromSo
+          ? (state.masters.salesOrders ?? []).find((o) => o.id === body!.salesOrderId)
+          : (state.masters.contracts ?? []).find((c) => c.id === body!.contractId);
+        if (!src) return json(route, 404, { title: 'NotFound', status: 404 });
+        const okStatus = fromSo ? src.commercialStatus === 'Confirmed' : src.status === 'Active';
+        if (!okStatus)
+          return json(route, 422, {
+            title: 'Validation',
+            status: 422,
+            detail: fromSo ? 'Sales Order must be Confirmed.' : 'Contract must be Active.',
+          });
+        const srcLines = src.lines as Record<string, unknown>[];
+        const picked = fromSo
+          ? srcLines.map((l) => ({ l, q: l.remainingQuantity }))
+          : (body!.lines as Record<string, unknown>[]).map((sel) => ({
+              l: srcLines.find((l) => l.id === sel.contractLineId)!,
+              q: sel.orderedQuantity,
+            }));
+        const created = {
+          ...body,
+          id: `job-${jobs.length + 1}`,
+          jobDate: body!.jobDate ?? '2026-12-25',
+          customerId: src.customerId,
+          customerName: 'Acme Trading',
+          sourceType: fromSo ? 'SalesOrder' : 'Contract',
+          salesOrderNumber: fromSo ? src.orderNumber : null,
+          contractNumber: fromSo ? (src.contractNumber ?? null) : src.contractNumber,
+          currency: src.currency ?? 'AED',
+          ownerUserId: 'u-1',
+          operationalStatus: 'Draft',
+          billingStatus: 'Unavailable',
+          completionProgressPercent: 0,
+          assignedEmployeeIds: [],
+          concurrencyStamp: 'js-1',
+          services: picked.map(({ l, q }, i) => ({
+            id: `line-${i + 1}`,
+            serviceId: l.serviceId,
+            serviceCode: l.serviceCode ?? 'STOR',
+            serviceName: l.serviceName ?? 'Storage',
+            description: l.description,
+            serviceCategory: 'Warehouse',
+            orderedQuantity: q,
+            completedQuantity: 0,
+            remainingQuantity: q,
+            unitOfMeasure: l.unitOfMeasure,
+            currency: l.currency ?? 'AED',
+            unitSellingPrice: l.unitSellingPrice ?? l.agreedUnitSellingPrice,
+            commercialAmount: '0.00',
+            rateSourceType: fromSo ? 'SalesOrder' : 'Contract',
+            estimatedCostAmount: null,
+            executionMethodCode: 'Internal',
+            operationalStatus: 'Draft',
+            isAdditionalService: false,
+            concurrencyStamp: `ls-${i + 1}`,
+          })),
         };
         jobs.push(created);
         return json(route, 201, created);
