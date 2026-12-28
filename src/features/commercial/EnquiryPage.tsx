@@ -299,6 +299,11 @@ export function EnquiryPage() {
           ) : null
         }
       >
+        {manage ? (
+          <p className="text-body-s text-fg-muted">
+            Use Edit to change the details and add several services in one save.
+          </p>
+        ) : null}
         <DataTable
           caption="Services requested"
           rows={e.requirements ?? []}

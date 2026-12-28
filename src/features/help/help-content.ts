@@ -148,6 +148,7 @@ export const HELP_MODULES: HelpModule[] = [
           'The pipeline can only be chosen when the enquiry is created; an enquiry saved without one has no Move stage. Mark a pipeline as default so new enquiries get it.',
           'Pick the pipeline at the top; drag a card or use Move stage to progress it.',
           'Open an enquiry to log activities, then click Create quotation.',
+          "Edit changes details and adds services in one save; saved services can't be changed yet.",
         ],
         perm: 'commercial.enquiry.view / manage / pipeline_move',
       },

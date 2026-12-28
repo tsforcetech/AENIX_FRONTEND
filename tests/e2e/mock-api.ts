@@ -80,6 +80,8 @@ export interface MockState extends FinanceDeltaHost, FinanceGapHost, ProposalMoc
   rowActions?: boolean;
   /** FE-INT-07-G line edit/remove; `rejectNext` makes the next line PUT/DELETE fail with that detail. */
   lineEdit?: { rejectNext?: string };
+  /** ENQ-EDIT-1: POST enquiry requirements for this service id answers 400. */
+  enquiryRejectService?: string;
   /** UX-002-A: setup-readiness report to serve instead of the default one. */
   setupReadiness?: Record<string, unknown>;
   /**
@@ -1807,11 +1809,18 @@ export async function mockApi(
       if (sub === '/requirements') {
         if (url.searchParams.get('concurrencyStamp') !== e.concurrencyStamp)
           return json(route, 409, { title: 'Conflict', status: 409 });
+        if (state.enquiryRejectService && body!.serviceId === state.enquiryRejectService)
+          return json(route, 400, {
+            title: 'BadRequest',
+            status: 400,
+            detail: 'This service cannot be requested on this enquiry.',
+          });
+        const svc = (state.masters.services ?? []).find((x) => x.id === body!.serviceId);
         const r = {
           ...body,
           id: `req-${(e.requirements as unknown[]).length + 1}`,
-          serviceCode: 'STOR',
-          serviceName: 'Storage',
+          serviceCode: svc?.code ?? 'STOR',
+          serviceName: svc?.name ?? 'Storage',
         };
         (e.requirements as unknown[]).push(r);
         bump();
@@ -1867,8 +1876,9 @@ export async function mockApi(
         return json(route, 200, e);
       }
       if (method === 'PUT') {
-        const { concurrencyStamp: _c, ...rest } = body!;
-        void _c;
+        const { concurrencyStamp: c, ...rest } = body!;
+        if (c !== undefined && c !== e.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409 });
         Object.assign(e, rest);
         bump();
         return json(route, 200, e);

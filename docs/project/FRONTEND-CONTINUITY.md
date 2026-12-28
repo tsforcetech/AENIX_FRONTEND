@@ -1093,3 +1093,15 @@ Branch `feat/gap-wh` from `main` 2f20001. Contract: AENIX `contracts/openapi/ope
 - Tests: unit `gap-wh-logic.test.ts`, `automation-runs.test.ts`; e2e `production-gap-c` (2, axe) with mock `tests/e2e/mocks/gap-c.ts`.
 - Gate (on this branch): format, lint, typecheck clean; Vitest 88 files / 540 tests passed; build OK; Playwright 363 passed, 2 skipped (11.5m).
 - Next gate: lead review and merge; AENIX ledger/continuity entry requested.
+
+## ENQ-EDIT-1 — one-screen enquiry edit (2026-12-28)
+
+Branch `feat/enquiry-one-edit` from `main` 310a9e1. Owner complaint: editing an enquiry was split between the Edit page (header) and one-at-a-time "Add service" dialogs. Contract: AENIX `contracts/openapi` (same as the repo copy); no new endpoints, fields or permission codes.
+
+- `/crm/enquiries/$id/edit` is now one screen with one Save: contact person/email/phone, subject, description, needed by and branch (all in `UpdateEnquiryRequest`; owner kept as is); read-only customer/prospect, source, enquiry type and pipeline with "Can't be changed after saving yet"; saved services listed read-only ("Changing or removing saved services isn't available yet" — no update/delete endpoint, API-ISS-027); a grid for new services reusing the create form's `requirementCols`, `blankRequirement`, `REQUIREMENT_GRID_MIN` and row rules.
+- Save (`src/features/commercial/enquiry-edit-save.ts`): `PUT /enquiries/{id}` only when the header changed (its `EnquiryDto` response gives the next stamp), then `POST /enquiries/{id}/requirements` per filled new row, in order. The POST answers `EnquiryServiceRequirementDto` (no stamp), so the stamp is read again with `GET /enquiries/{id}/enhanced` before each next row. The button shows "Saving 2 of 3…". The first failure stops the run: saved rows move to the locked list, the failed and later rows stay in the grid, and the message names the row. Full success: toast "Enquiry saved" and back to the detail page. The form is keyed by enquiry id (not stamp) so a reload after a partial save keeps unsaved rows. Dirty guard as before.
+- Detail page: header Edit is the main way; "Add service" kept, with a one-line pointer to Edit. Help (Enquiries) updated.
+- Mock: `PUT` enquiry now checks the stamp; requirement POST uses the seeded service name; `enquiryRejectService` makes a requirement POST fail.
+- Tests: unit `enquiry-edit-save.test.ts` (6: header skipped when unchanged, stamps chained, stamp re-read when the PUT has none, stop on failure); e2e `production-enquiry-edit` (2, axe): edit subject + two services in one save with chained stamps then shown on the detail page; failure on the second row keeps it in the grid and a retry sends only that row.
+- Gate (on this branch): format, lint, typecheck clean; Vitest 91 files / 553 tests passed; build OK; Playwright 370 passed, 2 skipped (10.0m).
+- Next gate: lead review and PR; AENIX ledger/continuity entry requested; backend ask (API-ISS-027) for requirement update/delete so saved services can be edited too.
