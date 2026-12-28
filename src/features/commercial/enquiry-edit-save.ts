@@ -156,3 +156,36 @@ export function serverReason(error: unknown): string {
     return error.problem.detail;
   return userMessageFor(error);
 }
+
+type SentUpdate = ReturnType<typeof buildEnquiryUpdate>;
+type SavedEnquiry = Partial<
+  Pick<
+    Enquiry,
+    'customerId' | 'sourceId' | 'enquiryTypeId' | 'pipelineId' | 'nextFollowUpDate' | 'requirements'
+  >
+>;
+
+const sameDay = (a?: string | null, b?: string | null) => (a ?? '').slice(0, 10) === (b ?? '').slice(0, 10);
+const reqKey = (r: { serviceId?: string | null; estimatedQuantity?: number | string | null }) =>
+  `${r.serviceId ?? ''}:${Number(r.estimatedQuantity ?? 0)}`;
+
+/**
+ * Changes the server's reply does not show. An API without the full update (before V000058) accepts the
+ * request but ignores the new fields, so the reply is compared with what was sent. A null field means
+ * "keep as saved", so only fields that were sent are checked.
+ */
+export function unappliedChanges(sent: SentUpdate, saved: SavedEnquiry): string[] {
+  const out: string[] = [];
+  if (!sent.isProspect && sent.customerId && saved.customerId !== sent.customerId) out.push('customer');
+  if (sent.sourceId && saved.sourceId !== sent.sourceId) out.push('source');
+  if (sent.enquiryTypeId && saved.enquiryTypeId !== sent.enquiryTypeId) out.push('type');
+  if (sent.pipelineId && saved.pipelineId !== sent.pipelineId) out.push('pipeline');
+  if (sent.nextFollowUpDate && !sameDay(saved.nextFollowUpDate, sent.nextFollowUpDate))
+    out.push('follow-up date');
+  if (saved.requirements) {
+    const a = sent.requirements.map(reqKey).sort().join('|');
+    const b = saved.requirements.map(reqKey).sort().join('|');
+    if (a !== b) out.push('services');
+  }
+  return out;
+}

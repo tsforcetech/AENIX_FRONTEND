@@ -9,6 +9,7 @@ import {
   requirementsBody,
   rowsOf,
   serverReason,
+  unappliedChanges,
   type EditRow,
 } from './enquiry-edit-save';
 
@@ -168,5 +169,41 @@ describe('rules', () => {
     expect(serverReason(new ProblemDetailsError({ status: 500, detail: 'stack trace' }))).toBe(
       'Something went wrong. Please try again.',
     );
+  });
+});
+
+describe('unappliedChanges', () => {
+  const sent = {
+    isProspect: false,
+    customerId: 'c2',
+    sourceId: 's1',
+    enquiryTypeId: null,
+    pipelineId: 'p1',
+    nextFollowUpDate: '2027-01-05',
+    requirements: [{ serviceId: 'a', estimatedQuantity: 2 }],
+  } as unknown as Parameters<typeof unappliedChanges>[0];
+
+  it('is empty when the reply matches what was sent', () => {
+    expect(
+      unappliedChanges(sent, {
+        customerId: 'c2',
+        sourceId: 's1',
+        pipelineId: 'p1',
+        nextFollowUpDate: '2027-01-05T00:00:00Z',
+        requirements: [{ serviceId: 'a', estimatedQuantity: 2 }] as never,
+      }),
+    ).toEqual([]);
+  });
+
+  it('lists what an older API ignored', () => {
+    expect(
+      unappliedChanges(sent, {
+        customerId: 'c1',
+        sourceId: 's1',
+        pipelineId: null,
+        nextFollowUpDate: null,
+        requirements: [{ serviceId: 'b', estimatedQuantity: 1 }] as never,
+      }),
+    ).toEqual(['customer', 'pipeline', 'follow-up date', 'services']);
   });
 });

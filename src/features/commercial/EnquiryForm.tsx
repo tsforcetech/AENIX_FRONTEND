@@ -59,6 +59,7 @@ import {
   isFilledRow,
   rowsOf,
   serverReason,
+  unappliedChanges,
   type EnquiryEditHeader,
 } from './enquiry-edit-save';
 import { CustomerPick } from './CustomerPick';
@@ -583,6 +584,7 @@ function EnquiryEditForm({ e, self, stageHistory }: { e: Enquiry; self: string; 
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const [done, setDone] = useState(false);
+  const [ignored, setIgnored] = useState<string[]>([]);
   const [filledFor, setFilledFor] = useState(e.customerId ?? '');
   const prospect = h.who === 'prospect';
   const set = (k: keyof EnquiryEditHeader) => (x: string) => setH((o) => ({ ...o, [k]: x }));
@@ -627,14 +629,23 @@ function EnquiryEditForm({ e, self, stageHistory }: { e: Enquiry; self: string; 
     if (!v.validate()) return;
     setFailure(undefined);
     setSaving(true);
+    const body = buildEnquiryUpdate(e, h, rows);
+    let saved: Enquiry;
     try {
-      await api.put<Enquiry>(self, buildEnquiryUpdate(e, h, rows));
+      saved = await api.put<Enquiry>(self, body);
     } catch (error) {
       setSaving(false);
       setFailure(error);
       return;
     }
     setSaving(false);
+    // An older API accepts the request but ignores the new fields: say so instead of "saved".
+    const missed = unappliedChanges(body, saved ?? {});
+    if (missed.length) {
+      setIgnored(missed);
+      void qc.invalidateQueries({ queryKey: comKey });
+      return;
+    }
     setDone(true);
     void qc.invalidateQueries({ queryKey: comKey });
     toast({ title: 'Enquiry saved' });
@@ -672,6 +683,13 @@ function EnquiryEditForm({ e, self, stageHistory }: { e: Enquiry; self: string; 
                 kind="error"
                 title={serverReason(failure)}
                 description="Nothing was saved. Your changes are still here — fix them and save again."
+              />
+            ) : null}
+            {ignored.length ? (
+              <StatusMessage
+                kind="error"
+                title={`The server saved the details but not the ${ignored.join(', ')}.`}
+                description="The server hasn't received the backend update for full enquiry edit yet (V000058). Ask the backend team to deploy it, then edit again."
               />
             ) : null}
             <FormFooter
