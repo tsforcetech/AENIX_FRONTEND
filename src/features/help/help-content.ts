@@ -145,12 +145,13 @@ export const HELP_MODULES: HelpModule[] = [
         w: 'Leads and customer requests, shown as a board by pipeline stage or as a list.',
         s: [
           'New enquiry → customer (or prospect), source, type, what they need, and pick the Pipeline (below Needed by).',
-          'The pipeline can only be chosen when the enquiry is created; an enquiry saved without one has no Move stage. Mark a pipeline as default so new enquiries get it.',
+          'An enquiry without a pipeline has no Move stage: open Edit and pick one. The pipeline can be changed until the enquiry first moves stage. Mark a pipeline as default so new enquiries get it.',
           'Pick the pipeline at the top; drag a card or use Move stage to progress it.',
           'Open an enquiry to log activities, then click Create quotation.',
-          "Edit changes details and adds services in one save; saved services can't be changed yet.",
+          'Edit opens the same screen as New enquiry: change the customer or prospect, contact, source, type, pipeline, follow-up and every service (change, remove or add rows), then Save once. Nothing is saved if the server refuses; your changes stay on screen.',
+          'Delete (bin on the list row, or More → Delete enquiry) removes a test or mistaken enquiry from every list. It is not offered once the enquiry is converted, and the server refuses while a quotation or sales order is linked: delete the draft quotation first.',
         ],
-        perm: 'commercial.enquiry.view / manage / pipeline_move',
+        perm: 'commercial.enquiry.view / manage / delete / pipeline_move',
       },
       {
         n: 'Quotations',
@@ -163,8 +164,9 @@ export const HELP_MODULES: HelpModule[] = [
           'Edit opens the full screen: change details and lines, then Save once (Draft only).',
           "Submit → approve → send. Record Accepted with the signatory's name, position and date.",
           'Use Duplicate to copy a quotation, or Save as template to reuse it.',
+          'Delete (bin on the list row, or More → Delete quotation) removes a Draft quotation from every list. Submitted or later quotations, and drafts linked to a sales order, contract or job, cannot be deleted: cancel them instead.',
         ],
-        perm: 'commercial.quotation.view / manage / approve',
+        perm: 'commercial.quotation.view / manage / delete / approve',
       },
       {
         n: 'Contracts',

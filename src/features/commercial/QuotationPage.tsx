@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useDeleteDocument } from './DeleteDocument';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/http';
 import { Badge } from '@/shared/ui/Badge';
@@ -110,6 +111,7 @@ export function QuotationPage() {
     sourceLabel: q.data?.quotationNumber ?? 'Quotation',
     primaryAction: branded,
   });
+  const remove = useDeleteDocument('quotations');
   const crumbs = [{ label: 'Quotations', to: '/crm/quotations' }];
   if (!can('quotation.view'))
     return (
@@ -322,9 +324,18 @@ export function QuotationPage() {
                   done: 'Quotation cancelled',
                 }),
             },
+          // Soft delete, Draft only (commercial.quotation.delete); a linked draft is refused with the reason.
+          x.status === 'Draft' &&
+            can('quotation.delete') && {
+              label: 'Delete quotation',
+              danger: true,
+              onSelect: () =>
+                remove.ask({ id: x.id, number: x.quotationNumber, concurrencyStamp: x.concurrencyStamp }),
+            },
         ]}
       />
       {pe.node}
+      {remove.dialog}
       {draft && unpriced && !can('quotation.manage') ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
           {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet. The quotation can be submitted once

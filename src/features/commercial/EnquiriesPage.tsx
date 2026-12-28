@@ -28,6 +28,8 @@ import {
 } from './commercial-api';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH } from '@/shared/ui/edit-link';
+import { useDeleteDocument } from './DeleteDocument';
+import { enquiryDeletable } from './enquiry-edit-save';
 
 const PAGE = 25;
 
@@ -51,6 +53,7 @@ export function EnquiriesPage() {
   const [dueBefore, setDueBefore] = useState('');
   const [page, setPage] = useState(1);
   const allowed = can('enquiry.view');
+  const remove = useDeleteDocument('enquiries');
   const pipelines = useComGet<Pipeline[]>(`${COM}/enquiry-pipelines`, allowed && can('config.view'));
   const active = (pipelines.data ?? []).filter((p) => p.pipeline.isActive !== false);
   // Board needs one pipeline: the chosen one, else the default, else the first (no empty "choose" screen).
@@ -209,6 +212,13 @@ export function EnquiriesPage() {
                   params: { id: e.id },
                   search: EDIT_SEARCH,
                 },
+                // commercial.enquiry.delete; hidden once converted (the server also refuses any linked one).
+                can('enquiry.delete') &&
+                  enquiryDeletable(e) && {
+                    kind: 'delete',
+                    onClick: () =>
+                      remove.ask({ id: e.id, number: e.enquiryNumber, concurrencyStamp: e.concurrencyStamp }),
+                  },
               ],
             ),
           ]}
@@ -225,6 +235,7 @@ export function EnquiriesPage() {
           rest.
         </p>
       ) : null}
+      {remove.dialog}
     </ListPage>
   );
 }

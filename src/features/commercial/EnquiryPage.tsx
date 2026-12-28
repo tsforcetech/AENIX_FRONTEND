@@ -26,8 +26,6 @@ import {
   CURRENCY,
   ENQUIRY_STATUSES,
   LOST_REASON,
-  SERVICE,
-  UOM,
   addDays,
   comPath,
   day,
@@ -44,8 +42,8 @@ import { EditLinkToPage, NextStep } from './commercial-ui';
 import { EnquiryStatus } from './EnquiriesPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { DocumentHeader, DocumentSummary, type HeaderAction } from '@/shared/ui/DocumentHeader';
-import { lineActionsColumn } from '@/shared/ui/LineItems';
-import { lineGate } from '@/shared/ui/line-items';
+import { useDeleteDocument } from './DeleteDocument';
+import { enquiryDeletable } from './enquiry-edit-save';
 
 /** Activities this browser scheduled (ids only): the activity list does not say which are open (API-ISS-016). */
 const SCHEDULED = 'aenix.commercial.scheduled-activities';
@@ -83,6 +81,7 @@ export function EnquiryPage() {
   const lostNames = useNames(LOST_REASON);
   const [scheduled, setScheduled] = useState(readScheduled);
   const pe = usePrintExport({ sourceLabel: q.data?.enquiryNumber ?? 'Enquiry' });
+  const remove = useDeleteDocument('enquiries');
   const crumbs = [{ label: 'Enquiries', to: '/crm/enquiries' }];
   if (!can('enquiry.view'))
     return (
@@ -101,14 +100,6 @@ export function EnquiryPage() {
   const e = q.data;
   if (!e) return <StatusMessage kind="loading" title="Loading enquiry…" />;
   const manage = can('enquiry.manage');
-  const reqs = e.requirements ?? [];
-  const reqGate = lineGate({
-    permitted: manage,
-    statusAllows: true,
-    supported: false,
-    unsupportedReason:
-      "Changing or removing a requested service isn't available yet. Add the correct service and note the change in an activity.",
-  });
   const stamp = e.concurrencyStamp;
   const pipe = pipelines.data?.find((p) => p.pipeline.id === e.pipelineId);
   const party = e.customerName ?? e.prospectName ?? e.companyName ?? '—';
@@ -197,9 +188,18 @@ export function EnquiryPage() {
               }),
           },
           ...pe.menuItems,
+          // Soft delete (commercial.enquiry.delete); hidden once converted, and a linked one is refused (409).
+          can('enquiry.delete') &&
+            enquiryDeletable(e) && {
+              label: 'Delete enquiry',
+              danger: true,
+              onSelect: () =>
+                remove.ask({ id: e.id, number: e.enquiryNumber, concurrencyStamp: e.concurrencyStamp }),
+            },
         ]}
       />
       {pe.node}
+      {remove.dialog}
       {e.duplicateWarning ? (
         <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-body-s">
           {e.duplicateWarning}
@@ -254,74 +254,25 @@ export function EnquiryPage() {
           before converting it to a quotation.
         </NextStep>
       ) : (e.requirements ?? []).length === 0 ? (
-        <NextStep>Next: add the services the customer asked for, then convert it to a quotation.</NextStep>
+        <NextStep>
+          Next: use Edit to add the services the customer asked for, then convert it to a quotation.
+        </NextStep>
       ) : (
         <NextStep>Next: when you are ready to price it, use Convert to quotation.</NextStep>
       )}
       {write.error && !action && !moving ? <ErrorNote error={write.error} /> : null}
-      <Section
-        title="Services requested"
-        action={
-          manage ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() =>
-                setAction({
-                  title: 'Add a service',
-                  schema: 'AddEnquiryRequirementRequest',
-                  include: [
-                    'serviceId',
-                    'requirementDescription',
-                    'estimatedQuantity',
-                    'unitOfMeasure',
-                    'expectedDate',
-                    'originLocation',
-                    'destinationLocation',
-                    'remarks',
-                  ],
-                  required: ['serviceId', 'estimatedQuantity', 'unitOfMeasure'],
-                  lookups: { serviceId: SERVICE, unitOfMeasure: UOM },
-                  extra: {
-                    transportMode: null,
-                    cargoRequirements: null,
-                    warehouseRequirements: null,
-                    concurrencyStamp: stamp,
-                  },
-                  path: withQuery(`${self}/requirements`, { concurrencyStamp: stamp }),
-                  submitLabel: 'Add',
-                  done: 'Service added',
-                })
-              }
-            >
-              Add service
-            </Button>
-          ) : null
-        }
-      >
-        {manage ? (
-          <p className="text-body-s text-fg-muted">
-            Use Edit to change the details and add several services in one save.
-          </p>
-        ) : null}
+      <Section title="Services requested">
         <DataTable
           caption="Services requested"
           rows={e.requirements ?? []}
           rowKey={(r) => r.id}
           emptyTitle="No services yet"
-          emptyDescription="add what the customer asked for, so the quotation can be priced from it."
+          emptyDescription="Use Edit to add what the customer asked for, so the quotation can be priced from it."
           columns={[
             { key: 's', header: 'Service', cell: (r) => `${d(r.serviceCode)} · ${d(r.serviceName)}` },
             { key: 'w', header: 'What is needed', cell: (r) => d(r.requirementDescription) },
             { key: 'q', header: 'Quantity', cell: (r) => `${r.estimatedQuantity} ${r.unitOfMeasure}` },
             { key: 'e', header: 'Needed on', hideOnMobile: true, cell: (r) => day(r.expectedDate) },
-            // No requirement update/delete endpoint (API-ISS-027): offered disabled with the reason.
-            lineActionsColumn<(typeof reqs)[number]>({
-              n: (r) => reqs.indexOf(r) + 1,
-              name: (r) => String(r.serviceName ?? r.serviceCode ?? 'service'),
-              edit: () => reqGate,
-              remove: () => reqGate,
-            }),
           ]}
         />
       </Section>
