@@ -25,13 +25,36 @@ export const useComCan = () => {
   return (p: string) => hasPermission(principal, COM_PERM(p));
 };
 
+/** The all-zero id some commercial DTOs send for "none" (a prospect enquiry's customer). */
+export const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+
+const cleanRow = (o: unknown): unknown => {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
+  let out: Record<string, unknown> | undefined;
+  for (const [k, v] of Object.entries(o)) {
+    if (v === EMPTY_GUID && k.endsWith('Id')) (out ??= { ...(o as Record<string, unknown>) })[k] = null;
+  }
+  return out ?? o;
+};
+
+/**
+ * Reads the all-zero id as "none" on a record, a list of records, or a page of records, so a prospect
+ * enquiry is not taken for one with a customer (which led to refused stage moves and conversions).
+ */
+export function dropEmptyIds<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(cleanRow) as T;
+  const row = cleanRow(x) as Record<string, unknown> | null;
+  if (row && Array.isArray(row.items)) return { ...row, items: row.items.map(cleanRow) } as T;
+  return row as T;
+}
+
 export function useComGet<T>(path: string, enabled = true) {
   return useQuery<T>({
     queryKey: [...comKey, path],
     enabled,
     retry: false,
     placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => api.get<T>(path, { signal }),
+    queryFn: async ({ signal }) => dropEmptyIds(await api.get<T>(path, { signal })),
   });
 }
 
@@ -335,3 +358,18 @@ export const nul = (v: string | undefined | null) => {
   const t = (v ?? '').trim();
   return t ? t : null;
 };
+
+/** Said wherever a step needs a real customer and the enquiry is still a prospect. */
+export const NEEDS_CUSTOMER =
+  'This stage needs a customer. Click Edit, switch to “Existing customer” and choose one (create the customer first if needed).';
+
+/** True when a pipeline stage lists CustomerId among its required fields (server: TransitionEnquiryStageAsync). */
+export function stageNeedsCustomer(requiredFieldsJson: string | null | undefined): boolean {
+  if (!requiredFieldsJson) return false;
+  try {
+    const f: unknown = JSON.parse(requiredFieldsJson);
+    return Array.isArray(f) && f.some((x) => typeof x === 'string' && x.toLowerCase() === 'customerid');
+  } catch {
+    return false;
+  }
+}
