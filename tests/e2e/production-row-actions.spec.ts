@@ -135,7 +135,7 @@ const quote = (id: string, no: string, status: string) => ({
   ],
 });
 
-test('row actions: quotations show Edit only on Draft rows, and Edit opens the detail editor', async ({
+test('row actions: quotations show Edit only on Draft rows, and Edit opens the full edit screen', async ({
   page,
 }) => {
   const state = await mockApi(page, seller);
@@ -153,11 +153,13 @@ test('row actions: quotations show Edit only on Draft rows, and Edit opens the d
   await expect(approved.getByRole('link', { name: 'Edit QT-0002' })).toHaveCount(0);
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
+  // DOC-EDIT-1: the row's Edit opens the full edit screen (details and lines, one Save).
   await draft.getByRole('link', { name: 'Edit QT-0001' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Edit quotation' })).toBeVisible();
-  // The one-shot parameter is dropped, so a refresh does not reopen the editor.
-  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/quotations\/qt-1\/edit$/);
+  // An older link (?edit=true on the detail page) lands on the same screen.
+  await page.goto('/crm/quotations/qt-1?edit=true');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
 });
 
 test('row actions: a generic master deactivates from the row only after confirmation', async ({ page }) => {

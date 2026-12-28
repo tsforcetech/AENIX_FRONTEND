@@ -129,6 +129,12 @@ export interface PricedLine {
   stdKey?: string;
   /** Unit cost typed by the user (internal estimate, not saved); undefined = the looked-up estimate. */
   cost?: string;
+  /** DOC-EDIT-1: the saved line this row edits (undefined for a new row). */
+  savedId?: string;
+  /** DOC-EDIT-1: the row's pricing inputs when loaded; while they still match, the saved price stands. */
+  savedKey?: string;
+  /** DOC-EDIT-1: the saved price (agreed rate, standard price or approved override) of a saved row. */
+  saved?: Row;
 }
 
 let seq = 1;
@@ -176,6 +182,93 @@ export const copyLine = (l: {
   };
 };
 
+/** The inputs that decide a line's price (DOC-EDIT-1: a saved row keeps its price while they match). */
+export const pricingKey = (l: Pick<PricedLine, 'mode' | 'serviceId' | 'uom' | 'quantity'>) =>
+  `${l.mode}|${l.serviceId}|${l.uom}|${Number(l.quantity)}`;
+
+/** A saved row whose pricing inputs are as loaded: it is not looked up again and keeps its saved price. */
+export const untouched = (l: PricedLine) => l.savedKey !== undefined && l.savedKey === pricingKey(l);
+const savedRate = (l: PricedLine) => (untouched(l) ? l.saved : undefined);
+
+/**
+ * A saved quotation or sales-order line as an editable row of the one-screen edit (DOC-EDIT-1). Unlike
+ * `copyLine`, the saved price stands (it is not looked up again) until the service, unit, quantity or
+ * pricing mode changes.
+ */
+export const savedLine = (l: {
+  id: string;
+  serviceId: string;
+  description: string;
+  quantity: number | string;
+  unitOfMeasure: string;
+  unitSellingPrice: number | string;
+  rateSourceType?: string | null;
+  rateCardId?: string | null;
+  rateLineId?: string | null;
+  rateVersion?: number | string | null;
+  pricingOverrideAuditId?: string | null;
+  isUnpriced?: boolean | null;
+  remarks?: unknown;
+  manualPriceReason?: unknown;
+}): PricedLine => {
+  const row = copyLine({
+    serviceId: l.serviceId,
+    description: l.description,
+    quantity: Number(l.quantity),
+    unitOfMeasure: l.unitOfMeasure,
+    unitSellingPrice: Number(l.unitSellingPrice),
+    rateSourceType: l.rateSourceType ?? '',
+    isUnpriced: !!l.isUnpriced,
+    remarks: l.remarks,
+    manualPriceReason: l.manualPriceReason,
+  });
+  return {
+    ...row,
+    savedId: l.id,
+    savedKey: pricingKey(row),
+    saved:
+      row.mode === 'rate'
+        ? {
+            rateSourceType: l.rateSourceType ?? null,
+            rateCardId: l.rateCardId ?? null,
+            rateLineId: l.rateLineId ?? null,
+            rateVersion: l.rateVersion ?? null,
+            pricingOverrideAuditId: l.pricingOverrideAuditId ?? null,
+            unitRate: Number(l.unitSellingPrice),
+          }
+        : undefined,
+  };
+};
+
+/** A row just saved as line `id`: from now on its price stands as saved (DOC-EDIT-1). */
+export const markSaved = (l: PricedLine, id: string): PricedLine => ({
+  ...l,
+  savedId: id,
+  savedKey: pricingKey(l),
+  saved: l.mode === 'rate' ? chosenRate(l) : undefined,
+});
+
+/** What the user can change on a row, to tell a changed saved row from an untouched one. */
+export const lineEdits = (l: PricedLine) => {
+  const r = l.mode === 'rate' && !untouched(l) ? chosenRate(l) : undefined;
+  return JSON.stringify([
+    l.serviceId,
+    l.description.trim(),
+    Number(l.quantity),
+    l.uom,
+    l.remarks.trim(),
+    l.mode,
+    l.mode === 'manual' ? [Number(l.manualPrice), l.reason.trim()] : null,
+    l.mode !== 'rate'
+      ? null
+      : untouched(l)
+        ? 'saved'
+        : r
+          ? [r.rateSourceType, r.rateLineId, Number(r.unitRate)]
+          : null,
+  ]);
+};
+
 /**
  * The price a line starts from: the agreed rate (or the user's chosen candidate); else, when no agreed
  * rate exists, the service's standard selling price (rate source `StandardServicePrice`, which the server
@@ -183,6 +276,7 @@ export const copyLine = (l: {
  */
 const chosenRate = (l: PricedLine): Row | undefined =>
   l.pick ??
+  savedRate(l) ??
   (l.found?.isMatch
     ? {
         rateSourceType: l.found.rateSourceType,
@@ -256,7 +350,7 @@ export const summarise = (lines: PricedLine[]) => ({
 
 /** The agreed rate for this line is still on its way (debounce or request in flight). */
 const lookupPending = (l: PricedLine, lookups: boolean) =>
-  l.finding || (lookups && !l.found && !l.lookupError);
+  !untouched(l) && (l.finding || (lookups && !l.found && !l.lookupError));
 
 /** Some line waits for its agreed rate (a save can wait for it instead of failing). */
 export const ratesPending = (lines: PricedLine[]) =>
@@ -352,7 +446,8 @@ export const linePricing = (l: PricedLine) => {
     rateCardId: r.rateCardId,
     rateLineId: r.rateLineId,
     rateVersion: r.rateVersion,
-    pricingOverrideAuditId: null,
+    // A saved row priced by an approved override keeps it (BE-153); a looked-up rate has none.
+    pricingOverrideAuditId: (r.pricingOverrideAuditId as string | null | undefined) ?? null,
     isUnpriced: false,
     manualPriceReason: null,
   };
@@ -486,14 +581,22 @@ export function PricedLinesTable({
   const lookups = lines
     .map((l) =>
       // Manual lines are looked up too, so "Use agreed rate" can offer it.
-      l.mode !== 'later' ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}` : '',
+      l.mode !== 'later' && !untouched(l)
+        ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}`
+        : '',
     )
     .join('§');
   useEffect(() => {
     const timers = lines
       .filter(
         (l) =>
-          rateLookup && l.mode !== 'later' && customerId && l.serviceId && l.uom && Number(l.quantity) > 0,
+          rateLookup &&
+          l.mode !== 'later' &&
+          !untouched(l) &&
+          customerId &&
+          l.serviceId &&
+          l.uom &&
+          Number(l.quantity) > 0,
       )
       .map((l) =>
         window.setTimeout(() => {
@@ -551,6 +654,7 @@ export function PricedLinesTable({
     const manual = l.mode === 'manual';
     const looking =
       !later &&
+      !untouched(l) &&
       (l.finding || (rateLookup && customerId && l.serviceId && l.uom && !l.found && !l.lookupError));
     const choosing = !later && !manual && cands.length > 0 && (l.choosing || !rate);
     // Without manual_price: the agreed rate is read-only; with none, the line can only be priced later.

@@ -159,6 +159,7 @@ export const HELP_MODULES: HelpModule[] = [
           'New quotation (or Quick quote) → customer, then pick a template if you have one.',
           'Add services: the agreed rate fills in and is locked; with no agreed rate, type the price.',
           'Add line or whole-quotation discount, proposal sections, terms, required documents and pay-to bank.',
+          'Edit opens the full screen: change details and lines, then Save once (Draft only).',
           "Submit → approve → send. Record Accepted with the signatory's name, position and date.",
           'Use Duplicate to copy a quotation, or Save as template to reuse it.',
         ],
@@ -193,6 +194,7 @@ export const HELP_MODULES: HelpModule[] = [
         s: [
           'Create from an accepted quotation, or New sales order.',
           'Check lines and discounts carried from the quotation.',
+          'Edit opens the full screen: change details and lines, then Save once (Draft only).',
           'Confirm; the Billing tab shows what has been invoiced.',
           'On a confirmed order, More actions → Create job makes a draft job with the remaining quantities and opens it.',
         ],
