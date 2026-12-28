@@ -21,6 +21,8 @@ import {
   type Row,
 } from '@/features/ops-shared/ops-ui';
 import {
+  NEEDS_CUSTOMER,
+  stageNeedsCustomer,
   ACTIVITY_TYPE,
   COM,
   CURRENCY,
@@ -427,8 +429,9 @@ export function MoveStageDialog({
           setProblem(undefined);
           if (!stage) return setProblem('Choose the stage.');
           if (stage.stageType === 'Lost' && !reason) return setProblem('Choose why it was lost.');
-          if (stage.stageType === 'Won' && !enquiry.customerId)
-            return setProblem('A prospect must become a customer before it can be marked Won.');
+          if (stage.stageType === 'Won' && !enquiry.customerId) return setProblem(NEEDS_CUSTOMER);
+          if (!enquiry.customerId && stageNeedsCustomer(stage.requiredFieldsJson))
+            return setProblem(NEEDS_CUSTOMER);
           write.mutate(
             {
               method: 'post',

@@ -1139,3 +1139,9 @@ Branch `feat/enq-delete-fulledit` from `main` `c9b59ce`. Bound to AENIX `main` `
 - Gate (on this branch): format, lint, typecheck clean; Vitest 92 files / 563 tests passed; build OK; Playwright 378 passed, 2 skipped (8.7m).
 - **Deployment prerequisite (Development):** apply `V000058__commercial_soft_delete_and_permissions.sql`, run admin permission reconcile (`Aenix.Setup.Cli admin-reconcile-full-permissions`) so administrators get `commercial.enquiry.delete` / `commercial.quotation.delete`, and republish `Aenix.Api`. Until then Delete is hidden (no permission), and an old API ignores the new PUT fields (service, customer, source and pipeline changes would not be saved).
 - Next gate: lead review and PR; AENIX ledger/continuity entry requested for ENQ-FULL-1.
+
+## PROSPECT-1 — prospect enquiries no longer taken for customer enquiries (2026-12-28)
+
+- Cause: the API returns `customerId = 00000000-0000-0000-0000-000000000000` for a prospect enquiry (`CommercialRepository` maps `(Guid?)r.CustomerId ?? Guid.Empty`). The frontend treated that as a customer, so it offered Convert and Won/customer-required stage moves, and the server then refused them.
+- Fix: `dropEmptyIds` in `commercial-api.ts` reads the all-zero id as null on every commercial GET (record, list, page) and on the enquiry edit PUT reply. The Move stage dialog now stops a prospect before a Won stage, or a stage whose `requiredFieldsJson` lists `CustomerId`, with one message: click Edit and choose an existing customer.
+- Backend ask (handoff C10): return `customerId: null` for prospects instead of `Guid.Empty`.

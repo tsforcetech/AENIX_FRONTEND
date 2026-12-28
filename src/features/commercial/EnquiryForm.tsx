@@ -36,6 +36,7 @@ import {
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
 import {
+  dropEmptyIds,
   BRANCH,
   COM,
   ENQ_TYPE,
@@ -632,7 +633,7 @@ function EnquiryEditForm({ e, self, stageHistory }: { e: Enquiry; self: string; 
     const body = buildEnquiryUpdate(e, h, rows);
     let saved: Enquiry;
     try {
-      saved = await api.put<Enquiry>(self, body);
+      saved = dropEmptyIds(await api.put<Enquiry>(self, body));
     } catch (error) {
       setSaving(false);
       setFailure(error);
