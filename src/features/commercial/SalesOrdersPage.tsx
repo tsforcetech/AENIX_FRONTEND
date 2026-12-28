@@ -32,7 +32,6 @@ import {
 import { EXECUTION_STATUSES, SO, SOURCE_TYPES, SO_STATUSES, type SoListItem } from './so-api';
 import { useBrandedRowPrint } from './branded-print-hook';
 import { actionsColumn } from '@/shared/ui/RowActions';
-import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 
 const PAGE = 25;
 
@@ -210,9 +209,8 @@ export function SalesOrdersPage() {
                 r.commercialStatus === 'Draft' &&
                   can('sales_order.manage') && {
                     kind: 'edit',
-                    to: '/crm/sales-orders/$id',
+                    to: '/crm/sales-orders/$id/edit',
                     params: { id: r.id },
-                    search: EDIT_SEARCH,
                   },
                 printAction(r),
               ],

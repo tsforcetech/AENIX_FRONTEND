@@ -26,7 +26,6 @@ import {
 import { priceState } from '@/shared/ui/line-items';
 import { useBrandedRowPrint } from './branded-print-hook';
 import { actionsColumn } from '@/shared/ui/RowActions';
-import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 import { quoteLinesEditable } from './quote-lines';
 
 const PAGE = 25;
@@ -180,9 +179,8 @@ export function QuotationsPage() {
               quoteLinesEditable(r.status) &&
                 can('quotation.manage') && {
                   kind: 'edit',
-                  to: '/crm/quotations/$id',
+                  to: '/crm/quotations/$id/edit',
                   params: { id: r.id },
-                  search: EDIT_SEARCH,
                 },
               printAction(r),
             ],

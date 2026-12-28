@@ -187,6 +187,13 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     permission: 'commercial.quotation.manage',
     ids: ['OP003.01'],
   },
+  // DOC-EDIT-1: one-screen edit (a `$id` segment matches any one id).
+  {
+    path: '/crm/quotations/$id/edit',
+    actors: ['staff'],
+    permission: 'commercial.quotation.manage',
+    ids: ['OP003.01', 'DOC-EDIT-1'],
+  },
   { path: '/crm/pipelines', actors: ['staff'], permission: 'commercial.config.view', ids: ['M019'] },
   {
     path: '/crm/quotation-templates',
@@ -211,6 +218,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
     actors: ['staff'],
     permission: 'commercial.sales_order.view',
     ids: ['OP006.01', 'OP006.02', 'OP006.03', 'OP006.04', 'OP006.05', 'OP006.06'],
+  },
+  {
+    path: '/crm/sales-orders/$id/edit',
+    actors: ['staff'],
+    permission: 'commercial.sales_order.manage',
+    ids: ['OP006.02', 'DOC-EDIT-1'],
   },
   // Accounts (FE-INT-05-A): finance workbench, years & periods, journal register. Set-up masters are /data/*.
   { path: '/finance', actors: ['staff'], ids: ['FE-INT-05-A'] },
@@ -316,12 +329,20 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   { path: '/dashboards', actors: ['staff'], ids: ['FE-INT-07-C', 'D4', 'D5'] },
 ];
 
+/** A registered path matches itself or a child of it; a `$id` segment matches any one segment. */
+const matchesRoute = (clean: string, path: string) => {
+  if (!path.includes('$')) return clean === path || clean.startsWith(`${path}/`);
+  const want = path.split('/');
+  const got = clean.split('/');
+  return got.length >= want.length && want.every((w, i) => (w.startsWith('$') ? !!got[i] : w === got[i]));
+};
+
 /** Exact path or a child of it (e.g. /masters/customer-categories/abc). */
 export function liveRouteFor(pathname: string): LiveRoute | undefined {
   const clean = pathname.replace(/\/+$/, '') || '/';
   return [...LIVE_ROUTES]
     .sort((a, b) => b.path.length - a.path.length)
-    .find((r) => clean === r.path || clean.startsWith(`${r.path}/`));
+    .find((r) => matchesRoute(clean, r.path));
 }
 
 /**

@@ -148,6 +148,7 @@ export const HELP_MODULES: HelpModule[] = [
           'The pipeline can only be chosen when the enquiry is created; an enquiry saved without one has no Move stage. Mark a pipeline as default so new enquiries get it.',
           'Pick the pipeline at the top; drag a card or use Move stage to progress it.',
           'Open an enquiry to log activities, then click Create quotation.',
+          "Edit changes details and adds services in one save; saved services can't be changed yet.",
         ],
         perm: 'commercial.enquiry.view / manage / pipeline_move',
       },
@@ -159,6 +160,7 @@ export const HELP_MODULES: HelpModule[] = [
           'New quotation (or Quick quote) → customer, then pick a template if you have one.',
           'Add services: the agreed rate fills in and is locked; with no agreed rate, type the price.',
           'Add line or whole-quotation discount, proposal sections, terms, required documents and pay-to bank.',
+          'Edit opens the full screen: change details and lines, then Save once (Draft only).',
           "Submit → approve → send. Record Accepted with the signatory's name, position and date.",
           'Use Duplicate to copy a quotation, or Save as template to reuse it.',
         ],
@@ -193,6 +195,7 @@ export const HELP_MODULES: HelpModule[] = [
         s: [
           'Create from an accepted quotation, or New sales order.',
           'Check lines and discounts carried from the quotation.',
+          'Edit opens the full screen: change details and lines, then Save once (Draft only).',
           'Confirm; the Billing tab shows what has been invoiced.',
           'On a confirmed order, More actions → Create job makes a draft job with the remaining quantities and opens it.',
         ],

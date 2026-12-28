@@ -10,13 +10,13 @@ import { EnquiryPage } from './EnquiryPage';
 import { PipelinesPage } from './PipelinesPage';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
-import { QuotationEditorPage } from './QuotationEditorPage';
+import { EditQuotationPage, QuotationEditorPage } from './QuotationEditorPage';
 import { QuickQuotePage } from './QuickQuotePage';
 import { QuotationPage } from './QuotationPage';
 import { QuotationsPage } from './QuotationsPage';
 import { QuotationProposalPage } from './QuotationProposalPage';
 import { QuotationTemplateEditorPage, QuotationTemplatesPage } from './QuotationTemplatesPage';
-import { SalesOrderEditorPage } from './SalesOrderEditorPage';
+import { EditSalesOrderPage, SalesOrderEditorPage } from './SalesOrderEditorPage';
 import { SalesOrderPage } from './SalesOrderPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
 import { validateEditSearch } from '@/shared/ui/edit-link';
@@ -48,6 +48,12 @@ export function commercialRoutes(parent: AppParentRoute) {
       path: 'crm/quotations/$id',
       component: QuotationPage,
       validateSearch: validateEditSearch,
+    }),
+    // DOC-EDIT-1: the full edit screen (header, proposal and lines; one Save).
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/quotations/$id/edit',
+      component: EditQuotationPage,
     }),
     createRoute({
       getParentRoute: () => parent,
@@ -84,6 +90,11 @@ export function commercialRoutes(parent: AppParentRoute) {
       path: 'crm/sales-orders/$id',
       component: SalesOrderPage,
       validateSearch: validateEditSearch,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: 'crm/sales-orders/$id/edit',
+      component: EditSalesOrderPage,
     }),
     createRoute({ getParentRoute: () => parent, path: 'crm/contracts', component: ContractsPage }),
     createRoute({

@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState, type MockUser } from './mock-api';
 
 /**
- * FE-INT-07-G: one way to edit and remove lines on every transaction — a pencil and a bin per line,
+ * FE-INT-07-G: one way to edit and remove lines on every transaction — a pencil and a bin per line
+ * (quotations and sales orders: the one-screen Edit, DOC-EDIT-1),
  * a confirmation before removing, server refusals shown in place, and an honest explanation where the
  * API has no line update/delete. Quotations gained line edit/remove in FE-INT-08 and keep "Copy to new
  * quotation".
@@ -294,38 +295,62 @@ function seed(state: MockState) {
   ];
 }
 
-test('sales order: edit a line in place, remove another after a server refusal', async ({ page }) => {
+test('sales order: change a line and remove another on the Edit screen; a server refusal stops the save', async ({
+  page,
+}) => {
   const state = await mockApi(page, editor);
   seed(state);
+  state.noAgreedRate = ['svc-1'];
   await signInReal(page);
   await page.goto('/crm/sales-orders/so-1');
   await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-0001' })).toBeVisible();
+  // DOC-EDIT-1: lines are changed on the Edit screen only — no per-line pencil or bin here.
+  await expect(page.getByRole('button', { name: /^Edit line 1/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Remove line 2/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add line' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Edit line 1 – Pallet storage' }).click();
-  const ed = page.getByRole('dialog', { name: 'Edit line 1 – Pallet storage' });
-  await expect(ed.getByRole('textbox', { name: /Ordered quantity/ })).toHaveValue('20');
-  await ed.getByRole('textbox', { name: /Ordered quantity/ }).fill('25');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit sales order SO-0001' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Quantity line 1' })).toHaveValue('20');
+  await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('25');
+  await page.getByRole('button', { name: 'Remove line 2' }).click();
+  state.lineEdit!.rejectNext = 'Lines can only be removed from Draft Sales Orders.';
+  const before = state.posts.length;
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Could not save “Remove Handling in”: Lines can only be removed from Draft Sales Orders.'),
+  ).toBeVisible();
+  await expect(page.getByText('Nothing was saved. Fix this and press Save again.')).toBeVisible();
+  // The edits stay on the screen.
+  await expect(page.getByRole('textbox', { name: 'Quantity line 1' })).toHaveValue('25');
+  await expect(page.getByRole('textbox', { name: 'Description line 2' })).toHaveCount(0);
+  // Rate lookups (select-rate) are reads; only the document writes count here.
+  const writes = () => state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
+  expect(writes().map((p) => p.url)).toEqual([
+    '/api/v1/commercial/sales-orders/so-1/lines/sol-2?concurrencyStamp=ss-1',
+  ]);
   await expect((await axe(page).analyze()).violations).toEqual([]);
-  await ed.getByRole('button', { name: 'Save line' }).click();
-  await expect(ed).toBeHidden();
-  expect(state.posts.at(-1)).toMatchObject({
-    url: '/api/v1/commercial/sales-orders/so-1/lines/sol-1',
-    body: { orderedQuantity: '25', unitOfMeasure: 'PLT', concurrencyStamp: 'ss-1' },
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-0001' })).toBeVisible();
+  await expect(page.getByText('Sales order saved')).toBeVisible();
+  const sent = writes().slice(1);
+  expect(sent.map((p) => p.url)).toEqual([
+    '/api/v1/commercial/sales-orders/so-1/lines/sol-2?concurrencyStamp=ss-1',
+    '/api/v1/commercial/sales-orders/so-1/lines/sol-1',
+  ]);
+  expect(sent[1]!.body).toMatchObject({
+    orderedQuantity: 25,
+    unitOfMeasure: 'PLT',
+    unitSellingPrice: 10,
+    rateSourceType: 'Manual',
+    manualPriceReason: 'Spot deal',
+    concurrencyStamp: 'ss-1+',
   });
   await expect(
     page.getByRole('region', { name: 'Lines' }).getByRole('cell', { name: /^25 PLT/ }),
   ).toBeVisible();
-
-  state.lineEdit!.rejectNext = 'Lines can only be removed from Draft Sales Orders.';
-  await page.getByRole('button', { name: 'Remove line 2 – Handling in' }).click();
-  const rm = page.getByRole('dialog', { name: 'Remove Handling in from this sales order?' });
-  await rm.getByRole('button', { name: 'Remove line' }).click();
-  await expect(rm.getByText('Lines can only be removed from Draft Sales Orders.')).toBeVisible();
-  await rm.getByRole('button', { name: 'Remove line' }).click();
-  await expect(rm).toBeHidden();
-  await expect(page.getByText('Handling in removed')).toBeVisible();
-  expect(state.posts.at(-1)!.url).toMatch(/\/sales-orders\/so-1\/lines\/sol-2\?concurrencyStamp=/);
-  await expect(page.getByRole('button', { name: /Remove line 2/ })).toHaveCount(0);
+  await expect(page.getByText('Handling in')).toHaveCount(0);
 });
 
 test('purchase order: pencil opens the line editor, bin removes after confirming', async ({ page }) => {
@@ -441,13 +466,14 @@ test('quotation: line actions enabled, Copy to new quotation prefills a new draf
   await expect(row('QT-0003').getByText('Not priced yet')).toBeVisible();
 
   await page.goto('/crm/quotations/qt-1');
-  // Quotation lines can now be edited and removed (FE-INT-08); the pencil and bin are enabled.
+  // The pencil stays for a line's discount, vendor and cost; adding and removing lines is on the Edit
+  // screen (DOC-EDIT-1), so there is no bin here.
   await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).not.toHaveAttribute(
     'aria-disabled',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Remove line 2 – Handling in' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Remove line 2 – Handling in' })).toHaveCount(0);
   await expect(page.getByRole('note').filter({ hasText: '1 line is not priced yet' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 

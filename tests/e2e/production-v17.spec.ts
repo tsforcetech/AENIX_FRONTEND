@@ -192,12 +192,16 @@ test('quotation: edit a line quantity and remove a line (PUT/DELETE lines/{lineI
     isUnpriced: false,
   });
 
-  await page.getByRole('button', { name: 'Remove line 2 – Handling in' }).click();
-  const rm = page.getByRole('dialog', { name: /Remove Handling in/ });
-  await rm.getByRole('button', { name: 'Remove line' }).click();
-  await expect(rm).toBeHidden();
-  await expect(page.getByText('Handling in removed')).toBeVisible();
-  expect(state.posts.at(-1)!.url).toBe('/api/v1/commercial/quotations/qt-1/lines/ql-2?concurrencyStamp=q%2B');
+  // Removing a line is done on the Edit screen (DOC-EDIT-1): only the DELETE is sent.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove line 2' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Quotation saved')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
+  expect(state.posts.filter((p) => !p.url.endsWith('/select-rate')).at(-1)!.url).toBe(
+    '/api/v1/commercial/quotations/qt-1/lines/ql-2?concurrencyStamp=q%2B',
+  );
   const q = state.masters.quotations[0] as { lines: unknown[]; subtotalAmount: number };
   expect(q.lines).toHaveLength(1);
   expect(q.subtotalAmount).toBe(150);

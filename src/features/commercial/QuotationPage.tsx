@@ -20,7 +20,6 @@ import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
   COM,
-  CURRENCY,
   comKey,
   PACKAGE,
   comPath,
@@ -37,7 +36,7 @@ import {
   type Paged,
   type QuoteLine,
 } from './commercial-api';
-import { NextStep } from './commercial-ui';
+import { EditLinkToPage, NextStep } from './commercial-ui';
 import { ProposalView } from './ProposalView';
 import { chargeKindLabel } from './proposal-api';
 import { PricedLineDialog } from './PricedLineDialog';
@@ -45,12 +44,11 @@ import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { useBrandedPrint } from './branded-print-hook';
 import { quotationDoc } from './branded-print';
-import { LinesNote, RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
-import { editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { LinesNote, lineActionsColumn } from '@/shared/ui/LineItems';
+import { HIDDEN, editLineLabel, lineGate } from '@/shared/ui/line-items';
 import { useToast } from '@/shared/ui/Toast';
 import { Plus } from 'lucide-react';
 import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
-import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
@@ -95,7 +93,6 @@ export function QuotationPage() {
   const [action, setAction] = useState<ActionSpec>();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<QuoteLine>();
-  const [removing, setRemoving] = useState<QuoteLine>();
   const [proposing, setProposing] = useState<QuoteLine>();
   const [docDiscount, setDocDiscount] = useState(false);
   const toast = useToast();
@@ -230,48 +227,20 @@ export function QuotationPage() {
                 }),
             }
           : undefined;
-  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
+  // The header's Edit button and a list row's Edit link (UX-006) open the full edit screen (DOC-EDIT-1):
+  // details, proposal and lines, one Save — on the same rule (draft + commercial.quotation.manage).
   const openEdit =
     draft && can('quotation.manage')
-      ? () =>
-          setAction({
-            title: 'Edit quotation',
-            description: 'The proposal, terms, documents and bank are changed with “Edit proposal”.',
-            schema: 'UpdateQuotationRequest',
-            method: 'put',
-            include: [
-              'contactPerson',
-              'contactEmail',
-              'contactPhone',
-              'currency',
-              'validFrom',
-              'validUntil',
-              'paymentTermsDays',
-            ],
-            initial: { ...x },
-            lookups: { currency: CURRENCY },
-            // Omitted structured fields keep what is saved (COMMERCIAL-006 update semantics).
-            extra: {
-              concurrencyStamp: stamp,
-              proposalDetails: undefined,
-              requiredDocuments: undefined,
-              commercialTermClauses: undefined,
-              warehouseId: undefined,
-              remittanceBankAccountId: undefined,
-              commercialTermsId: undefined,
-              commercialTerms: undefined,
-              remarks: undefined,
-            },
-            path: self,
-            submitLabel: 'Save',
-            done: 'Quotation saved',
-          })
+      ? () => void navigate({ to: '/crm/quotations/$id/edit', params: { id: x.id } })
       : undefined;
   const canAddLine = draft && can('quotation.manage');
   const canAddPackage = draft && can('quotation.package_manage');
   return (
     <div className="space-y-5">
-      <OpenEditorFromLink onOpen={openEdit} />
+      <EditLinkToPage
+        allowed={!!openEdit}
+        open={() => void navigate({ to: '/crm/quotations/$id/edit', params: { id: x.id }, replace: true })}
+      />
       <DocumentHeader
         back={{ to: '/crm/quotations', label: 'Quotations' }}
         title={`Quotation ${x.quotationNumber}`}
@@ -495,7 +464,7 @@ export function QuotationPage() {
               {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be submitted
               once every line has a price.
             </strong>
-            Use the pencil on a line to price it, or the bin to remove it.
+            Use Edit to price or remove them, then save once (the pencil on a line also prices it).
           </LinesNote>
         ) : null}
         <DataTable
@@ -578,15 +547,14 @@ export function QuotationPage() {
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
               name: (l) => l.description,
+              // Lines are changed and removed on the Edit screen (DOC-EDIT-1). The pencil and Add line stay for
+              // what that grid does not edit: a line's discount (and the customer's default discount),
+              // project/site, planned vendor and cost. The bin would only repeat Edit, so it is gone.
               edit: () => quoteGate,
-              remove: () => quoteGate,
+              remove: () => HIDDEN,
               onEdit: (l) => {
                 write.reset();
                 setEditing(l);
-              },
-              onRemove: (l) => {
-                write.reset();
-                setRemoving(l);
               },
               extra: (l) => {
                 if (!draft) return null;
@@ -804,35 +772,6 @@ export function QuotationPage() {
           line={proposing}
           label={`Line ${x.lines.indexOf(proposing) + 1} · ${proposing.description}`}
           onClose={() => setProposing(undefined)}
-        />
-      ) : null}
-      {removing ? (
-        <RemoveLineDialog
-          name={removing.description}
-          noun="quotation"
-          detail={`${removing.quantity} ${removing.unitOfMeasure} will be removed and the quotation total worked out again.`}
-          pending={write.isPending}
-          error={write.error}
-          onClose={() => {
-            write.reset();
-            setRemoving(undefined);
-          }}
-          onConfirm={() =>
-            write.mutate(
-              {
-                method: 'delete',
-                path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(removing.id)}`), {
-                  concurrencyStamp: stamp,
-                }),
-              },
-              {
-                onSuccess: () => {
-                  toast({ title: `${removing.description} removed` });
-                  setRemoving(undefined);
-                },
-              },
-            )
-          }
         />
       ) : null}
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />

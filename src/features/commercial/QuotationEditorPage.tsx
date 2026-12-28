@@ -1,13 +1,14 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ButtonLink } from '@/shared/ui/Button';
 import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
-import { DateField, NumberedSection, numberedForm } from '@/shared/ui/FormExtras';
+import { DateField, NumberedSection, ReadOnlyField, numberedForm } from '@/shared/ui/FormExtras';
 import { SelectField, TextField, TextareaField } from '@/shared/ui/Field';
 import { ProposalSection, type SubKey } from './ProposalSection';
 import { emptyProposal, type Proposal } from './proposal-format';
-import { createBody, fromQuotation, termsText } from './proposal-structured';
-import { useQuotationTemplates, type ChargeMeta, type StructuredQuotation } from './proposal-api';
+import { createBody, fromQuotation, termsText, updateBody } from './proposal-structured';
+import { bankLabel, useQuotationTemplates, type ChargeMeta, type StructuredQuotation } from './proposal-api';
 import { templateLines, templatesNote, withStd, type PackagePick } from './proposal-apply';
 import { useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -23,6 +24,7 @@ import {
   COM,
   CURRENCY,
   PACKAGE,
+  comPath,
   day,
   money,
   addDays,
@@ -34,6 +36,7 @@ import {
   type Enquiry,
   type Paged,
   type Quotation,
+  type QuoteLine,
 } from './commercial-api';
 import {
   CustomerCard,
@@ -46,6 +49,7 @@ import {
   linePricing,
   lineRules,
   ratesPending,
+  savedLine,
   summarise,
   useCustomerDetail,
   useServiceList,
@@ -55,6 +59,8 @@ import { CustomerPick } from './CustomerPick';
 import { CostMarginPanel, useMarginToggle } from './CostMargin';
 import { useCostBasis } from './line-cost';
 import { customerTermsDays, primaryContact, useCompanyCurrency, validityPresets } from './entry-defaults';
+import { quoteLineBody, quoteLinesEditable } from './quote-lines';
+import { DocEditFailureNote, FIXED_NOTE, LeaveGuard, useDocEdit } from './useDocEdit';
 
 /**
  * New quotation as one document (OP003.01), laid out like the prototype's quotation page: customer and
@@ -71,6 +77,71 @@ const initialProposal = (): Proposal =>
   withStd({ ...emptyProposal(), clauses: [{ kind: 'validity', text: '', title: 'Validity' }] });
 
 export function QuotationEditorPage() {
+  return <QuotationEditor />;
+}
+
+/**
+ * DOC-EDIT-1: edit a saved quotation on the same full screen as New (`/crm/quotations/$id/edit`): header,
+ * proposal and every line, then one Save. Draft only (the server accepts line changes only then).
+ */
+export function EditQuotationPage() {
+  const { id } = useParams({ strict: false });
+  const qid = String(id ?? '');
+  const can = useComCan();
+  const allowed = can('quotation.manage');
+  const q = useComGet<Quotation>(comPath('quotations', qid), !!qid && allowed);
+  const crumbs = [
+    { label: 'Quotations', to: '/crm/quotations' },
+    ...(q.data?.id === qid ? [{ label: q.data.quotationNumber, to: `/crm/quotations/${qid}` }] : []),
+  ];
+  if (!allowed)
+    return (
+      <div>
+        <PageHeader title="Edit quotation" crumbs={crumbs} />
+        <StatusMessage kind="denied" title="You do not have permission to change quotations" />
+      </div>
+    );
+  if (q.error)
+    return (
+      <div>
+        <PageHeader title="Edit quotation" crumbs={crumbs} />
+        <ErrorNote error={q.error} />
+      </div>
+    );
+  const x = q.data;
+  if (!x || x.id !== qid) return <StatusMessage kind="loading" title="Loading quotation…" />;
+  if (!quoteLinesEditable(x.status))
+    return (
+      <div>
+        <PageHeader title={`Edit quotation ${x.quotationNumber}`} crumbs={crumbs} />
+        <StatusMessage
+          kind="empty"
+          title="Only a draft quotation can be changed"
+          description="Create a new revision on the quotation page to change it."
+          action={
+            <ButtonLink to="/crm/quotations/$id" params={{ id: x.id }} variant="secondary">
+              Back to quotation {x.quotationNumber}
+            </ButtonLink>
+          }
+        />
+      </div>
+    );
+  return <QuotationEditor key={x.id} edit={x} />;
+}
+
+/** Charge metadata and scope of a saved line, sent back unchanged with its PUT (AddQuotationLineRequest). */
+const keptMeta = (l: QuoteLine) => ({
+  chargeKind: (l.chargeKind as string | null | undefined) ?? null,
+  rateDisplayText: (l.rateDisplayText as string | null | undefined) ?? null,
+  minimumCharge: l.minimumCharge == null ? null : Number(l.minimumCharge),
+  chargingPeriod: (l.chargingPeriod as string | null | undefined) ?? null,
+  customerProjectId: l.customerProjectId ?? null,
+  warehouseId: (l.warehouseId as string | null | undefined) ?? null,
+});
+
+const EMPTY_DOC: Quotation = { id: '', concurrencyStamp: '', lines: [] } as unknown as Quotation;
+
+function QuotationEditor({ edit }: { edit?: Quotation }) {
   const can = useComCan();
   const cost = useCostBasis(true);
   const [showCost, setShowCost] = useMarginToggle();
@@ -79,22 +150,42 @@ export function QuotationEditorPage() {
   const write = useComWrite();
   const allowed = can('quotation.manage');
   const companyCurrency = useCompanyCurrency();
-  const [h, setH] = useState({
-    quotationDate: today(),
-    customerId: '',
-    enquiryId: '',
-    contactId: '',
-    contactPerson: '',
-    contactEmail: '',
-    contactPhone: '',
-    currency: '',
-    validFrom: today(),
-    // No company or commercial validity setting exists in the contract: empty, with 7/15/30-day chips.
-    validUntil: '',
-    paymentTermsDays: '30',
-  });
-  const [lines, setLines] = useState<PricedLine[]>(() => [blankLine()]);
-  const [proposal, setProposal] = useState<Proposal>(initialProposal);
+  const [h, setH] = useState(() =>
+    edit
+      ? {
+          quotationDate: edit.quotationDate,
+          customerId: edit.customerId,
+          enquiryId: edit.enquiryId ?? '',
+          contactId: '',
+          contactPerson: edit.contactPerson ?? '',
+          contactEmail: edit.contactEmail ?? '',
+          contactPhone: edit.contactPhone ?? '',
+          currency: edit.currency,
+          validFrom: edit.validFrom,
+          validUntil: edit.validUntil,
+          paymentTermsDays: edit.paymentTermsDays == null ? '' : String(edit.paymentTermsDays),
+        }
+      : {
+          quotationDate: today(),
+          customerId: '',
+          enquiryId: '',
+          contactId: '',
+          contactPerson: '',
+          contactEmail: '',
+          contactPhone: '',
+          currency: '',
+          validFrom: today(),
+          // No company or commercial validity setting exists in the contract: empty, with 7/15/30-day chips.
+          validUntil: '',
+          paymentTermsDays: '30',
+        },
+  );
+  const [lines, setLines] = useState<PricedLine[]>(() =>
+    edit?.lines.length ? edit.lines.map(savedLine) : [blankLine()],
+  );
+  const [proposal, setProposal] = useState<Proposal>(() =>
+    edit ? withStd(fromQuotation(edit)) : initialProposal(),
+  );
   const [template, setTemplate] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
   const [packages, setPackages] = useState<PackagePick[]>([]);
@@ -121,7 +212,8 @@ export function QuotationEditorPage() {
     setProposal(withStd(m.proposal));
     setOpenSubs(new Set<SubKey>(['req']));
     setMissing(m.missing);
-    setPackages(m.packages);
+    // Template packages are priced by POST /quotations (create only); a saved quotation adds them on its page.
+    setPackages(edit ? [] : m.packages);
     if (m.validityDays) setH((o) => ({ ...o, validUntil: addDays(o.validFrom, m.validityDays!) }));
     setMeta((x) => ({ ...x, ...m.meta }));
     setLines((ls) => {
@@ -132,14 +224,15 @@ export function QuotationEditorPage() {
     });
   };
   const [submitAfter, setSubmitAfter] = useState(false);
-  const [filledFor, setFilledFor] = useState('');
+  // A saved quotation keeps its contact and terms: the customer defaults are not applied again.
+  const [filledFor, setFilledFor] = useState(edit?.customerId ?? '');
   const set = (k: keyof typeof h) => (v: string) => setH((o) => ({ ...o, [k]: v }));
   const currency = h.currency || companyCurrency;
 
   // "Copy to new quotation" (FE-INT-07-G): prefill from an existing quotation; the user reviews and
   // saves, and the new draft gets its own number. Nothing is cancelled automatically.
   const search = useSearch({ strict: false }) as { copyFrom?: unknown };
-  const copyFrom = typeof search.copyFrom === 'string' ? search.copyFrom : '';
+  const copyFrom = !edit && typeof search.copyFrom === 'string' ? search.copyFrom : '';
   const source = useComGet<Quotation>(
     `${COM}/quotations/${encodeURIComponent(copyFrom)}`,
     allowed && !!copyFrom,
@@ -231,18 +324,109 @@ export function QuotationEditorPage() {
     ]),
   });
 
+  // DOC-EDIT-1: one Save for a saved quotation — header PUT, line DELETEs, PUTs and POSTs in turn.
+  const saved = edit ?? EMPTY_DOC;
+  const headerValues = {
+    contactPerson: h.contactPerson.trim() || null,
+    contactEmail: h.contactEmail.trim() || null,
+    contactPhone: h.contactPhone.trim() || null,
+    currency,
+    validFrom: h.validFrom,
+    validUntil: h.validUntil,
+    paymentTermsDays: h.paymentTermsDays.trim() ? Number(h.paymentTermsDays) : null,
+  };
+  const proposalSnap = JSON.stringify([proposal, termsText(proposal, h.validUntil)]);
+  const [proposalBase] = useState(proposalSnap);
+  const lineBody = (l: PricedLine) => ({
+    serviceId: l.serviceId,
+    description: l.description.trim(),
+    quantity: Number(l.quantity),
+    unitOfMeasure: l.uom,
+    currency,
+    remarks: l.remarks.trim() || null,
+    ...linePricing(l),
+  });
+  const de = useDocEdit<Quotation>({
+    doc: saved,
+    path: comPath('quotations', saved.id),
+    lines,
+    setLines,
+    headerSnap: JSON.stringify([headerValues, proposalSnap]),
+    forceChanged: () => currency !== saved.currency,
+    build: {
+      header: (stamp, doc) => ({
+        method: 'put',
+        path: comPath('quotations', saved.id),
+        body: {
+          ...headerValues,
+          concurrencyStamp: stamp,
+          // The proposal is sent only when it changed; omitted structured fields keep what is saved.
+          ...(proposalSnap !== proposalBase ? updateBody(proposal, h.validUntil, doc) : {}),
+        },
+      }),
+      remove: (id, stamp) => ({
+        method: 'delete',
+        path: withQuery(comPath('quotations', saved.id, `/lines/${encodeURIComponent(id)}`), {
+          concurrencyStamp: stamp,
+        }),
+      }),
+      update: (l, existing, stamp) => {
+        const b = lineBody(l);
+        return {
+          method: 'put',
+          path: withQuery(comPath('quotations', saved.id, `/lines/${encodeURIComponent(existing.id)}`), {
+            concurrencyStamp: stamp,
+          }),
+          // Discount, planned vendor, cost and charge details the screen does not edit go back as saved.
+          body: quoteLineBody(
+            existing,
+            {
+              serviceId: b.serviceId,
+              description: b.description,
+              quantity: b.quantity,
+              unitOfMeasure: b.unitOfMeasure,
+              pricing: linePricing(l),
+              extra: { ...keptMeta(existing), remarks: b.remarks },
+            },
+            currency,
+            stamp,
+          ),
+        };
+      },
+      add: (l, stamp) => ({
+        method: 'post',
+        path: withQuery(comPath('quotations', saved.id, '/lines'), { concurrencyStamp: stamp }),
+        body: {
+          ...lineBody(l),
+          pricingOverrideAuditId: null,
+          concurrencyStamp: stamp,
+          ...meta[l.key],
+        },
+      }),
+    },
+    label: (l, n) => `Line ${n} – ${l.description.trim() || 'new line'}`,
+    removedLabel: (x) => `Remove ${x?.description ?? 'line'}`,
+    onSaved: (changed) => {
+      toast({ title: changed ? 'Quotation saved' : 'No changes to save' });
+      void navigate({ to: '/crm/quotations/$id', params: { id: saved.id } });
+    },
+  });
   // Saving straight after choosing a template or a service: wait for the agreed rates, then save.
   const [queued, setQueued] = useState<boolean | null>(null);
   const pending = !!h.customerId && ratesPending(lines);
 
   const save = (andSubmit: boolean) => {
-    if (write.isPending) return;
+    if (write.isPending || de.busy) return;
     setSubmitAfter(andSubmit);
     if (pending) {
       setQueued(andSubmit);
       return;
     }
     if (!v.validate(rules(andSubmit))) return;
+    if (edit) {
+      de.save();
+      return;
+    }
     const body = {
       quotationDate: h.quotationDate,
       customerId: h.customerId,
@@ -329,9 +513,24 @@ export function QuotationEditorPage() {
     );
 
   const cur = currency;
+  const title = edit ? `Edit quotation ${edit.quotationNumber}` : 'New quotation';
+  const crumbs = [
+    { label: 'Quotations', to: '/crm/quotations' },
+    ...(edit ? [{ label: edit.quotationNumber, to: `/crm/quotations/${edit.id}` }] : []),
+  ];
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHeader title="New quotation" crumbs={[{ label: 'Quotations', to: '/crm/quotations' }]} />
+      <PageHeader title={title} crumbs={crumbs} />
+      {edit ? (
+        <>
+          <LeaveGuard when={() => dirty && !de.saved.current} />
+          <LinesNote>
+            Change the details, proposal and lines here, then Save once. Removed lines are deleted and new
+            lines added when you save. Saved prices stay as they are unless you change the service, unit,
+            quantity or price.
+          </LinesNote>
+        </>
+      ) : null}
       {copyFrom ? (
         source.error ? (
           <ErrorNote error={source.error} />
@@ -346,7 +545,7 @@ export function QuotationEditorPage() {
         )
       ) : null}
       <DocumentForm
-        aria-label="New quotation"
+        aria-label={edit ? 'Edit quotation' : 'New quotation'}
         className={numberedForm}
         {...v.formProps}
         errorSummary={v.summary}
@@ -357,15 +556,25 @@ export function QuotationEditorPage() {
         footer={
           <div className="mt-5 space-y-3">
             {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
+            {de.failure ? <DocEditFailureNote f={de.failure} /> : null}
             <FormFooter
-              dirty={dirty && !write.isSuccess}
-              saveDraft={{
-                label: 'Save as draft',
-                submit: true,
-                busy: (write.isPending || queued !== null) && !submitAfter,
-              }}
+              // Edit: leaving with changes is asked by LeaveGuard (also for the menu and Back).
+              dirty={!edit && dirty && !write.isSuccess}
+              saveDraft={
+                edit
+                  ? {
+                      label: de.busyLabel ?? 'Save',
+                      submit: true,
+                      busy: de.busy || queued !== null,
+                    }
+                  : {
+                      label: 'Save as draft',
+                      submit: true,
+                      busy: (write.isPending || queued !== null) && !submitAfter,
+                    }
+              }
               primary={
-                can('quotation.submit')
+                !edit && can('quotation.submit')
                   ? {
                       label: 'Save and submit',
                       icon: <Send aria-hidden="true" />,
@@ -375,7 +584,9 @@ export function QuotationEditorPage() {
                     }
                   : undefined
               }
-              cancel={{ to: '/crm/quotations' }}
+              cancel={
+                edit ? { to: '/crm/quotations/$id', params: { id: edit.id } } : { to: '/crm/quotations' }
+              }
               extra={<ShortcutsButton shortcuts={DOCUMENT_SHORTCUTS} />}
               summary={
                 <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -393,13 +604,32 @@ export function QuotationEditorPage() {
         }
       >
         <NumberedSection title="Customer">
-          <CustomerPick
-            required
-            value={h.customerId}
-            error={v.error('customerId')}
-            onChange={(x) => setH((o) => ({ ...o, customerId: x, enquiryId: '' }))}
-          />
-          {h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
+          {edit ? (
+            <>
+              <ReadOnlyField
+                label="Customer"
+                className={fullRow}
+                value={edit.customerName ?? edit.customerCode ?? ''}
+                hint={FIXED_NOTE}
+              />
+              {edit.enquiryId ? (
+                <ReadOnlyField
+                  label="For enquiry"
+                  className={fullRow}
+                  value={edit.enquiryNumber ?? 'Linked enquiry'}
+                  hint={FIXED_NOTE}
+                />
+              ) : null}
+            </>
+          ) : (
+            <CustomerPick
+              required
+              value={h.customerId}
+              error={v.error('customerId')}
+              onChange={(x) => setH((o) => ({ ...o, customerId: x, enquiryId: '' }))}
+            />
+          )}
+          {!edit && h.customerId && (enquiries.data?.items.length ?? 0) > 0 ? (
             <SelectField
               label="For enquiry"
               className={fullRow}
@@ -468,14 +698,23 @@ export function QuotationEditorPage() {
         </NumberedSection>
 
         <NumberedSection title="Details">
-          <AutoNumberField label="Quotation number" />
-          <DateField
-            label="Quotation date"
-            name="quotationDate"
-            required
-            value={h.quotationDate}
-            onChange={set('quotationDate')}
-          />
+          {edit ? (
+            <>
+              <ReadOnlyField label="Quotation number" value={edit.quotationNumber} hint={FIXED_NOTE} />
+              <ReadOnlyField label="Quotation date" value={day(edit.quotationDate)} hint={FIXED_NOTE} />
+            </>
+          ) : (
+            <>
+              <AutoNumberField label="Quotation number" />
+              <DateField
+                label="Quotation date"
+                name="quotationDate"
+                required
+                value={h.quotationDate}
+                onChange={set('quotationDate')}
+              />
+            </>
+          )}
           <DateField
             label="Valid from"
             name="validFrom"
@@ -500,7 +739,11 @@ export function QuotationEditorPage() {
             spec={CURRENCY}
             value={currency}
             error={v.error('currency')}
-            onChange={set('currency')}
+            onChange={(c) => {
+              set('currency')(c);
+              // Lines priced in the old currency are priced again in the new one.
+              if (edit) setLines((ls) => ls.map((l) => ({ ...l, savedKey: undefined })));
+            }}
           />
           <TextField
             label="Payment terms (days)"
@@ -563,6 +806,7 @@ export function QuotationEditorPage() {
             validUntil={h.validUntil}
             paymentDays={h.paymentTermsDays}
             enabled={allowed}
+            savedBank={edit?.remittanceBankAccount ? bankLabel(edit.remittanceBankAccount) : undefined}
           />
           {packages.length ? (
             <p className="text-body-s text-fg-muted" role="status">

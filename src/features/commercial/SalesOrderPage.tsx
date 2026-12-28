@@ -11,7 +11,6 @@ import {
   type HeaderAction,
 } from '@/shared/ui/DocumentHeader';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
-import { Plus } from 'lucide-react';
 import { DataTable } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -36,11 +35,9 @@ import {
   useComCan,
   useComGet,
   useComWrite,
-  withQuery,
   words,
 } from './commercial-api';
-import { NextStep } from './commercial-ui';
-import { PricedLineDialog } from './PricedLineDialog';
+import { EditLinkToPage, NextStep } from './commercial-ui';
 import { NetAmount, UnresolvedVatBadge } from './DiscountUi';
 import { LineCostCell, ServerCostPanel } from './LineCostSection';
 import { hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
@@ -50,9 +47,6 @@ import { usePrintExport } from '@/features/documents/PrintButton';
 import { useBrandedPrint } from './branded-print-hook';
 import { salesOrderDoc } from './branded-print';
 import type { Quotation } from './commercial-api';
-import { RemoveLineDialog, lineActionsColumn } from '@/shared/ui/LineItems';
-import { editLineLabel, lineGate } from '@/shared/ui/line-items';
-import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
@@ -64,24 +58,12 @@ import {
   jobFromSalesOrderExtra,
 } from './conversions';
 
-const LINE_KEEP = [
-  'pricingOverrideAuditId',
-  'billingProfileId',
-  'executionMethodCode',
-  'transportMode',
-  'expectedServiceDate',
-  'rateCardId',
-  'rateLineId',
-  'rateVersion',
-] as const;
-
 /** OP006.02–.04 — sales order: lines, confirm, cancel, execution, billing (FIN-001), amendments, history. */
 export function SalesOrderPage() {
   const { id } = useParams({ strict: false });
   const sid = String(id ?? '');
   const can = useComCan();
   const write = useComWrite();
-  const toast = useToast();
   const navigate = useNavigate();
   const { principal } = useSession();
   const self = comPath('sales-orders', sid);
@@ -93,9 +75,7 @@ export function SalesOrderPage() {
   const versions = useComGet<Row[]>(`${self}/versions`, tab === 'versions' && can('sales_order.history'));
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('sales_order.history'));
   const [action, setAction] = useState<ActionSpec>();
-  const [adding, setAdding] = useState(false);
   const [amending, setAmending] = useState(false);
-  const [removing, setRemoving] = useState<SoLine>();
   // The source quotation's proposal (scope, conditions, documents, terms) prints with the order.
   const fromQuote = q.data?.quotationId ?? '';
   const sourceQuote = useComGet<Quotation>(
@@ -131,70 +111,6 @@ export function SalesOrderPage() {
   const manage = draft && can('sales_order.manage');
   const unpriced = so.lines.filter((l) => l.isUnpriced || l.rateSourceType === 'UnpricedDraft').length;
   const ready = so.lines.length > 0 && unpriced === 0;
-  const editLine = (l: SoLine): ActionSpec => ({
-    title: editLineLabel(so.lines.indexOf(l) + 1, l.description),
-    schema: 'UpdateSalesOrderLineRequest',
-    method: 'put',
-    include: [
-      'description',
-      'orderedQuantity',
-      'unitOfMeasure',
-      'unitSellingPrice',
-      'manualPriceReason',
-      'remarks',
-    ],
-    required: ['orderedQuantity', 'unitOfMeasure', 'unitSellingPrice'],
-    initial: { ...l },
-    lookups: { unitOfMeasure: UOM },
-    extra: {
-      ...Object.fromEntries(LINE_KEEP.map((k) => [k, l[k] ?? null])),
-      rateSourceType: l.rateSourceType === 'UnpricedDraft' ? 'Manual' : l.rateSourceType,
-      isUnpriced: false,
-      concurrencyStamp: stamp,
-    },
-    check: (b) =>
-      l.rateSourceType !== String(b.rateSourceType) || l.rateSourceType === 'Manual'
-        ? !String(b.manualPriceReason ?? '').trim()
-          ? 'Give the reason for the manual price.'
-          : undefined
-        : undefined,
-    path: comPath('sales-orders', so.id, `/lines/${encodeURIComponent(l.id)}`),
-    submitLabel: 'Save line',
-    done: 'Line saved',
-  });
-  const editSpec: ActionSpec = {
-    title: 'Edit sales order',
-    schema: 'UpdateSalesOrderDraftRequest',
-    method: 'put',
-    include: [
-      'customerPoRef',
-      'customerExternalRef',
-      'expectedServiceDate',
-      'originLocation',
-      'destinationLocation',
-      'notes',
-    ],
-    initial: { ...so },
-    extra: Object.fromEntries(
-      [
-        'customerContactId',
-        'customerAddressId',
-        'projectId',
-        'divisionId',
-        'ownerUserId',
-        'commercialTermsId',
-        'paymentTermsId',
-        'billingProfileId',
-        'executionMethodCode',
-        'transportMode',
-      ]
-        .map((k) => [k, so[k] ?? null] as [string, unknown])
-        .concat([['concurrencyStamp', stamp]]),
-    ),
-    path: self,
-    submitLabel: 'Save',
-    done: 'Sales order saved',
-  };
   // One primary workflow action for the current status (UX-002-C); the rules are unchanged.
   const primary: HeaderAction | undefined =
     draft && can('sales_order.confirm')
@@ -256,11 +172,17 @@ export function SalesOrderPage() {
             },
           })
       : undefined;
-  // The header's Edit button and a list row's Edit link (UX-006) open the same editor, on the same rule.
-  const openEdit = manage ? () => setAction(editSpec) : undefined;
+  // The header's Edit button and a list row's Edit link (UX-006) open the full edit screen (DOC-EDIT-1):
+  // details and lines, one Save — on the same rule (draft + commercial.sales_order.manage).
+  const openEdit = manage
+    ? () => void navigate({ to: '/crm/sales-orders/$id/edit', params: { id: so.id } })
+    : undefined;
   return (
     <div className="space-y-5">
-      <OpenEditorFromLink onOpen={openEdit} />
+      <EditLinkToPage
+        allowed={!!openEdit}
+        open={() => void navigate({ to: '/crm/sales-orders/$id/edit', params: { id: so.id }, replace: true })}
+      />
       <DocumentHeader
         back={{ to: '/crm/sales-orders', label: 'Sales orders' }}
         title={`Sales order ${so.orderNumber}`}
@@ -305,7 +227,7 @@ export function SalesOrderPage() {
       {draft ? (
         <NextStep>
           {so.lines.length === 0
-            ? 'Next: add the services ordered (Add line).'
+            ? 'Next: add the services ordered (Edit).'
             : unpriced
               ? `Next: price ${unpriced === 1 ? 'the unpriced line' : `the ${unpriced} unpriced lines`}, then confirm the order.`
               : 'Next: confirm the order. After that, changes go through amendments and Operations can create jobs from it.'}
@@ -361,7 +283,7 @@ export function SalesOrderPage() {
           <dd className="mt-1 whitespace-pre-line">{d(so.notes)}</dd>
         </dl>
       </DocumentSummary>
-      {write.error && !action && !adding && !amending && !removing ? <ErrorNote error={write.error} /> : null}
+      {write.error && !action && !amending ? <ErrorNote error={write.error} /> : null}
       <DocumentSection
         title="Items"
         count={so.lines.length}
@@ -392,14 +314,6 @@ export function SalesOrderPage() {
                   }
                 >
                   Add package
-                </Button>
-                <Button
-                  size="sm"
-                  variant={ready ? 'secondary' : 'primary'}
-                  icon={<Plus aria-hidden="true" />}
-                  onClick={() => setAdding(true)}
-                >
-                  Add line
                 </Button>
               </div>
             ) : null}
@@ -479,21 +393,6 @@ export function SalesOrderPage() {
                   },
                 ]
               : []),
-            lineActionsColumn<SoLine>({
-              n: (l) => so.lines.indexOf(l) + 1,
-              name: (l) => l.description,
-              edit: (l) =>
-                lineGate({
-                  permitted: can('sales_order.manage'),
-                  statusAllows: draft,
-                  lockedReason: l.sourceQuotationLineId
-                    ? 'This line comes from the quotation, so its price and quantity stay as quoted. Remove it and add the service again if it needs to change.'
-                    : undefined,
-                }),
-              remove: () => lineGate({ permitted: can('sales_order.manage'), statusAllows: draft }),
-              onEdit: (l) => setAction(editLine(l)),
-              onRemove: (l) => setRemoving(l),
-            }),
           ]}
         />
         <TotalsPanel
@@ -565,67 +464,6 @@ export function SalesOrderPage() {
             { key: 'r', header: 'Reason', cell: (r) => d(r.reason) },
             { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
           ]}
-        />
-      ) : null}
-      {adding ? (
-        <PricedLineDialog
-          customerId={so.customerId}
-          currency={so.currency}
-          effectiveDate={so.expectedServiceDate ?? so.orderDate}
-          manual={can('sales_order.manual_price')}
-          rateLookup={can('quotation.view')}
-          onClose={() => setAdding(false)}
-          write={write}
-          submit={(l) => ({
-            method: 'post',
-            path: `${self}/lines`,
-            body: {
-              line: {
-                serviceId: l.serviceId,
-                description: l.description,
-                orderedQuantity: l.quantity,
-                unitOfMeasure: l.unitOfMeasure,
-                currency: so.currency,
-                pricingOverrideAuditId: null,
-                billingProfileId: null,
-                executionMethodCode: null,
-                transportMode: null,
-                expectedServiceDate: null,
-                remarks: null,
-                ...l.pricing,
-              },
-              concurrencyStamp: stamp,
-            },
-          })}
-        />
-      ) : null}
-      {removing ? (
-        <RemoveLineDialog
-          name={removing.description}
-          noun="sales order"
-          detail={`${removing.orderedQuantity} ${removing.unitOfMeasure} will be removed and the order total worked out again.`}
-          pending={write.isPending}
-          error={write.error}
-          onClose={() => {
-            write.reset();
-            setRemoving(undefined);
-          }}
-          onConfirm={() =>
-            write.mutate(
-              {
-                method: 'delete',
-                path: withQuery(comPath('sales-orders', so.id, `/lines/${encodeURIComponent(removing.id)}`), {
-                  concurrencyStamp: stamp,
-                }),
-              },
-              {
-                onSuccess: () => {
-                  toast({ title: `${removing.description} removed` });
-                  setRemoving(undefined);
-                },
-              },
-            )
-          }
         />
       ) : null}
       {amending ? <AmendmentDialog so={so} onClose={() => setAmending(false)} /> : null}

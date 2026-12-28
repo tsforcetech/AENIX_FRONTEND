@@ -225,15 +225,16 @@ test('sales orders: order part of an accepted quotation', async ({ page }) => {
   expect(String(body.idempotencyKey)).toMatch(/.{8,}/);
   await expect(page.getByRole('link', { name: 'Quotation QT-9' })).toBeVisible();
   await expect(page.getByText('AED 200.00').first()).toBeVisible();
-  // Lines from a quotation keep their quotation price: edit is offered disabled with the reason, remove works.
-  await expect(page.getByRole('button', { name: 'Edit line 1 – Pallet storage' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  // DOC-EDIT-1: lines from a quotation keep their quotation price — on the Edit screen they can only be removed.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: 'Edit line 1 – Pallet storage' }),
-  ).toHaveAccessibleDescription(/comes from the quotation/);
-  await expect(page.getByRole('button', { name: 'Remove line 1 – Pallet storage' })).toBeEnabled();
+    page.getByRole('heading', { level: 1, name: 'Edit sales order SO-261209-143005' }),
+  ).toBeVisible();
+  const quotedTable = page.getByRole('table', { name: 'Lines from the quotation' });
+  await expect(quotedTable.getByText('Pallet storage')).toBeVisible();
+  await expect(page.getByText(/come from quotation QT-9/)).toBeVisible();
+  await expect(quotedTable.getByRole('button', { name: 'Remove Pallet storage' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Service line 1' })).toHaveCount(0);
 });
 
 test('sales orders: hidden and denied without permission', async ({ page }) => {

@@ -1,5 +1,9 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useState, type Dispatch, type SetStateAction } from 'react';
+import { api } from '@/shared/api/http';
+import { DataTable } from '@/shared/ui/DataTable';
 import { useSession } from '@/shared/auth/session';
 import type { ComboOption } from '@/shared/ui/Combobox';
 import { DocumentForm, FormFooter, FormRow, fullRow } from '@/shared/ui/DocumentForm';
@@ -14,7 +18,7 @@ import {
   Segmented,
   numberedForm,
 } from '@/shared/ui/FormExtras';
-import { mutateNumbered } from '@/features/ops-shared/ops-ui';
+import { d, mutateNumbered } from '@/features/ops-shared/ops-ui';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
 import { useToast } from '@/shared/ui/Toast';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -29,6 +33,7 @@ import {
   LookupPick,
   checkLines,
   toLines,
+  useNames,
   type GridCol,
   type GridValue,
 } from '@/features/ops-shared/LineGrid';
@@ -39,14 +44,18 @@ import {
   PIPELINE,
   SERVICE,
   SOURCE,
+  comKey,
   comPath,
+  day,
   nul,
   today,
   useComCan,
   useComGet,
   useComWrite,
+  withQuery,
   type Enquiry,
 } from './commercial-api';
+import { saveEnquiryEdit } from './enquiry-edit-save';
 import { CustomerPick } from './CustomerPick';
 import { primaryContact, readLastBranch, rememberBranch } from './entry-defaults';
 
@@ -502,8 +511,11 @@ export function NewEnquiryPage() {
 }
 
 /**
- * Edit an enquiry (PUT /enquiries/{id}, UpdateEnquiryRequest): the contact, subject, description and
- * needed-by date. The customer, owner and branch are kept as they are.
+ * ENQ-EDIT-1 — edit an enquiry on one screen with one Save: the header fields UpdateEnquiryRequest
+ * accepts (contact, subject, description, needed by, branch), a read-only summary of what cannot change
+ * after saving, the saved services (locked: no update/delete endpoint, API-ISS-027) and a grid for new
+ * services. Save sends PUT /enquiries/{id} when the header changed, then POST /requirements per new row
+ * (see enquiry-edit-save.ts).
  */
 export function EditEnquiryPage() {
   const { id } = useParams({ strict: false });
@@ -528,58 +540,124 @@ export function EditEnquiryPage() {
       </div>
     );
   if (!q.data || q.data.id !== eid) return <StatusMessage kind="loading" title="Loading enquiry…" />;
-  return <EnquiryEditForm key={q.data.concurrencyStamp} e={q.data} self={self} />;
+  // Keyed by id, not stamp: after a partial save the reloaded enquiry must not wipe the unsaved rows.
+  return <EnquiryEditForm key={q.data.id} e={q.data} self={self} />;
 }
+
+interface EditHeader {
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  subject: string;
+  description: string;
+  requiredByDate: string;
+  branchId: string;
+}
+const headerOf = (e: Enquiry): EditHeader => ({
+  contactPerson: e.contactPerson ?? '',
+  contactEmail: e.contactEmail ?? '',
+  contactPhone: e.contactPhone ?? '',
+  subject: e.subject,
+  description: e.description ?? '',
+  requiredByDate: e.requiredByDate?.slice(0, 10) ?? '',
+  branchId: e.branchId ?? '',
+});
+/** UpdateEnquiryRequest without its stamp; the owner is kept as it is. */
+const headerBody = (h: EditHeader, e: Enquiry) => ({
+  contactPerson: nul(h.contactPerson),
+  contactEmail: nul(h.contactEmail),
+  contactPhone: nul(h.contactPhone),
+  subject: h.subject.trim(),
+  description: nul(h.description),
+  requiredByDate: nul(h.requiredByDate),
+  assignedUserId: e.assignedUserId,
+  branchId: nul(h.branchId),
+});
 
 function EnquiryEditForm({ e, self }: { e: Enquiry; self: string }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const write = useComWrite();
-  const [h, setH] = useState({
-    contactId: '',
-    contactPerson: e.contactPerson ?? '',
-    contactEmail: e.contactEmail ?? '',
-    contactPhone: e.contactPhone ?? '',
-    subject: e.subject,
-    description: e.description ?? '',
-    requiredByDate: e.requiredByDate?.slice(0, 10) ?? '',
-  });
+  const qc = useQueryClient();
+  const services = useOptions(SERVICE);
+  const uoms = useOptions({ resource: 'uoms', value: 'code' });
+  const cols = requirementCols(services, uoms);
+  const sourceNames = useNames(SOURCE);
+  const typeNames = useNames(ENQ_TYPE);
+  const pipelineNames = useNames(PIPELINE);
+  const [h, setH] = useState({ contactId: '', ...headerOf(e) });
+  const [rows, setRows] = useState<GridValue[]>(() => [{ ...blankRequirement }]);
+  const [progress, setProgress] = useState<{ step: number; total: number }>();
+  const [failure, setFailure] = useState<{ error: unknown; message: string }>();
+  const [done, setDone] = useState(false);
+  const saving = !!progress;
   const customer = useCustomerDetail(e.customerId ?? '', !!e.customerId);
   const v = useFormValidation(
-    { subject: !h.subject.trim() && 'Enter a subject.' },
-    { serverError: write.error },
+    { subject: !h.subject.trim() && 'Enter a subject.', ...requirementRules(rows, cols) },
+    { serverError: failure?.error },
   );
-  const dirty = useDirty(h);
-  const back = () => void navigate({ to: '/crm/enquiries/$id', params: { id: e.id } });
-  const save = () => {
-    if (write.isPending) return;
+  const dirty = useDirty({ h, rows });
+  const lineErrors: Record<number, string> = {};
+  rows.forEach((_, i) => {
+    const m = v.error(`lines.${i}`);
+    if (m) lineErrors[i] = m;
+  });
+  const saved = e.requirements ?? [];
+
+  const save = async () => {
+    if (saving) return;
     if (!v.validate()) return;
-    write.mutate(
+    setFailure(undefined);
+    // Compared with the enquiry as last loaded, so a retry after a partial save skips a saved header.
+    const header = headerBody(h, e);
+    const changed = JSON.stringify(header) !== JSON.stringify(headerBody(headerOf(e), e));
+    const filled = rows.map((r, i) => ({ r, i })).filter((x) => isFilled(x.r));
+    const lines = toLines(
+      filled.map((x) => x.r),
+      cols,
+    ).map((l) => ({ ...requirementNulls, ...l }));
+    const result = await saveEnquiryEdit(
+      { header: changed ? header : null, rows: lines, stamp: e.concurrencyStamp },
       {
-        method: 'put',
-        path: self,
-        body: {
-          contactPerson: nul(h.contactPerson),
-          contactEmail: nul(h.contactEmail),
-          contactPhone: nul(h.contactPhone),
-          subject: h.subject.trim(),
-          description: nul(h.description),
-          requiredByDate: nul(h.requiredByDate),
-          assignedUserId: e.assignedUserId,
-          branchId: e.branchId,
-          concurrencyStamp: e.concurrencyStamp,
-        },
+        putHeader: (body) => api.put<{ concurrencyStamp?: unknown }>(self, body),
+        addRequirement: (body, stamp) =>
+          api.post(withQuery(`${self}/requirements`, { concurrencyStamp: stamp }), body),
+        latestStamp: async () => (await api.get<Enquiry>(`${self}/enhanced`)).concurrencyStamp,
       },
-      {
-        onSuccess: () => {
-          toast({ title: 'Enquiry saved' });
-          back();
-        },
-      },
+      (step, total) => setProgress({ step, total }),
     );
+    setProgress(undefined);
+    void qc.invalidateQueries({ queryKey: comKey });
+    if (result.ok) {
+      setDone(true);
+      toast({ title: 'Enquiry saved' });
+      void navigate({ to: '/crm/enquiries/$id', params: { id: e.id } });
+      return;
+    }
+    // Rows saved before the failure now show in the locked list; the rest stay in the grid.
+    const savedIdx = new Set(filled.slice(0, result.rowsSaved).map((x) => x.i));
+    const left = rows.filter((_, i) => !savedIdx.has(i));
+    setRows(left.length ? left : [{ ...blankRequirement }]);
+    const parts: string[] = [];
+    if (result.headerSaved) parts.push('Details saved.');
+    if (result.rowsSaved)
+      parts.push(`${result.rowsSaved} ${result.rowsSaved === 1 ? 'service' : 'services'} saved.`);
+    if (result.failedRow == null) parts.push('The details could not be saved; no services were added.');
+    else {
+      const row = filled[result.failedRow]!.r;
+      const name = services.find((o) => o.value === row.serviceId)?.label ?? 'service';
+      const at = left.indexOf(row) + 1;
+      parts.push(`New service row ${at} (${name}) could not be saved. It is still in the grid — save again.`);
+    }
+    setFailure({ error: result.error, message: parts.join(' ') });
   };
+
+  useFormShortcuts({ onAddLine: () => setRows((r) => [...r, { ...blankRequirement }]) });
+
   const party = e.customerName ?? e.prospectName ?? e.companyName ?? '—';
   const title = `Edit ${e.enquiryNumber}`;
+  const name = (m: Record<string, string>, id: string | null) => (id ? (m[id] ?? id) : '—');
+  const fixed = "Can't be changed after saving yet";
+  const newCount = rows.filter(isFilled).length;
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader
@@ -596,15 +674,30 @@ function EnquiryEditForm({ e, self }: { e: Enquiry; self: string }) {
         errorSummary={v.summary}
         onSubmit={(ev) => {
           ev.preventDefault();
-          save();
+          void save();
         }}
         footer={
           <div className="mt-5 space-y-3">
-            {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
+            {failure ? (
+              <div role="alert" className="space-y-2">
+                <p className="text-body-s font-medium">{failure.message}</p>
+                <ErrorNote error={failure.error} />
+              </div>
+            ) : null}
             <FormFooter
-              dirty={dirty && !write.isSuccess}
-              saveDraft={{ label: 'Save changes', submit: true, busy: write.isPending }}
+              dirty={dirty && !done}
+              saveDraft={{
+                label: progress ? `Saving ${progress.step} of ${progress.total}…` : 'Save changes',
+                submit: true,
+                busy: saving,
+              }}
               cancel={{ to: '/crm/enquiries/$id', params: { id: e.id } }}
+              extra={<ShortcutsButton shortcuts={DOCUMENT_SHORTCUTS} />}
+              summary={
+                <span className="text-fg-muted">
+                  {saved.length} saved · {newCount} new {newCount === 1 ? 'service' : 'services'}
+                </span>
+              }
             />
           </div>
         }
@@ -613,7 +706,7 @@ function EnquiryEditForm({ e, self }: { e: Enquiry; self: string }) {
           <ReadOnlyField
             label={e.isProspect ? 'Prospect' : 'Customer'}
             value={e.customerCode && e.customerName ? `${e.customerCode} · ${e.customerName}` : party}
-            hint="Who the enquiry is from cannot be changed."
+            hint={fixed}
             className={fullRow}
           />
           <ContactFields contacts={customer.contacts} h={h} setH={setH} />
@@ -640,7 +733,57 @@ function EnquiryEditForm({ e, self }: { e: Enquiry; self: string }) {
             label="Needed by"
             name="requiredByDate"
             value={h.requiredByDate}
-            onChange={(v) => setH((o) => ({ ...o, requiredByDate: v }))}
+            onChange={(x) => setH((o) => ({ ...o, requiredByDate: x }))}
+          />
+          <LookupPick
+            label="Branch"
+            name="branchId"
+            spec={BRANCH}
+            value={h.branchId}
+            onChange={(x) => setH((o) => ({ ...o, branchId: x }))}
+          />
+          <ReadOnlyField label="Source" value={name(sourceNames, e.sourceId)} hint={fixed} />
+          <ReadOnlyField label="Enquiry type" value={name(typeNames, e.enquiryTypeId)} hint={fixed} />
+          <ReadOnlyField label="Pipeline" value={name(pipelineNames, e.pipelineId)} hint={fixed} />
+        </NumberedSection>
+        <NumberedSection
+          wide
+          title="Services requested"
+          description="Add new services in the grid; they are saved with the rest of the changes."
+        >
+          {saved.length ? (
+            <div className={clsx(fullRow, 'space-y-2')}>
+              <DataTable
+                caption="Saved services"
+                rows={saved}
+                rowKey={(r) => r.id}
+                emptyTitle="No services yet"
+                columns={[
+                  {
+                    key: 's',
+                    header: 'Service',
+                    cell: (r) => `${d(r.serviceCode)} · ${d(r.serviceName)}`,
+                  },
+                  { key: 'w', header: 'What is needed', cell: (r) => d(r.requirementDescription) },
+                  { key: 'q', header: 'Quantity', cell: (r) => `${r.estimatedQuantity} ${r.unitOfMeasure}` },
+                  { key: 'e', header: 'Needed on', hideOnMobile: true, cell: (r) => day(r.expectedDate) },
+                ]}
+              />
+              <p className="text-body-s text-fg-muted">
+                Changing or removing saved services isn&apos;t available yet.
+              </p>
+            </div>
+          ) : null}
+          <LineGrid
+            caption="New services"
+            cols={cols}
+            rows={rows}
+            blank={blankRequirement}
+            errors={lineErrors}
+            listErrors={false}
+            minWidth={REQUIREMENT_GRID_MIN}
+            addLabel="Add new row"
+            onChange={setRows}
           />
         </NumberedSection>
       </DocumentForm>
