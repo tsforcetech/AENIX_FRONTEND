@@ -1882,11 +1882,96 @@ export async function mockApi(
         bump();
         return json(route, 200, e);
       }
+      const linkedQuote = () =>
+        (state.masters.quotations ?? []).find((x) => x.id === e.convertedQuotationId || x.enquiryId === id);
+      if (method === 'DELETE' && !sub) {
+        // ENQ-FULL-1: soft delete; refused while a quotation is linked (CommercialRepository).
+        if (url.searchParams.get('concurrencyStamp') !== e.concurrencyStamp)
+          return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+        const linked = linkedQuote();
+        if (linked || e.convertedQuotationId)
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: `Cannot delete enquiry: it is linked to quotation ${String(linked?.quotationNumber ?? e.convertedQuotationId)}.`,
+          });
+        enquiries.splice(enquiries.indexOf(e), 1);
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
       if (method === 'PUT') {
-        const { concurrencyStamp: c, ...rest } = body!;
+        // ENQ-FULL-1: UpdateEnquiryAsync — header, owner, pipeline and full requirement reconciliation.
+        const { concurrencyStamp: c, requirements, ...rest } = body!;
         if (c !== undefined && c !== e.concurrencyStamp)
-          return json(route, 409, { title: 'Conflict', status: 409 });
-        Object.assign(e, rest);
+          return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+        if (e.convertedQuotationId || ['Closed', 'Cancelled', 'Quoted'].includes(String(e.status)))
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: `Cannot edit enquiry in '${String(e.status)}' state.`,
+          });
+        // null keeps the saved value for these (the server's "omitted = unchanged").
+        for (const k of [
+          'customerId',
+          'isProspect',
+          'prospectName',
+          'companyName',
+          'sourceId',
+          'enquiryTypeId',
+          'pipelineId',
+          'nextAction',
+          'nextFollowUpDate',
+        ])
+          if (rest[k] === null || rest[k] === undefined) delete rest[k];
+        if ('pipelineId' in rest && rest.pipelineId !== e.pipelineId) {
+          if (e.pipelineId && moves.some((m) => m.enquiryId === id))
+            return json(route, 409, {
+              title: 'Conflict',
+              status: 409,
+              detail: 'Cannot change pipeline after stage transition history has been recorded.',
+            });
+          const first = stagesOf(rest.pipelineId)[0];
+          Object.assign(e, {
+            currentStageId: first?.id ?? null,
+            currentStageName: first?.stageName ?? null,
+            currentStageType: first?.stageType ?? null,
+            probability: first?.probability ?? null,
+          });
+        }
+        let reqs = e.requirements as Record<string, unknown>[];
+        if (Array.isArray(requirements)) {
+          const saved = new Map(reqs.map((r) => [r.id, r]));
+          const svcs = state.masters.services ?? [];
+          let n = reqs.reduce((m, r) => Math.max(m, Number(String(r.id).replace(/\D/g, '')) || 0), 0);
+          const next: Record<string, unknown>[] = [];
+          for (const r of requirements as Record<string, unknown>[]) {
+            if (r.id && !saved.has(r.id))
+              return json(route, 400, {
+                title: 'BadRequest',
+                status: 400,
+                detail: `Requirement ${String(r.id)} does not belong to this enquiry.`,
+              });
+            if (state.enquiryRejectService && r.serviceId === state.enquiryRejectService)
+              return json(route, 400, {
+                title: 'BadRequest',
+                status: 400,
+                detail: 'This service cannot be requested on this enquiry.',
+              });
+            const svc = svcs.find((x) => x.id === r.serviceId);
+            next.push({
+              ...r,
+              id: r.id ?? `req-${++n}`,
+              serviceCode: svc?.code ?? 'STOR',
+              serviceName: svc?.name ?? 'Storage',
+            });
+          }
+          reqs = next;
+        }
+        if (rest.customerId) {
+          const cust = (state.masters.customers ?? []).find((x) => x.id === rest.customerId);
+          Object.assign(e, { customerCode: cust?.code ?? null, customerName: cust?.name ?? null });
+        } else if (rest.isProspect === true)
+          Object.assign(e, { customerId: null, customerCode: null, customerName: null });
+        Object.assign(e, rest, { requirements: reqs });
         bump();
         return json(route, 200, e);
       }
@@ -1977,6 +2062,24 @@ export async function mockApi(
       if (stamp !== x.concurrencyStamp)
         return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
       const bump = () => (x.concurrencyStamp = `${String(x.concurrencyStamp)}+`);
+      if (method === 'DELETE' && !sub) {
+        // ENQ-FULL-1: soft delete of a Draft quotation with no sales order linked.
+        if (x.status !== 'Draft')
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: `Only Draft quotations can be deleted; this one is ${String(x.status)}.`,
+          });
+        const so = (state.masters.salesOrders ?? []).find((o) => o.quotationId === id);
+        if (so)
+          return json(route, 409, {
+            title: 'Conflict',
+            status: 409,
+            detail: `Cannot delete quotation: it is linked to sales order ${String(so.salesOrderNumber ?? so.id)}.`,
+          });
+        quotes.splice(quotes.indexOf(x), 1);
+        return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
       if (sub === '/lines') {
         const l = {
           ...body,

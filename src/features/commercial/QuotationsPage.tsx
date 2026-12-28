@@ -27,6 +27,7 @@ import { priceState } from '@/shared/ui/line-items';
 import { useBrandedRowPrint } from './branded-print-hook';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { quoteLinesEditable } from './quote-lines';
+import { useDeleteDocument } from './DeleteDocument';
 
 const PAGE = 25;
 
@@ -61,6 +62,7 @@ export function QuotationsPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const allowed = can('quotation.view');
+  const remove = useDeleteDocument('quotations');
   const q = useComGet<Paged<Quotation>>(
     withQuery(`${COM}/quotations`, { customerId, status, page: String(page), pageSize: String(PAGE) }),
     allowed,
@@ -183,6 +185,13 @@ export function QuotationsPage() {
                   params: { id: r.id },
                 },
               printAction(r),
+              // commercial.quotation.delete, Draft only; the server also refuses a linked one (409).
+              r.status === 'Draft' &&
+                can('quotation.delete') && {
+                  kind: 'delete',
+                  onClick: () =>
+                    remove.ask({ id: r.id, number: r.quotationNumber, concurrencyStamp: r.concurrencyStamp }),
+                },
             ],
           ),
         ]}
@@ -192,6 +201,7 @@ export function QuotationsPage() {
           ) : null
         }
       />
+      {remove.dialog}
     </ListPage>
   );
 }

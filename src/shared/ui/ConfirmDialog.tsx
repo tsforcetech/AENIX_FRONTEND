@@ -13,6 +13,7 @@ export function ConfirmDialog({
   cancelLabel = 'Keep it',
   pending,
   error,
+  errorTitle,
   onConfirm,
   onClose,
 }: {
@@ -23,6 +24,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   pending?: boolean;
   error?: unknown;
+  /** Overrides the standard message for `error` (e.g. the server's reason a delete was refused). */
+  errorTitle?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -34,7 +37,7 @@ export function ConfirmDialog({
         {error ? (
           <StatusMessage
             kind="error"
-            title={userMessageFor(error)}
+            title={errorTitle ?? userMessageFor(error)}
             description={ref ? `Reference for support: ${ref}` : undefined}
           />
         ) : null}
