@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { canCall } from '@/shared/auth/operation-permissions';
 import { useSession } from '@/shared/auth/session';
-import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody } from '@/shared/ui/Card';
@@ -11,7 +11,6 @@ import { ContractForm, ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
   DIMENSIONS,
-  PRICING,
   period,
   pricingTone,
   rate,
@@ -20,6 +19,7 @@ import {
   type LookupResult,
 } from './pricing-api';
 import { PricingNote } from './RateCardPages';
+import { LOOKUP, OVERRIDES, rateLookupTypes, sameType } from './rate-lookup-access';
 
 const lookups = {
   serviceId: { resource: 'services', value: 'id' },
@@ -41,18 +41,15 @@ export function RateLookupPage() {
   const [asked, setAsked] = useState<Record<string, unknown>>();
   const [action, setAction] = useState<ActionSpec>();
   const [recorded, setRecorded] = useState<Row>();
-  const canBuy = hasPermission(principal, 'pricing.buying_rate.view');
-  const canSell =
-    hasPermission(principal, 'pricing.selling_rate.view') ||
-    hasPermission(principal, 'pricing.price_list.view');
-  if (!canBuy && !canSell)
+  const types = rateLookupTypes(principal);
+  const canOverride = canCall(principal, 'POST', OVERRIDES);
+  if (!types.length)
     return (
       <div>
         <PageHeader title="Rate lookup" />
         <StatusMessage kind="denied" title="You do not have permission to view rates" />
       </div>
     );
-  const types = [...(canSell ? ['Selling'] : []), ...(canBuy ? ['Buying'] : [])];
   return (
     <div className="space-y-5">
       <PageHeader
@@ -87,7 +84,16 @@ export function RateLookupPage() {
             }}
             onSubmit={(body) => {
               setRecorded(undefined);
-              if (body.rateType === 'Buying' && !body.vendorId) {
+              const type = types.find((t) => sameType(t, body.rateType));
+              if (!type) {
+                setResult({
+                  matchStatus: 'NoMatch',
+                  candidates: [],
+                  notes: 'You do not have permission to look up this rate type.',
+                });
+                return;
+              }
+              if (type === 'Buying' && !body.vendorId) {
                 setResult({
                   matchStatus: 'NoMatch',
                   candidates: [],
@@ -97,7 +103,7 @@ export function RateLookupPage() {
               }
               setAsked(body);
               write.mutate(
-                { method: 'post', path: `${PRICING}/rate-lookup`, body },
+                { method: 'post', path: LOOKUP, body: { ...body, rateType: type } },
                 { onSuccess: (r) => setResult(r as unknown as LookupResult) },
               );
             }}
@@ -151,7 +157,7 @@ export function RateLookupPage() {
                 key: 'o',
                 header: 'Override',
                 cell: (r) =>
-                  hasPermission(principal, 'pricing.override') ? (
+                  canOverride ? (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -181,7 +187,7 @@ export function RateLookupPage() {
                             serviceId: r.serviceId,
                             rateVersion: r.rateVersion,
                           },
-                          path: `${PRICING}/overrides`,
+                          path: OVERRIDES,
                           submitLabel: 'Record request',
                           done: 'Override request recorded',
                           onDone: (res) => setRecorded(res),

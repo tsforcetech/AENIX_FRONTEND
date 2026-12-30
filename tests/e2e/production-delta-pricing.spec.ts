@@ -217,7 +217,10 @@ test('BE-153: without override permissions there is no request and no approvals 
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Request a different price/ })).toHaveCount(0);
   await page.goto('/pricing/overrides');
-  await expect(page.getByText(/do not have permission to view price overrides|not available/i)).toBeVisible();
+  // R3-PERM: the route now refuses a user with neither pricing.override nor pricing.selling_rate.view.
+  await expect(
+    page.getByText(/Access denied|do not have permission to view price overrides|not available/i).first(),
+  ).toBeVisible();
 });
 
 const totals = {

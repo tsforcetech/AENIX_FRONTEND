@@ -7,7 +7,7 @@ import { Card } from '@/shared/ui/Card';
 import { inputClasses } from '@/shared/ui/Field';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
-import { MASTER_RESOURCES } from './registry';
+import { MASTER_RESOURCES, masterViewCodes } from './registry';
 
 /**
  * All masters (owner feedback 2026-12-16: "where is masters, all master not visible"). One page, reached from
@@ -20,6 +20,8 @@ export interface MasterLink {
   group: string;
   to: string;
   view: string;
+  /** Contract anyOf for the list, when it has one (see MasterResource.viewAny). */
+  viewAny?: readonly string[];
 }
 
 /** Display order of the areas; anything not listed follows in registry order. */
@@ -43,6 +45,7 @@ export const ALL_MASTER_LINKS: readonly MasterLink[] = [
     group: r.group,
     to: `/data/${r.key}`,
     view: r.view,
+    ...(r.viewAny ? { viewAny: r.viewAny } : {}),
   })),
   {
     key: 'customer-categories',
@@ -62,7 +65,7 @@ export function groupMasters(
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const groups = new Map<string, MasterLink[]>();
   for (const l of links) {
-    if (!can(l.view)) continue;
+    if (!masterViewCodes(l).some(can)) continue;
     const hay = `${l.title} ${l.group}`.toLowerCase();
     if (!words.every((w) => hay.includes(w))) continue;
     groups.set(l.group, [...(groups.get(l.group) ?? []), l]);

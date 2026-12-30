@@ -222,6 +222,9 @@ test('pricing: without pricing permissions the menu hides it and the pages deny 
   await page.goto('/pricing/selling');
   await expect(page.getByText(/Access denied|You do not have permission/).first()).toBeVisible();
   await page.goto('/pricing/lookup');
-  await expect(page.getByText('You do not have permission to view rates')).toBeVisible();
+  // R3-PERM: the route itself now refuses a user with none of the five rate-lookup codes.
+  await expect(
+    page.getByText(/Access denied|You do not have permission to view rates/).first(),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find rates' })).toHaveCount(0);
 });

@@ -16,3 +16,14 @@ export function hasPermission(
     (p) => p === '*' || p === code || (p.endsWith('.*') && code.startsWith(p.slice(0, -1))),
   );
 }
+
+/** A navigation gate: one code (`permission`) and/or any of several (`anyPermission`). UX only. */
+export interface NavGate {
+  permission?: string;
+  anyPermission?: readonly string[];
+}
+
+/** Whether `can` satisfies a navigation gate. An empty gate is open to any signed-in user. */
+export function gateAllows(gate: NavGate, can: (code: string) => boolean): boolean {
+  return (!gate.permission || can(gate.permission)) && (!gate.anyPermission || gate.anyPermission.some(can));
+}
