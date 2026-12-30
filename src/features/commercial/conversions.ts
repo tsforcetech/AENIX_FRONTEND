@@ -14,6 +14,14 @@ export const JOBS_FROM_SALES_ORDER = '/api/v1/operations/jobs/from-sales-order';
 export const JOBS_FROM_CONTRACT = '/api/v1/operations/jobs/from-contract';
 export const SALES_ORDERS_FROM_CONTRACT = `${COM}/sales-orders/from-contract`;
 
+/**
+ * R3-OPS (backend 38d52f3, C7): both job conversions answer JobDto with `wasExistingConversion` — true when
+ * the same idempotency key was already converted and the server returns that job instead of a new one.
+ */
+export const JOB_REPLAY_MESSAGE = 'This job was already created — opening it.';
+export const jobReplayMessage = (r: { wasExistingConversion?: unknown } | null | undefined) =>
+  r?.wasExistingConversion === true ? JOB_REPLAY_MESSAGE : undefined;
+
 /** Permission codes the server checks for each conversion (shape the UI only). */
 export const PERM_JOB_CONVERT = 'operations.job.convert';
 export const PERM_JOB_ALLOCATE = 'operations.job.allocate';

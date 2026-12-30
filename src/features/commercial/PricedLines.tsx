@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { api } from '@/shared/api/http';
 import { ItemTable } from '@/shared/ui/ItemTable';
 import { TotalsPanel } from '@/shared/ui/DocumentForm';
@@ -10,6 +18,7 @@ import type { Rules } from '@/shared/ui/form-validation';
 import type { Row } from '@/features/ops-shared/ops-ui';
 import { LineMargin } from './CostMargin';
 import type { CostBasis } from './line-cost';
+import type { LineDetails } from './doc-full-save';
 import { COM, money, useComGet, words, type Paged, type RatePick } from './commercial-api';
 
 /**
@@ -135,6 +144,10 @@ export interface PricedLine {
   savedKey?: string;
   /** DOC-EDIT-1: the saved price (agreed rate, standard price or approved override) of a saved row. */
   saved?: Row;
+  /** R3-COM: discount, charge, project/site, vendor and cost under "Line details" (edit screen only). */
+  details?: LineDetails;
+  /** R3-COM: a saved row's details as loaded (to send only what changed). */
+  detailsBase?: LineDetails;
 }
 
 let seq = 1;
@@ -183,8 +196,8 @@ export const copyLine = (l: {
 };
 
 /** The inputs that decide a line's price (DOC-EDIT-1: a saved row keeps its price while they match). */
-export const pricingKey = (l: Pick<PricedLine, 'mode' | 'serviceId' | 'uom' | 'quantity'>) =>
-  `${l.mode}|${l.serviceId}|${l.uom}|${Number(l.quantity)}`;
+export const pricingKey = (l: Pick<PricedLine, 'mode' | 'serviceId' | 'uom' | 'quantity' | 'details'>) =>
+  `${l.mode}|${l.serviceId}|${l.uom}|${Number(l.quantity)}|${l.details?.projectId ?? ''}|${l.details?.siteId ?? ''}`;
 
 /** A saved row whose pricing inputs are as loaded: it is not looked up again and keeps its saved price. */
 export const untouched = (l: PricedLine) => l.savedKey !== undefined && l.savedKey === pricingKey(l);
@@ -238,35 +251,6 @@ export const savedLine = (l: {
           }
         : undefined,
   };
-};
-
-/** A row just saved as line `id`: from now on its price stands as saved (DOC-EDIT-1). */
-export const markSaved = (l: PricedLine, id: string): PricedLine => ({
-  ...l,
-  savedId: id,
-  savedKey: pricingKey(l),
-  saved: l.mode === 'rate' ? chosenRate(l) : undefined,
-});
-
-/** What the user can change on a row, to tell a changed saved row from an untouched one. */
-export const lineEdits = (l: PricedLine) => {
-  const r = l.mode === 'rate' && !untouched(l) ? chosenRate(l) : undefined;
-  return JSON.stringify([
-    l.serviceId,
-    l.description.trim(),
-    Number(l.quantity),
-    l.uom,
-    l.remarks.trim(),
-    l.mode,
-    l.mode === 'manual' ? [Number(l.manualPrice), l.reason.trim()] : null,
-    l.mode !== 'rate'
-      ? null
-      : untouched(l)
-        ? 'saved'
-        : r
-          ? [r.rateSourceType, r.rateLineId, Number(r.unitRate)]
-          : null,
-  ]);
 };
 
 /**
@@ -486,6 +470,15 @@ interface Props {
   /** Internal cost & margin hint under each amount (only for users who may see buying costs). */
   costBasis?: CostBasis;
   showCost?: boolean;
+  /**
+   * R3-COM: "Line details" under each line (edit screen): discount, charge, project/site, vendor and cost.
+   * `open` forces a row open (e.g. it has a problem); `summary` is shown next to the toggle.
+   */
+  details?: {
+    render: (l: PricedLine, n: number, i: number) => ReactNode;
+    summary: (l: PricedLine) => string;
+    open: (i: number) => boolean;
+  };
 }
 
 /** A line cell's control with its validation name and, when it has one, its message underneath. */
@@ -526,7 +519,17 @@ export function PricedLinesTable({
   fieldError,
   costBasis,
   showCost = false,
+  details,
 }: Props) {
+  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
+  const detailsId = useId();
+  const toggle = (key: number) =>
+    setOpened((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
   const err = (i: number, f: string) => fieldError?.(`lines.${i}.${f}`);
   const services = useServiceList(enabled);
   const uoms = useAll<UomRow>('/api/v1/master/uoms', enabled);
@@ -582,7 +585,7 @@ export function PricedLinesTable({
     .map((l) =>
       // Manual lines are looked up too, so "Use agreed rate" can offer it.
       l.mode !== 'later' && !untouched(l)
-        ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}`
+        ? `${customerId}|${currency}|${date}|${l.serviceId}|${l.uom}|${l.quantity}|${l.details?.projectId ?? ''}|${l.details?.siteId ?? ''}`
         : '',
     )
     .join('§');
@@ -612,6 +615,10 @@ export function PricedLinesTable({
               selectedRateLineId: null,
               selectedRateVersion: null,
               quantity: Number(l.quantity),
+              // BE-186: project- or site-specific rates match only when the line names them.
+              ...(l.details
+                ? { customerProjectId: l.details.projectId || null, warehouseId: l.details.siteId || null }
+                : {}),
             })
             .then((r) => patch(l.key, { finding: false, found: r }))
             .catch(() =>
@@ -857,6 +864,22 @@ export function PricedLinesTable({
                     />
                   )}
                 </Cell>
+                {details ? (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <button
+                      type="button"
+                      aria-expanded={opened.has(l.key) || details.open(i)}
+                      aria-controls={`${detailsId}-${l.key}`}
+                      className="rounded text-caption font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                      onClick={() => toggle(l.key)}
+                    >
+                      Line details<span className="sr-only"> line {n}</span>
+                    </button>
+                    {details.summary(l) ? (
+                      <span className="text-caption text-fg-muted">{details.summary(l)}</span>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             );
           if (c.key === 'qty')
@@ -933,6 +956,14 @@ export function PricedLinesTable({
           })
         }
         isRowEmpty={isBlankLine}
+        detail={
+          details
+            ? (l, i) =>
+                opened.has(l.key) || details.open(i)
+                  ? { id: `${detailsId}-${l.key}`, content: details.render(l, i + 1, i) }
+                  : null
+            : undefined
+        }
         onPaste={({ row, field, cells }) => {
           const r = pasteIntoRows(lines, row, field, cells, pasteFields, blankLine);
           setLines(r.rows);

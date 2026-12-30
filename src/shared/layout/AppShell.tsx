@@ -18,7 +18,7 @@ import { PROTOTYPE_MODE } from '@/prototype/config';
 import { api } from '@/shared/api/http';
 import type { SessionPrincipal } from '@/shared/auth/session';
 import { PrintHeader } from '@/shared/export/print';
-import { hasPermission } from '@/shared/permissions/permissions';
+import { gateAllows, hasPermission } from '@/shared/permissions/permissions';
 import { CommandPalette, paletteEntries, type PaletteAction } from './CommandPalette';
 import { PrototypeBanner } from './PrototypeBanner';
 import { activeNavTarget, Sidebar } from './Sidebar';
@@ -97,7 +97,7 @@ export function AppShell({ principal }: { principal: SessionPrincipal }) {
     staff && !PROTOTYPE_MODE
       ? SETTINGS_SECTIONS.flatMap((s) =>
           s.links
-            .filter((l) => !l.permission || hasPermission(principal, l.permission))
+            .filter((l) => gateAllows(l, (c) => hasPermission(principal, c)))
             .map((l) => ({ label: l.label, to: l.to, group: `Settings · ${s.title}` })),
         )
       : [];

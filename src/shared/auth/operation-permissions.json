@@ -1,0 +1,3894 @@
+{
+  "source": {
+    "title": "AENIX ERP Technical Foundation API",
+    "version": "1.0.0-p12-002",
+    "operations": 1136,
+    "withoutXPermission": 0
+  },
+  "codes": [
+    "automation.dashboard.view",
+    "automation.dead_letters.view",
+    "automation.executions.cancel",
+    "automation.executions.retry",
+    "automation.executions.view",
+    "automation.health.view",
+    "automation.jobs.manage",
+    "automation.jobs.run",
+    "automation.jobs.view",
+    "automation.schedules.manage",
+    "automation.schedules.resolve_misfire",
+    "automation.schedules.view",
+    "billing.automation.run",
+    "billing.automation.view",
+    "commercial.config.manage",
+    "commercial.config.view",
+    "commercial.contract.activate",
+    "commercial.contract.amend",
+    "commercial.contract.amend_approve",
+    "commercial.contract.document_manage",
+    "commercial.contract.document_verify",
+    "commercial.contract.manage",
+    "commercial.contract.renew",
+    "commercial.contract.terminate",
+    "commercial.contract.view",
+    "commercial.enquiry.delete",
+    "commercial.enquiry.manage",
+    "commercial.enquiry.pipeline_move",
+    "commercial.enquiry.view",
+    "commercial.history.view",
+    "commercial.project.cost_manage",
+    "commercial.project.cost_view",
+    "commercial.project.lifecycle",
+    "commercial.project.manage",
+    "commercial.project.view",
+    "commercial.quotation.accept",
+    "commercial.quotation.approve",
+    "commercial.quotation.delete",
+    "commercial.quotation.manage",
+    "commercial.quotation.manual_price",
+    "commercial.quotation.package_manage",
+    "commercial.quotation.revise",
+    "commercial.quotation.submit",
+    "commercial.quotation.view",
+    "commercial.sales_order.amend",
+    "commercial.sales_order.amend_approve",
+    "commercial.sales_order.cancel",
+    "commercial.sales_order.confirm",
+    "commercial.sales_order.convert",
+    "commercial.sales_order.history",
+    "commercial.sales_order.manage",
+    "commercial.sales_order.manual_price",
+    "commercial.sales_order.view",
+    "dashboards.executive.view",
+    "document.config.manage",
+    "document.config.view",
+    "documents.attachment.revoke",
+    "documents.attachment.upload",
+    "documents.attachment.view",
+    "documents.branding.manage",
+    "documents.branding.view",
+    "documents.delivery.request",
+    "documents.download",
+    "documents.export.csv",
+    "documents.export.xlsx",
+    "documents.generate",
+    "documents.generation_jobs.create",
+    "documents.history.view",
+    "documents.preview",
+    "documents.reprint",
+    "documents.share",
+    "documents.share.revoke",
+    "documents.template.activate",
+    "documents.template.create",
+    "documents.template.edit",
+    "documents.template.view",
+    "documents.type.manage",
+    "documents.type.view",
+    "finance.adjustment.manage",
+    "finance.advance.allocate",
+    "finance.advance.transfer",
+    "finance.advance.view",
+    "finance.ap.view",
+    "finance.ap_settlement.view",
+    "finance.ar.view",
+    "finance.bank_rec.adjust",
+    "finance.bank_rec.close",
+    "finance.bank_rec.match",
+    "finance.bank_rec.reopen",
+    "finance.bank_rec.reverse",
+    "finance.bank_rec.view",
+    "finance.bank_statement.import",
+    "finance.coa.manage",
+    "finance.collection.view",
+    "finance.contra.approve",
+    "finance.contra.post",
+    "finance.contra.prepare",
+    "finance.contra.reverse",
+    "finance.contra.view",
+    "finance.credit.allocate",
+    "finance.credit_control.manage",
+    "finance.credit_note.approve",
+    "finance.credit_note.post",
+    "finance.credit_note.prepare",
+    "finance.evidence.view",
+    "finance.funding_account.manage",
+    "finance.funding_account.select",
+    "finance.fx_override",
+    "finance.fx_rate.manage",
+    "finance.fx_reval.approve",
+    "finance.fx_reval.post",
+    "finance.fx_reval.prepare",
+    "finance.fx_reval.reverse",
+    "finance.invoice.approve",
+    "finance.invoice.cancel",
+    "finance.invoice.edit",
+    "finance.invoice.intake",
+    "finance.invoice.match_prepare",
+    "finance.invoice.match_release",
+    "finance.invoice.match_reserve",
+    "finance.invoice.non_po",
+    "finance.invoice.post",
+    "finance.invoice.submit",
+    "finance.invoice.variance_approve",
+    "finance.invoice.variance_review",
+    "finance.invoice.view",
+    "finance.issued_pdc.bounce",
+    "finance.issued_pdc.cancel",
+    "finance.issued_pdc.clear",
+    "finance.issued_pdc.handover",
+    "finance.issued_pdc.issue",
+    "finance.issued_pdc.present",
+    "finance.issued_pdc.replace",
+    "finance.issued_pdc.view",
+    "finance.journal.view",
+    "finance.journal_voucher.approve",
+    "finance.journal_voucher.post",
+    "finance.journal_voucher.prepare",
+    "finance.journal_voucher.reverse",
+    "finance.journal_voucher.view",
+    "finance.opening_balance.approve",
+    "finance.opening_balance.post",
+    "finance.opening_balance.prepare",
+    "finance.opening_balance.view",
+    "finance.pdc.bounce",
+    "finance.pdc.clear",
+    "finance.pdc.custody",
+    "finance.pdc.present",
+    "finance.pdc.register",
+    "finance.pdc.replace",
+    "finance.pdc.view",
+    "finance.period.close",
+    "finance.period.manage",
+    "finance.period.reopen",
+    "finance.policy.approve",
+    "finance.policy.manage",
+    "finance.policy.view",
+    "finance.profile.activate",
+    "finance.profile.manage",
+    "finance.proforma.manage",
+    "finance.receipt.approve",
+    "finance.receipt.cancel",
+    "finance.receipt.post",
+    "finance.receipt.prepare",
+    "finance.receipt.reverse",
+    "finance.receipt.submit",
+    "finance.receipt.view",
+    "finance.reconciliation.view",
+    "finance.refund.approve",
+    "finance.refund.post",
+    "finance.refund.prepare",
+    "finance.refund.view",
+    "finance.revenue.recognize",
+    "finance.revenue.review",
+    "finance.reversal.execute",
+    "finance.sales_invoice.approve",
+    "finance.sales_invoice.cancel",
+    "finance.sales_invoice.direct",
+    "finance.sales_invoice.post",
+    "finance.sales_invoice.prepare",
+    "finance.sales_invoice.submit",
+    "finance.sales_invoice.view",
+    "finance.statement.view",
+    "finance.tax.review",
+    "finance.vat.manage",
+    "finance.vat.settle",
+    "finance.vat.view",
+    "finance.vat_return.approve",
+    "finance.vat_return.prepare",
+    "finance.vat_return.submit",
+    "finance.vendor_advance.allocate",
+    "finance.vendor_advance.transfer",
+    "finance.vendor_advance.view",
+    "finance.vendor_bank.manage",
+    "finance.vendor_bank.verify",
+    "finance.vendor_credit.allocate",
+    "finance.vendor_payment.approve",
+    "finance.vendor_payment.cancel",
+    "finance.vendor_payment.post",
+    "finance.vendor_payment.prepare",
+    "finance.vendor_payment.reverse",
+    "finance.vendor_payment.submit",
+    "finance.vendor_payment.view",
+    "finance.vendor_refund.approve",
+    "finance.vendor_refund.post",
+    "finance.vendor_refund.prepare",
+    "finance.vendor_refund.view",
+    "finance.year_close.post",
+    "finance.year_close.prepare",
+    "finance.year_close.reverse",
+    "identity.approvals.manage",
+    "identity.assignments.manage",
+    "identity.audit.view",
+    "identity.grants.manage",
+    "identity.parties.bind",
+    "identity.roles.manage",
+    "identity.roles.view",
+    "identity.scopes.manage",
+    "identity.users.manage",
+    "identity.users.view",
+    "master.branch.manage",
+    "master.branch.view",
+    "master.company.manage",
+    "master.company.view",
+    "master.customer.export",
+    "master.customer.manage",
+    "master.customer.view",
+    "master.fleet.manage",
+    "master.fleet.view",
+    "master.freight.manage",
+    "master.freight.view",
+    "master.import_mappings.activate",
+    "master.import_mappings.manage",
+    "master.import_mappings.view",
+    "master.org.manage",
+    "master.org.view",
+    "master.package.manage",
+    "master.package.view",
+    "master.reference.manage",
+    "master.reference.view",
+    "master.service.cost_view",
+    "master.service.manage",
+    "master.service.view",
+    "master.vendor.export",
+    "master.vendor.manage",
+    "master.vendor.view",
+    "master.warehouse.manage",
+    "master.warehouse.view",
+    "notifications.deliveries.reconcile",
+    "notifications.deliveries.view",
+    "notifications.manage",
+    "notifications.templates.manage",
+    "notifications.templates.view",
+    "notifications.view",
+    "operations.billing.confirm",
+    "operations.billing.correct",
+    "operations.billing.exception_manage",
+    "operations.billing.history_view",
+    "operations.billing.override_apply",
+    "operations.billing.prepare",
+    "operations.billing.profitability_view",
+    "operations.billing.release",
+    "operations.billing.reserve",
+    "operations.billing.vendor_cost_view",
+    "operations.billing.view",
+    "operations.fleet.allowance_manage",
+    "operations.fleet.cost_verify",
+    "operations.fleet.cost_view",
+    "operations.fleet.dispatch",
+    "operations.fleet.document_manage",
+    "operations.fleet.document_verify",
+    "operations.fleet.expense_approve",
+    "operations.fleet.expense_manage",
+    "operations.fleet.fuel_mileage",
+    "operations.fleet.maintenance_close",
+    "operations.fleet.maintenance_manage",
+    "operations.fleet.overview",
+    "operations.fleet.pod_verify",
+    "operations.fleet.resource_allocate",
+    "operations.fleet.resource_replace",
+    "operations.fleet.tracking_update",
+    "operations.fleet.trip_complete",
+    "operations.fleet.trip_correct",
+    "operations.fleet.trip_manage",
+    "operations.fleet.trip_schedule",
+    "operations.fleet.trip_view",
+    "operations.imports.cancel",
+    "operations.imports.confirm",
+    "operations.imports.error_export",
+    "operations.imports.evidence_download",
+    "operations.imports.partial_confirm",
+    "operations.imports.resolve",
+    "operations.imports.stage",
+    "operations.imports.validate",
+    "operations.imports.view",
+    "operations.job.additional_service_approve",
+    "operations.job.allocate",
+    "operations.job.assign",
+    "operations.job.cancel",
+    "operations.job.complete",
+    "operations.job.convert",
+    "operations.job.correct",
+    "operations.job.cost_manage",
+    "operations.job.cost_verify",
+    "operations.job.cost_view",
+    "operations.job.document_manage",
+    "operations.job.document_verify",
+    "operations.job.execute",
+    "operations.job.history_view",
+    "operations.job.manage",
+    "operations.job.manual_price",
+    "operations.job.profitability_view",
+    "operations.job.variance_approve",
+    "operations.job.vendor_assign",
+    "operations.job.view",
+    "operations.procurement.amendment_approve",
+    "operations.procurement.amendment_manage",
+    "operations.procurement.buying_price_view",
+    "operations.procurement.cost_verify",
+    "operations.procurement.fulfillment_manage",
+    "operations.procurement.fulfillment_verify",
+    "operations.procurement.history_view",
+    "operations.procurement.invoice_match_prepare",
+    "operations.procurement.manual_buying_price",
+    "operations.procurement.po_approve",
+    "operations.procurement.po_cancel",
+    "operations.procurement.po_convert",
+    "operations.procurement.po_issue",
+    "operations.procurement.po_manage",
+    "operations.procurement.po_submit",
+    "operations.procurement.po_view",
+    "operations.procurement.variance_approve",
+    "operations.procurement.vendor_replace",
+    "operations.procurement.vendor_response",
+    "operations.warehouse.adjustment_approve",
+    "operations.warehouse.adjustment_prepare",
+    "operations.warehouse.capacity_manage",
+    "operations.warehouse.capacity_view",
+    "operations.warehouse.count_manage",
+    "operations.warehouse.customer_grn_output",
+    "operations.warehouse.delivery_output",
+    "operations.warehouse.discrepancy_dispose",
+    "operations.warehouse.discrepancy_manage",
+    "operations.warehouse.discrepancy_resolve",
+    "operations.warehouse.dispatch_post",
+    "operations.warehouse.grn_import",
+    "operations.warehouse.grn_manage",
+    "operations.warehouse.grn_view",
+    "operations.warehouse.handling_calculate",
+    "operations.warehouse.import_mapping_manage",
+    "operations.warehouse.inbound_receive",
+    "operations.warehouse.inbound_view",
+    "operations.warehouse.manage",
+    "operations.warehouse.master_approve",
+    "operations.warehouse.master_manage",
+    "operations.warehouse.movement_view",
+    "operations.warehouse.outbound_approve",
+    "operations.warehouse.outbound_import",
+    "operations.warehouse.outbound_manage",
+    "operations.warehouse.outbound_view",
+    "operations.warehouse.period_review",
+    "operations.warehouse.pick_pack",
+    "operations.warehouse.pl_import",
+    "operations.warehouse.pl_manage",
+    "operations.warehouse.pl_view",
+    "operations.warehouse.pod_manage",
+    "operations.warehouse.putaway",
+    "operations.warehouse.receipt_correct",
+    "operations.warehouse.reconcile",
+    "operations.warehouse.release_manage",
+    "operations.warehouse.reserve",
+    "operations.warehouse.restricted_stock_view",
+    "operations.warehouse.return_manage",
+    "operations.warehouse.sku_autocreate",
+    "operations.warehouse.stock_count",
+    "operations.warehouse.stock_inquiry",
+    "operations.warehouse.stock_post",
+    "operations.warehouse.storage_calculate",
+    "operations.warehouse.transfer_manage",
+    "operations.warehouse.usage_rule_manage",
+    "operations.warehouse.usage_view",
+    "operations.warehouse.verify",
+    "operations.warehouse.view",
+    "portal.admin.documents.manage",
+    "portal.admin.invitations.manage",
+    "portal.admin.memberships.manage",
+    "portal.admin.submissions.process",
+    "portal.admin.submissions.review",
+    "portal.admin.submissions.view",
+    "portal.admin.view",
+    "portal.collaboration.post",
+    "portal.collaboration.view",
+    "portal.customer.contract.view",
+    "portal.customer.dashboard.view",
+    "portal.customer.enquiry.create",
+    "portal.customer.enquiry.view",
+    "portal.customer.exception.submit",
+    "portal.customer.invoice.view",
+    "portal.customer.job.view",
+    "portal.customer.project.view",
+    "portal.customer.quotation.respond",
+    "portal.customer.quotation.view",
+    "portal.customer.service_order.view",
+    "portal.customer.statement.view",
+    "portal.customer.warehouse.request",
+    "portal.customer.warehouse.view",
+    "portal.documents.download",
+    "portal.documents.upload",
+    "portal.documents.view",
+    "portal.notifications.view",
+    "portal.vendor.completion.submit",
+    "portal.vendor.dashboard.view",
+    "portal.vendor.exception.submit",
+    "portal.vendor.grn.upload",
+    "portal.vendor.invoice.submit",
+    "portal.vendor.job.view",
+    "portal.vendor.payment.view",
+    "portal.vendor.po.acknowledge",
+    "portal.vendor.po.view",
+    "portal.vendor.pod.upload",
+    "portal.vendor.statement.view",
+    "portal.vendor.warehouse.view",
+    "pricing.buying_rate.manage",
+    "pricing.buying_rate.view",
+    "pricing.config.manage",
+    "pricing.config.view",
+    "pricing.history.view",
+    "pricing.override",
+    "pricing.override.approve",
+    "pricing.price_list.manage",
+    "pricing.price_list.view",
+    "pricing.selling_rate.manage",
+    "pricing.selling_rate.view",
+    "reports.catalogue.view",
+    "reports.exceptions.view",
+    "reports.export",
+    "reports.export_jobs.create",
+    "reports.schedules.manage",
+    "reports.schedules.view",
+    "tax.config.manage",
+    "tax.config.view"
+  ],
+  "operations": {
+    "GET /health/live": ["Anonymous", [], []],
+    "GET /health/ready": ["Anonymous", [], []],
+    "GET /api/v1/identity/permissions": ["Authenticated+MFA", [], []],
+    "POST /api/v1/operations/documents/attachments": [
+      "Authenticated+MFA",
+      [],
+      ["operations.fleet.document_manage", "operations.warehouse.grn_manage"]
+    ],
+    "GET /api/v1/my-work": ["Authenticated+MFA", [], []],
+    "POST /api/v1/documents/generation-jobs": ["Authenticated+MFA", ["documents.generation_jobs.create"], []],
+    "GET /api/v1/meta/version": ["Anonymous", [], []],
+    "GET /api/v1/identity/auth/csrf": ["Anonymous", [], []],
+    "POST /api/v1/identity/auth/login": ["Anonymous", [], []],
+    "POST /api/v1/identity/auth/mfa/challenge": ["MfaPreAuthOrAuthenticated", [], []],
+    "POST /api/v1/identity/auth/mfa/setup": ["MfaPreAuthOrAuthenticated", [], []],
+    "POST /api/v1/identity/auth/mfa/verify": ["MfaPreAuthOrAuthenticated", [], []],
+    "GET /api/v1/identity/auth/mfa/devices": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/mfa/devices/setup": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/mfa/devices/{id}/verify": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/mfa/devices/{id}/cancel": ["Authenticated+MFA", [], []],
+    "PUT /api/v1/identity/auth/mfa/devices/{id}": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/mfa/devices/{id}/revoke": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/mfa/recovery-codes/regenerate": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/logout": ["Authenticated+MFA", [], []],
+    "GET /api/v1/identity/auth/me": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/auth/accept-invitation": ["Anonymous", [], []],
+    "POST /api/v1/identity/auth/forgot-password": ["Anonymous", [], []],
+    "POST /api/v1/identity/auth/reset-password": ["Anonymous", [], []],
+    "GET /api/v1/identity/users": ["Authenticated+MFA", ["identity.users.view"], []],
+    "POST /api/v1/identity/users": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "GET /api/v1/identity/users/{id}": ["Authenticated+MFA", ["identity.users.view"], []],
+    "PUT /api/v1/identity/users/{id}": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "POST /api/v1/identity/users/invite": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "POST /api/v1/identity/users/{id}/activate": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "POST /api/v1/identity/users/{id}/deactivate": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "PUT /api/v1/identity/users/{id}/roles": ["Authenticated+MFA", ["identity.roles.manage"], []],
+    "POST /api/v1/identity/users/{id}/revoke-sessions": ["Authenticated+MFA", ["identity.users.manage"], []],
+    "GET /api/v1/identity/users/{id}/scopes": ["Authenticated+MFA", ["identity.users.view"], []],
+    "PUT /api/v1/identity/users/{id}/scopes": ["Authenticated+MFA", ["identity.scopes.manage"], []],
+    "GET /api/v1/identity/users/{id}/resource-assignments": [
+      "Authenticated+MFA",
+      [],
+      ["identity.users.view", "identity.assignments.manage"]
+    ],
+    "POST /api/v1/identity/users/{id}/resource-assignments": ["Authenticated+MFA", [], []],
+    "GET /api/v1/identity/users/{id}/bound-grants": [
+      "Authenticated+MFA",
+      [],
+      ["identity.users.view", "identity.grants.manage"]
+    ],
+    "POST /api/v1/identity/users/{id}/bound-grants": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/users/{id}/bound-grants/batch": ["Authenticated+MFA", [], []],
+    "GET /api/v1/identity/roles": ["Authenticated+MFA", ["identity.roles.view"], []],
+    "POST /api/v1/identity/roles": ["Authenticated+MFA", ["identity.roles.manage"], []],
+    "GET /api/v1/identity/roles/{id}": ["Authenticated+MFA", ["identity.roles.view"], []],
+    "PUT /api/v1/identity/roles/{id}": ["Authenticated+MFA", ["identity.roles.manage"], []],
+    "DELETE /api/v1/identity/roles/{id}": ["Authenticated+MFA", ["identity.roles.manage"], []],
+    "GET /api/v1/identity/roles/{id}/permissions": ["Authenticated+MFA", ["identity.roles.view"], []],
+    "PUT /api/v1/identity/roles/{id}/permissions": ["Authenticated+MFA", ["identity.roles.manage"], []],
+    "GET /api/v1/identity/audit": ["Authenticated+MFA", ["identity.audit.view"], []],
+    "GET /api/v1/identity/privilege-requests": ["Authenticated+MFA", ["identity.approvals.manage"], []],
+    "POST /api/v1/identity/privilege-requests": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/privilege-requests/{id}/decision": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/privilege-requests/{id}/cancel": ["Authenticated+MFA", [], []],
+    "GET /api/v1/identity/party-bindings": [
+      "Authenticated+MFA",
+      [],
+      ["identity.parties.bind", "identity.users.view"]
+    ],
+    "POST /api/v1/identity/party-bindings": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/party-bindings/{id}/revoke": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/resource-assignments/{id}/revoke": ["Authenticated+MFA", [], []],
+    "POST /api/v1/identity/bound-grants/{id}/revoke": ["Authenticated+MFA", [], []],
+    "GET /api/v1/master/company": ["Authenticated+MFA", ["master.company.view"], []],
+    "PUT /api/v1/master/company": ["Authenticated+MFA", ["master.company.manage"], []],
+    "GET /api/v1/master/branches": ["Authenticated+MFA", ["master.branch.view"], []],
+    "POST /api/v1/master/branches": ["Authenticated+MFA", ["master.branch.manage"], []],
+    "GET /api/v1/master/branches/{id}": ["Authenticated+MFA", ["master.branch.view"], []],
+    "PUT /api/v1/master/branches/{id}": ["Authenticated+MFA", ["master.branch.manage"], []],
+    "POST /api/v1/master/branches/{id}/deactivate": ["Authenticated+MFA", ["master.branch.manage"], []],
+    "GET /api/v1/master/warehouses": ["Authenticated+MFA", ["master.warehouse.view"], []],
+    "POST /api/v1/master/warehouses": ["Authenticated+MFA", ["master.warehouse.manage"], []],
+    "GET /api/v1/master/warehouses/{id}": ["Authenticated+MFA", ["master.warehouse.view"], []],
+    "PUT /api/v1/master/warehouses/{id}": ["Authenticated+MFA", ["master.warehouse.manage"], []],
+    "POST /api/v1/master/warehouses/{id}/deactivate": ["Authenticated+MFA", ["master.warehouse.manage"], []],
+    "GET /api/v1/master/customers": ["Authenticated+MFA", ["master.customer.view"], []],
+    "POST /api/v1/master/customers": ["Authenticated+MFA", ["master.customer.manage"], []],
+    "GET /api/v1/master/customers/export": ["Authenticated+MFA", ["master.customer.export"], []],
+    "GET /api/v1/master/customers/{id}": ["Authenticated+MFA", ["master.customer.view"], []],
+    "PUT /api/v1/master/customers/{id}": ["Authenticated+MFA", ["master.customer.manage"], []],
+    "POST /api/v1/master/customers/{id}/deactivate": ["Authenticated+MFA", ["master.customer.manage"], []],
+    "POST /api/v1/master/customers/{id}/contacts": ["Authenticated+MFA", ["master.customer.manage"], []],
+    "DELETE /api/v1/master/customers/{id}/contacts/{contactId}": [
+      "Authenticated+MFA",
+      ["master.customer.manage"],
+      []
+    ],
+    "POST /api/v1/master/customers/{id}/addresses": ["Authenticated+MFA", ["master.customer.manage"], []],
+    "DELETE /api/v1/master/customers/{id}/addresses/{addressId}": [
+      "Authenticated+MFA",
+      ["master.customer.manage"],
+      []
+    ],
+    "GET /api/v1/master/vendors": ["Authenticated+MFA", ["master.vendor.view"], []],
+    "POST /api/v1/master/vendors": ["Authenticated+MFA", ["master.vendor.manage"], []],
+    "GET /api/v1/master/vendors/export": ["Authenticated+MFA", ["master.vendor.export"], []],
+    "GET /api/v1/master/vendors/{id}": ["Authenticated+MFA", ["master.vendor.view"], []],
+    "PUT /api/v1/master/vendors/{id}": ["Authenticated+MFA", ["master.vendor.manage"], []],
+    "POST /api/v1/master/vendors/{id}/deactivate": ["Authenticated+MFA", ["master.vendor.manage"], []],
+    "POST /api/v1/master/vendors/{id}/contacts": ["Authenticated+MFA", ["master.vendor.manage"], []],
+    "DELETE /api/v1/master/vendors/{id}/contacts/{contactId}": [
+      "Authenticated+MFA",
+      ["master.vendor.manage"],
+      []
+    ],
+    "POST /api/v1/master/vendors/{id}/addresses": ["Authenticated+MFA", ["master.vendor.manage"], []],
+    "DELETE /api/v1/master/vendors/{id}/addresses/{addressId}": [
+      "Authenticated+MFA",
+      ["master.vendor.manage"],
+      []
+    ],
+    "GET /api/v1/master/services": ["Authenticated+MFA", ["master.service.view"], []],
+    "POST /api/v1/master/services": ["Authenticated+MFA", ["master.service.manage"], []],
+    "GET /api/v1/master/services/{id}": ["Authenticated+MFA", ["master.service.view"], []],
+    "PUT /api/v1/master/services/{id}": ["Authenticated+MFA", ["master.service.manage"], []],
+    "GET /api/v1/master/services/{id}/readiness": ["Authenticated+MFA", ["master.service.view"], []],
+    "POST /api/v1/master/services/{id}/deactivate": ["Authenticated+MFA", ["master.service.manage"], []],
+    "GET /api/v1/master/references": ["Authenticated+MFA", ["master.reference.view"], []],
+    "GET /api/v1/master/references/{category}": ["Authenticated+MFA", ["master.reference.view"], []],
+    "GET /api/v1/master/hub/counts": [
+      "Authenticated+MFA",
+      [],
+      [
+        "master.branch.view",
+        "master.warehouse.view",
+        "master.customer.view",
+        "master.vendor.view",
+        "master.service.view"
+      ]
+    ],
+    "GET /api/v1/master/setup-readiness": [
+      "Authenticated+MFA",
+      [],
+      [
+        "master.company.view",
+        "master.branch.view",
+        "identity.users.view",
+        "master.service.view",
+        "finance.invoice.view",
+        "identity.audit.view"
+      ]
+    ],
+    "GET /api/v1/master/divisions": ["Authenticated+MFA", ["master.org.view"], []],
+    "POST /api/v1/master/divisions": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/designations": ["Authenticated+MFA", ["master.org.view"], []],
+    "POST /api/v1/master/designations": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/departments": ["Authenticated+MFA", ["master.org.view"], []],
+    "POST /api/v1/master/departments": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/employees": ["Authenticated+MFA", ["master.org.view"], []],
+    "POST /api/v1/master/employees": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/countries": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/countries": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/states": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/states": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/cities": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/cities": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/company-types": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/company-types": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/industries": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/industries": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/customer-categories": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/customer-categories": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/customer-categories/{id}": ["Authenticated+MFA", ["master.reference.view"], []],
+    "PUT /api/v1/master/customer-categories/{id}": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "POST /api/v1/master/customer-categories/{id}/activate": [
+      "Authenticated+MFA",
+      ["master.reference.manage"],
+      []
+    ],
+    "GET /api/v1/master/vendor-categories": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/vendor-categories": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/service-categories": ["Authenticated+MFA", ["master.service.view"], []],
+    "POST /api/v1/master/service-categories": ["Authenticated+MFA", ["master.service.manage"], []],
+    "GET /api/v1/master/service-packages": ["Authenticated+MFA", ["master.package.view"], []],
+    "POST /api/v1/master/service-packages": ["Authenticated+MFA", ["master.package.manage"], []],
+    "GET /api/v1/master/service-packages/{id}": ["Authenticated+MFA", ["master.package.view"], []],
+    "PUT /api/v1/master/service-packages/{id}": ["Authenticated+MFA", ["master.package.manage"], []],
+    "GET /api/v1/master/service-packages/{id}/versions": ["Authenticated+MFA", ["master.package.view"], []],
+    "GET /api/v1/master/service-packages/{id}/expand": ["Authenticated+MFA", ["master.package.view"], []],
+    "POST /api/v1/master/service-packages/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.package.manage"],
+      []
+    ],
+    "GET /api/v1/master/currencies": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/currencies": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/exchange-rates": ["Authenticated+MFA", ["tax.config.view"], []],
+    "POST /api/v1/master/exchange-rates": ["Authenticated+MFA", ["tax.config.manage"], []],
+    "GET /api/v1/master/uoms": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/uoms": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/uom-conversions": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/uom-conversions": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/vat-types": ["Authenticated+MFA", ["tax.config.view"], []],
+    "POST /api/v1/master/vat-types": ["Authenticated+MFA", ["tax.config.manage"], []],
+    "GET /api/v1/master/vat-rates": ["Authenticated+MFA", ["tax.config.view"], []],
+    "POST /api/v1/master/vat-rates": ["Authenticated+MFA", ["tax.config.manage"], []],
+    "GET /api/v1/master/document-categories": ["Authenticated+MFA", ["document.config.view"], []],
+    "GET /api/v1/master/document-types": ["Authenticated+MFA", ["document.config.view"], []],
+    "POST /api/v1/master/document-types": ["Authenticated+MFA", ["document.config.manage"], []],
+    "GET /api/v1/master/services/{serviceId}/documents": ["Authenticated+MFA", ["master.service.view"], []],
+    "POST /api/v1/master/services/{serviceId}/documents": [
+      "Authenticated+MFA",
+      ["master.service.manage"],
+      []
+    ],
+    "PUT /api/v1/master/services/{serviceId}/documents/{id}": [
+      "Authenticated+MFA",
+      ["master.service.manage"],
+      []
+    ],
+    "POST /api/v1/master/services/{serviceId}/documents/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.service.manage"],
+      []
+    ],
+    "POST /api/v1/master/services/{serviceId}/documents/{id}/activate": [
+      "Authenticated+MFA",
+      ["master.service.manage"],
+      []
+    ],
+    "GET /api/v1/master/party-document-requirements": ["Authenticated+MFA", ["document.config.view"], []],
+    "POST /api/v1/master/party-document-requirements": ["Authenticated+MFA", ["document.config.manage"], []],
+    "GET /api/v1/master/document-print-formats": ["Authenticated+MFA", ["document.config.view"], []],
+    "POST /api/v1/master/document-print-formats": ["Authenticated+MFA", ["document.config.manage"], []],
+    "GET /api/v1/master/execution-methods": ["Authenticated+MFA", ["master.reference.view"], []],
+    "GET /api/v1/master/transport-locations": ["Authenticated+MFA", ["master.freight.view"], []],
+    "POST /api/v1/master/transport-locations": ["Authenticated+MFA", ["master.freight.manage"], []],
+    "GET /api/v1/master/routes": ["Authenticated+MFA", ["master.freight.view"], []],
+    "POST /api/v1/master/routes": ["Authenticated+MFA", ["master.freight.manage"], []],
+    "GET /api/v1/master/vehicles": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/vehicles": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/drivers": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/drivers": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/cost-allocation-profiles": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/cost-allocation-profiles": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/driver-allowance-types": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/driver-allowance-types": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/equipment": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/equipment": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/divisions/{id}": ["Authenticated+MFA", ["master.org.view"], []],
+    "PUT /api/v1/master/divisions/{id}": ["Authenticated+MFA", ["master.org.manage"], []],
+    "POST /api/v1/master/divisions/{id}/deactivate": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/designations/{id}": ["Authenticated+MFA", ["master.org.view"], []],
+    "PUT /api/v1/master/designations/{id}": ["Authenticated+MFA", ["master.org.manage"], []],
+    "POST /api/v1/master/designations/{id}/deactivate": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/departments/{id}": ["Authenticated+MFA", ["master.org.view"], []],
+    "PUT /api/v1/master/departments/{id}": ["Authenticated+MFA", ["master.org.manage"], []],
+    "POST /api/v1/master/departments/{id}/deactivate": ["Authenticated+MFA", ["master.org.manage"], []],
+    "GET /api/v1/master/employees/{id}": ["Authenticated+MFA", ["master.org.view"], []],
+    "PUT /api/v1/master/employees/{id}": ["Authenticated+MFA", ["master.org.manage"], []],
+    "POST /api/v1/master/employees/{id}/deactivate": ["Authenticated+MFA", ["master.org.manage"], []],
+    "POST /api/v1/master/customer-categories/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.reference.manage"],
+      []
+    ],
+    "GET /api/v1/master/vendor-categories/{id}": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/vendor-categories/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.reference.manage"],
+      []
+    ],
+    "GET /api/v1/master/service-categories/{id}": ["Authenticated+MFA", ["master.service.view"], []],
+    "POST /api/v1/master/service-categories/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.service.manage"],
+      []
+    ],
+    "GET /api/v1/master/vat-types/{id}": ["Authenticated+MFA", ["tax.config.view"], []],
+    "POST /api/v1/master/vat-types/{id}/deactivate": ["Authenticated+MFA", ["tax.config.manage"], []],
+    "GET /api/v1/master/vat-rates/{id}": ["Authenticated+MFA", ["tax.config.view"], []],
+    "POST /api/v1/master/vat-rates/{id}/deactivate": ["Authenticated+MFA", ["tax.config.manage"], []],
+    "GET /api/v1/master/document-types/{id}": ["Authenticated+MFA", ["document.config.view"], []],
+    "POST /api/v1/master/document-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["document.config.manage"],
+      []
+    ],
+    "GET /api/v1/master/document-print-formats/{id}": ["Authenticated+MFA", ["document.config.view"], []],
+    "POST /api/v1/master/document-print-formats/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["document.config.manage"],
+      []
+    ],
+    "GET /api/v1/master/transport-locations/{id}": ["Authenticated+MFA", ["master.freight.view"], []],
+    "POST /api/v1/master/transport-locations/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["master.freight.manage"],
+      []
+    ],
+    "GET /api/v1/master/routes/{id}": ["Authenticated+MFA", ["master.freight.view"], []],
+    "POST /api/v1/master/routes/{id}/deactivate": ["Authenticated+MFA", ["master.freight.manage"], []],
+    "GET /api/v1/master/vehicles/{id}": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/vehicles/{id}/deactivate": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/drivers/{id}": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/drivers/{id}/deactivate": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/equipment/{id}": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/equipment/{id}/deactivate": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/fuel-types": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/fuel-types": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/maintenance-types": ["Authenticated+MFA", ["master.fleet.view"], []],
+    "POST /api/v1/master/maintenance-types": ["Authenticated+MFA", ["master.fleet.manage"], []],
+    "GET /api/v1/master/packaging-types": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/packaging-types": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/product-categories": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/product-categories": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/banks": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/banks": [
+      "Authenticated+MFA",
+      ["master.reference.manage", "master.reference.view"],
+      []
+    ],
+    "GET /api/v1/master/vehicle-types": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/vehicle-types": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/equipment-types": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/equipment-types": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/master/lost-reasons": ["Authenticated+MFA", ["master.reference.view"], []],
+    "POST /api/v1/master/lost-reasons": ["Authenticated+MFA", ["master.reference.manage"], []],
+    "GET /api/v1/pricing/buying-rate-cards": ["Authenticated+MFA", ["pricing.buying_rate.view"], []],
+    "POST /api/v1/pricing/buying-rate-cards": ["Authenticated+MFA", ["pricing.buying_rate.manage"], []],
+    "GET /api/v1/pricing/buying-rate-cards/{id}": ["Authenticated+MFA", ["pricing.buying_rate.view"], []],
+    "PUT /api/v1/pricing/buying-rate-cards/{id}": ["Authenticated+MFA", ["pricing.buying_rate.manage"], []],
+    "POST /api/v1/pricing/buying-rate-cards/{id}/lines": [
+      "Authenticated+MFA",
+      ["pricing.buying_rate.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/buying-rate-cards/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.buying_rate.manage"],
+      []
+    ],
+    "GET /api/v1/pricing/selling-rate-cards": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "POST /api/v1/pricing/selling-rate-cards": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "GET /api/v1/pricing/selling-rate-cards/{id}": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "PUT /api/v1/pricing/selling-rate-cards/{id}": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "POST /api/v1/pricing/selling-rate-cards/{id}/lines": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/selling-rate-cards/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "GET /api/v1/pricing/price-lists": ["Authenticated+MFA", ["pricing.price_list.view"], []],
+    "POST /api/v1/pricing/price-lists": ["Authenticated+MFA", ["pricing.price_list.manage"], []],
+    "GET /api/v1/pricing/price-lists/{id}": ["Authenticated+MFA", ["pricing.price_list.view"], []],
+    "PUT /api/v1/pricing/price-lists/{id}": ["Authenticated+MFA", ["pricing.price_list.manage"], []],
+    "POST /api/v1/pricing/price-lists/{id}/lines": ["Authenticated+MFA", ["pricing.price_list.manage"], []],
+    "POST /api/v1/pricing/price-lists/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.price_list.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/price-lists/{id}/customers": [
+      "Authenticated+MFA",
+      ["pricing.price_list.manage"],
+      []
+    ],
+    "DELETE /api/v1/pricing/price-lists/{id}/customers/{customerId}": [
+      "Authenticated+MFA",
+      ["pricing.price_list.manage"],
+      []
+    ],
+    "GET /api/v1/pricing/rate-cards/{id}/history": ["Authenticated+MFA", ["pricing.history.view"], []],
+    "GET /api/v1/pricing/rate-lookup": [
+      "Authenticated+MFA",
+      [],
+      [
+        "pricing.buying_rate.view",
+        "pricing.selling_rate.view",
+        "pricing.price_list.view",
+        "commercial.quotation.manage",
+        "commercial.quotation.view"
+      ],
+      [
+        { "when": "rateType == 'Buying'", "required": ["pricing.buying_rate.view"], "anyOf": [] },
+        {
+          "when": "rateType == 'Selling'",
+          "required": [],
+          "anyOf": [
+            "pricing.selling_rate.view",
+            "pricing.price_list.view",
+            "commercial.quotation.manage",
+            "commercial.quotation.view"
+          ]
+        }
+      ]
+    ],
+    "POST /api/v1/pricing/rate-lookup": [
+      "Authenticated+MFA",
+      [],
+      [
+        "pricing.buying_rate.view",
+        "pricing.selling_rate.view",
+        "pricing.price_list.view",
+        "commercial.quotation.manage",
+        "commercial.quotation.view"
+      ],
+      [
+        { "when": "rateType == 'Buying'", "required": ["pricing.buying_rate.view"], "anyOf": [] },
+        {
+          "when": "rateType == 'Selling'",
+          "required": [],
+          "anyOf": [
+            "pricing.selling_rate.view",
+            "pricing.price_list.view",
+            "commercial.quotation.manage",
+            "commercial.quotation.view"
+          ]
+        }
+      ]
+    ],
+    "GET /api/v1/pricing/overrides": [
+      "Authenticated+MFA",
+      [],
+      ["pricing.override", "pricing.selling_rate.view"]
+    ],
+    "POST /api/v1/pricing/overrides": ["Authenticated+MFA", ["pricing.override"], []],
+    "GET /api/v1/pricing/overrides/{id}": [
+      "Authenticated+MFA",
+      [],
+      ["pricing.override", "pricing.selling_rate.view"]
+    ],
+    "POST /api/v1/pricing/overrides/{id}/approve": ["Authenticated+MFA", ["pricing.override.approve"], []],
+    "POST /api/v1/pricing/overrides/{id}/reject": ["Authenticated+MFA", ["pricing.override.approve"], []],
+    "GET /api/v1/pricing/charge-types": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "POST /api/v1/pricing/charge-types": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/billing-frequencies": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "POST /api/v1/pricing/billing-frequencies": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/billing-profiles": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "POST /api/v1/pricing/billing-profiles": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/storage-rates": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "POST /api/v1/pricing/storage-rates": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "GET /api/v1/pricing/storage-rates/{id}": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "PUT /api/v1/pricing/storage-rates/{id}": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "GET /api/v1/pricing/handling-rates": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "POST /api/v1/pricing/handling-rates": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "GET /api/v1/pricing/handling-rates/{id}": ["Authenticated+MFA", ["pricing.selling_rate.view"], []],
+    "PUT /api/v1/pricing/handling-rates/{id}": ["Authenticated+MFA", ["pricing.selling_rate.manage"], []],
+    "GET /api/v1/pricing/charge-types/{id}": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "PUT /api/v1/pricing/charge-types/{id}": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/billing-frequencies/{id}": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "PUT /api/v1/pricing/billing-frequencies/{id}": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/billing-profiles/{id}": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "PUT /api/v1/pricing/billing-profiles/{id}": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "GET /api/v1/pricing/billing-profiles/{id}/versions": ["Authenticated+MFA", ["pricing.config.view"], []],
+    "GET /api/v1/pricing/billing-profiles/{id}/versions/{version}": [
+      "Authenticated+MFA",
+      ["pricing.config.view"],
+      []
+    ],
+    "POST /api/v1/pricing/charge-types/{id}/deactivate": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "POST /api/v1/pricing/charge-types/{id}/activate": ["Authenticated+MFA", ["pricing.config.manage"], []],
+    "POST /api/v1/pricing/billing-frequencies/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.config.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/billing-frequencies/{id}/activate": [
+      "Authenticated+MFA",
+      ["pricing.config.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/billing-profiles/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.config.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/billing-profiles/{id}/activate": [
+      "Authenticated+MFA",
+      ["pricing.config.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/storage-rates/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/storage-rates/{id}/activate": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/handling-rates/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "POST /api/v1/pricing/handling-rates/{id}/activate": [
+      "Authenticated+MFA",
+      ["pricing.selling_rate.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/customers/{customerId}/discount-suggestion": [
+      "Authenticated+MFA",
+      ["commercial.quotation.view"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiries": ["Authenticated+MFA", ["commercial.enquiry.view"], []],
+    "POST /api/v1/commercial/enquiries": ["Authenticated+MFA", ["commercial.enquiry.manage"], []],
+    "GET /api/v1/commercial/enquiries/{id}": ["Authenticated+MFA", ["commercial.enquiry.view"], []],
+    "PUT /api/v1/commercial/enquiries/{id}": ["Authenticated+MFA", ["commercial.enquiry.manage"], []],
+    "DELETE /api/v1/commercial/enquiries/{id}": ["Authenticated+MFA", ["commercial.enquiry.delete"], []],
+    "POST /api/v1/commercial/enquiries/{id}/requirements": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiries/{id}/activities": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.view"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiries/{id}/activities": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiries/{id}/status": ["Authenticated+MFA", ["commercial.enquiry.manage"], []],
+    "GET /api/v1/commercial/quotations": ["Authenticated+MFA", ["commercial.quotation.view"], []],
+    "POST /api/v1/commercial/quotations": ["Authenticated+MFA", ["commercial.quotation.manage"], []],
+    "GET /api/v1/commercial/quotations/{id}": ["Authenticated+MFA", ["commercial.quotation.view"], []],
+    "PUT /api/v1/commercial/quotations/{id}": ["Authenticated+MFA", ["commercial.quotation.manage"], []],
+    "DELETE /api/v1/commercial/quotations/{id}": ["Authenticated+MFA", ["commercial.quotation.delete"], []],
+    "PUT /api/v1/commercial/quotations/{id}/full": ["Authenticated+MFA", ["commercial.quotation.manage"], []],
+    "POST /api/v1/commercial/quotations/{id}/lines": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "PUT /api/v1/commercial/quotations/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "DELETE /api/v1/commercial/quotations/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/select-rate": [
+      "Authenticated+MFA",
+      ["commercial.quotation.view"],
+      []
+    ],
+    "GET /api/v1/commercial/quotations/{id}/revisions": [
+      "Authenticated+MFA",
+      ["commercial.quotation.view"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/revisions": [
+      "Authenticated+MFA",
+      ["commercial.quotation.revise"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/submit": [
+      "Authenticated+MFA",
+      ["commercial.quotation.submit"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/approve": [
+      "Authenticated+MFA",
+      ["commercial.quotation.approve"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/accept": [
+      "Authenticated+MFA",
+      ["commercial.quotation.accept"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/cancel": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/duplicate": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/quotations/{id}/approvals": [
+      "Authenticated+MFA",
+      ["commercial.quotation.view"],
+      []
+    ],
+    "GET /api/v1/commercial/quotations/{id}/status-history": [
+      "Authenticated+MFA",
+      ["commercial.history.view"],
+      []
+    ],
+    "GET /api/v1/commercial/contracts": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "POST /api/v1/commercial/contracts": ["Authenticated+MFA", ["commercial.contract.manage"], []],
+    "GET /api/v1/commercial/contracts/{id}": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "PUT /api/v1/commercial/contracts/{id}": ["Authenticated+MFA", ["commercial.contract.manage"], []],
+    "POST /api/v1/commercial/contracts/from-quotation": [
+      "Authenticated+MFA",
+      ["commercial.contract.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/lines": ["Authenticated+MFA", ["commercial.contract.manage"], []],
+    "POST /api/v1/commercial/contracts/{id}/amend": [
+      "Authenticated+MFA",
+      ["commercial.contract.activate"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/status": [
+      "Authenticated+MFA",
+      [],
+      ["commercial.contract.activate", "commercial.contract.terminate", "commercial.contract.manage"]
+    ],
+    "GET /api/v1/commercial/contracts/{id}/versions": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "GET /api/v1/commercial/contracts/{id}/status-history": [
+      "Authenticated+MFA",
+      ["commercial.history.view"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiry-pipelines": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/enquiry-pipelines": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/enquiry-sources": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/enquiry-sources": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/enquiry-types": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/enquiry-types": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/activity-types": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/activity-types": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/lost-enquiry-reasons": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "GET /api/v1/commercial/commercial-terms": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/commercial-terms": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/quotation-templates": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/quotation-templates": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/payment-terms": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/payment-terms": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/incoterms": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "GET /api/v1/commercial/contract-types": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/contract-types": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/contract-amendment-types": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/contract-amendment-types": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/project-types": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "POST /api/v1/commercial/project-types": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "GET /api/v1/commercial/enquiry-pipelines/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/enquiry-pipelines/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/enquiry-pipelines/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiry-pipelines/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiry-sources/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/enquiry-sources/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/enquiry-sources/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiry-sources/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiry-types/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/enquiry-types/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/enquiry-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiry-types/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/activity-types/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/activity-types/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/activity-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/activity-types/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/commercial-terms/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/commercial-terms/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/commercial-terms/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/commercial-terms/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/quotation-templates/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/quotation-templates/{id}": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/quotation-templates/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/quotation-templates/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/payment-terms/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/payment-terms/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/payment-terms/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/payment-terms/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/contract-types/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/contract-types/{id}": ["Authenticated+MFA", ["commercial.config.manage"], []],
+    "POST /api/v1/commercial/contract-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contract-types/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/contract-amendment-types/{id}": [
+      "Authenticated+MFA",
+      ["commercial.config.view"],
+      []
+    ],
+    "PUT /api/v1/commercial/contract-amendment-types/{id}": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contract-amendment-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contract-amendment-types/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/project-types/{id}": ["Authenticated+MFA", ["commercial.config.view"], []],
+    "PUT /api/v1/commercial/project-types/{id}": [
+      "Authenticated+MFA",
+      ["commercial.config.manage", "commercial.config.view"],
+      []
+    ],
+    "POST /api/v1/commercial/project-types/{id}/deactivate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/project-types/{id}/activate": [
+      "Authenticated+MFA",
+      ["commercial.config.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/commercial-terms/{code}/versions": [
+      "Authenticated+MFA",
+      ["commercial.config.view"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiries/enhanced": ["Authenticated+MFA", ["commercial.enquiry.view"], []],
+    "POST /api/v1/commercial/enquiries/enhanced": ["Authenticated+MFA", ["commercial.enquiry.manage"], []],
+    "GET /api/v1/commercial/enquiries/{id}/enhanced": ["Authenticated+MFA", ["commercial.enquiry.view"], []],
+    "POST /api/v1/commercial/enquiries/{id}/stage-transition": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.pipeline_move"],
+      []
+    ],
+    "GET /api/v1/commercial/enquiries/{id}/stage-history": [
+      "Authenticated+MFA",
+      ["commercial.history.view"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiries/{id}/activities/schedule": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiries/{id}/activities/{activityId}/complete": [
+      "Authenticated+MFA",
+      ["commercial.enquiry.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/enquiries/{id}/convert-to-quotation": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "PUT /api/v1/commercial/quotations/{id}/commercial-config": [
+      "Authenticated+MFA",
+      ["commercial.quotation.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/quotations/{id}/packages": [
+      "Authenticated+MFA",
+      ["commercial.quotation.package_manage"],
+      []
+    ],
+    "GET /api/v1/commercial/quotations/{id}/preview": [
+      "Authenticated+MFA",
+      ["commercial.quotation.view"],
+      []
+    ],
+    "PUT /api/v1/commercial/contracts/{id}/commercial-config": [
+      "Authenticated+MFA",
+      ["commercial.contract.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/lines/enhanced": [
+      "Authenticated+MFA",
+      ["commercial.contract.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/packages": [
+      "Authenticated+MFA",
+      ["commercial.contract.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/rate-lookup": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "GET /api/v1/commercial/contracts/{id}/overview": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "GET /api/v1/commercial/contracts/{id}/amendments": [
+      "Authenticated+MFA",
+      ["commercial.contract.view"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/amendments": [
+      "Authenticated+MFA",
+      ["commercial.contract.amend"],
+      []
+    ],
+    "PUT /api/v1/commercial/contracts/{id}/amendments/{amendmentId}": [
+      "Authenticated+MFA",
+      ["commercial.contract.amend"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/amendments/{amendmentId}/submit": [
+      "Authenticated+MFA",
+      ["commercial.contract.amend"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/amendments/{amendmentId}/approve": [
+      "Authenticated+MFA",
+      ["commercial.contract.amend_approve"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/amendments/{amendmentId}/activate": [
+      "Authenticated+MFA",
+      ["commercial.contract.activate"],
+      []
+    ],
+    "GET /api/v1/commercial/contracts/renewals-due": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "GET /api/v1/commercial/contracts/{id}/renewals": ["Authenticated+MFA", ["commercial.contract.view"], []],
+    "POST /api/v1/commercial/contracts/{id}/renewals": [
+      "Authenticated+MFA",
+      ["commercial.contract.renew"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/renewals/{renewalId}/submit": [
+      "Authenticated+MFA",
+      ["commercial.contract.renew"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/renewals/{renewalId}/approve": [
+      "Authenticated+MFA",
+      ["commercial.contract.amend_approve"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/renewals/{renewalId}/activate": [
+      "Authenticated+MFA",
+      ["commercial.contract.renew"],
+      []
+    ],
+    "GET /api/v1/commercial/contracts/{id}/documents": [
+      "Authenticated+MFA",
+      ["commercial.contract.view"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/documents": [
+      "Authenticated+MFA",
+      ["commercial.contract.document_manage"],
+      []
+    ],
+    "POST /api/v1/commercial/contracts/{id}/documents/{documentId}/verify": [
+      "Authenticated+MFA",
+      ["commercial.contract.document_verify"],
+      []
+    ],
+    "GET /api/v1/commercial/projects": ["Authenticated+MFA", ["commercial.project.view"], []],
+    "POST /api/v1/commercial/projects": ["Authenticated+MFA", ["commercial.project.manage"], []],
+    "GET /api/v1/commercial/projects/{id}": ["Authenticated+MFA", ["commercial.project.view"], []],
+    "PUT /api/v1/commercial/projects/{id}": ["Authenticated+MFA", ["commercial.project.manage"], []],
+    "POST /api/v1/commercial/projects/{id}/status": [
+      "Authenticated+MFA",
+      ["commercial.project.lifecycle"],
+      []
+    ],
+    "GET /api/v1/commercial/projects/{id}/status-history": [
+      "Authenticated+MFA",
+      ["commercial.project.view"],
+      []
+    ],
+    "GET /api/v1/commercial/projects/{id}/overview": ["Authenticated+MFA", ["commercial.project.view"], []],
+    "POST /api/v1/commercial/projects/{id}/milestones": [
+      "Authenticated+MFA",
+      ["commercial.project.manage"],
+      []
+    ],
+    "PUT /api/v1/commercial/projects/{id}/milestones/{milestoneId}": [
+      "Authenticated+MFA",
+      ["commercial.project.manage"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders": ["Authenticated+MFA", ["commercial.sales_order.view"], []],
+    "POST /api/v1/commercial/sales-orders": ["Authenticated+MFA", ["commercial.sales_order.manage"], []],
+    "GET /api/v1/commercial/sales-orders/{id}": ["Authenticated+MFA", ["commercial.sales_order.view"], []],
+    "PUT /api/v1/commercial/sales-orders/{id}": ["Authenticated+MFA", ["commercial.sales_order.manage"], []],
+    "POST /api/v1/commercial/sales-orders/from-quotation": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.convert", "commercial.quotation.view"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/quotation-availability/{quotationId}": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.view"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/from-contract": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.convert", "commercial.contract.view"],
+      []
+    ],
+    "PUT /api/v1/commercial/sales-orders/{id}/full": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/lines": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.manage"],
+      []
+    ],
+    "PUT /api/v1/commercial/sales-orders/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.manage"],
+      []
+    ],
+    "DELETE /api/v1/commercial/sales-orders/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/packages": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.manage"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/confirm": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.confirm"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/cancel": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.cancel"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/{id}/versions": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.history"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/{id}/status-history": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.history"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/{id}/amendments": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.view"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/amendments": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.amend"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/amendments/{amendmentId}/submit": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.amend"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/amendments/{amendmentId}/approve": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.amend_approve"],
+      []
+    ],
+    "POST /api/v1/commercial/sales-orders/{id}/amendments/{amendmentId}/activate": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.amend_approve"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/{id}/execution-status": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.view"],
+      []
+    ],
+    "GET /api/v1/commercial/sales-orders/{id}/billing-summary": [
+      "Authenticated+MFA",
+      ["commercial.sales_order.view"],
+      []
+    ],
+    "GET /api/v1/operations/jobs": ["Authenticated+MFA", ["operations.job.view"], []],
+    "POST /api/v1/operations/jobs": ["Authenticated+MFA", ["operations.job.manage"], []],
+    "GET /api/v1/operations/jobs/{id}": ["Authenticated+MFA", ["operations.job.view"], []],
+    "PUT /api/v1/operations/jobs/{id}": ["Authenticated+MFA", ["operations.job.manage"], []],
+    "POST /api/v1/operations/jobs/from-sales-order": [
+      "Authenticated+MFA",
+      ["operations.job.convert", "operations.job.allocate", "commercial.sales_order.view"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/from-contract": [
+      "Authenticated+MFA",
+      ["operations.job.convert", "commercial.contract.view"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/overview": ["Authenticated+MFA", ["operations.job.view"], []],
+    "POST /api/v1/operations/jobs/{id}/confirm": ["Authenticated+MFA", ["operations.job.execute"], []],
+    "POST /api/v1/operations/jobs/{id}/assign": ["Authenticated+MFA", ["operations.job.assign"], []],
+    "POST /api/v1/operations/jobs/{id}/cancel": ["Authenticated+MFA", ["operations.job.cancel"], []],
+    "GET /api/v1/operations/jobs/{id}/services": ["Authenticated+MFA", ["operations.job.view"], []],
+    "POST /api/v1/operations/jobs/{id}/services": ["Authenticated+MFA", ["operations.job.manage"], []],
+    "PUT /api/v1/operations/jobs/{id}/services/{serviceLineId}": [
+      "Authenticated+MFA",
+      ["operations.job.manage"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/services/{serviceLineId}/start": [
+      "Authenticated+MFA",
+      ["operations.job.execute"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/services/{serviceLineId}/complete": [
+      "Authenticated+MFA",
+      ["operations.job.complete"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/services/{serviceLineId}/correct": [
+      "Authenticated+MFA",
+      ["operations.job.correct"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/services/{serviceLineId}/execution-history": [
+      "Authenticated+MFA",
+      ["operations.job.view"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/vendor-assignments": ["Authenticated+MFA", ["operations.job.view"], []],
+    "POST /api/v1/operations/jobs/{id}/vendor-assignments": [
+      "Authenticated+MFA",
+      ["operations.job.vendor_assign"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/vendor-assignments/{assignmentId}/replace": [
+      "Authenticated+MFA",
+      ["operations.job.vendor_assign"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/cost-components": [
+      "Authenticated+MFA",
+      ["operations.job.cost_view"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/cost-components": [
+      "Authenticated+MFA",
+      ["operations.job.cost_manage"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/profitability": ["Authenticated+MFA", ["operations.job.view"], []],
+    "GET /api/v1/operations/jobs/{id}/documents": ["Authenticated+MFA", ["operations.job.view"], []],
+    "POST /api/v1/operations/jobs/{id}/documents": [
+      "Authenticated+MFA",
+      ["operations.job.document_manage"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/documents/reuse": [
+      "Authenticated+MFA",
+      ["operations.job.document_manage"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/documents/{docId}/verify": [
+      "Authenticated+MFA",
+      ["operations.job.document_verify"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/documents/{docId}/reject": [
+      "Authenticated+MFA",
+      ["operations.job.document_verify"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/additional-services": [
+      "Authenticated+MFA",
+      ["operations.job.view"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/additional-services": [
+      "Authenticated+MFA",
+      ["operations.job.manage"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/additional-services/{requestId}/approve": [
+      "Authenticated+MFA",
+      ["operations.job.additional_service_approve"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/additional-services/{requestId}/reject": [
+      "Authenticated+MFA",
+      ["operations.job.additional_service_approve"],
+      []
+    ],
+    "POST /api/v1/operations/jobs/{id}/additional-services/{requestId}/activate": [
+      "Authenticated+MFA",
+      ["operations.job.additional_service_approve"],
+      []
+    ],
+    "GET /api/v1/operations/jobs/{id}/fleet-context": ["Authenticated+MFA", ["operations.job.view"], []],
+    "GET /api/v1/operations/jobs/{id}/warehouse-context": ["Authenticated+MFA", ["operations.job.view"], []],
+    "GET /api/v1/operations/jobs/{id}/billing-context": ["Authenticated+MFA", ["operations.job.view"], []],
+    "GET /api/v1/operations/jobs/{id}/history": ["Authenticated+MFA", ["operations.job.history_view"], []],
+    "GET /api/v1/operations/purchase-orders": ["Authenticated+MFA", ["operations.procurement.po_view"], []],
+    "GET /api/v1/operations/purchase-orders/{id}": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "PUT /api/v1/operations/purchase-orders/{id}": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_manage"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/vendor-preview": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/versions": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/history": [
+      "Authenticated+MFA",
+      ["operations.procurement.history_view"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/from-vendor-assignments": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_convert"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/direct": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/lines": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_manage"],
+      []
+    ],
+    "PUT /api/v1/operations/purchase-orders/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_manage"],
+      []
+    ],
+    "DELETE /api/v1/operations/purchase-orders/{id}/lines/{lineId}": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/submit": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_submit"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/approve": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_approve"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/issue": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_issue"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/cancel-balance": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_cancel"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/vendor-responses": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/vendor-responses": [
+      "Authenticated+MFA",
+      ["operations.procurement.vendor_response"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/amendments": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/amendments": [
+      "Authenticated+MFA",
+      ["operations.procurement.amendment_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/amendments/{amendmentId}/submit": [
+      "Authenticated+MFA",
+      ["operations.procurement.amendment_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/amendments/{amendmentId}/approve": [
+      "Authenticated+MFA",
+      ["operations.procurement.amendment_approve"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/amendments/{amendmentId}/activate": [
+      "Authenticated+MFA",
+      ["operations.procurement.amendment_approve"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/replace-vendor": [
+      "Authenticated+MFA",
+      ["operations.procurement.vendor_replace"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/fulfillments": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/fulfillments": [
+      "Authenticated+MFA",
+      ["operations.procurement.fulfillment_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/fulfillments/{fulfillmentId}/verify": [
+      "Authenticated+MFA",
+      ["operations.procurement.fulfillment_verify"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/{id}/fulfillments/{fulfillmentId}/correct": [
+      "Authenticated+MFA",
+      ["operations.procurement.fulfillment_manage"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/{id}/cost-status": [
+      "Authenticated+MFA",
+      ["operations.procurement.buying_price_view"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/variances": [
+      "Authenticated+MFA",
+      ["operations.procurement.po_view"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/variances": [
+      "Authenticated+MFA",
+      ["operations.procurement.fulfillment_manage"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/variances/{varianceId}/review": [
+      "Authenticated+MFA",
+      ["operations.procurement.variance_approve"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/invoice-matching": [
+      "Authenticated+MFA",
+      ["operations.procurement.invoice_match_prepare"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/invoice-matching": [
+      "Authenticated+MFA",
+      ["operations.procurement.invoice_match_prepare"],
+      []
+    ],
+    "POST /api/v1/operations/purchase-orders/invoice-matching/{preparationId}/allocate": [
+      "Authenticated+MFA",
+      ["operations.procurement.invoice_match_prepare"],
+      []
+    ],
+    "GET /api/v1/operations/purchase-orders/invoice-matching/{preparationId}/allocations": [
+      "Authenticated+MFA",
+      ["operations.procurement.invoice_match_prepare"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/overview": ["Authenticated+MFA", ["operations.fleet.overview"], []],
+    "GET /api/v1/operations/fleet/availability": ["Authenticated+MFA", ["operations.fleet.overview"], []],
+    "GET /api/v1/operations/fleet/trips": ["Authenticated+MFA", ["operations.fleet.trip_view"], []],
+    "POST /api/v1/operations/fleet/trips": ["Authenticated+MFA", ["operations.fleet.trip_manage"], []],
+    "GET /api/v1/operations/fleet/trips/{tripId}": ["Authenticated+MFA", ["operations.fleet.trip_view"], []],
+    "PUT /api/v1/operations/fleet/trips/{tripId}": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/schedule": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_schedule"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/cancel": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/allocate": [
+      "Authenticated+MFA",
+      ["operations.fleet.resource_allocate"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/replace-resources": [
+      "Authenticated+MFA",
+      ["operations.fleet.resource_replace"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/bookings/{bookingId}/release": [
+      "Authenticated+MFA",
+      ["operations.fleet.resource_allocate"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/dedicated-reservations": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_schedule"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/dispatch": [
+      "Authenticated+MFA",
+      ["operations.fleet.dispatch"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/events": [
+      "Authenticated+MFA",
+      ["operations.fleet.tracking_update"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/pod": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_complete"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/pod/{podId}/verify": [
+      "Authenticated+MFA",
+      ["operations.fleet.pod_verify"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/trips/{tripId}/correct-completion": [
+      "Authenticated+MFA",
+      ["operations.fleet.trip_correct"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/expenses": ["Authenticated+MFA", ["operations.fleet.trip_view"], []],
+    "POST /api/v1/operations/fleet/expenses": ["Authenticated+MFA", ["operations.fleet.expense_manage"], []],
+    "POST /api/v1/operations/fleet/expenses/{expenseId}/submit": [
+      "Authenticated+MFA",
+      ["operations.fleet.expense_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/expenses/{expenseId}/approve": [
+      "Authenticated+MFA",
+      ["operations.fleet.expense_approve"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/expenses/{expenseId}/reject": [
+      "Authenticated+MFA",
+      ["operations.fleet.expense_approve"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/expenses/{expenseId}/allocate": [
+      "Authenticated+MFA",
+      ["operations.fleet.cost_verify"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/odometer": ["Authenticated+MFA", ["operations.fleet.trip_view"], []],
+    "POST /api/v1/operations/fleet/odometer": ["Authenticated+MFA", ["operations.fleet.fuel_mileage"], []],
+    "POST /api/v1/operations/fleet/fuel": ["Authenticated+MFA", ["operations.fleet.fuel_mileage"], []],
+    "POST /api/v1/operations/fleet/tolls": ["Authenticated+MFA", ["operations.fleet.expense_manage"], []],
+    "POST /api/v1/operations/fleet/tolls/import": [
+      "Authenticated+MFA",
+      ["operations.fleet.expense_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/allowances": [
+      "Authenticated+MFA",
+      ["operations.fleet.allowance_manage"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/maintenance/schedules": [
+      "Authenticated+MFA",
+      ["operations.fleet.overview"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/schedules": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/schedules/evaluate-due": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_manage"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/maintenance/records": [
+      "Authenticated+MFA",
+      ["operations.fleet.overview"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/records": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/records/{maintenanceId}/start": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/records/{maintenanceId}/complete": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/maintenance/records/{maintenanceId}/close": [
+      "Authenticated+MFA",
+      ["operations.fleet.maintenance_close"],
+      []
+    ],
+    "GET /api/v1/operations/fleet/documents": ["Authenticated+MFA", ["operations.fleet.overview"], []],
+    "POST /api/v1/operations/fleet/documents": [
+      "Authenticated+MFA",
+      ["operations.fleet.document_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/documents/{documentId}/renew": [
+      "Authenticated+MFA",
+      ["operations.fleet.document_manage"],
+      []
+    ],
+    "POST /api/v1/operations/fleet/documents/{documentId}/verify": [
+      "Authenticated+MFA",
+      ["operations.fleet.document_verify"],
+      []
+    ],
+    "PUT /api/v1/operations/warehouse/masters/warehouses/{warehouseId}/profile": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/zones": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/zones/{warehouseId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/locations": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/locations/{warehouseId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/locations/{locationId}/deactivate": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/stock-conditions": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/products": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/products": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/products/{productId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "PUT /api/v1/operations/warehouse/masters/products/{productId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/products/{productId}/deactivate": [
+      "Authenticated+MFA",
+      ["operations.warehouse.manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/masters/import-mappings": [
+      "Authenticated+MFA",
+      ["operations.warehouse.import_mapping_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/inbound-register": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/product-lists": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/product-lists/{plId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/product-lists/{plId}/confirm": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/product-lists/{plId}/amend": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/imports/stage": ["Authenticated+MFA", [], []],
+    "POST /api/v1/operations/warehouse/imports/{batchId}/validate": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_import"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/imports/{batchId}/confirm": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_import"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/imports/{batchId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/grns": ["Authenticated+MFA", ["operations.warehouse.grn_view"], []],
+    "POST /api/v1/operations/warehouse/grns": ["Authenticated+MFA", ["operations.warehouse.grn_manage"], []],
+    "GET /api/v1/operations/warehouse/discrepancy-categories": [
+      "Authenticated+MFA",
+      ["operations.warehouse.grn_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/grns/{grnId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.grn_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/allocations": [
+      "Authenticated+MFA",
+      ["operations.warehouse.grn_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/reconciliation": [
+      "Authenticated+MFA",
+      ["operations.warehouse.reconcile"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/discrepancies": [
+      "Authenticated+MFA",
+      ["operations.warehouse.discrepancy_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/discrepancies/{discrepancyId}/disposition": [
+      "Authenticated+MFA",
+      ["operations.warehouse.discrepancy_dispose"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/verify-and-post": [
+      "Authenticated+MFA",
+      ["operations.warehouse.verify"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/putaway": [
+      "Authenticated+MFA",
+      ["operations.warehouse.putaway"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/balances": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/lots": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/movements": [
+      "Authenticated+MFA",
+      ["operations.warehouse.movement_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/diagnostic": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/correct": [
+      "Authenticated+MFA",
+      ["operations.warehouse.receipt_correct"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock/reclassify-condition": [
+      "Authenticated+MFA",
+      ["operations.warehouse.receipt_correct"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/grns/{grnId}/customer-outputs": [
+      "Authenticated+MFA",
+      ["operations.warehouse.customer_grn_output"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/customer-output": [
+      "Authenticated+MFA",
+      ["operations.warehouse.customer_grn_output"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/customer-outputs/{outputId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.customer_grn_output"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/product-lists/{plId}/close": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pl_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/pallets": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/pallets": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_receive"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/pallets/{palletId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/shelf-life-settings": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "PUT /api/v1/operations/warehouse/masters/shelf-life-settings": [
+      "Authenticated+MFA",
+      ["operations.warehouse.master_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/masters/receiving-exception-mappings": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_view"],
+      []
+    ],
+    "PUT /api/v1/operations/warehouse/masters/receiving-exception-mappings": [
+      "Authenticated+MFA",
+      ["operations.warehouse.master_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/grns/{grnId}/exceptions": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/exceptions": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_receive"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/grns/{grnId}/exceptions/{exceptionId}/generate-billable-service": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_receive"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/reports/monthly-damage": [
+      "Authenticated+MFA",
+      ["operations.warehouse.inbound_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-reconciliations": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-reconciliations/{runId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-reconciliations/three-way": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-reconciliations/{runId}/create-stock-count": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_count"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/period-statement": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/period-statement/export": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock/ageing": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/outbound-register": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-requests": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/outbound-requests/{requestId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-requests/{requestId}/submit": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-requests/{requestId}/approve": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_approve"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-requests/{requestId}/cancel": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-imports/stage": ["Authenticated+MFA", [], []],
+    "POST /api/v1/operations/warehouse/outbound-imports/{batchId}/validate": ["Authenticated+MFA", [], []],
+    "POST /api/v1/operations/warehouse/outbound-imports/{batchId}/confirm": ["Authenticated+MFA", [], []],
+    "GET /api/v1/operations/warehouse/stock/available": ["Authenticated+MFA", [], []],
+    "GET /api/v1/operations/warehouse/stock/reserved": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-requests/{requestId}/reserve": [
+      "Authenticated+MFA",
+      ["operations.warehouse.reserve"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/reservations/{reservationId}/release": [
+      "Authenticated+MFA",
+      ["operations.warehouse.reserve"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/reservations/expire": [
+      "Authenticated+MFA",
+      ["operations.warehouse.reserve"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/release-orders": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/release-orders": [
+      "Authenticated+MFA",
+      ["operations.warehouse.release_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/release-orders/{releaseId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/release-orders/{releaseId}/vendor-view": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/release-orders/{releaseId}/issue": [
+      "Authenticated+MFA",
+      ["operations.warehouse.release_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/release-orders/{releaseId}/cancel": [
+      "Authenticated+MFA",
+      ["operations.warehouse.release_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/release-orders/{releaseId}/pick": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pick_pack"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/release-orders/{releaseId}/pack": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pick_pack"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/dispatches": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/dispatches": [
+      "Authenticated+MFA",
+      ["operations.warehouse.dispatch_post"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/dispatches/{dispatchId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/pods": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/pods": ["Authenticated+MFA", ["operations.warehouse.pod_manage"], []],
+    "GET /api/v1/operations/warehouse/pods/{podId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/pods/{podId}/verify": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pod_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/pods/{podId}/correct": [
+      "Authenticated+MFA",
+      ["operations.warehouse.pod_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/outbound-requests/{requestId}/reconciliation": [
+      "Authenticated+MFA",
+      ["operations.warehouse.reconcile"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/outbound-discrepancies": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-discrepancies": [
+      "Authenticated+MFA",
+      ["operations.warehouse.discrepancy_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/outbound-discrepancies/{discrepancyId}/resolve": [
+      "Authenticated+MFA",
+      ["operations.warehouse.discrepancy_dispose"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/pods/{podId}/customer-outputs": [
+      "Authenticated+MFA",
+      ["operations.warehouse.delivery_output"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/pods/{podId}/customer-output": [
+      "Authenticated+MFA",
+      ["operations.warehouse.delivery_output"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/delivery-outputs/{outputId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.delivery_output"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/returns": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/returns": [
+      "Authenticated+MFA",
+      ["operations.warehouse.return_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/returns/{returnId}/verify-and-post": [
+      "Authenticated+MFA",
+      ["operations.warehouse.return_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/returns/{returnId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.return_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/transfers": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/transfers": [
+      "Authenticated+MFA",
+      ["operations.warehouse.transfer_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/transfers/{transferId}/dispatch": [
+      "Authenticated+MFA",
+      ["operations.warehouse.transfer_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/transfers/{transferId}/receive": [
+      "Authenticated+MFA",
+      ["operations.warehouse.transfer_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/transfers/{transferId}/cancel": [
+      "Authenticated+MFA",
+      ["operations.warehouse.transfer_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/transfers/{transferId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.transfer_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-counts": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-counts": [
+      "Authenticated+MFA",
+      ["operations.warehouse.count_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-counts/{countId}/record": [
+      "Authenticated+MFA",
+      ["operations.warehouse.count_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-counts/{countId}/review": [
+      "Authenticated+MFA",
+      ["operations.warehouse.count_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-counts/{countId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.count_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-adjustments": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-adjustments": [
+      "Authenticated+MFA",
+      ["operations.warehouse.adjustment_prepare"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/stock-adjustments/{adjustmentId}/approve-and-post": [
+      "Authenticated+MFA",
+      ["operations.warehouse.adjustment_approve"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/stock-adjustments/{adjustmentId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.stock_inquiry"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/outbound-discrepancies/{discrepancyId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "GET /api/v1/operations/exceptions": ["Authenticated+MFA", ["operations.warehouse.outbound_view"], []],
+    "GET /api/v1/operations/exceptions/{exceptionId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.outbound_view"],
+      []
+    ],
+    "POST /api/v1/operations/exceptions/{exceptionId}/assign": [
+      "Authenticated+MFA",
+      ["operations.warehouse.discrepancy_resolve"],
+      []
+    ],
+    "GET /api/v1/imports/capabilities": ["Authenticated+MFA", [], []],
+    "GET /api/v1/imports/mappings": ["Authenticated+MFA", ["master.import_mappings.view"], []],
+    "POST /api/v1/imports/mappings": ["Authenticated+MFA", ["master.import_mappings.manage"], []],
+    "GET /api/v1/imports/mappings/{profileId}": ["Authenticated+MFA", ["master.import_mappings.view"], []],
+    "PUT /api/v1/imports/mappings/{profileId}/versions/{versionId}": [
+      "Authenticated+MFA",
+      ["master.import_mappings.manage"],
+      []
+    ],
+    "POST /api/v1/imports/mappings/{profileId}/versions/{versionId}/validate": [
+      "Authenticated+MFA",
+      ["master.import_mappings.view"],
+      []
+    ],
+    "POST /api/v1/imports/mappings/{profileId}/versions/{versionId}/activate": [
+      "Authenticated+MFA",
+      ["master.import_mappings.activate"],
+      []
+    ],
+    "POST /api/v1/imports/mappings/{profileId}/versions/{versionId}/clone": [
+      "Authenticated+MFA",
+      ["master.import_mappings.manage"],
+      []
+    ],
+    "POST /api/v1/imports/mappings/{profileId}/deactivate": [
+      "Authenticated+MFA",
+      ["master.import_mappings.manage"],
+      []
+    ],
+    "POST /api/v1/imports/inspect": ["Authenticated+MFA", ["operations.imports.stage"], []],
+    "GET /api/v1/imports/batches": ["Authenticated+MFA", ["operations.imports.view"], []],
+    "POST /api/v1/imports/batches": ["Authenticated+MFA", ["operations.imports.stage"], []],
+    "POST /api/v1/imports/batches/{batchId}/validate": [
+      "Authenticated+MFA",
+      ["operations.imports.validate"],
+      []
+    ],
+    "GET /api/v1/imports/batches/{batchId}": ["Authenticated+MFA", ["operations.imports.view"], []],
+    "GET /api/v1/imports/batches/{batchId}/rows/{rowId}/candidates": [
+      "Authenticated+MFA",
+      ["operations.imports.view"],
+      []
+    ],
+    "POST /api/v1/imports/batches/{batchId}/rows/{rowId}/resolve-source": [
+      "Authenticated+MFA",
+      ["operations.imports.resolve"],
+      []
+    ],
+    "POST /api/v1/imports/batches/{batchId}/rows/{rowId}/correct": [
+      "Authenticated+MFA",
+      ["operations.imports.validate"],
+      []
+    ],
+    "POST /api/v1/imports/batches/{batchId}/confirm": [
+      "Authenticated+MFA",
+      ["operations.imports.confirm"],
+      []
+    ],
+    "GET /api/v1/imports/batches/{batchId}/evidence": [
+      "Authenticated+MFA",
+      ["operations.imports.evidence_download"],
+      []
+    ],
+    "GET /api/v1/imports/batches/{batchId}/errors/export": [
+      "Authenticated+MFA",
+      ["operations.imports.error_export"],
+      []
+    ],
+    "POST /api/v1/imports/batches/{batchId}/cancel": ["Authenticated+MFA", ["operations.imports.cancel"], []],
+    "GET /api/v1/operations/warehouse/capacity": [
+      "Authenticated+MFA",
+      ["operations.warehouse.capacity_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/capacity": [
+      "Authenticated+MFA",
+      ["operations.warehouse.capacity_manage"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/capacity/utilization": [
+      "Authenticated+MFA",
+      ["operations.warehouse.capacity_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/measurement-rules": [
+      "Authenticated+MFA",
+      ["operations.warehouse.usage_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/measurement-rules": [
+      "Authenticated+MFA",
+      ["operations.warehouse.usage_rule_manage"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/occupancy/reconstruct": [
+      "Authenticated+MFA",
+      ["operations.warehouse.usage_view"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/occupancy/history": [
+      "Authenticated+MFA",
+      ["operations.warehouse.usage_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/storage-billing/calculate": [
+      "Authenticated+MFA",
+      ["operations.warehouse.storage_calculate"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/storage-billing/calculate-multi-site": [
+      "Authenticated+MFA",
+      ["operations.warehouse.storage_calculate"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/storage-billing/calculations/{calculationRunId}": [
+      "Authenticated+MFA",
+      ["operations.warehouse.storage_calculate"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/storage-billing/calculations/{calculationRunId}/annexure": [
+      "Authenticated+MFA",
+      ["operations.warehouse.storage_calculate"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/storage-billing/calculations/{calculationRunId}/review": [
+      "Authenticated+MFA",
+      ["operations.warehouse.period_review"],
+      []
+    ],
+    "GET /api/v1/operations/warehouse/handling-billing/usage": [
+      "Authenticated+MFA",
+      ["operations.warehouse.usage_view"],
+      []
+    ],
+    "POST /api/v1/operations/warehouse/handling-billing/charges": [
+      "Authenticated+MFA",
+      ["operations.warehouse.handling_calculate"],
+      []
+    ],
+    "GET /api/v1/operations/billing/obligations": ["Authenticated+MFA", ["operations.billing.view"], []],
+    "POST /api/v1/operations/billing/obligations": ["Authenticated+MFA", ["operations.billing.confirm"], []],
+    "GET /api/v1/operations/billing/charges": ["Authenticated+MFA", ["operations.billing.view"], []],
+    "GET /api/v1/operations/billing/charges/{chargeId}": [
+      "Authenticated+MFA",
+      ["operations.billing.view"],
+      []
+    ],
+    "POST /api/v1/operations/billing/recurring/generate": [
+      "Authenticated+MFA",
+      ["operations.billing.confirm"],
+      []
+    ],
+    "GET /api/v1/operations/billing/preparations": ["Authenticated+MFA", ["operations.billing.view"], []],
+    "POST /api/v1/operations/billing/preparations": ["Authenticated+MFA", [], []],
+    "GET /api/v1/operations/billing/preparations/{preparationId}": [
+      "Authenticated+MFA",
+      ["operations.billing.view"],
+      []
+    ],
+    "POST /api/v1/operations/billing/preparations/{preparationId}/cancel": [
+      "Authenticated+MFA",
+      ["operations.billing.release"],
+      []
+    ],
+    "POST /api/v1/operations/billing/charges/{chargeId}/correct": [
+      "Authenticated+MFA",
+      ["operations.billing.correct"],
+      []
+    ],
+    "GET /api/v1/operations/billing/history": ["Authenticated+MFA", ["operations.billing.history_view"], []],
+    "GET /api/v1/operations/billing/ledger-summary": ["Authenticated+MFA", ["operations.billing.view"], []],
+    "GET /api/v1/operations/billing/contribution": [
+      "Authenticated+MFA",
+      ["operations.billing.profitability_view"],
+      []
+    ],
+    "GET /api/v1/operations/billing/exceptions": [
+      "Authenticated+MFA",
+      ["operations.billing.exception_manage"],
+      []
+    ],
+    "POST /api/v1/operations/billing/exceptions/{exceptionId}/assign": [
+      "Authenticated+MFA",
+      ["operations.billing.exception_manage"],
+      []
+    ],
+    "POST /api/v1/operations/billing/exceptions/{exceptionId}/resolve": [
+      "Authenticated+MFA",
+      ["operations.billing.exception_manage"],
+      []
+    ],
+    "GET /api/v1/operations/billing/reconciliation/job-charges/preview": [
+      "Authenticated+MFA",
+      ["operations.billing.view"],
+      []
+    ],
+    "POST /api/v1/operations/billing/reconciliation/job-charges/execute": [
+      "Authenticated+MFA",
+      ["operations.billing.prepare"],
+      []
+    ],
+    "GET /api/v1/accounts/dashboard": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "GET /api/v1/accounts/financial-years": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/financial-years": ["Authenticated+MFA", ["finance.period.manage"], []],
+    "GET /api/v1/accounts/financial-periods": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/financial-periods": ["Authenticated+MFA", ["finance.period.manage"], []],
+    "POST /api/v1/accounts/financial-periods/{periodId}/status": ["Authenticated+MFA", [], []],
+    "GET /api/v1/accounts/cost-centres": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/cost-centres": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "GET /api/v1/accounts/account-groups": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/account-groups": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "GET /api/v1/accounts/chart-of-accounts": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/chart-of-accounts": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "GET /api/v1/accounts/numbering-series": [
+      "Authenticated+MFA",
+      [],
+      ["finance.invoice.view", "master.company.view"]
+    ],
+    "POST /api/v1/accounts/numbering-series": ["Authenticated+MFA", ["finance.period.manage"], []],
+    "GET /api/v1/accounts/posting-profiles": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "POST /api/v1/accounts/posting-profiles": ["Authenticated+MFA", ["finance.profile.manage"], []],
+    "POST /api/v1/accounts/posting-profiles/versions/{versionId}/validate": [
+      "Authenticated+MFA",
+      ["finance.profile.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/posting-profiles/versions/{versionId}/approve": [
+      "Authenticated+MFA",
+      ["finance.profile.activate"],
+      []
+    ],
+    "POST /api/v1/accounts/posting-profiles/versions/{versionId}/activate": [
+      "Authenticated+MFA",
+      ["finance.profile.activate"],
+      []
+    ],
+    "POST /api/v1/accounts/posting-profiles/{profileId}/clone": [
+      "Authenticated+MFA",
+      ["finance.profile.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/posting-profiles/versions/{versionId}/deactivate": [
+      "Authenticated+MFA",
+      ["finance.profile.activate"],
+      []
+    ],
+    "GET /api/v1/accounts/purchase-invoices": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "GET /api/v1/accounts/purchase-invoices/{invoiceId}": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "PUT /api/v1/accounts/purchase-invoices/{invoiceId}": ["Authenticated+MFA", ["finance.invoice.edit"], []],
+    "POST /api/v1/accounts/purchase-invoices/intake": ["Authenticated+MFA", [], []],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/submit": [
+      "Authenticated+MFA",
+      ["finance.invoice.submit"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/approve": [
+      "Authenticated+MFA",
+      ["finance.invoice.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/posting-preview": [
+      "Authenticated+MFA",
+      ["finance.invoice.view"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/post": [
+      "Authenticated+MFA",
+      ["finance.invoice.post"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.invoice.cancel"],
+      []
+    ],
+    "GET /api/v1/accounts/matching/eligible-fulfillments": [
+      "Authenticated+MFA",
+      ["finance.invoice.match_prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/match-preview": [
+      "Authenticated+MFA",
+      ["finance.invoice.match_prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/purchase-invoices/{invoiceId}/match-reserve": [
+      "Authenticated+MFA",
+      ["finance.invoice.match_reserve"],
+      []
+    ],
+    "POST /api/v1/accounts/matching/reservations/{reservationId}/release": [
+      "Authenticated+MFA",
+      ["finance.invoice.match_release"],
+      []
+    ],
+    "GET /api/v1/accounts/variances": ["Authenticated+MFA", ["finance.invoice.variance_review"], []],
+    "POST /api/v1/accounts/variances/{varianceId}/resolve": [
+      "Authenticated+MFA",
+      ["finance.invoice.variance_review"],
+      []
+    ],
+    "POST /api/v1/accounts/accruals/recognize": ["Authenticated+MFA", ["finance.invoice.post"], []],
+    "POST /api/v1/accounts/vendor-adjustments": ["Authenticated+MFA", ["finance.adjustment.manage"], []],
+    "POST /api/v1/accounts/documents/{documentId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.reversal.execute"],
+      []
+    ],
+    "GET /api/v1/accounts/tax/purchase-facts": ["Authenticated+MFA", ["finance.tax.review"], []],
+    "GET /api/v1/accounts/journals": ["Authenticated+MFA", ["finance.journal.view"], []],
+    "GET /api/v1/accounts/journals/{journalId}": ["Authenticated+MFA", ["finance.journal.view"], []],
+    "GET /api/v1/accounts/reports/completed-uninvoiced": ["Authenticated+MFA", ["finance.ap.view"], []],
+    "GET /api/v1/accounts/ap/open-items": ["Authenticated+MFA", ["finance.ap.view"], []],
+    "GET /api/v1/accounts/ap/vendor-statement": ["Authenticated+MFA", ["finance.ap.view"], []],
+    "GET /api/v1/accounts/reports/trial-balance": ["Authenticated+MFA", ["finance.reconciliation.view"], []],
+    "GET /api/v1/accounts/reports/general-ledger/{glAccountId}": [
+      "Authenticated+MFA",
+      ["finance.journal.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/control-reconciliation": [
+      "Authenticated+MFA",
+      ["finance.reconciliation.view"],
+      []
+    ],
+    "GET /api/v1/accounts/policies": ["Authenticated+MFA", ["finance.policy.view"], []],
+    "POST /api/v1/accounts/policies": ["Authenticated+MFA", ["finance.policy.manage"], []],
+    "GET /api/v1/accounts/policies/readiness": ["Authenticated+MFA", ["finance.policy.view"], []],
+    "POST /api/v1/accounts/policies/{definitionId}/versions": [
+      "Authenticated+MFA",
+      ["finance.policy.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/policies/versions/{versionId}/approve": [
+      "Authenticated+MFA",
+      ["finance.policy.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/policies/versions/{versionId}/activate": [
+      "Authenticated+MFA",
+      ["finance.policy.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/policies/versions/{versionId}/revoke": [
+      "Authenticated+MFA",
+      ["finance.policy.approve"],
+      []
+    ],
+    "GET /api/v1/accounts/evidence/{evidenceId}": ["Authenticated+MFA", ["finance.evidence.view"], []],
+    "GET /api/v1/accounts/sales-invoices": ["Authenticated+MFA", ["finance.sales_invoice.view"], []],
+    "GET /api/v1/accounts/sales-invoices/{invoiceId}": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/sales-invoices/{invoiceId}": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/from-billing": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/direct-or-milestone": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.direct"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/{invoiceId}/submit": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.submit"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/{invoiceId}/approve": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/{invoiceId}/posting-preview": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.view"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/{invoiceId}/post": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.post"],
+      []
+    ],
+    "POST /api/v1/accounts/sales-invoices/{invoiceId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.cancel"],
+      []
+    ],
+    "GET /api/v1/accounts/pro-forma": ["Authenticated+MFA", ["finance.sales_invoice.view"], []],
+    "POST /api/v1/accounts/pro-forma": ["Authenticated+MFA", ["finance.proforma.manage"], []],
+    "GET /api/v1/accounts/pro-forma/{proFormaId}": ["Authenticated+MFA", ["finance.sales_invoice.view"], []],
+    "POST /api/v1/accounts/pro-forma/{proFormaId}/convert": [
+      "Authenticated+MFA",
+      ["finance.proforma.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/revenue-recognition/recognize": [
+      "Authenticated+MFA",
+      ["finance.revenue.recognize"],
+      []
+    ],
+    "GET /api/v1/accounts/revenue-recognition/unbilled": [
+      "Authenticated+MFA",
+      ["finance.revenue.review"],
+      []
+    ],
+    "GET /api/v1/accounts/revenue-recognition/deferred": [
+      "Authenticated+MFA",
+      ["finance.revenue.review"],
+      []
+    ],
+    "POST /api/v1/accounts/revenue-recognition/deferred/earn": [
+      "Authenticated+MFA",
+      ["finance.revenue.recognize"],
+      []
+    ],
+    "POST /api/v1/accounts/customer-credit-notes": ["Authenticated+MFA", ["finance.credit_note.prepare"], []],
+    "GET /api/v1/accounts/customer-credit-notes/{creditNoteId}": [
+      "Authenticated+MFA",
+      ["finance.sales_invoice.view"],
+      []
+    ],
+    "POST /api/v1/accounts/customer-credit-notes/{creditNoteId}/submit": [
+      "Authenticated+MFA",
+      ["finance.credit_note.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/customer-credit-notes/{creditNoteId}/approve": [
+      "Authenticated+MFA",
+      ["finance.credit_note.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/customer-credit-notes/{creditNoteId}/post": [
+      "Authenticated+MFA",
+      ["finance.credit_note.post"],
+      []
+    ],
+    "GET /api/v1/accounts/ar/open-items": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "GET /api/v1/accounts/ar/customer-statement": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "GET /api/v1/accounts/ar/aging": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "GET /api/v1/accounts/ar/credit-exposure/{customerId}": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "GET /api/v1/accounts/ar/credit-policies": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "POST /api/v1/accounts/ar/credit-policies": ["Authenticated+MFA", ["finance.credit_control.manage"], []],
+    "POST /api/v1/accounts/ar/credit-holds": ["Authenticated+MFA", ["finance.credit_control.manage"], []],
+    "POST /api/v1/accounts/ar/credit-holds/{holdId}/release": [
+      "Authenticated+MFA",
+      ["finance.credit_control.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/tax/sales-facts": ["Authenticated+MFA", ["finance.tax.review"], []],
+    "GET /api/v1/accounts/reports/ar-revenue-reconciliation": [
+      "Authenticated+MFA",
+      ["finance.reconciliation.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/profit-and-loss": [
+      "Authenticated+MFA",
+      ["finance.reconciliation.view"],
+      []
+    ],
+    "GET /api/v1/accounts/company-bank-accounts": [
+      "Authenticated+MFA",
+      ["finance.funding_account.select"],
+      []
+    ],
+    "POST /api/v1/accounts/company-bank-accounts": [
+      "Authenticated+MFA",
+      ["finance.funding_account.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/company-bank-accounts/{bankAccountId}/remittance": [
+      "Authenticated+MFA",
+      ["finance.funding_account.manage"],
+      []
+    ],
+    "PUT /api/v1/accounts/company-bank-accounts/{bankAccountId}/remittance": [
+      "Authenticated+MFA",
+      ["finance.funding_account.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/payment-methods": ["Authenticated+MFA", ["finance.funding_account.select"], []],
+    "POST /api/v1/accounts/payment-methods": ["Authenticated+MFA", ["finance.funding_account.manage"], []],
+    "GET /api/v1/accounts/receipts": ["Authenticated+MFA", ["finance.receipt.view"], []],
+    "POST /api/v1/accounts/receipts": ["Authenticated+MFA", ["finance.receipt.prepare"], []],
+    "GET /api/v1/accounts/receipts/{receiptId}": ["Authenticated+MFA", ["finance.receipt.view"], []],
+    "PUT /api/v1/accounts/receipts/{receiptId}": ["Authenticated+MFA", ["finance.receipt.prepare"], []],
+    "POST /api/v1/accounts/receipts/{receiptId}/submit": [
+      "Authenticated+MFA",
+      ["finance.receipt.submit"],
+      []
+    ],
+    "POST /api/v1/accounts/receipts/{receiptId}/approve": [
+      "Authenticated+MFA",
+      ["finance.receipt.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/receipts/{receiptId}/posting-preview": [
+      "Authenticated+MFA",
+      ["finance.receipt.view"],
+      []
+    ],
+    "POST /api/v1/accounts/receipts/{receiptId}/post": ["Authenticated+MFA", ["finance.receipt.post"], []],
+    "POST /api/v1/accounts/receipts/{receiptId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.receipt.cancel"],
+      []
+    ],
+    "POST /api/v1/accounts/receipts/{receiptId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.receipt.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/advances": ["Authenticated+MFA", ["finance.advance.view"], []],
+    "GET /api/v1/accounts/advances/{advanceId}": ["Authenticated+MFA", ["finance.advance.view"], []],
+    "POST /api/v1/accounts/advances/allocate": ["Authenticated+MFA", ["finance.advance.allocate"], []],
+    "POST /api/v1/accounts/advances/{advanceId}/transfer-restriction": [
+      "Authenticated+MFA",
+      ["finance.advance.transfer"],
+      []
+    ],
+    "GET /api/v1/accounts/advances/prior-tax": ["Authenticated+MFA", ["finance.advance.view"], []],
+    "POST /api/v1/accounts/advances/prior-tax/consume": [
+      "Authenticated+MFA",
+      ["finance.advance.allocate"],
+      []
+    ],
+    "GET /api/v1/accounts/customer-credits": ["Authenticated+MFA", ["finance.ar.view"], []],
+    "POST /api/v1/accounts/customer-credits/allocate": ["Authenticated+MFA", ["finance.credit.allocate"], []],
+    "POST /api/v1/accounts/allocations/{allocationId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.receipt.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/refunds": ["Authenticated+MFA", ["finance.refund.view"], []],
+    "POST /api/v1/accounts/refunds": ["Authenticated+MFA", ["finance.refund.prepare"], []],
+    "GET /api/v1/accounts/refunds/{refundId}": ["Authenticated+MFA", ["finance.refund.view"], []],
+    "POST /api/v1/accounts/refunds/{refundId}/approve": ["Authenticated+MFA", ["finance.refund.approve"], []],
+    "POST /api/v1/accounts/refunds/{refundId}/post": ["Authenticated+MFA", ["finance.refund.post"], []],
+    "POST /api/v1/accounts/refunds/{refundId}/cancel": ["Authenticated+MFA", ["finance.refund.prepare"], []],
+    "GET /api/v1/accounts/received-cheques": ["Authenticated+MFA", ["finance.pdc.view"], []],
+    "POST /api/v1/accounts/received-cheques": ["Authenticated+MFA", ["finance.pdc.register"], []],
+    "GET /api/v1/accounts/received-cheques/{instrumentId}": ["Authenticated+MFA", ["finance.pdc.view"], []],
+    "POST /api/v1/accounts/received-cheques/{instrumentId}/custody": [
+      "Authenticated+MFA",
+      ["finance.pdc.custody"],
+      []
+    ],
+    "POST /api/v1/accounts/received-cheques/{instrumentId}/present": [
+      "Authenticated+MFA",
+      ["finance.pdc.present"],
+      []
+    ],
+    "POST /api/v1/accounts/received-cheques/{instrumentId}/clear": [
+      "Authenticated+MFA",
+      ["finance.pdc.clear"],
+      []
+    ],
+    "POST /api/v1/accounts/received-cheques/{instrumentId}/bounce": [
+      "Authenticated+MFA",
+      ["finance.pdc.bounce"],
+      []
+    ],
+    "POST /api/v1/accounts/received-cheques/{instrumentId}/replace": [
+      "Authenticated+MFA",
+      ["finance.pdc.replace"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/customer-collections": [
+      "Authenticated+MFA",
+      ["finance.collection.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/advance-balances": ["Authenticated+MFA", ["finance.advance.view"], []],
+    "GET /api/v1/accounts/reports/cash-bank-funding": ["Authenticated+MFA", ["finance.collection.view"], []],
+    "GET /api/v1/accounts/reports/realized-fx": ["Authenticated+MFA", ["finance.collection.view"], []],
+    "GET /api/v1/accounts/reports/customer-settlement-reconciliation": [
+      "Authenticated+MFA",
+      ["finance.reconciliation.view"],
+      []
+    ],
+    "GET /api/v1/accounts/vendor-bank-accounts": ["Authenticated+MFA", ["finance.vendor_payment.view"], []],
+    "POST /api/v1/accounts/vendor-bank-accounts": ["Authenticated+MFA", ["finance.vendor_bank.manage"], []],
+    "GET /api/v1/accounts/vendor-bank-accounts/{bankAccountId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/vendor-bank-accounts/{bankAccountId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_bank.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-bank-accounts/{bankAccountId}/verify": [
+      "Authenticated+MFA",
+      ["finance.vendor_bank.verify"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-bank-accounts/{bankAccountId}/deactivate": [
+      "Authenticated+MFA",
+      ["finance.vendor_bank.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/vendor-payments": ["Authenticated+MFA", ["finance.vendor_payment.view"], []],
+    "POST /api/v1/accounts/vendor-payments": ["Authenticated+MFA", ["finance.vendor_payment.prepare"], []],
+    "GET /api/v1/accounts/vendor-payments/{paymentId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/vendor-payments/{paymentId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/submit": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.submit"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/approve": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/posting-preview": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.view"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/post": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.post"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.cancel"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-payments/{paymentId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/vendor-advances": ["Authenticated+MFA", ["finance.vendor_advance.view"], []],
+    "GET /api/v1/accounts/vendor-advances/{advanceId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_advance.view"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-advances/allocate": [
+      "Authenticated+MFA",
+      ["finance.vendor_advance.allocate"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-advances/{advanceId}/transfer-restriction": [
+      "Authenticated+MFA",
+      ["finance.vendor_advance.transfer"],
+      []
+    ],
+    "GET /api/v1/accounts/supplier-credits": ["Authenticated+MFA", ["finance.vendor_payment.view"], []],
+    "POST /api/v1/accounts/supplier-credits/allocate": [
+      "Authenticated+MFA",
+      ["finance.vendor_credit.allocate"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-allocations/{allocationId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.vendor_payment.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/vendor-refunds": ["Authenticated+MFA", ["finance.vendor_refund.view"], []],
+    "POST /api/v1/accounts/vendor-refunds": ["Authenticated+MFA", ["finance.vendor_refund.prepare"], []],
+    "GET /api/v1/accounts/vendor-refunds/{refundDocumentId}": [
+      "Authenticated+MFA",
+      ["finance.vendor_refund.view"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-refunds/{refundDocumentId}/approve": [
+      "Authenticated+MFA",
+      ["finance.vendor_refund.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-refunds/{refundDocumentId}/post": [
+      "Authenticated+MFA",
+      ["finance.vendor_refund.post"],
+      []
+    ],
+    "POST /api/v1/accounts/vendor-refunds/{refundDocumentId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.vendor_refund.prepare"],
+      []
+    ],
+    "GET /api/v1/accounts/issued-cheques": ["Authenticated+MFA", ["finance.issued_pdc.view"], []],
+    "POST /api/v1/accounts/issued-cheques": ["Authenticated+MFA", ["finance.issued_pdc.issue"], []],
+    "GET /api/v1/accounts/issued-cheques/{instrumentId}": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.view"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/handover": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.handover"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/present": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.present"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/clear": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.clear"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/bounce": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.bounce"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/replace": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.replace"],
+      []
+    ],
+    "POST /api/v1/accounts/issued-cheques/{instrumentId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.issued_pdc.cancel"],
+      []
+    ],
+    "GET /api/v1/accounts/ap-open-items": ["Authenticated+MFA", ["finance.ap_settlement.view"], []],
+    "GET /api/v1/accounts/reports/vendor-statement": [
+      "Authenticated+MFA",
+      ["finance.ap_settlement.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/ap-aging": ["Authenticated+MFA", ["finance.ap_settlement.view"], []],
+    "GET /api/v1/accounts/reports/ap-settlement-reconciliation": [
+      "Authenticated+MFA",
+      ["finance.ap_settlement.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/financial-years/{yearId}": ["Authenticated+MFA", ["finance.period.manage"], []],
+    "POST /api/v1/accounts/financial-years/{yearId}/close": [
+      "Authenticated+MFA",
+      ["finance.period.close"],
+      []
+    ],
+    "GET /api/v1/accounts/financial-periods/{periodId}/closing-preview": [
+      "Authenticated+MFA",
+      ["finance.period.manage"],
+      []
+    ],
+    "PUT /api/v1/accounts/cost-centres/{costCentreId}": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "POST /api/v1/accounts/cost-centres/{costCentreId}/deactivate": [
+      "Authenticated+MFA",
+      ["finance.coa.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/account-groups/{groupId}": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "PUT /api/v1/accounts/account-groups/{groupId}": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "POST /api/v1/accounts/account-groups/{groupId}/deactivate": [
+      "Authenticated+MFA",
+      ["finance.coa.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/chart-of-accounts/search": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "GET /api/v1/accounts/chart-of-accounts/{accountId}": ["Authenticated+MFA", ["finance.invoice.view"], []],
+    "PUT /api/v1/accounts/chart-of-accounts/{accountId}": ["Authenticated+MFA", ["finance.coa.manage"], []],
+    "POST /api/v1/accounts/chart-of-accounts/{accountId}/deactivate": [
+      "Authenticated+MFA",
+      ["finance.coa.manage"],
+      []
+    ],
+    "GET /api/v1/accounts/opening-balances": ["Authenticated+MFA", ["finance.opening_balance.view"], []],
+    "POST /api/v1/accounts/opening-balances": ["Authenticated+MFA", ["finance.opening_balance.prepare"], []],
+    "GET /api/v1/accounts/opening-balances/{batchId}": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/opening-balances/{batchId}": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/opening-balances/{batchId}/submit": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/opening-balances/{batchId}/approve": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/opening-balances/{batchId}/post": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.post"],
+      []
+    ],
+    "POST /api/v1/accounts/opening-balances/{batchId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.reversal.execute"],
+      []
+    ],
+    "POST /api/v1/accounts/opening-balances/{batchId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.opening_balance.prepare"],
+      []
+    ],
+    "GET /api/v1/accounts/journal-vouchers": ["Authenticated+MFA", ["finance.journal_voucher.view"], []],
+    "POST /api/v1/accounts/journal-vouchers": ["Authenticated+MFA", ["finance.journal_voucher.prepare"], []],
+    "GET /api/v1/accounts/journal-vouchers/{documentId}": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.view"],
+      []
+    ],
+    "PUT /api/v1/accounts/journal-vouchers/{documentId}": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/submit": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/approve": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/posting-preview": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.view"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/post": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.post"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/journal-vouchers/{documentId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.journal_voucher.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/contra-vouchers": ["Authenticated+MFA", ["finance.contra.view"], []],
+    "POST /api/v1/accounts/contra-vouchers": ["Authenticated+MFA", ["finance.contra.prepare"], []],
+    "GET /api/v1/accounts/contra-vouchers/{documentId}": ["Authenticated+MFA", ["finance.contra.view"], []],
+    "POST /api/v1/accounts/contra-vouchers/{documentId}/submit": [
+      "Authenticated+MFA",
+      ["finance.contra.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/contra-vouchers/{documentId}/approve": [
+      "Authenticated+MFA",
+      ["finance.contra.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/contra-vouchers/{documentId}/post": [
+      "Authenticated+MFA",
+      ["finance.contra.post"],
+      []
+    ],
+    "POST /api/v1/accounts/contra-vouchers/{documentId}/cancel": [
+      "Authenticated+MFA",
+      ["finance.contra.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/contra-vouchers/{documentId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.contra.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/journals/register": ["Authenticated+MFA", ["finance.journal.view"], []],
+    "GET /api/v1/accounts/reports/general-ledger/{glAccountId}/statement": [
+      "Authenticated+MFA",
+      ["finance.journal.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/trial-balance/summary": [
+      "Authenticated+MFA",
+      ["finance.statement.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/profit-and-loss/summary": [
+      "Authenticated+MFA",
+      ["finance.statement.view"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/balance-sheet": ["Authenticated+MFA", ["finance.statement.view"], []],
+    "GET /api/v1/accounts/reports/control-reconciliation/comprehensive": [
+      "Authenticated+MFA",
+      ["finance.reconciliation.view"],
+      []
+    ],
+    "GET /api/v1/accounts/vat/register": ["Authenticated+MFA", ["finance.vat.view"], []],
+    "GET /api/v1/accounts/reports/vat-reconciliation": ["Authenticated+MFA", ["finance.vat.view"], []],
+    "GET /api/v1/accounts/vat/reporting-periods": ["Authenticated+MFA", ["finance.vat.view"], []],
+    "POST /api/v1/accounts/vat/reporting-periods": ["Authenticated+MFA", ["finance.vat.manage"], []],
+    "POST /api/v1/accounts/vat/reporting-periods/{periodId}/prepare-return": [
+      "Authenticated+MFA",
+      ["finance.vat_return.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/vat/returns/{snapshotId}/approve": [
+      "Authenticated+MFA",
+      ["finance.vat_return.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/vat/reporting-periods/{periodId}/submission-evidence": [
+      "Authenticated+MFA",
+      ["finance.vat_return.submit"],
+      []
+    ],
+    "POST /api/v1/accounts/vat/settlements": ["Authenticated+MFA", ["finance.vat.settle"], []],
+    "POST /api/v1/accounts/vat/settlements/{settlementId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.vat.settle"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/statements/import": [
+      "Authenticated+MFA",
+      ["finance.bank_statement.import"],
+      []
+    ],
+    "GET /api/v1/accounts/bank-reconciliation/statements": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.view"],
+      []
+    ],
+    "GET /api/v1/accounts/bank-reconciliation/statements/{importId}": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.view"],
+      []
+    ],
+    "GET /api/v1/accounts/bank-reconciliation/statement-lines": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.view"],
+      []
+    ],
+    "GET /api/v1/accounts/bank-reconciliation/sessions": ["Authenticated+MFA", ["finance.bank_rec.view"], []],
+    "POST /api/v1/accounts/bank-reconciliation/sessions": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.match"],
+      []
+    ],
+    "GET /api/v1/accounts/bank-reconciliation/sessions/{sessionId}": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.view"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/resume": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.match"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/suggestions": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.view"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/matches": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.match"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/matches/{matchId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.reverse"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/adjustments": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.adjust"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/approve": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.close"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/close": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.close"],
+      []
+    ],
+    "POST /api/v1/accounts/bank-reconciliation/sessions/{sessionId}/reopen": [
+      "Authenticated+MFA",
+      ["finance.bank_rec.reopen"],
+      []
+    ],
+    "GET /api/v1/accounts/exchange-rates": ["Authenticated+MFA", ["finance.journal.view"], []],
+    "POST /api/v1/accounts/exchange-rates": ["Authenticated+MFA", ["finance.fx_rate.manage"], []],
+    "POST /api/v1/accounts/fx-revaluations/preview": ["Authenticated+MFA", ["finance.fx_reval.prepare"], []],
+    "POST /api/v1/accounts/fx-revaluations/{batchId}/approve": [
+      "Authenticated+MFA",
+      ["finance.fx_reval.approve"],
+      []
+    ],
+    "POST /api/v1/accounts/fx-revaluations/{batchId}/post": [
+      "Authenticated+MFA",
+      ["finance.fx_reval.post"],
+      []
+    ],
+    "POST /api/v1/accounts/fx-revaluations/{batchId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.fx_reval.reverse"],
+      []
+    ],
+    "GET /api/v1/accounts/reports/fx-reconciliation": ["Authenticated+MFA", ["finance.statement.view"], []],
+    "GET /api/v1/accounts/financial-periods/{periodId}/readiness": [
+      "Authenticated+MFA",
+      ["finance.period.manage"],
+      []
+    ],
+    "POST /api/v1/accounts/year-end-closings/preview": [
+      "Authenticated+MFA",
+      ["finance.year_close.prepare"],
+      []
+    ],
+    "POST /api/v1/accounts/year-end-closings/{closingBatchId}/approve": [
+      "Authenticated+MFA",
+      ["finance.year_close.post"],
+      []
+    ],
+    "POST /api/v1/accounts/year-end-closings/{closingBatchId}/post": [
+      "Authenticated+MFA",
+      ["finance.year_close.post"],
+      []
+    ],
+    "POST /api/v1/accounts/year-end-closings/{closingBatchId}/reverse": [
+      "Authenticated+MFA",
+      ["finance.year_close.reverse"],
+      []
+    ],
+    "POST /api/v1/portal/invitations/accept": ["Anonymous", [], []],
+    "GET /api/v1/portal/me": ["Authenticated+MFA", [], []],
+    "GET /api/v1/portal/documents": ["Authenticated+MFA", ["portal.documents.view"], []],
+    "POST /api/v1/portal/documents/upload": ["Authenticated+MFA", ["portal.documents.upload"], []],
+    "GET /api/v1/portal/documents/{id}/download": ["Authenticated+MFA", ["portal.documents.download"], []],
+    "GET /api/v1/portal/collaboration/threads": ["Authenticated+MFA", ["portal.collaboration.view"], []],
+    "POST /api/v1/portal/collaboration/threads": ["Authenticated+MFA", ["portal.collaboration.post"], []],
+    "GET /api/v1/portal/collaboration/threads/{id}": ["Authenticated+MFA", ["portal.collaboration.view"], []],
+    "POST /api/v1/portal/collaboration/threads/{id}/messages": [
+      "Authenticated+MFA",
+      ["portal.collaboration.post"],
+      []
+    ],
+    "GET /api/v1/portal/notifications": ["Authenticated+MFA", ["portal.notifications.view"], []],
+    "POST /api/v1/portal/notifications/{id}/read": ["Authenticated+MFA", ["portal.notifications.view"], []],
+    "GET /api/v1/portal/customer/dashboard": ["PortalCustomer", ["portal.customer.dashboard.view"], []],
+    "GET /api/v1/portal/customer/enquiries": ["PortalCustomer", ["portal.customer.enquiry.view"], []],
+    "POST /api/v1/portal/customer/enquiries": ["PortalCustomer", ["portal.customer.enquiry.create"], []],
+    "GET /api/v1/portal/customer/quotations": ["PortalCustomer", ["portal.customer.quotation.view"], []],
+    "GET /api/v1/portal/customer/quotations/{id}": ["PortalCustomer", ["portal.customer.quotation.view"], []],
+    "POST /api/v1/portal/customer/quotations/{id}/respond": [
+      "PortalCustomer",
+      ["portal.customer.quotation.respond"],
+      []
+    ],
+    "GET /api/v1/portal/customer/contracts": ["PortalCustomer", ["portal.customer.contract.view"], []],
+    "GET /api/v1/portal/customer/projects": ["PortalCustomer", ["portal.customer.project.view"], []],
+    "GET /api/v1/portal/customer/service-orders": [
+      "PortalCustomer",
+      ["portal.customer.service_order.view"],
+      []
+    ],
+    "GET /api/v1/portal/customer/jobs": ["PortalCustomer", ["portal.customer.job.view"], []],
+    "GET /api/v1/portal/customer/warehouse/stock": ["PortalCustomer", ["portal.customer.warehouse.view"], []],
+    "GET /api/v1/portal/customer/warehouse/stock/export": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/portal/customer/warehouse/period-statement": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/portal/customer/warehouse/period-statement/export": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/portal/customer/warehouse/damage-report": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/portal/customer/warehouse/product-lists": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.request"],
+      []
+    ],
+    "POST /api/v1/portal/customer/warehouse/release-requests": [
+      "PortalCustomer",
+      ["portal.customer.warehouse.request"],
+      []
+    ],
+    "GET /api/v1/portal/customer/invoices": ["PortalCustomer", ["portal.customer.invoice.view"], []],
+    "GET /api/v1/portal/customer/statements": ["PortalCustomer", ["portal.customer.statement.view"], []],
+    "GET /api/v1/portal/customer/receipts": ["PortalCustomer", ["portal.customer.statement.view"], []],
+    "POST /api/v1/portal/customer/payment-evidence": [
+      "PortalCustomer",
+      ["portal.customer.statement.view"],
+      []
+    ],
+    "POST /api/v1/portal/customer/exceptions": ["PortalCustomer", ["portal.customer.exception.submit"], []],
+    "GET /api/v1/portal/vendor/dashboard": ["PortalVendor", ["portal.vendor.dashboard.view"], []],
+    "GET /api/v1/portal/vendor/purchase-orders": ["PortalVendor", ["portal.vendor.po.view"], []],
+    "GET /api/v1/portal/vendor/purchase-orders/{id}": ["PortalVendor", ["portal.vendor.po.view"], []],
+    "POST /api/v1/portal/vendor/purchase-orders/{id}/acknowledge": [
+      "PortalVendor",
+      ["portal.vendor.po.acknowledge"],
+      []
+    ],
+    "GET /api/v1/portal/vendor/jobs": ["PortalVendor", ["portal.vendor.job.view"], []],
+    "POST /api/v1/portal/vendor/jobs/{id}/work-status": [
+      "PortalVendor",
+      ["portal.vendor.completion.submit"],
+      []
+    ],
+    "GET /api/v1/portal/vendor/warehouse/release-orders": [
+      "PortalVendor",
+      ["portal.vendor.warehouse.view"],
+      []
+    ],
+    "GET /api/v1/portal/vendor/warehouse/authorized-warehouses": [
+      "PortalVendor",
+      ["portal.vendor.warehouse.view"],
+      []
+    ],
+    "POST /api/v1/portal/vendor/warehouse/grn-uploads": ["PortalVendor", ["portal.vendor.grn.upload"], []],
+    "POST /api/v1/portal/vendor/warehouse/pod-uploads": ["PortalVendor", ["portal.vendor.pod.upload"], []],
+    "POST /api/v1/portal/vendor/invoice-submissions": ["PortalVendor", ["portal.vendor.invoice.submit"], []],
+    "GET /api/v1/portal/vendor/payments": ["PortalVendor", ["portal.vendor.payment.view"], []],
+    "GET /api/v1/portal/vendor/statements": ["PortalVendor", ["portal.vendor.statement.view"], []],
+    "POST /api/v1/portal/vendor/exceptions": ["PortalVendor", ["portal.vendor.exception.submit"], []],
+    "GET /api/v1/portal/admin/invitations": ["Authenticated+MFA", ["portal.admin.view"], []],
+    "POST /api/v1/portal/admin/invitations": ["Authenticated+MFA", ["portal.admin.invitations.manage"], []],
+    "POST /api/v1/portal/admin/invitations/{id}/resend": [
+      "Authenticated+MFA",
+      ["portal.admin.invitations.manage"],
+      []
+    ],
+    "POST /api/v1/portal/admin/invitations/{id}/cancel": [
+      "Authenticated+MFA",
+      ["portal.admin.invitations.manage"],
+      []
+    ],
+    "GET /api/v1/portal/admin/memberships": ["Authenticated+MFA", ["portal.admin.view"], []],
+    "POST /api/v1/portal/admin/memberships/{id}/revoke": [
+      "Authenticated+MFA",
+      ["portal.admin.memberships.manage"],
+      []
+    ],
+    "POST /api/v1/portal/admin/users/{id}/suspend": [
+      "Authenticated+MFA",
+      ["portal.admin.memberships.manage"],
+      []
+    ],
+    "POST /api/v1/portal/admin/users/{id}/reactivate": [
+      "Authenticated+MFA",
+      ["portal.admin.memberships.manage"],
+      []
+    ],
+    "POST /api/v1/portal/admin/documents/share": ["Authenticated+MFA", ["portal.admin.documents.manage"], []],
+    "POST /api/v1/portal/admin/documents/{id}/revoke": [
+      "Authenticated+MFA",
+      ["portal.admin.documents.manage"],
+      []
+    ],
+    "GET /api/v1/portal/admin/submissions": ["Authenticated+MFA", ["portal.admin.submissions.view"], []],
+    "GET /api/v1/portal/admin/submissions/{id}": ["Authenticated+MFA", ["portal.admin.submissions.view"], []],
+    "POST /api/v1/portal/admin/submissions/{id}/assign": [
+      "Authenticated+MFA",
+      ["portal.admin.submissions.review"],
+      []
+    ],
+    "POST /api/v1/portal/admin/submissions/{id}/review": [
+      "Authenticated+MFA",
+      ["portal.admin.submissions.review"],
+      []
+    ],
+    "POST /api/v1/portal/admin/submissions/{id}/process": [
+      "Authenticated+MFA",
+      ["portal.admin.submissions.process"],
+      []
+    ],
+    "GET /api/v1/documents/types": ["Authenticated+MFA", ["documents.type.view"], []],
+    "PUT /api/v1/documents/types": ["Authenticated+MFA", ["documents.type.manage"], []],
+    "GET /api/v1/documents/branding": ["Authenticated+MFA", ["documents.branding.view"], []],
+    "PUT /api/v1/documents/branding": ["Authenticated+MFA", ["documents.branding.manage"], []],
+    "GET /api/v1/documents/templates": ["Authenticated+MFA", ["documents.template.view"], []],
+    "POST /api/v1/documents/templates": ["Authenticated+MFA", ["documents.template.create"], []],
+    "GET /api/v1/documents/templates/{id}": ["Authenticated+MFA", ["documents.template.view"], []],
+    "PUT /api/v1/documents/templates/{id}/versions/{versionNumber}": [
+      "Authenticated+MFA",
+      ["documents.template.edit"],
+      []
+    ],
+    "POST /api/v1/documents/templates/{id}/activate": [
+      "Authenticated+MFA",
+      ["documents.template.activate"],
+      []
+    ],
+    "GET /api/v1/documents/templates/{id}/preview": ["Authenticated+MFA", ["documents.preview"], []],
+    "POST /api/v1/documents/preview": ["Authenticated+MFA", ["documents.preview"], []],
+    "POST /api/v1/documents/generate": ["Authenticated+MFA", ["documents.generate"], []],
+    "GET /api/v1/documents/artifacts": ["Authenticated+MFA", ["documents.history.view"], []],
+    "GET /api/v1/documents/artifacts/{id}": [
+      "Authenticated+MFA",
+      [],
+      ["documents.download", "portal.documents.view"]
+    ],
+    "GET /api/v1/documents/artifacts/{id}/download": [
+      "Authenticated+MFA",
+      [],
+      ["documents.download", "portal.documents.download"]
+    ],
+    "POST /api/v1/documents/artifacts/{id}/reprint": ["Authenticated+MFA", ["documents.reprint"], []],
+    "POST /api/v1/documents/artifacts/{id}/share": ["Authenticated+MFA", ["documents.share"], []],
+    "POST /api/v1/documents/artifacts/{id}/revoke-share": [
+      "Authenticated+MFA",
+      ["documents.share.revoke"],
+      []
+    ],
+    "POST /api/v1/documents/artifacts/{id}/deliver": [
+      "Authenticated+MFA",
+      ["documents.delivery.request"],
+      []
+    ],
+    "GET /api/v1/documents/deliveries": ["Authenticated+MFA", ["documents.history.view"], []],
+    "GET /api/v1/documents/deliveries/{id}": ["Authenticated+MFA", ["documents.history.view"], []],
+    "POST /api/v1/documents/deliveries/{id}/retry": ["Authenticated+MFA", ["documents.delivery.request"], []],
+    "POST /api/v1/documents/attachments": ["Authenticated+MFA", ["documents.attachment.upload"], []],
+    "GET /api/v1/documents/attachments/{id}/download": [
+      "Authenticated+MFA",
+      [],
+      ["documents.attachment.view", "portal.documents.download"]
+    ],
+    "POST /api/v1/documents/attachments/{id}/revoke": [
+      "Authenticated+MFA",
+      ["documents.attachment.revoke"],
+      []
+    ],
+    "POST /api/v1/documents/exports": ["Authenticated+MFA", [], []],
+    "GET /api/v1/documents/exports/history": ["Authenticated+MFA", ["documents.history.view"], []],
+    "GET /api/v1/reports/catalogue": ["Authenticated+MFA", ["reports.catalogue.view"], []],
+    "GET /api/v1/reports/kpis": ["Authenticated+MFA", ["reports.catalogue.view"], []],
+    "POST /api/v1/reports/{reportCode}/execute": ["Authenticated+MFA", [], []],
+    "POST /api/v1/reports/{reportCode}/drilldown": ["Authenticated+MFA", [], []],
+    "POST /api/v1/reports/{reportCode}/export": ["Authenticated+MFA", [], []],
+    "GET /api/v1/reports/exceptions": ["Authenticated+MFA", ["reports.exceptions.view"], []],
+    "GET /api/v1/reports/saved-filters": ["Authenticated+MFA", [], []],
+    "PUT /api/v1/reports/saved-filters": ["Authenticated+MFA", [], []],
+    "DELETE /api/v1/reports/saved-filters/{id}": ["Authenticated+MFA", [], []],
+    "POST /api/v1/dashboards/executive": ["Authenticated+MFA", ["dashboards.executive.view"], []],
+    "POST /api/v1/dashboards/{dashboardCode}": ["Authenticated+MFA", [], []],
+    "GET /api/v1/dashboards/preferences/{dashboardCode}": ["Authenticated+MFA", [], []],
+    "PUT /api/v1/dashboards/preferences": ["Authenticated+MFA", [], []],
+    "GET /api/v1/notifications": ["Authenticated+MFA", ["notifications.view"], []],
+    "GET /api/v1/notifications/unread-count": ["Authenticated+MFA", ["notifications.view"], []],
+    "POST /api/v1/notifications/{id}/read": ["Authenticated+MFA", ["notifications.view"], []],
+    "POST /api/v1/notifications/read-all": ["Authenticated+MFA", ["notifications.view"], []],
+    "GET /api/v1/notifications/preferences/catalogue": ["Authenticated+MFA", ["notifications.view"], []],
+    "GET /api/v1/notifications/preferences": ["Authenticated+MFA", ["notifications.view"], []],
+    "PUT /api/v1/notifications/preferences": ["Authenticated+MFA", ["notifications.manage"], []],
+    "GET /api/v1/notifications/templates": ["Authenticated+MFA", ["notifications.templates.view"], []],
+    "POST /api/v1/notifications/templates": ["Authenticated+MFA", ["notifications.templates.manage"], []],
+    "POST /api/v1/notifications/templates/preview": [
+      "Authenticated+MFA",
+      ["notifications.templates.view"],
+      []
+    ],
+    "GET /api/v1/notifications/rules": ["Authenticated+MFA", ["notifications.templates.view"], []],
+    "PUT /api/v1/notifications/rules": ["Authenticated+MFA", ["notifications.manage"], []],
+    "GET /api/v1/notifications/deliveries": ["Authenticated+MFA", ["notifications.deliveries.view"], []],
+    "POST /api/v1/notifications/deliveries/{id}/reconcile": [
+      "Authenticated+MFA",
+      ["notifications.deliveries.reconcile"],
+      []
+    ],
+    "POST /api/v1/notifications/deliveries/{id}/retry": [
+      "Authenticated+MFA",
+      ["notifications.deliveries.reconcile"],
+      []
+    ],
+    "GET /api/v1/automation/health": ["Authenticated+MFA", ["automation.health.view"], []],
+    "GET /api/v1/automation/workers": ["Authenticated+MFA", ["automation.dashboard.view"], []],
+    "GET /api/v1/automation/handlers": ["Authenticated+MFA", ["automation.jobs.view"], []],
+    "GET /api/v1/automation/outbox": ["Authenticated+MFA", ["automation.executions.view"], []],
+    "POST /api/v1/automation/outbox/{id}/retry": ["Authenticated+MFA", ["automation.executions.retry"], []],
+    "GET /api/v1/automation/jobs": ["Authenticated+MFA", ["automation.jobs.view"], []],
+    "POST /api/v1/automation/jobs": ["Authenticated+MFA", ["automation.jobs.manage"], []],
+    "POST /api/v1/automation/jobs/{jobCode}/run": ["Authenticated+MFA", ["automation.jobs.run"], []],
+    "GET /api/v1/automation/schedules": ["Authenticated+MFA", ["automation.schedules.view"], []],
+    "POST /api/v1/automation/schedules": ["Authenticated+MFA", ["automation.schedules.manage"], []],
+    "POST /api/v1/automation/schedules/{id}/pause": [
+      "Authenticated+MFA",
+      ["automation.schedules.manage"],
+      []
+    ],
+    "POST /api/v1/automation/schedules/{id}/resume": [
+      "Authenticated+MFA",
+      ["automation.schedules.manage"],
+      []
+    ],
+    "GET /api/v1/automation/misfires": ["Authenticated+MFA", ["automation.schedules.view"], []],
+    "POST /api/v1/automation/misfires/{id}/resolve": [
+      "Authenticated+MFA",
+      ["automation.schedules.resolve_misfire"],
+      []
+    ],
+    "GET /api/v1/automation/executions": ["Authenticated+MFA", ["automation.executions.view"], []],
+    "GET /api/v1/automation/executions/{id}/attempts": [
+      "Authenticated+MFA",
+      ["automation.executions.view"],
+      []
+    ],
+    "POST /api/v1/automation/executions/{id}/retry": [
+      "Authenticated+MFA",
+      ["automation.executions.retry"],
+      []
+    ],
+    "POST /api/v1/automation/executions/{id}/cancel": [
+      "Authenticated+MFA",
+      ["automation.executions.cancel"],
+      []
+    ],
+    "GET /api/v1/automation/dead-letters": ["Authenticated+MFA", ["automation.dead_letters.view"], []],
+    "POST /api/v1/automation/dead-letters/{id}/retry": [
+      "Authenticated+MFA",
+      ["automation.executions.retry"],
+      []
+    ],
+    "GET /api/v1/billing/automation-runs": ["Authenticated+MFA", ["billing.automation.view"], []],
+    "GET /api/v1/billing/automation-runs/{runId}/items": [
+      "Authenticated+MFA",
+      ["billing.automation.view"],
+      []
+    ],
+    "POST /api/v1/billing/automation-runs/run": ["Authenticated+MFA", ["billing.automation.run"], []],
+    "GET /api/v1/reports/schedules": ["Authenticated+MFA", ["reports.schedules.view"], []],
+    "POST /api/v1/reports/schedules": ["Authenticated+MFA", ["reports.schedules.manage"], []],
+    "GET /api/v1/reports/schedules/{id}/runs": ["Authenticated+MFA", ["reports.schedules.view"], []],
+    "POST /api/v1/reports/export-jobs": ["Authenticated+MFA", ["reports.export_jobs.create"], []],
+    "POST /api/v1/operations/exceptions/{exceptionId}/resolve": [
+      "Authenticated+MFA",
+      [],
+      [],
+      [
+        {
+          "when": "sourceDomain == Billing",
+          "required": ["operations.billing.exception_manage"],
+          "anyOf": []
+        },
+        {
+          "when": "sourceDomain in [WarehouseInbound, WarehouseOutbound]",
+          "required": ["operations.warehouse.discrepancy_dispose"],
+          "anyOf": []
+        },
+        {
+          "when": "sourceDomain == Procurement",
+          "required": ["finance.invoice.variance_review"],
+          "anyOf": []
+        },
+        { "when": "sourceDomain == Portal", "required": ["portal.admin.submissions.review"], "anyOf": [] }
+      ]
+    ]
+  }
+}

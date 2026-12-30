@@ -12,7 +12,8 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { MASTER_RESOURCES, type MasterResource } from '@/features/master-data/registry';
+import { AUTOMATION_ANY, DOCUMENT_SETTINGS_ANY } from './gates';
+import { MASTER_RESOURCES, masterGate, type MasterResource } from '@/features/master-data/registry';
 
 /**
  * Settings hub catalogue (UX-002-A): every configuration screen that is connected (live), grouped the way an
@@ -23,6 +24,8 @@ export interface SettingsLink {
   label: string;
   to: string;
   permission?: string;
+  /** Show the link when the user holds ANY of these codes (contract `anyOf`). UX only. */
+  anyPermission?: readonly string[];
   /** Extra words that should find this link in the settings search. */
   keywords?: string;
 }
@@ -66,7 +69,7 @@ const SALES_PARTY_MASTERS = new Set(['company-types', 'industries', 'vendor-cate
 const master = (r: MasterResource): SettingsLink => ({
   label: r.title,
   to: `/data/${r.key}`,
-  permission: r.view,
+  ...masterGate(r),
 });
 
 function mastersFor(section: string): SettingsLink[] {
@@ -106,7 +109,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         to: '/admin/privilege-requests',
         permission: 'identity.approvals.manage',
       },
-      { label: 'Portal access', to: '/admin/portal-access', permission: 'identity.users.view' },
+      {
+        label: 'Portal access',
+        to: '/admin/portal-access',
+        anyPermission: ['identity.parties.bind', 'identity.users.view'],
+      },
       { label: 'Portal administration', to: '/admin/portal', permission: 'portal.admin.view' },
       { label: 'Security audit', to: '/admin/security-audit', permission: 'identity.audit.view' },
       { label: 'Sign-in security', to: '/account/security', keywords: 'two-step mfa recovery codes' },
@@ -177,7 +184,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         label: 'Document settings',
         to: '/admin/documents',
-        permission: 'documents.template.view',
+        anyPermission: DOCUMENT_SETTINGS_ANY,
         keywords: 'letterhead layout template branding',
       },
       ...mastersFor('documents'),
@@ -201,7 +208,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         to: '/admin/notification-deliveries',
         permission: 'notifications.deliveries.view',
       },
-      { label: 'Automation monitor', to: '/admin/automation', permission: 'automation.dashboard.view' },
+      { label: 'Automation monitor', to: '/admin/automation', anyPermission: AUTOMATION_ANY },
     ],
   },
   {

@@ -6,7 +6,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from '@/app/settings-catalog'
 import { api } from '@/shared/api/http';
 import { useSession } from '@/shared/auth/session';
 import { getRuntimeConfig } from '@/shared/config/runtime';
-import { hasPermission } from '@/shared/permissions/permissions';
+import { gateAllows, hasPermission } from '@/shared/permissions/permissions';
 import { Card } from '@/shared/ui/Card';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
@@ -31,7 +31,7 @@ export function filterSections(
     .map((s) => ({
       ...s,
       links: s.links
-        .filter((l) => !l.permission || can(l.permission))
+        .filter((l) => gateAllows(l, can))
         .filter((l) =>
           words.every((w) => `${l.label} ${l.keywords ?? ''} ${s.title}`.toLowerCase().includes(w)),
         ),

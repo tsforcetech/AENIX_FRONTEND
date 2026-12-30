@@ -21,7 +21,12 @@ import {
 } from './master-api';
 import { ErrorNote, LifecycleForm, LookupCell, MasterForm, display, lookupLabel } from './master-ui';
 import { PackageForm, RecordDetail } from './record-detail';
-import { MASTER_RESOURCES as MASTER_LIST, masterResource, type MasterResource } from './registry';
+import {
+  MASTER_RESOURCES as MASTER_LIST,
+  masterResource,
+  masterViewCodes,
+  type MasterResource,
+} from './registry';
 
 /** "Branches" → "branch", "Countries" → "country", "Units of measure" → "unit of measure". */
 export function singular(title: string): string {
@@ -61,7 +66,7 @@ export function GenericMasterPage() {
 
 function MasterScreen({ r }: { r: MasterResource }) {
   const { principal } = useSession();
-  const canView = hasPermission(principal, r.view);
+  const canView = masterViewCodes(r).some((c) => hasPermission(principal, c));
   const canManage = hasPermission(principal, r.manage);
   const [status, setStatus] = useState<StatusFilter>(r.activeField ? 'active' : 'all');
   const [search, setSearch] = useState('');
@@ -307,7 +312,7 @@ export function MasterIndex() {
   const { principal } = useSession();
   const groups = new Map<string, MasterResource[]>();
   for (const r of MASTER_LIST) {
-    if (!hasPermission(principal, r.view)) continue;
+    if (!masterViewCodes(r).some((c) => hasPermission(principal, c))) continue;
     groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
   }
   return (

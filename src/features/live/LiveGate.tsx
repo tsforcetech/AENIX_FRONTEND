@@ -2,7 +2,7 @@ import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { liveAliasFor, liveRouteFor } from '@/app/live';
 import { PROTOTYPE_MODE } from '@/prototype/config';
 import type { SessionPrincipal } from '@/shared/auth/session';
-import { hasPermission } from '@/shared/permissions/permissions';
+import { gateAllows, hasPermission } from '@/shared/permissions/permissions';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { LiveHome } from './LiveHome';
@@ -32,10 +32,7 @@ export function LiveGate({ principal }: { principal: SessionPrincipal }) {
       </div>
     );
   }
-  if (
-    !route.actors.includes(principal.actorType) ||
-    (route.permission && !hasPermission(principal, route.permission))
-  ) {
+  if (!route.actors.includes(principal.actorType) || !gateAllows(route, (c) => hasPermission(principal, c))) {
     return (
       <div>
         <PageHeader title="Access denied" />

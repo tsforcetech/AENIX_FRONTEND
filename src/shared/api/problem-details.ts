@@ -87,6 +87,10 @@ function isErrorMap(value: unknown): value is Record<string, string[]> {
 export const SOD_CODE = 'SegregationOfDutiesViolation';
 export const SOD_MESSAGE = "You can't approve a document you created. Ask another approver.";
 
+/** BE-153: the requester of a price override cannot approve it (403, extensions.errorCode). */
+export const SELF_APPROVAL_CODE = 'PriceOverrideSelfApprovalForbidden';
+export const SELF_APPROVAL_MESSAGE = 'Another approver must approve your own request.';
+
 export function isSodViolation(error: unknown): boolean {
   return isProblemDetailsError(error) && error.problem.code === SOD_CODE;
 }
@@ -98,6 +102,7 @@ export function userMessageFor(error: unknown): string {
   if (!isProblemDetailsError(error)) return 'Something went wrong. Please try again.';
   // Not a retry or a conflict: another person has to approve (no reload loop).
   if (isSodViolation(error)) return SOD_MESSAGE;
+  if (error.problem.code === SELF_APPROVAL_CODE) return SELF_APPROVAL_MESSAGE;
   switch (error.status) {
     case 401:
       return 'Your session has ended. Please sign in again.';

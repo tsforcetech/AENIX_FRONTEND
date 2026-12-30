@@ -48,7 +48,7 @@ import {
   distinctProductLists,
 } from './wh-api';
 import { PrintExportActions } from '@/features/documents/PrintButton';
-import { OutputDialog } from './GapWhViews';
+import { OutputDialog, OutputsPanel } from './GapWhViews';
 
 /** OP010.02 product list — GET /product-lists/{id}; confirm, amend, close, receive (GRN). */
 export function ProductListPage() {
@@ -492,6 +492,13 @@ export function GrnPage() {
             {dialog === 'allocate' ? <AllocateDialog grn={g} onClose={() => setDialog(undefined)} /> : null}
             {dialog === 'putaway' || dialog === 'correct' ? (
               <ReceiptEventDialog grn={g} mode={dialog} onClose={() => setDialog(undefined)} />
+            ) : null}
+            {can('customer_grn_output') ? (
+              <OutputsPanel
+                kind="customer-grn"
+                sourceId={id}
+                onOpen={(o) => setOutput(o as unknown as Row)}
+              />
             ) : null}
             <OutputDialog kind="customer-grn" output={output} onClose={() => setOutput(undefined)} />
           </>

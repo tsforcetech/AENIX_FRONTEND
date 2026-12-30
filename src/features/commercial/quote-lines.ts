@@ -164,6 +164,6 @@ export function submitBlock(lines: readonly QuoteLineLike[]): string | undefined
   if (!lines.length) return 'Add at least one line before submitting.';
   const n = quoteTotals(lines).unpricedCount;
   if (n)
-    return `${n} line${n > 1 ? 's are' : ' is'} not priced yet. Price ${n > 1 ? 'them' : 'it'} (pencil on the line) before submitting.`;
+    return `${n} line${n > 1 ? 's are' : ' is'} not priced yet. Price ${n > 1 ? 'them' : 'it'} (Edit the quotation) before submitting.`;
   return undefined;
 }

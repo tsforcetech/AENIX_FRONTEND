@@ -1,6 +1,8 @@
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useSession } from '@/shared/auth/session';
+import { rateLookupTypes } from '@/features/pricing-rates/rate-lookup-access';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { ErrorNote } from '@/features/master-data/master-ui';
@@ -45,11 +47,14 @@ export function LineCostSection({
   quantity?: number;
 }) {
   const find = useComWrite();
+  const radioName = useId();
   const [cands, setCands] = useState<BuyingCandidate[]>();
   const set = (p: Partial<CostChoice>) => onChange({ ...value, ...p });
+  // The buying-rate lookup needs pricing.buying_rate.view itself; project/job cost view alone is refused.
+  const canFindBuying = rateLookupTypes(useSession().principal).includes('Buying');
   const options: { value: CostSource; label: string }[] = [
     { value: hasSaved ? 'keep' : '', label: hasSaved ? 'Keep the saved cost' : 'No cost yet' },
-    { value: 'BuyingRate', label: 'Vendor rate' },
+    ...(canFindBuying ? [{ value: 'BuyingRate' as const, label: 'Vendor rate' }] : []),
     { value: 'StandardCost', label: 'Standard cost of the service' },
     ...(manual ? [{ value: 'Manual' as const, label: 'Type the cost' }] : []),
   ];
@@ -78,7 +83,7 @@ export function LineCostSection({
           />
         ) : null}
       </div>
-      {visible && value.source === 'BuyingRate' ? (
+      {visible && value.source === 'BuyingRate' && canFindBuying ? (
         <div className="space-y-2">
           <Button
             type="button"
@@ -124,7 +129,7 @@ export function LineCostSection({
                   <label className="flex items-center gap-2">
                     <input
                       type="radio"
-                      name="vendor-rate"
+                      name={`vendor-rate-${radioName}`}
                       checked={value.pick?.rateLineId === c.rateLineId}
                       onChange={() => set({ pick: c })}
                     />

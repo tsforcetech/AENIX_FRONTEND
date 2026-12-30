@@ -377,6 +377,8 @@ test('pro-forma: create from Sales invoices and view; nothing posts', async ({ p
     ],
   });
   expect(state.csrfHeadersSeen.at(-1)).toBe('tok');
+  // The side menu now highlights "Pro-forma invoices"; let its colour transition finish before axe.
+  await page.waitForFunction('document.getAnimations().length === 0');
   expect((await axe(page).analyze()).violations).toEqual([]);
   noPosting(g);
 });

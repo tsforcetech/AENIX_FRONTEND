@@ -547,7 +547,8 @@ test('read-only users get no print, reprint, share or settings; settings without
   for (const name of ['Reprint', 'Share in portal', 'Stop sharing', 'Send by email'])
     await expect(page.getByRole('button', { name })).toHaveCount(0);
   await page.goto('/admin/documents');
-  await expect(page.getByText('You do not have permission to change document settings')).toBeVisible();
+  // R3-PERM: the route itself now refuses a user with none of the template/type/branding view codes.
+  await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
   await page.goto('/documents');
   await page.getByRole('tab', { name: 'Attachments' }).click();
   await expect(page.getByText('You do not have permission to work with attached files')).toBeVisible();

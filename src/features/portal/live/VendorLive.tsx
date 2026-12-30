@@ -11,6 +11,7 @@ import { KpiCard } from '@/shared/ui/KpiCard';
 import { DocRef, Money } from '@/shared/ui/Money';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
+import { isProblemDetailsError } from '@/shared/api/problem-details';
 import { formatDate, formatNumber } from '@/shared/utils/format';
 import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
 import { PickField } from '@/features/master-data/master-ui';
@@ -23,12 +24,23 @@ import {
   usePortalWrite,
   type Paged,
   type ReleaseOrder,
+  type VendorAuthorizedWarehouse,
   type VendorDashboard,
   type VendorJob,
   type VendorPayment,
   type VendorPo,
 } from './portal-api';
-import { num, uploadProblem, WORK_STATUSES } from './portal-logic';
+import {
+  grnFormProblems,
+  grnUploadBody,
+  grnUploadRefusal,
+  num,
+  uploadProblem,
+  vendorJobKey,
+  warehouseRelationText,
+  WORK_STATUSES,
+  type GrnForm,
+} from './portal-logic';
 import {
   CellLink,
   ConfirmDialog,
@@ -325,6 +337,13 @@ export function VendorPurchaseOrderPage() {
 export function VendorJobsPage() {
   const can = usePortalCan();
   const [job, setJob] = useState<VendorJob>();
+  // One row per job and purchase order; PO numbers come from the vendor's own PO list when visible.
+  const pos = usePortalGet<Paged<VendorPo>>(
+    `${V}/purchase-orders${qs({ page: 1, pageSize: 100 })}`,
+    can(PP.v.poView),
+  );
+  const poNo = (id: string | null) =>
+    id ? (pos.data?.items.find((p) => p.id === id)?.poNumber ?? 'Linked order') : '—';
   return (
     <PortalPage
       kind={K}
@@ -336,10 +355,11 @@ export function VendorJobsPage() {
       <PagedTable<VendorJob>
         path={`${V}/jobs`}
         caption="Jobs"
-        rowKey={(j) => j.id}
+        rowKey={vendorJobKey}
         emptyTitle="No jobs assigned to you"
         columns={[
           { key: 'n', header: 'Job', cell: (j) => <DocRef>{j.jobNumber}</DocRef> },
+          { key: 'po', header: 'Purchase order', cell: (j) => poNo(j.purchaseOrderId) },
           { key: 'd', header: 'Scope', cell: (j) => j.serviceScopeSummary ?? '—' },
           { key: 's', header: 'Scheduled', hideOnMobile: true, cell: (j) => formatDate(j.scheduledDate) },
           { key: 'st', header: 'Status', cell: (j) => <StatusBadge status={j.vendorSafeStatus} /> },
@@ -624,20 +644,236 @@ function PodDialog({ ro, onClose }: { ro?: ReleaseOrder; onClose: () => void }) 
   );
 }
 
-// ---------------------------------------------------------------- GRN (blocked: API-ISS-025 #1)
+// ---------------------------------------------------------------- GRN upload (C5)
+const BLANK_GRN: GrnForm = {
+  warehouseId: '',
+  jobId: '',
+  referenceNumber: '',
+  quantity: '',
+  uomCode: '',
+  notes: '',
+};
+
+/**
+ * Vendor GRN evidence upload (POST /portal/vendor/warehouse/grn-uploads, portal.vendor.grn.upload). Warehouses
+ * come only from the vendor's own authorised list (portal.vendor.warehouse.view); where the warehouse is linked
+ * only through a job, the job is chosen from GET /portal/vendor/jobs?warehouseId=… (portal.vendor.job.view).
+ * The upload is evidence for review: it never receives stock.
+ */
 export function VendorGrnPage() {
+  const can = usePortalCan();
+  const write = usePortalWrite();
+  const { attach, upload } = useAttachment();
+  const [f, setF] = useState<GrnForm>(BLANK_GRN);
+  const [file, setFile] = useState<File | null>(null);
+  // Uploaded attachment for the current file, kept so a retry does not upload it again.
+  const [attached, setAttached] = useState<{ file: File; id: string }>();
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [key, setKey] = useState(newIdempotencyKey);
+  const [sent, setSent] = useState<string>();
+  const canWarehouses = can(PP.v.warehouse);
+  const canJobs = can(PP.v.job);
+  const whs = usePortalGet<VendorAuthorizedWarehouse[]>(
+    `${V}/warehouse/authorized-warehouses`,
+    canWarehouses,
+  );
+  const wh = (whs.data ?? []).find((w) => w.id === f.warehouseId);
+  const jobs = usePortalGet<Paged<VendorJob>>(
+    `${V}/jobs${qs({ warehouseId: f.warehouseId, page: 1, pageSize: 100 })}`,
+    canJobs && !!f.warehouseId,
+  );
+  const busy = write.isPending || upload.isPending;
+  const set = (k: keyof GrnForm) => (v: string) => setF((o) => ({ ...o, [k]: v }));
+  const reset = () => {
+    write.reset();
+    upload.reset();
+    setF(BLANK_GRN);
+    setFile(null);
+    setAttached(undefined);
+    setErrs({});
+    setKey(newIdempotencyKey());
+    setSent(undefined);
+  };
+  const refusal =
+    write.error && isProblemDetailsError(write.error) && [400, 403].includes(write.error.status)
+      ? grnUploadRefusal(write.error.status, write.error.problem.detail)
+      : undefined;
+  const jobBlocked = !!wh?.requiresJobId && !canJobs;
   return (
-    <PortalPage kind={K} title="Goods received notes" perm={PP.v.grn} what="goods received notes">
-      <StatusMessage
-        kind="empty"
-        title="Uploading a goods received note is not available here yet"
-        description="The portal cannot list the warehouses you operate, so the warehouse cannot be chosen safely. Until this is added, send the goods received note under Documents, attached to the job or release order, or message our warehouse team."
-        action={
-          <Link to="/vendor-portal/documents" className="font-medium text-brand underline">
-            Go to Documents
-          </Link>
-        }
-      />
+    <PortalPage
+      kind={K}
+      title="Goods received notes"
+      description="Send us your goods received note for a warehouse you work with. Our warehouse team checks it before any stock is received."
+      perm={PP.v.grn}
+      what="goods received notes"
+    >
+      {sent ? (
+        <StatusMessage
+          kind="empty"
+          title={`GRN ${sent}: submitted for review — stock is not received until the warehouse confirms.`}
+          description="You will get a notification when our warehouse team has checked it."
+          action={
+            <Button variant="secondary" onClick={reset}>
+              Send another goods received note
+            </Button>
+          }
+        />
+      ) : !canWarehouses ? (
+        <StatusMessage
+          kind="denied"
+          title="Your account cannot list the warehouses you work with"
+          description="A goods received note needs the warehouse. Ask your account manager for warehouse access."
+        />
+      ) : whs.error ? (
+        <PortalError error={whs.error} what="your warehouses" />
+      ) : whs.data && whs.data.length === 0 ? (
+        <StatusMessage
+          kind="empty"
+          title="No warehouses are linked to your account"
+          description="When you operate a warehouse for us, or a job at one is assigned to you, it appears here."
+        />
+      ) : (
+        <Card>
+          <CardBody>
+            <form
+              noValidate
+              aria-label="Goods received note"
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (busy) return;
+                const v = grnFormProblems(f, wh?.requiresJobId);
+                if (jobBlocked) v.jobId = 'Your account cannot list jobs';
+                if (file && uploadProblem(file)) v.file = uploadProblem(file)!;
+                setErrs(v);
+                if (Object.keys(v).length) return;
+                try {
+                  let attachmentDocumentId: string | null = null;
+                  if (file && can(PP.documentsUpload)) {
+                    if (attached?.file === file) attachmentDocumentId = attached.id;
+                    else {
+                      attachmentDocumentId = await attach(
+                        file,
+                        f.jobId ? { type: 'Job', id: f.jobId } : { type: 'Warehouse', id: f.warehouseId },
+                        `GRN ${f.referenceNumber.trim()}`,
+                        'Goods received note',
+                      );
+                      if (attachmentDocumentId) setAttached({ file, id: attachmentDocumentId });
+                    }
+                  }
+                  await write.mutateAsync({
+                    method: 'post',
+                    path: `${V}/warehouse/grn-uploads`,
+                    body: grnUploadBody(f, attachmentDocumentId, key),
+                  });
+                  setSent(f.referenceNumber.trim());
+                } catch {
+                  /* shown below; the same idempotency key is reused on retry */
+                }
+              }}
+            >
+              <div className={formGrid}>
+                <PickField
+                  label="Warehouse"
+                  required
+                  name="warehouseId"
+                  error={errs.warehouseId}
+                  hint={wh ? warehouseRelationText(wh) : undefined}
+                  options={(whs.data ?? []).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
+                  value={f.warehouseId}
+                  onChange={(v) => {
+                    // A job belongs to one warehouse's list: changing the warehouse clears it.
+                    setF((o) => ({ ...o, warehouseId: v, jobId: '' }));
+                    setErrs({});
+                  }}
+                />
+                {f.warehouseId && canJobs ? (
+                  <PickField
+                    label={wh?.requiresJobId ? 'Job' : 'Job (optional)'}
+                    required={!!wh?.requiresJobId}
+                    name="jobId"
+                    error={errs.jobId}
+                    hint={
+                      jobs.data && jobs.data.items.length === 0
+                        ? 'No jobs at this warehouse are assigned to you.'
+                        : undefined
+                    }
+                    placeholder={wh?.requiresJobId ? 'Choose…' : 'No job'}
+                    options={[
+                      ...[...new Map((jobs.data?.items ?? []).map((j) => [j.id, j])).values()].map((j) => ({
+                        value: j.id,
+                        label: `${j.jobNumber}${j.serviceScopeSummary ? ` · ${j.serviceScopeSummary}` : ''}`,
+                      })),
+                    ]}
+                    value={f.jobId}
+                    onChange={set('jobId')}
+                  />
+                ) : null}
+                <TextField
+                  label="Your GRN reference"
+                  required
+                  name="referenceNumber"
+                  value={f.referenceNumber}
+                  error={errs.referenceNumber}
+                  onChange={(e) => set('referenceNumber')(e.target.value)}
+                />
+                <TextField
+                  label="Quantity received (optional)"
+                  inputMode="decimal"
+                  name="quantity"
+                  value={f.quantity}
+                  error={errs.quantity}
+                  onChange={(e) => set('quantity')(e.target.value)}
+                />
+                <TextField
+                  label="Unit (optional)"
+                  hint="For example CTN or PLT"
+                  value={f.uomCode}
+                  onChange={(e) => set('uomCode')(e.target.value)}
+                />
+                <TextareaField
+                  label="Notes (optional)"
+                  className="sm:col-span-2"
+                  value={f.notes}
+                  onChange={(e) => set('notes')(e.target.value)}
+                />
+                {can(PP.documentsUpload) ? (
+                  <div className="sm:col-span-2">
+                    <FileField
+                      label="GRN document (optional)"
+                      file={file}
+                      onChange={setFile}
+                      error={errs.file}
+                    />
+                  </div>
+                ) : null}
+              </div>
+              {jobBlocked ? (
+                <StatusMessage
+                  kind="denied"
+                  title="Your account cannot list jobs"
+                  description="This warehouse is linked to you only through a job, so the job must be chosen. Ask your account manager for job access."
+                />
+              ) : null}
+              {upload.error ? (
+                <PortalError error={upload.error} />
+              ) : refusal ? (
+                <StatusMessage kind="error" title={refusal.title} description={refusal.reason} />
+              ) : write.error ? (
+                <PortalError error={write.error} />
+              ) : null}
+              <p className="text-caption text-fg-muted">
+                Sending this does not receive stock: our warehouse team confirms the goods first.
+              </p>
+              <div className="flex justify-end border-t border-border-subtle pt-4">
+                <Button type="submit" busy={busy} disabled={jobBlocked}>
+                  {write.error || upload.error ? 'Try again' : 'Submit for review'}
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </Card>
+      )}
     </PortalPage>
   );
 }

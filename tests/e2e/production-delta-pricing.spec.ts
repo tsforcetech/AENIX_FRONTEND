@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState, type MockUser } from './mock-api';
-import type { PricingDeltaMock } from './mocks/pricing';
+import { SIGNED_IN_ID, type PricingDeltaMock } from './mocks/pricing';
 
 /**
  * DELTA-1221 commercial pricing on quotation lines (BE-153 overrides; discounts, cost and scope follow in
@@ -217,7 +217,10 @@ test('BE-153: without override permissions there is no request and no approvals 
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Request a different price/ })).toHaveCount(0);
   await page.goto('/pricing/overrides');
-  await expect(page.getByText(/do not have permission to view price overrides|not available/i)).toBeVisible();
+  // R3-PERM: the route now refuses a user with neither pricing.override nor pricing.selling_rate.view.
+  await expect(
+    page.getByText(/Access denied|do not have permission to view price overrides|not available/i).first(),
+  ).toBeVisible();
 });
 
 const totals = {
@@ -234,6 +237,7 @@ const totals = {
 const seedMasters = (state: MockState) => {
   state.masters.services = [
     { id: 'svc-1', code: 'STOR', name: 'Storage', status: 'Active', concurrencyStamp: 's' },
+    { id: 'svc-2', code: 'HAND', name: 'Handling', status: 'Active', concurrencyStamp: 's' },
   ];
   state.masters.uoms = [{ id: 'u-1', code: 'PLT', name: 'Pallet', isActive: true }];
 };
@@ -279,18 +283,7 @@ test('BE-144/146/151: server totals, line discount, discount on total and the de
   await expect(page.getByText('Total (AED, VAT incomplete)')).toBeVisible();
   await expect(page.getByText('AED 249.38')).toBeVisible();
 
-  // Edit line 2: a 10% line discount is sent as type + value; the kept fields go back with it.
-  await page.getByRole('button', { name: /^Edit line 2/ }).click();
-  const ed = page.getByRole('dialog', { name: /Edit line 2/ });
-  await ed.getByRole('textbox', { name: /Line discount/ }).fill('10');
-  await ed.getByRole('button', { name: 'Save line' }).click();
-  await expect(ed).toBeHidden();
-  expect(state.posts.at(-1)).toMatchObject({
-    url: '/api/v1/commercial/quotations/qt-1/lines/ql-2?concurrencyStamp=qs-1',
-    body: { discountType: 'Percent', discountValue: 10, discountPercent: null, discountAmount: null },
-  });
-
-  // Discount on the whole quotation.
+  // Discount on the whole quotation (its own dialog on the quotation page).
   await page.getByRole('button', { name: 'Discount on total' }).click();
   const dd = page.getByRole('dialog', { name: 'Discount on the whole quotation' });
   await dd.getByRole('textbox', { name: /Discount \(%\)/ }).fill('5');
@@ -302,20 +295,51 @@ test('BE-144/146/151: server totals, line discount, discount on total and the de
     body: { documentDiscountType: 'Percent', documentDiscountValue: 5, clearDocumentDiscount: false },
   });
 
-  // Add a line: the customer's default discount is offered and sent only when ticked.
-  await page.getByRole('button', { name: 'Add line' }).click();
-  const ad = page.getByRole('dialog', { name: 'Add a line' });
-  await pick(ad.getByLabel('Service'), 'svc-1');
-  await pick(ad.getByLabel('Unit'), 'PLT');
-  await ad.getByRole('textbox', { name: 'Description' }).fill('Storage');
-  await ad.getByRole('button', { name: 'Find rate' }).click();
-  await expect(ad.getByText('Rate found')).toBeVisible();
-  await ad.getByRole('checkbox', { name: /customer's default discount of 5%/ }).check();
-  await ad.getByRole('button', { name: 'Add line' }).click();
-  await expect(ad).toBeHidden();
-  expect(state.posts.at(-1)).toMatchObject({
-    url: expect.stringMatching(/\/quotations\/qt-1\/lines/),
-    body: { applyDefaultDiscount: true, defaultDiscountSource: 'Customer', discountType: null },
+  // R3-COM: line discounts and the customer's default discount are set on the Edit screen (Line details)
+  // and saved with everything else in one PUT …/full. No per-line pencil or Add line on the page.
+  await expect(page.getByRole('button', { name: /^Edit line 2/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add line' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  // A saved discount shows next to the toggle.
+  await expect(page.getByText('Discount 10%')).toBeVisible();
+  await page.getByRole('button', { name: 'Line details line 2' }).click();
+  await page
+    .getByRole('group', { name: 'Line 2 details' })
+    .getByRole('textbox', { name: 'Line discount (%)' })
+    .fill('10');
+  // A new line: the customer's default discount is offered and sent only when ticked.
+  await page.getByRole('button', { name: 'Add new row' }).click();
+  await pick(page.getByRole('combobox', { name: 'Service line 3' }), 'svc-1');
+  await pick(page.getByRole('combobox', { name: 'Unit line 3' }), 'PLT');
+  await page.getByRole('textbox', { name: 'Description line 3' }).fill('Storage');
+  await expect(page.getByRole('textbox', { name: 'Price line 3' })).toHaveValue('12.5');
+  await page.getByRole('button', { name: 'Line details line 3' }).click();
+  await page
+    .getByRole('group', { name: 'Line 3 details' })
+    .getByRole('checkbox', { name: /customer's default discount of 5%/ })
+    .check();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  const before = state.posts.length;
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Quotation saved')).toBeVisible();
+  const sent = state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
+  expect(sent.map((p) => p.url)).toEqual(['/api/v1/commercial/quotations/qt-1/full']);
+  const lines = (sent[0]!.body as { lines: Record<string, unknown>[] }).lines;
+  // The saved discount of line 1 goes back as it is (the server takes the discount as sent).
+  expect(lines[0]).toMatchObject({ id: 'ql-1', discountType: 'Percent', discountValue: 10 });
+  expect(lines[1]).toMatchObject({
+    id: 'ql-2',
+    discountType: 'Percent',
+    discountValue: 10,
+    discountPercent: null,
+    discountAmount: null,
+  });
+  expect(lines[2]).toMatchObject({
+    id: null,
+    applyDefaultDiscount: true,
+    defaultDiscountSource: 'Customer',
+    discountType: null,
   });
 });
 
@@ -372,19 +396,26 @@ test('BE-129/130/131/132: planned vendor, vendor-rate cost and server margin whe
   const panel = page.getByRole('region', { name: 'Cost and margin (internal)' });
   await expect(panel.getByText('AED 150.00 · 60.0%')).toBeVisible();
 
-  await page.getByRole('button', { name: /^Edit line 2/ }).click();
-  const ed = page.getByRole('dialog', { name: /Edit line 2/ });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('button', { name: 'Line details line 2' }).click();
+  const ed = page.getByRole('group', { name: 'Line 2 details' });
   await ed.getByLabel('Estimated cost from').selectOption('BuyingRate');
   await ed.getByRole('button', { name: 'Find vendor rate' }).click();
   await expect(ed.getByRole('radio', { name: /Fake Haulage LLC · AED 7\.50/ })).toBeChecked();
-  await ed.getByRole('button', { name: 'Save line' }).click();
-  await expect(ed).toBeHidden();
+  // A typed cost is offered: the user has commercial.project.cost_manage.
+  await expect(ed.getByLabel('Estimated cost from').locator('option[value="Manual"]')).toHaveCount(1);
+  const before = state.posts.length;
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Quotation saved')).toBeVisible();
   expect(state.posts.find((p) => p.url === '/api/v1/pricing/rate-lookup')!.body).toMatchObject({
     rateType: 'Buying',
     serviceId: 'svc-2',
     vendorId: null,
   });
-  expect(state.posts.at(-1)!.body).toMatchObject({
+  const full = state.posts.slice(before).find((p) => p.url.endsWith('/full'))!;
+  const lines = (full.body as { lines: Record<string, unknown>[] }).lines;
+  expect(lines[1]).toMatchObject({
     plannedVendorId: 'v-1',
     costSourceType: 'BuyingRate',
     estimatedUnitCost: 7.5,
@@ -392,6 +423,18 @@ test('BE-129/130/131/132: planned vendor, vendor-rate cost and server margin whe
     costRateLineId: 'bl-1',
     costRateVersion: 3,
   });
+  // Line 1's saved cost was not changed: its seven cost fields are left out (the server keeps them).
+  for (const k of [
+    'costSourceType',
+    'estimatedUnitCost',
+    'costCurrency',
+    'costRateCardId',
+    'costRateLineId',
+    'costRateVersion',
+    'manualCostReason',
+  ])
+    expect(lines[0]).not.toHaveProperty(k);
+  expect(lines[0]).toMatchObject({ plannedVendorId: 'v-1' });
 });
 
 test('BE-131: masked cost (costVisible false) shows no cost and keeps no zero figures', async ({ page }) => {
@@ -406,10 +449,12 @@ test('BE-131: masked cost (costVisible false) shows no cost and keeps no zero fi
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Cost & margin' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Cost and margin (internal)' })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Edit line 1/ }).click();
-  const ed = page.getByRole('dialog', { name: /Edit line 1/ });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Line details line 1' }).click();
+  const ed = page.getByRole('group', { name: 'Line 1 details' });
   await expect(ed.getByLabel('Planned vendor')).toBeVisible();
   await expect(ed.getByLabel('Estimated cost from')).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Cost & margin' })).toHaveCount(0);
 });
 
 test('BE-186: a project/site is sent to the rate lookup and saved on the line', async ({ page }) => {
@@ -430,19 +475,65 @@ test('BE-186: a project/site is sent to the rate lookup and saved on the line', 
   ];
   await signInReal(page);
   await page.goto('/crm/quotations/qt-1');
-  await page.getByRole('button', { name: 'Add line' }).click();
-  const ad = page.getByRole('dialog', { name: 'Add a line' });
-  await pick(ad.getByLabel('Service'), 'svc-1');
-  await pick(ad.getByLabel('Unit'), 'PLT');
-  await ad.getByRole('textbox', { name: 'Description' }).fill('Storage');
-  await ad.getByLabel('Customer project').selectOption('prj-1');
-  await ad.getByRole('button', { name: 'Find rate' }).click();
-  await expect(ad.getByText('Rate found')).toBeVisible();
-  expect(state.posts.find((p) => p.url.endsWith('/quotations/select-rate'))!.body).toMatchObject({
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add new row' }).click();
+  await pick(page.getByRole('combobox', { name: 'Service line 3' }), 'svc-1');
+  await pick(page.getByRole('combobox', { name: 'Unit line 3' }), 'PLT');
+  await page.getByRole('textbox', { name: 'Description line 3' }).fill('Storage');
+  await page.getByRole('button', { name: 'Line details line 3' }).click();
+  await page
+    .getByRole('group', { name: 'Line 3 details' })
+    .getByLabel('Customer project')
+    .selectOption('prj-1');
+  // The agreed rate is looked up again for the project.
+  await expect
+    .poll(() =>
+      state.posts.some(
+        (p) =>
+          p.url.endsWith('/quotations/select-rate') &&
+          (p.body as { customerProjectId?: unknown }).customerProjectId === 'prj-1',
+      ),
+    )
+    .toBe(true);
+  expect(state.posts.filter((p) => p.url.endsWith('/quotations/select-rate')).at(-1)!.body).toMatchObject({
     customerProjectId: 'prj-1',
     warehouseId: null,
   });
-  await ad.getByRole('button', { name: 'Add line' }).click();
-  await expect(ad).toBeHidden();
-  expect(state.posts.at(-1)!.body).toMatchObject({ customerProjectId: 'prj-1', warehouseId: null });
+  await expect(page.getByRole('textbox', { name: 'Price line 3' })).toHaveValue('12.5');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Quotation saved')).toBeVisible();
+  const full = state.posts.find((p) => p.url.endsWith('/full'))!;
+  expect((full.body as { lines: Record<string, unknown>[] }).lines[2]).toMatchObject({
+    id: null,
+    customerProjectId: 'prj-1',
+    warehouseId: null,
+  });
+});
+
+test('C8: the requester cannot approve their own price override; Reject stays; a 403 says why', async ({
+  page,
+}) => {
+  const me = user(['pricing.override', 'pricing.override.approve', 'pricing.selling_rate.view']);
+  const state = await mockApi(page, me);
+  // SIGNED_IN_ID is the signed-in mock user (GET /auth/me).
+  seed(state, [
+    ovr('ovr-mine', 1, 'Requested', { actorUserId: SIGNED_IN_ID }),
+    ovr('ovr-other', 2, 'Requested', { proposedRate: 9 }),
+  ]);
+  await signInReal(page);
+  await page.goto('/pricing/overrides');
+  const approveMine = page.getByRole('button', { name: 'Approve AED 11.00' });
+  await expect(approveMine).toBeDisabled();
+  await expect(approveMine).toHaveAccessibleDescription('Another approver must approve your own request.');
+  await expect(page.getByRole('button', { name: 'Reject AED 11.00' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Approve AED 9.00' })).toBeEnabled();
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // If the server refuses anyway (e.g. the list was stale), its 403 reason is shown in plain words.
+  state.pricingDelta!.selfApprovalFor = 'ovr-other';
+  await page.getByRole('button', { name: 'Approve AED 9.00' }).click();
+  const ap = page.getByRole('dialog', { name: 'Approve the price' });
+  await ap.getByRole('button', { name: 'Approve' }).click();
+  await expect(ap.getByText('Another approver must approve your own request.')).toBeVisible();
 });
