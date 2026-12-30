@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { hasMorePages, runBody, runItemsPath, runProblems, runTypeLabel, runsPath } from './automation-runs';
+import {
+  groupPreview,
+  hasMorePages,
+  isPreviewRun,
+  outcomeLabel,
+  runBody,
+  runInputsKey,
+  runItemsPath,
+  runProblems,
+  runTypeLabel,
+  runsPath,
+} from './automation-runs';
 
 const f = {
   runType: 'ContractRecurring',
@@ -23,7 +34,7 @@ describe('billing automation runs', () => {
     ]);
   });
   it('never sends a proration mode and nulls empty filters', () => {
-    const b = runBody(f);
+    const b = runBody(f, false);
     expect(b).toEqual({
       runType: 'ContractRecurring',
       billingPeriodStart: '2026-11-01',
@@ -31,8 +42,39 @@ describe('billing automation runs', () => {
       contractId: null,
       warehouseId: null,
       customerId: 'c1',
+      dryRun: false,
     });
     expect(b).not.toHaveProperty('prorationPolicyMode');
+  });
+  it('sends dryRun for a preview and keys the inputs without it', () => {
+    expect(runBody(f, true).dryRun).toBe(true);
+    expect(runInputsKey(f)).toBe(runInputsKey({ ...f }));
+    expect(runInputsKey(f)).not.toBe(runInputsKey({ ...f, billingPeriodEnd: '2026-11-29' }));
+  });
+  it('reads a preview answer and groups candidates by outcome in contract order', () => {
+    expect(isPreviewRun({ isPreview: true, status: 'Preview' })).toBe(true);
+    expect(isPreviewRun({ status: 'Preview' })).toBe(true);
+    expect(isPreviewRun({ isPreview: false, status: 'Completed' })).toBe(false);
+    expect(isPreviewRun(undefined)).toBe(false);
+    const c = (outcome: string, id: string) => ({
+      sourceEntityType: 'BillingObligation',
+      sourceEntityId: id,
+      outcome,
+    });
+    const g = groupPreview([
+      c('AlreadyProcessed', 'a'),
+      c('Mystery', 'm'),
+      c('EligibleCandidate', 'b'),
+      c('EligibleCandidate', 'c'),
+    ]);
+    expect(g.map((x) => [x.outcome, x.rows.length])).toEqual([
+      ['EligibleCandidate', 2],
+      ['AlreadyProcessed', 1],
+      ['Mystery', 1],
+    ]);
+    expect(g[0]!.label).toBe('Would be charged');
+    expect(outcomeLabel('MissingConfiguration')).toBe('Missing set-up');
+    expect(groupPreview(null)).toEqual([]);
   });
   it('labels and paging', () => {
     expect(runTypeLabel('WarehouseStorage')).toBe('Warehouse storage');

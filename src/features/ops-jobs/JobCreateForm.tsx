@@ -7,7 +7,7 @@ import { MarkOptional } from '@/shared/ui/Field';
 import { FormErrorSummary, useDirty, useFormValidation } from '@/shared/ui/FormValidation';
 import { useToast } from '@/shared/ui/Toast';
 import { AutoNumberField } from '@/shared/ui/AutoNumberField';
-import { mutateNumbered } from '@/features/ops-shared/ops-ui';
+import { mutateNumbered, newNumberPin } from '@/features/ops-shared/ops-ui';
 import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
 import { OpsFieldInput, opsValidate, todayValue } from '@/features/ops-shared/fields';
 import type { LookupSpec } from '@/features/master-data/registry';
@@ -69,6 +69,8 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
   const all = contractFields(SCHEMA);
   const fields = all.filter((f) => SHOWN.includes(f.name));
   const [idem] = useState(newIdempotencyKey);
+  // The direct-create fingerprint includes the job number: a resubmit keeps the number with the key.
+  const [pin] = useState(newNumberPin);
   const [v, setV] = useState<FormValues>(() => ({
     ...initialValues(all),
     jobDate: todayValue('date'),
@@ -113,6 +115,7 @@ export function JobCreateForm({ onDone }: { onDone: (id?: string) => void }) {
               onDone(typeof created?.id === 'string' ? created.id : undefined);
             },
           },
+          pin,
         );
       }}
     >

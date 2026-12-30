@@ -2,8 +2,14 @@
  * Central exceptions register (BE-039, WORKBENCH-001 / V000043). Source: WarehouseEndpoints.cs group
  * /api/v1/operations/exceptions — list and detail need operations.warehouse.outbound_view, assign needs
  * operations.warehouse.discrepancy_resolve (both checked again by the server with customer / warehouse
- * scope). The contract has no resolve endpoint for this register: an exception is resolved in its own
- * area (warehouse discrepancy, billing exception, purchase variance), reached from its source link.
+ * scope).
+ *
+ * R3-OPS (backend 38d52f3, BE-039 / C6): POST {id}/resolve (ResolveCentralExceptionRequest) resolves an
+ * exception here only when the server marks it `canResolveIndependently` (today: Billing). Its
+ * permission is conditional on the source (x-permission conditionalRules): Billing needs
+ * operations.billing.exception_manage — the assign permission does not grant it. Other sources
+ * (warehouse discrepancies, purchase variances, portal submissions) answer 409 and stay resolved on
+ * their own screen, reached from the source link.
  */
 export const EXC = '/api/v1/operations/exceptions';
 export const EXC_PERM = {
@@ -25,6 +31,12 @@ export interface CentralException {
   description: string | null;
   concurrencyStamp: string | null;
   createdAtUtc: string;
+  /** Resolution metadata (additive, backend 38d52f3). */
+  canResolveIndependently?: boolean;
+  resolutionMode?: 'Independent' | 'SourceWorkflowRequired' | 'AlreadyResolved' | string;
+  requiredResolutionRoute?: string | null;
+  requiredResolutionPermission?: string | null;
+  resolutionGuidance?: string | null;
 }
 export interface ExceptionPage {
   items: CentralException[];
@@ -73,3 +85,62 @@ export function sourceLink(
 /** Assign is offered for open exceptions that carry a concurrency stamp (the server needs it). */
 export const canAssign = (e: Pick<CentralException, 'status' | 'concurrencyStamp'>) =>
   !!e.concurrencyStamp && !/resolved|closed|cancel/i.test(e.status);
+
+/** x-permission conditionalRules of POST /operations/exceptions/{id}/resolve, by source domain. */
+export const RESOLVE_PERM: Record<string, string> = {
+  Billing: 'operations.billing.exception_manage',
+  WarehouseInbound: 'operations.warehouse.discrepancy_dispose',
+  WarehouseOutbound: 'operations.warehouse.discrepancy_dispose',
+  Procurement: 'finance.invoice.variance_review',
+  Portal: 'portal.admin.submissions.review',
+};
+
+const isClosed = (status: string) => /resolved|closed|cancel/i.test(status);
+
+/**
+ * Resolve is offered here only when the server says this exception can be resolved independently,
+ * it is still open with a stamp, and the user holds the permission its source needs.
+ */
+export function canResolveHere(
+  e: Pick<
+    CentralException,
+    'status' | 'concurrencyStamp' | 'sourceDomain' | 'canResolveIndependently' | 'resolutionMode'
+  >,
+  has: (permission: string) => boolean,
+) {
+  const perm = RESOLVE_PERM[e.sourceDomain];
+  return (
+    e.canResolveIndependently === true &&
+    e.resolutionMode !== 'AlreadyResolved' &&
+    !!e.concurrencyStamp &&
+    !isClosed(e.status) &&
+    !!perm &&
+    has(perm)
+  );
+}
+
+/** An open exception the server says must be resolved in its own area (source screen). */
+export const resolvedOnSource = (
+  e: Pick<CentralException, 'status' | 'canResolveIndependently' | 'resolutionMode'>,
+) => !isClosed(e.status) && e.resolutionMode !== 'AlreadyResolved' && e.canResolveIndependently !== true;
+
+export interface ResolveForm {
+  reason: string;
+  resolutionNotes: string;
+  evidenceReference: string;
+}
+
+/** The server needs a reason or resolution notes (one is enough). */
+export const resolveProblem = (f: ResolveForm) =>
+  !f.reason.trim() && !f.resolutionNotes.trim() ? 'Give the reason or the resolution notes.' : undefined;
+
+/** ResolveCentralExceptionRequest. */
+export function resolveBody(e: Pick<CentralException, 'concurrencyStamp'>, f: ResolveForm) {
+  return {
+    concurrencyStamp: e.concurrencyStamp ?? '',
+    reason: f.reason.trim() || null,
+    resolutionNotes: f.resolutionNotes.trim() || null,
+    evidenceReference: f.evidenceReference.trim() || null,
+  };
+}
+export const resolvePath = (id: string) => `${EXC}/${encodeURIComponent(id)}/resolve`;

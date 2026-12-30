@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState } from './mock-api';
 import { gapCMock, type GapCMock } from './mocks/gap-c';
+import { opsR3Mock } from './mocks/ops-billing-r3';
 
 /**
  * GAP-C: warehouse output read-back, release-order vendor view, occupancy rebuild (preview by default)
@@ -169,7 +170,7 @@ test('warehouse: customer GRN read back by id, vendor view of a release, occupan
   expect(gapC.writes.at(-1)!.body).toMatchObject({ persistSnapshots: true });
 });
 
-test('billing: automation runs list, drill into items, run now needs acknowledgement; hidden without rights', async ({
+test('billing: automation runs list, drill into items, run now previews first and needs acknowledgement; hidden without rights', async ({
   page,
 }) => {
   const gapC = gapCMock({
@@ -226,6 +227,8 @@ test('billing: automation runs list, drill into items, run now needs acknowledge
     user(['operations.billing.view', 'billing.automation.view', 'billing.automation.run']),
   );
   seed(state, gapC);
+  const r3 = opsR3Mock({ preview: { totalEvaluated: 3, chargesCreated: 2, alreadyProcessed: 1 } });
+  Object.assign(state, { opsR3: r3 });
   await signInReal(page);
   await page.goto('/ops/billing');
   await page.getByRole('tab', { name: 'Automation runs' }).click();
@@ -246,12 +249,16 @@ test('billing: automation runs list, drill into items, run now needs acknowledge
 
   await page.getByRole('button', { name: 'Run now' }).click();
   const run = page.getByRole('dialog', { name: 'Run billing now' });
-  await expect(run).toContainText('There is no preview for this run');
-  await expect(run.getByRole('button', { name: 'Run billing' })).toBeDisabled();
+  // No real run is offered before a preview of the same choices.
+  await expect(run.getByRole('button', { name: 'Run billing' })).toHaveCount(0);
   await run.getByRole('combobox', { name: 'What to bill' }).selectOption('HandlingOperational');
   await run.getByLabel('Period start').fill('2026-11-01');
   await run.getByLabel('Period end').fill('2026-11-30');
-  await run.getByRole('checkbox', { name: /I understand/ }).check();
+  await run.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(run).toContainText('Preview only — nothing has been created');
+  expect(gapC.writes).toHaveLength(0);
+  await expect(run.getByRole('button', { name: 'Run billing' })).toBeDisabled();
+  await run.getByRole('checkbox', { name: /I have checked the preview/ }).check();
   await expect((await axe(page).analyze()).violations).toEqual([]);
   await run.getByRole('button', { name: 'Run billing' }).click();
   await expect(run.getByRole('status')).toContainText('2 charge(s) created');
@@ -262,6 +269,7 @@ test('billing: automation runs list, drill into items, run now needs acknowledge
     contractId: null,
     warehouseId: null,
     customerId: null,
+    dryRun: false,
   });
 
   // View only: no tab without billing.automation.view; no Run now without billing.automation.run.

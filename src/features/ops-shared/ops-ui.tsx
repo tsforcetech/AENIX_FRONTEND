@@ -34,6 +34,8 @@ export interface ActionSpec {
   path: string;
   submitLabel: string;
   done: string;
+  /** Message for this particular answer instead of `done` (e.g. a replayed conversion); undefined = `done`. */
+  doneFor?: (result: Row | undefined) => string | undefined;
   /** Optional check before sending; return an error message to block the request. */
   check?: (body: Record<string, unknown>) => string | undefined;
   /** Called with the server's response after a successful write (e.g. to open the new record). */
@@ -67,8 +69,23 @@ export function useOpsWrite(key: readonly unknown[]) {
 }
 
 /**
+ * Where an auto-numbered create got to, kept per open form so a resubmit (after a lost answer or an
+ * error) resends the same number with the same idempotency key instead of a fresh time-based number.
+ * Needed where the server's idempotency fingerprint still includes the number (direct job create);
+ * harmless where it does not (job conversions, backend 38d52f3 C9).
+ */
+export interface NumberPin {
+  base?: Date;
+  attempt: number;
+}
+export const newNumberPin = (): NumberPin => ({ attempt: 0 });
+
+/**
  * Sends a create request whose document number is assigned automatically; if the server says the
- * number is taken, retries with the next suffix (up to three times).
+ * number is taken, retries with the next suffix (up to three times). Every attempt is built by `make`
+ * from the same form values, so the idempotency key in the body stays the same across retries; only the
+ * number changes. With a `pin`, the number's time base is fixed and a later resubmit starts from the last
+ * number sent.
  */
 export function mutateNumbered(
   write: {
@@ -80,15 +97,19 @@ export function mutateNumbered(
   prefix: string,
   make: (number: string) => WriteVars,
   opts: { onSuccess: (r: Row | undefined, number: string) => void; onError?: (e: unknown) => void },
+  pin?: NumberPin,
 ) {
+  const base = pin ? (pin.base ??= new Date()) : undefined;
+  const start = pin?.attempt ?? 0;
   const go = (attempt: number) => {
-    const n = autoNumber(prefix, attempt);
+    if (pin) pin.attempt = attempt;
+    const n = autoNumber(prefix, attempt, base);
     write.mutate(make(n), {
       onSuccess: (r) => opts.onSuccess(r, n),
-      onError: (e) => (attempt < 3 && isDuplicateNumber(e) ? go(attempt + 1) : opts.onError?.(e)),
+      onError: (e) => (attempt < start + 3 && isDuplicateNumber(e) ? go(attempt + 1) : opts.onError?.(e)),
     });
   };
-  go(0);
+  go(start);
 }
 
 export const d = (v: unknown) => (v == null || v === '' ? '—' : String(v));
@@ -185,7 +206,7 @@ export function ActionDialog({
               return;
             }
             const onSuccess = (result: Row | undefined) => {
-              toast({ title: action.done });
+              toast({ title: action.doneFor?.(result) ?? action.done });
               onClose();
               action.onDone?.(result);
             };
