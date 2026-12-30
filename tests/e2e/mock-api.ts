@@ -8,6 +8,7 @@ import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
 import { handleGapC, type GapCMock } from './mocks/gap-c';
+import { handleOpsR3, type OpsR3Mock } from './mocks/ops-billing-r3';
 import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
@@ -274,6 +275,10 @@ export async function mockApi(
         environment: 'Test',
         timestampUtc: '2026-12-05T00:00:00Z',
       });
+    // R3-OPS billing preview, exception resolve, conversion replay (only when `opsR3` is seeded).
+    const opsR3 = (state as MockState & { opsR3?: OpsR3Mock }).opsR3;
+    const r3 = state.authenticated ? handleOpsR3(opsR3, req, url, method, user.permissions) : undefined;
+    if (r3) return json(route, r3.status, r3.body);
     // DELTA-1221 platform (served only when a spec seeds `platform`; see mocks/platform.ts).
     const platform = (state as MockState & { platform?: PlatformMock }).platform;
     const pr = platform && handlePlatform(platform, req, url, method, user.permissions);
@@ -4041,6 +4046,7 @@ export async function mockApi(
           customerId: src.customerId,
           customerName: 'Acme Trading',
           sourceType: fromSo ? 'SalesOrder' : 'Contract',
+          wasExistingConversion: false,
           salesOrderNumber: fromSo ? src.orderNumber : null,
           contractNumber: fromSo ? (src.contractNumber ?? null) : src.contractNumber,
           currency: src.currency ?? 'AED',

@@ -7,11 +7,14 @@ import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge, type Tone } from '@/shared/ui/Badge';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
-import { TextField } from '@/shared/ui/Field';
+import { Button } from '@/shared/ui/Button';
+import { Dialog } from '@/shared/ui/Dialog';
+import { TextareaField, TextField } from '@/shared/ui/Field';
 import { ListPage } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { RowActions } from '@/shared/ui/RowActions';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
+import { useToast } from '@/shared/ui/Toast';
 import { formatDate, formatDateTime } from '@/shared/utils/format';
 import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
@@ -22,10 +25,16 @@ import {
   EXC_PERM,
   SEVERITIES,
   canAssign,
+  canResolveHere,
   domainLabel,
+  resolveBody,
+  resolvePath,
+  resolveProblem,
+  resolvedOnSource,
   sourceLink,
   type CentralException,
   type ExceptionPage,
+  type ResolveForm,
 } from './exceptions-api';
 
 const KEY = ['ops', 'exceptions'] as const;
@@ -39,7 +48,10 @@ const sevTone = (s: string): Tone =>
 const statusTone = (s: string): Tone =>
   /resolved|closed/i.test(s) ? 'success' : /open/i.test(s) ? 'warning' : 'info';
 
-/** BE-039 — /ops/exceptions: every operational exception in one register, with assignment. */
+/**
+ * BE-039 — /ops/exceptions: every operational exception in one register, with assignment, and resolve
+ * here for the sources the server lets this register resolve (R3-OPS); others link to their own screen.
+ */
 export function ExceptionsRegisterPage() {
   const { principal } = useSession();
   const canView = hasPermission(principal, EXC_PERM.view);
@@ -74,6 +86,8 @@ export function ExceptionsRegisterPage() {
   const users = useNames(USER);
   const write = useOpsWrite(KEY);
   const [action, setAction] = useState<ActionSpec>();
+  const [resolving, setResolving] = useState<CentralException>();
+  const has = (p: string) => hasPermission(principal, p);
 
   if (!canView)
     return (
@@ -101,7 +115,7 @@ export function ExceptionsRegisterPage() {
   return (
     <ListPage
       title="Exceptions"
-      description="Receiving and dispatch discrepancies, purchase variances, billing and portal exceptions in one place. Resolve each in its own area from the source link."
+      description="Receiving and dispatch discrepancies, purchase variances, billing and portal exceptions in one place. Billing exceptions can be resolved here; the others are resolved on their own screen from the source link."
       filterCount={Object.values(f).filter(Boolean).length}
       onClearFilters={() => {
         setF(empty);
@@ -217,7 +231,29 @@ export function ExceptionsRegisterPage() {
             {
               key: 'st',
               header: 'Status',
-              cell: (e) => <Badge tone={statusTone(e.status)}>{words(e.status)}</Badge>,
+              cell: (e) => {
+                if (!resolvedOnSource(e)) return <Badge tone={statusTone(e.status)}>{words(e.status)}</Badge>;
+                const link = sourceLink(e);
+                return (
+                  <span>
+                    <Badge tone={statusTone(e.status)}>{words(e.status)}</Badge>
+                    <span className="mt-1 block text-caption text-fg-muted">
+                      {link ? (
+                        <Link
+                          to={link.to}
+                          params={link.params}
+                          className="text-brand underline"
+                          aria-label={`Resolve on source screen: ${words(e.exceptionType) || 'exception'}`}
+                        >
+                          Resolve on source screen
+                        </Link>
+                      ) : (
+                        `Resolved in ${domainLabel(e.sourceDomain)}`
+                      )}
+                    </span>
+                  </span>
+                );
+              },
             },
             {
               key: 'own',
@@ -240,19 +276,25 @@ export function ExceptionsRegisterPage() {
               key: 'a',
               header: <span className="sr-only">Actions</span>,
               align: 'right',
-              cell: (e) =>
-                canAssignPerm && canAssign(e) ? (
-                  <RowActions
-                    record={`exception ${words(e.exceptionType)}`}
-                    actions={[
-                      {
-                        kind: 'other',
-                        verb: e.ownerUserId ? 'Reassign' : 'Assign',
-                        onClick: () => setAction(assign(e)),
-                      },
-                    ]}
-                  />
-                ) : null,
+              cell: (e) => {
+                const actions = [
+                  ...(canResolveHere(e, has)
+                    ? [{ kind: 'other' as const, verb: 'Resolve', onClick: () => setResolving(e) }]
+                    : []),
+                  ...(canAssignPerm && canAssign(e)
+                    ? [
+                        {
+                          kind: 'other' as const,
+                          verb: e.ownerUserId ? 'Reassign' : 'Assign',
+                          onClick: () => setAction(assign(e)),
+                        },
+                      ]
+                    : []),
+                ];
+                return actions.length ? (
+                  <RowActions record={`exception ${words(e.exceptionType)}`} actions={actions} />
+                ) : null;
+              },
             },
           ]}
           footer={
@@ -263,6 +305,87 @@ export function ExceptionsRegisterPage() {
         />
       </Card>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      {resolving ? (
+        <ResolveDialog exception={resolving} write={write} onClose={() => setResolving(undefined)} />
+      ) : null}
     </ListPage>
+  );
+}
+
+/** POST /operations/exceptions/{id}/resolve — a reason or notes, an optional evidence reference. */
+function ResolveDialog({
+  exception: e,
+  write,
+  onClose,
+}: {
+  exception: CentralException;
+  write: ReturnType<typeof useOpsWrite>;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const [f, setF] = useState<ResolveForm>({ reason: '', resolutionNotes: '', evidenceReference: '' });
+  const [problem, setProblem] = useState<string>();
+  const set = (k: keyof ResolveForm) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const close = () => {
+    write.reset();
+    onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title="Resolve exception"
+      description={`${domainLabel(e.sourceDomain)} · ${words(e.exceptionType)}${e.sourceReference ? ` · ${e.sourceReference}` : ''}. Give the reason or the resolution notes; the evidence reference is optional.`}
+      size="lg"
+      dirty={!!(f.reason || f.resolutionNotes || f.evidenceReference)}
+    >
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          if (write.isPending) return;
+          const p = resolveProblem(f);
+          setProblem(p);
+          if (p) return;
+          write.mutate(
+            { method: 'post', path: resolvePath(e.id), body: resolveBody(e, f) },
+            {
+              onSuccess: () => {
+                toast({ title: 'Exception resolved' });
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        <TextField label="Reason" value={f.reason} onChange={(x) => set('reason')(x.target.value)} />
+        <TextareaField
+          label="Resolution notes"
+          value={f.resolutionNotes}
+          onChange={(x) => set('resolutionNotes')(x.target.value)}
+        />
+        <TextField
+          label="Evidence reference"
+          hint="Optional, e.g. a ticket or document number."
+          value={f.evidenceReference}
+          onChange={(x) => set('evidenceReference')(x.target.value)}
+        />
+        {problem ? (
+          <p role="alert" className="text-body-s text-danger">
+            {problem}
+          </p>
+        ) : null}
+        {write.error ? <ErrorNote error={write.error} /> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={write.isPending}>
+            Resolve
+          </Button>
+          <Button type="button" variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

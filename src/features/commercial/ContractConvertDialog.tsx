@@ -16,6 +16,7 @@ import {
   contractSelections,
   defaultServiceDate,
   jobFromContractBody,
+  jobReplayMessage,
   salesOrderFromContractBody,
 } from './conversions';
 
@@ -91,7 +92,11 @@ export function ContractConvertDialog({
             }),
             {
               onSuccess: (r, n) => {
-                toast({ title: job ? `Job ${n} created as draft` : `Sales order ${n} created as draft` });
+                toast({
+                  title: job
+                    ? (jobReplayMessage(r) ?? `Job ${n} created as draft`)
+                    : `Sales order ${n} created as draft`,
+                });
                 onClose();
                 const id = typeof r?.id === 'string' ? r.id : undefined;
                 if (!id) return;

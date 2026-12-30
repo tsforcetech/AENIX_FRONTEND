@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState } from './mock-api';
+import { opsR3Mock } from './mocks/ops-billing-r3';
 
 /** GAP-A: sales order → job, contract → sales order, contract → job against a simulated AENIX API. */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -217,4 +218,69 @@ test('conversions stay hidden without the permission or the right status', async
     await more.click();
     await expect(page.getByRole('menuitem', { name: /^Create / })).toHaveCount(0);
   }
+});
+
+test('sales order Create job: a taken number retries with the same key; a replay opens the existing job', async ({
+  page,
+}) => {
+  const state = await mockApi(page, planner);
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 9, 15, 0));
+  seed(state);
+  const r3 = opsR3Mock({ takenJobNumbers: ['JOB-261225-091500'] });
+  Object.assign(state, { opsR3: r3 });
+  await signInReal(page);
+  const createJob = async () => {
+    await page.goto('/crm/sales-orders/so-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-0001' })).toBeVisible();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Create job' }).click();
+    await page
+      .getByRole('dialog', { name: 'Create job' })
+      .getByRole('button', { name: 'Create job' })
+      .click();
+  };
+  await createJob();
+  await expect(page).toHaveURL(/\/ops\/jobs\/job-1$/);
+  await expect(page.getByText('Job created as draft')).toBeVisible();
+  // C9: the retry after "number taken" is the same request with the same idempotency key.
+  const sent = r3.writes.filter((w) => w.path === '/api/v1/operations/jobs/from-sales-order');
+  expect(sent.map((w) => w.body.jobNumber)).toEqual(['JOB-261225-091500', 'JOB-261225-091500-2']);
+  expect(sent[1]!.body.idempotencyKey).toBe(sent[0]!.body.idempotencyKey);
+  expect({ ...sent[1]!.body, jobNumber: null }).toEqual({ ...sent[0]!.body, jobNumber: null });
+
+  // C7: the server answers an existing conversion: say so and open that job, no second job.
+  r3.replayJob = state.masters.jobs![0];
+  await createJob();
+  await expect(page.getByText('This job was already created — opening it.')).toBeVisible();
+  await expect(page).toHaveURL(/\/ops\/jobs\/job-1$/);
+  expect(state.masters.jobs).toHaveLength(1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test('contract Create job: a replayed conversion says the job already exists and opens it', async ({
+  page,
+}) => {
+  const state = await mockApi(page, planner);
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 9, 15, 0));
+  seed(state);
+  const r3 = opsR3Mock();
+  Object.assign(state, { opsR3: r3 });
+  await signInReal(page);
+  const createJob = async () => {
+    await page.goto('/crm/contracts/con-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Contract CT-0001' })).toBeVisible();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Create job' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Create job' });
+    await dlg.getByRole('textbox', { name: 'Pallet storage (PLT)' }).fill('2');
+    await dlg.getByRole('button', { name: 'Create job' }).click();
+  };
+  await createJob();
+  await expect(page).toHaveURL(/\/ops\/jobs\/job-1$/);
+  await expect(page.getByText('Job JOB-261225-091500 created as draft')).toBeVisible();
+  r3.replayJob = state.masters.jobs![0];
+  await createJob();
+  await expect(page.getByText('This job was already created — opening it.')).toBeVisible();
+  await expect(page).toHaveURL(/\/ops\/jobs\/job-1$/);
+  expect(state.masters.jobs).toHaveLength(1);
 });

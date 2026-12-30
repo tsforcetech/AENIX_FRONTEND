@@ -56,6 +56,7 @@ import {
   PERM_JOB_ALLOCATE,
   PERM_JOB_CONVERT,
   jobFromSalesOrderExtra,
+  jobReplayMessage,
 } from './conversions';
 
 /** OP006.02–.04 — sales order: lines, confirm, cancel, execution, billing (FIN-001), amendments, history. */
@@ -166,6 +167,7 @@ export function SalesOrderPage() {
             path: JOBS_FROM_SALES_ORDER,
             submitLabel: 'Create job',
             done: 'Job created as draft',
+            doneFor: jobReplayMessage,
             onDone: (r) => {
               if (typeof r?.id === 'string')
                 void navigate({ to: '/ops/jobs/$jobId', params: { jobId: r.id } });
