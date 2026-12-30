@@ -13,6 +13,7 @@ import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { d, dt } from '@/features/ops-shared/ops-ui';
 import { Badge } from '@/shared/ui/Badge';
 import { formatMoney } from '@/shared/utils/format';
+import { usePreviewSupport } from './preview-support';
 import { billTone, useBillGet, useBillWrite, words } from './billing-api';
 import {
   RUN_PERM,
@@ -209,6 +210,7 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
   const [shown, setShown] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ key: string; run: BillingRun }>();
   const [done, setDone] = useState<BillingRun>();
+  const support = usePreviewSupport();
   const problems = runProblems(f);
   const key = runInputsKey(f);
   const current = preview?.key === key ? preview.run : undefined;
@@ -231,7 +233,20 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
       size="xl"
       dirty={!done && ack}
     >
-      {done ? (
+      {support.loading ? (
+        <StatusMessage kind="loading" title="Checking the server version…" />
+      ) : !support.supported ? (
+        <div className="space-y-3">
+          <StatusMessage
+            kind="denied"
+            title="Billing preview isn't on this server yet"
+            description="The server running now would create real charges even for a preview, so Run now is closed here. Ask the backend team to publish the latest API (with the billing preview), then try again. Scheduled billing runs are not affected."
+          />
+          <Button variant="secondary" onClick={close}>
+            Close
+          </Button>
+        </div>
+      ) : done ? (
         <div className="space-y-3 text-body-s" role="status">
           <p>
             {runTypeLabel(done.runType)} run {words(done.status).toLowerCase()}: {d(done.chargesCreated)}{' '}

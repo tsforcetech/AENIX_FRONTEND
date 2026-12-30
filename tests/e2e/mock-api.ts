@@ -272,6 +272,7 @@ export async function mockApi(
       return json(route, 200, {
         application: 'AENIX ERP API',
         version: 'test',
+        commit: '38d52f336afb936d04990dddaace968de00f8b06',
         environment: 'Test',
         timestampUtc: '2026-12-05T00:00:00Z',
       });

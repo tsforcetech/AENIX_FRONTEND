@@ -294,3 +294,33 @@ test('exceptions: the assign permission alone does not offer resolve', async ({ 
   await expect(page.getByRole('button', { name: 'Assign exception Missing Rate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resolve exception Missing Rate' })).toHaveCount(0);
 });
+
+test('billing automation: on a server without the preview, Run now stays closed and nothing is sent', async ({
+  page,
+}) => {
+  const state = await mockApi(
+    page,
+    user(['operations.billing.view', 'billing.automation.view', 'billing.automation.run']),
+  );
+  customers(state);
+  Object.assign(state, { gapC: gapCMock(), opsR3: opsR3Mock({}) });
+  await page.route('**/api/v1/meta/version', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ version: 'old', commit: '3b7524c04d37399e6bdb06f7f9833d0afdea21a8' }),
+    }),
+  );
+  const runs: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/billing/automation-runs/run')) runs.push(r.url());
+  });
+  await signInReal(page);
+  await page.goto('/ops/billing');
+  await page.getByRole('tab', { name: 'Automation runs' }).click();
+  await page.getByRole('button', { name: 'Run now' }).click();
+  await expect(page.getByText("Billing preview isn't on this server yet")).toBeVisible();
+  await expect(page.getByRole('button', { name: /preview/i })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  expect(runs).toEqual([]);
+});
