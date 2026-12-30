@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { ErrorNote } from '@/features/master-data/master-ui';
@@ -45,6 +45,7 @@ export function LineCostSection({
   quantity?: number;
 }) {
   const find = useComWrite();
+  const radioName = useId();
   const [cands, setCands] = useState<BuyingCandidate[]>();
   const set = (p: Partial<CostChoice>) => onChange({ ...value, ...p });
   const options: { value: CostSource; label: string }[] = [
@@ -124,7 +125,7 @@ export function LineCostSection({
                   <label className="flex items-center gap-2">
                     <input
                       type="radio"
-                      name="vendor-rate"
+                      name={`vendor-rate-${radioName}`}
                       checked={value.pick?.rateLineId === c.rateLineId}
                       onChange={() => set({ pick: c })}
                     />

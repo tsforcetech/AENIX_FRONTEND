@@ -1,8 +1,9 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { CheckCircle2, Undo2, Trash2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { Button, ButtonLink } from '@/shared/ui/Button';
-import { DataTable } from '@/shared/ui/DataTable';
+import { useSession } from '@/shared/auth/session';
+import { hasPermission } from '@/shared/permissions/permissions';
+import { ButtonLink } from '@/shared/ui/Button';
 import { LinesNote } from '@/shared/ui/LineItems';
 import { DocumentForm, FormFooter, fullRow } from '@/shared/ui/DocumentForm';
 import { DateField, NumberedSection, ReadOnlyField, numberedForm } from '@/shared/ui/FormExtras';
@@ -26,7 +27,6 @@ import {
   useComCan,
   useComGet,
   useComWrite,
-  withQuery,
 } from './commercial-api';
 import { CustomerPick } from './CustomerPick';
 import { CostMarginPanel, useMarginToggle } from './CostMargin';
@@ -41,13 +41,15 @@ import {
   blankLine,
   linePricing,
   lineRules,
-  savedLine,
   summarise,
   useCustomerDetail,
   type PricedLine,
 } from './PricedLines';
 import { SO, type SalesOrder, type SoLine } from './so-api';
-import { DocEditFailureNote, FIXED_NOTE, LeaveGuard, useDocEdit } from './useDocEdit';
+import { FIXED_NOTE, FullSaveFailureNote, LeaveGuard, LockedLinesTable, useFullSave } from './useDocEdit';
+import { blankDetails, detailRules, savedRow, soFullLine, sourceLinkedFullLine } from './doc-full-save';
+import { LineDetailsPanel, detailsSummary } from './LineDetailsPanel';
+import { COST_MANAGE_PERMS } from './line-cost-save';
 
 /**
  * New direct sales order as one document (OP006.02), laid out like the prototype's sales-order page:
@@ -71,6 +73,8 @@ export function EditSalesOrderPage() {
   const can = useComCan();
   const allowed = can('sales_order.manage');
   const q = useComGet<SalesOrder>(comPath('sales-orders', sid), !!sid && allowed);
+  // R3-COM: "Reload the latest version" after a 409 opens the editor again on the fresh document.
+  const [gen, setGen] = useState(0);
   const crumbs = [
     { label: 'Sales orders', to: '/crm/sales-orders' },
     ...(q.data?.id === sid ? [{ label: q.data.orderNumber, to: `/crm/sales-orders/${sid}` }] : []),
@@ -107,16 +111,15 @@ export function EditSalesOrderPage() {
         />
       </div>
     );
-  return <SalesOrderEditor key={x.id} edit={x} />;
+  return (
+    <SalesOrderEditor
+      key={`${x.id}:${gen}`}
+      edit={x}
+      onReload={() => void q.refetch().then(() => setGen((g) => g + 1))}
+    />
+  );
 }
 
-/** Line fields the screen does not edit, sent back as saved with a line PUT (UpdateSalesOrderLineRequest). */
-const LINE_KEEP = [
-  'billingProfileId',
-  'executionMethodCode',
-  'transportMode',
-  'expectedServiceDate',
-] as const;
 /** Header fields the screen does not edit, sent back as saved with the header PUT. */
 const HEADER_KEEP = [
   'projectId',
@@ -127,12 +130,18 @@ const HEADER_KEEP = [
   'billingProfileId',
   'executionMethodCode',
 ] as const;
-/** A line copied from the quotation keeps its quoted price and quantity (it can only be removed). */
-const quoted = (l: SoLine) => !!l.sourceQuotationLineId;
-const EMPTY_DOC = { id: '', concurrencyStamp: '', lines: [] } as unknown as SalesOrder;
+/**
+ * A line from a quotation or contract keeps its source price and quantity (it can only be kept or
+ * removed); the server refuses any change to its commercial fields.
+ */
+const quoted = (l: SoLine) => !!l.sourceQuotationLineId || !!l.sourceContractLineId;
 
-function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
+function SalesOrderEditor({ edit, onReload }: { edit?: SalesOrder; onReload?: () => void }) {
   const can = useComCan();
+  const principal = useSession().principal;
+  // BE-131: cost only when the server shows it; a typed cost needs a cost-manage permission.
+  const costVisible = edit?.costVisible === true;
+  const costManage = COST_MANAGE_PERMS.some((p) => hasPermission(principal, p));
   const cost = useCostBasis(true);
   const [showCost, setShowCost] = useMarginToggle();
   const navigate = useNavigate();
@@ -158,7 +167,7 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
   const editable = (edit?.lines ?? []).filter((l) => !quoted(l));
   const [lines, setLines] = useState<PricedLine[]>(() =>
     editable.length
-      ? editable.map((l) => savedLine({ ...l, quantity: l.orderedQuantity }))
+      ? editable.map((l) => savedRow({ ...l, quantity: l.orderedQuantity }))
       : edit?.lines.length
         ? []
         : [blankLine()],
@@ -192,6 +201,55 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
   const subtotal = priced.subtotal + keptTotal;
   const unpriced = priced.unpriced;
 
+  // R3-COM: one atomic Save for a saved order — PUT /sales-orders/{id}/full with the header and every line.
+  const lineOf = (id?: string) => edit?.lines.find((x) => x.id === id);
+  const fs = useFullSave<SalesOrder>({
+    path: comPath('sales-orders', edit?.id ?? ''),
+    hasChanges: () => dirty,
+    build: () => ({
+      // Header fields the screen does not edit go back as saved (the server overwrites them all).
+      ...Object.fromEntries(HEADER_KEEP.map((k) => [k, edit?.[k] ?? null])),
+      customerContactId: h.customerContactId || null,
+      customerAddressId: h.customerAddressId || null,
+      customerPoRef: h.customerPoRef.trim() || null,
+      customerExternalRef: h.customerExternalRef.trim() || null,
+      expectedServiceDate: h.expectedServiceDate || null,
+      transportMode: h.transportMode || null,
+      originLocation: h.originLocation.trim() || null,
+      destinationLocation: h.destinationLocation.trim() || null,
+      notes: h.notes.trim() || null,
+      concurrencyStamp: edit?.concurrencyStamp ?? '',
+      lines: [
+        ...(edit?.lines ?? [])
+          .filter((l) => quoted(l) && keptQuoted.includes(l.id))
+          .map(sourceLinkedFullLine),
+        ...lines.map((l) => {
+          // The server cannot change a saved line's service: a row given another service replaces its line.
+          const was = lineOf(l.savedId);
+          const id = was && was.serviceId === l.serviceId ? was.id : undefined;
+          return soFullLine(l, {
+            id,
+            saved: id ? was : undefined,
+            currency,
+            expectedServiceDate: h.expectedServiceDate || null,
+          });
+        }),
+      ],
+    }),
+    onSaved: (changed) => {
+      toast({ title: changed ? 'Sales order saved' : 'No changes to save' });
+      if (edit) void navigate({ to: '/crm/sales-orders/$id', params: { id: edit.id } });
+    },
+  });
+  const DETAIL_FIELDS = [
+    'discountValue',
+    'plannedVendorId',
+    'customerProjectId',
+    'warehouseId',
+    'estimatedUnitCost',
+  ];
+  const hasDetailError = (i: number) => DETAIL_FIELDS.some((f) => !!v.error(`lines.${i}.${f}`));
+
   // The editor's checks (unchanged rules), per field so they show as you go and in the summary.
   const rules = (andConfirm: boolean) => ({
     customerId: !h.customerId && 'Choose the customer.',
@@ -203,8 +261,9 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
     ...(edit && !lines.length && keptQuoted.length
       ? {}
       : lineRules(lines, andConfirm, can('quotation.view'))),
+    ...(edit ? detailRules(lines, { costVisible, charge: false }) : {}),
   });
-  const v = useFormValidation(rules(confirmAfter), { serverError: write.error });
+  const v = useFormValidation(rules(confirmAfter), { serverError: write.error ?? fs.error });
   const dirty = useDirty({
     h,
     keptQuoted,
@@ -217,99 +276,16 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
       l.manualPrice,
       l.reason,
       l.remarks,
+      l.details ?? null,
     ]),
   });
 
-  // DOC-EDIT-1: one Save for a saved order — header PUT, line DELETEs, PUTs and POSTs in turn.
-  const saved = edit ?? EMPTY_DOC;
-  const headerValues = {
-    customerContactId: h.customerContactId || null,
-    customerAddressId: h.customerAddressId || null,
-    customerPoRef: h.customerPoRef.trim() || null,
-    customerExternalRef: h.customerExternalRef.trim() || null,
-    expectedServiceDate: h.expectedServiceDate || null,
-    transportMode: h.transportMode || null,
-    originLocation: h.originLocation.trim() || null,
-    destinationLocation: h.destinationLocation.trim() || null,
-    notes: h.notes.trim() || null,
-  };
-  const lineOf = (id?: string) => saved.lines.find((x) => x.id === id);
-  const de = useDocEdit<SalesOrder>({
-    doc: saved,
-    path: comPath('sales-orders', saved.id),
-    lines,
-    setLines,
-    headerSnap: JSON.stringify(headerValues),
-    // The line PUT cannot change the service: a row given another service replaces its line.
-    idOf: (l) => {
-      const was = l.savedId ? lineOf(l.savedId) : undefined;
-      return was && was.serviceId !== l.serviceId ? undefined : l.savedId;
-    },
-    keptIds: keptQuoted,
-    build: {
-      header: (stamp, doc) => ({
-        method: 'put',
-        path: comPath('sales-orders', saved.id),
-        body: {
-          ...Object.fromEntries(HEADER_KEEP.map((k) => [k, doc[k] ?? null])),
-          ...headerValues,
-          concurrencyStamp: stamp,
-        },
-      }),
-      remove: (id, stamp) => ({
-        method: 'delete',
-        path: withQuery(comPath('sales-orders', saved.id, `/lines/${encodeURIComponent(id)}`), {
-          concurrencyStamp: stamp,
-        }),
-      }),
-      update: (l, existing, stamp) => ({
-        method: 'put',
-        path: comPath('sales-orders', saved.id, `/lines/${encodeURIComponent(existing.id)}`),
-        body: {
-          ...Object.fromEntries(LINE_KEEP.map((k) => [k, existing[k] ?? null])),
-          description: l.description.trim(),
-          orderedQuantity: Number(l.quantity),
-          unitOfMeasure: l.uom,
-          ...linePricing(l),
-          remarks: l.remarks.trim() || null,
-          concurrencyStamp: stamp,
-        },
-      }),
-      add: (l, stamp) => ({
-        method: 'post',
-        path: comPath('sales-orders', saved.id, '/lines'),
-        body: {
-          line: {
-            serviceId: l.serviceId,
-            description: l.description.trim(),
-            orderedQuantity: Number(l.quantity),
-            unitOfMeasure: l.uom,
-            currency,
-            ...linePricing(l),
-            billingProfileId: null,
-            executionMethodCode: null,
-            transportMode: null,
-            expectedServiceDate: h.expectedServiceDate || null,
-            remarks: l.remarks.trim() || null,
-          },
-          concurrencyStamp: stamp,
-        },
-      }),
-    },
-    label: (l, n) => `Line ${n} – ${l.description.trim() || 'new line'}`,
-    removedLabel: (x) => `Remove ${x?.description ?? 'line'}`,
-    onSaved: (changed) => {
-      toast({ title: changed ? 'Sales order saved' : 'No changes to save' });
-      void navigate({ to: '/crm/sales-orders/$id', params: { id: saved.id } });
-    },
-  });
-
   const save = (andConfirm: boolean) => {
-    if (write.isPending || de.busy) return;
+    if (write.isPending || fs.busy) return;
     setConfirmAfter(andConfirm);
     if (!v.validate(rules(andConfirm))) return;
     if (edit) {
-      de.save();
+      fs.save();
       return;
     }
     const body = {
@@ -400,11 +376,12 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
       <PageHeader title={title} crumbs={crumbs} />
       {edit ? (
         <>
-          <LeaveGuard when={() => dirty && !de.saved.current} />
+          <LeaveGuard when={() => dirty && !fs.saved.current} />
           <LinesNote>
-            Change the details and lines here, then Save once. Removed lines are deleted and new lines added
-            when you save. Saved prices stay as they are unless you change the service, unit, quantity or
-            price.
+            Change the details and every line here — including a line&apos;s discount, project/site, vendor
+            and cost under “Line details” — then Save once. Everything is saved together or, if anything is
+            refused, nothing is. Saved prices stay as they are unless you change the service, unit, quantity,
+            project/site or price.
           </LinesNote>
         </>
       ) : null}
@@ -420,13 +397,13 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
         footer={
           <div className="mt-5 space-y-3">
             {write.error && !v.items.length ? <ErrorNote error={write.error} /> : null}
-            {de.failure ? <DocEditFailureNote f={de.failure} /> : null}
+            {fs.error ? <FullSaveFailureNote error={fs.error} onReload={() => onReload?.()} /> : null}
             <FormFooter
               // Edit: leaving with changes is asked by LeaveGuard (also for the menu and Back).
               dirty={!edit && dirty && !write.isSuccess}
               saveDraft={
                 edit
-                  ? { label: de.busyLabel ?? 'Save', submit: true, busy: de.busy }
+                  ? { label: 'Save', submit: true, busy: fs.busy }
                   : { label: 'Save as draft', submit: true, busy: write.isPending && !confirmAfter }
               }
               primary={
@@ -596,65 +573,26 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
           title="Items"
           description={`One order can combine transport, warehouse and other services. The price comes from the customer’s agreed rates. Amounts in ${cur}.`}
         >
-          {quotedLines.length ? (
-            <div className="space-y-2">
+          <LockedLinesTable
+            caption="Lines from the quotation or contract"
+            note={
               <LinesNote>
-                These lines come from quotation {edit?.quotationNumber ?? ''}, so their price and quantity
-                stay as quoted. Remove one and add the service below if it needs to change.
+                These lines come from{' '}
+                {edit?.quotationNumber
+                  ? `quotation ${edit.quotationNumber}`
+                  : edit?.contractNumber
+                    ? `contract ${edit.contractNumber}`
+                    : 'the source document'}
+                , so their price and quantity stay as agreed. Remove one and add the service below if it needs
+                to change.
               </LinesNote>
-              <DataTable
-                caption="Lines from the quotation"
-                rows={quotedLines}
-                rowKey={(l) => l.id}
-                emptyTitle="No quoted lines"
-                columns={[
-                  {
-                    key: 'd',
-                    header: 'Item / service details',
-                    cell: (l) => (
-                      <span className={keptQuoted.includes(l.id) ? '' : 'text-fg-muted line-through'}>
-                        {l.description}
-                      </span>
-                    ),
-                  },
-                  { key: 'q', header: 'Quantity', cell: (l) => `${l.orderedQuantity} ${l.unitOfMeasure}` },
-                  {
-                    key: 'a',
-                    header: 'Amount',
-                    align: 'right',
-                    cell: (l) => money(l.lineNetAmount ?? l.commercialAmount, l.currency),
-                  },
-                  {
-                    key: 'x',
-                    header: <span className="sr-only">Line actions</span>,
-                    align: 'right',
-                    cell: (l) =>
-                      keptQuoted.includes(l.id) ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={<Trash2 aria-hidden="true" />}
-                          aria-label={`Remove ${l.description}`}
-                          onClick={() => setKeptQuoted((k) => k.filter((x) => x !== l.id))}
-                        >
-                          Remove
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={<Undo2 aria-hidden="true" />}
-                          aria-label={`Keep ${l.description}`}
-                          onClick={() => setKeptQuoted((k) => [...k, l.id])}
-                        >
-                          Keep
-                        </Button>
-                      ),
-                  },
-                ]}
-              />
-            </div>
-          ) : null}
+            }
+            lines={quotedLines}
+            kept={keptQuoted}
+            setKept={setKeptQuoted}
+            quantity={(l) => `${l.orderedQuantity} ${l.unitOfMeasure}`}
+            amount={(l) => money(l.lineNetAmount ?? l.commercialAmount, l.currency)}
+          />
           <PricedLinesTable
             caption="Sales order price lines"
             lines={lines}
@@ -668,6 +606,39 @@ function SalesOrderEditor({ edit }: { edit?: SalesOrder }) {
             fieldError={v.error}
             costBasis={cost.basis}
             showCost={cost.visible && showCost}
+            details={
+              edit
+                ? {
+                    summary: (l) => detailsSummary(l.details, cur),
+                    open: hasDetailError,
+                    render: (l, n, i) => (
+                      <LineDetailsPanel
+                        n={n}
+                        i={i}
+                        value={l.details ?? blankDetails()}
+                        onChange={(d) =>
+                          setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, details: d } : x)))
+                        }
+                        saved={!!l.savedId}
+                        customerId={h.customerId}
+                        currency={cur}
+                        date={h.orderDate}
+                        serviceId={l.serviceId}
+                        uom={l.uom}
+                        quantity={Number(l.quantity) || undefined}
+                        unpriced={l.mode === 'later'}
+                        charge={false}
+                        cost={{
+                          visible: costVisible,
+                          manual: costManage,
+                          hasSaved: !!l.detailsBase?.cost.source,
+                        }}
+                        error={(f) => v.error(`lines.${i}.${f}`)}
+                      />
+                    ),
+                  }
+                : undefined
+            }
           />
           <LinesTotals subtotal={subtotal} unpriced={unpriced} currency={cur} />
           {cost.visible ? (

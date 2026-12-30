@@ -314,38 +314,39 @@ test('sales order: change a line and remove another on the Edit screen; a server
   await expect(page.getByRole('textbox', { name: 'Quantity line 1' })).toHaveValue('20');
   await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('25');
   await page.getByRole('button', { name: 'Remove line 2' }).click();
-  state.lineEdit!.rejectNext = 'Lines can only be removed from Draft Sales Orders.';
+  state.lineEdit!.rejectNext =
+    'Only Draft Sales Orders can be edited directly. Use Amendments for Confirmed orders.';
   const before = state.posts.length;
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
-    page.getByText('Could not save “Remove Handling in”: Lines can only be removed from Draft Sales Orders.'),
+    page.getByText(
+      'Could not save: Only Draft Sales Orders can be edited directly. Use Amendments for Confirmed orders.',
+    ),
   ).toBeVisible();
-  await expect(page.getByText('Nothing was saved. Fix this and press Save again.')).toBeVisible();
+  await expect(page.getByText(/Nothing was saved\. Your changes are still here/)).toBeVisible();
   // The edits stay on the screen.
   await expect(page.getByRole('textbox', { name: 'Quantity line 1' })).toHaveValue('25');
   await expect(page.getByRole('textbox', { name: 'Description line 2' })).toHaveCount(0);
-  // Rate lookups (select-rate) are reads; only the document writes count here.
+  // Rate lookups (select-rate) are reads; only the document writes count here: ONE atomic request.
   const writes = () => state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
-  expect(writes().map((p) => p.url)).toEqual([
-    '/api/v1/commercial/sales-orders/so-1/lines/sol-2?concurrencyStamp=ss-1',
-  ]);
+  expect(writes().map((p) => p.url)).toEqual(['/api/v1/commercial/sales-orders/so-1/full']);
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-0001' })).toBeVisible();
   await expect(page.getByText('Sales order saved')).toBeVisible();
   const sent = writes().slice(1);
-  expect(sent.map((p) => p.url)).toEqual([
-    '/api/v1/commercial/sales-orders/so-1/lines/sol-2?concurrencyStamp=ss-1',
-    '/api/v1/commercial/sales-orders/so-1/lines/sol-1',
-  ]);
-  expect(sent[1]!.body).toMatchObject({
+  expect(sent.map((p) => p.url)).toEqual(['/api/v1/commercial/sales-orders/so-1/full']);
+  const body = sent[0]!.body as { concurrencyStamp: string; lines: Record<string, unknown>[] };
+  // Nothing was saved by the refused attempt, so the same stamp is still current.
+  expect(body.concurrencyStamp).toBe('ss-1');
+  expect(body.lines.map((l) => l.id)).toEqual(['sol-1']);
+  expect(body.lines[0]).toMatchObject({
     orderedQuantity: 25,
     unitOfMeasure: 'PLT',
     unitSellingPrice: 10,
     rateSourceType: 'Manual',
     manualPriceReason: 'Spot deal',
-    concurrencyStamp: 'ss-1+',
   });
   await expect(
     page.getByRole('region', { name: 'Lines' }).getByRole('cell', { name: /^25 PLT/ }),
@@ -466,14 +467,11 @@ test('quotation: line actions enabled, Copy to new quotation prefills a new draf
   await expect(row('QT-0003').getByText('Not priced yet')).toBeVisible();
 
   await page.goto('/crm/quotations/qt-1');
-  // The pencil stays for a line's discount, vendor and cost; adding and removing lines is on the Edit
-  // screen (DOC-EDIT-1), so there is no bin here.
-  await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).not.toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  // R3-COM: every line change is made on the Edit screen (one atomic Save) — no pencil, bin or Add line here.
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Edit line 2 – Handling in' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove line 2 – Handling in' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add line' })).toHaveCount(0);
   await expect(page.getByRole('note').filter({ hasText: '1 line is not priced yet' })).toBeVisible();
   await expect((await axe(page).analyze()).violations).toEqual([]);
 

@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { GripVertical, Plus, Trash2 } from 'lucide-react';
 import {
+  Fragment,
   useLayoutEffect,
   useRef,
   useState,
@@ -79,6 +80,7 @@ export function ItemTable<T>({
   onPaste,
   fieldScope = 'lines',
   keyboard,
+  detail,
 }: {
   caption: string;
   columns: ItemColumn[];
@@ -119,6 +121,11 @@ export function ItemTable<T>({
   fieldScope?: string;
   /** Spreadsheet keys (Enter, Shift+Enter, Alt+↑/↓, Ctrl+Backspace); on for editors by default. */
   keyboard?: boolean;
+  /**
+   * Editors: an expandable detail row under a line (e.g. a line's discount, vendor and cost). Return null
+   * while it is closed. It spans the whole table and is outside the spreadsheet keys of the line.
+   */
+  detail?: (row: T, index: number) => { id: string; content: ReactNode } | null;
 }) {
   const toast = useToast();
   const tbody = useRef<HTMLTableSectionElement>(null);
@@ -256,93 +263,113 @@ export function ItemTable<T>({
                 </td>
               </tr>
             ) : null}
-            {rows.map((r, i) => (
-              <tr
-                key={rowKey(r, i)}
-                data-row-index={i}
-                data-field-scope={editing ? `${fieldScope}.${i}` : undefined}
-                onDragOver={
-                  onMove && drag
-                    ? (e) => {
-                        e.preventDefault();
-                        if (drag.over !== i) setDrag({ ...drag, over: i });
-                      }
-                    : undefined
-                }
-                onDrop={
-                  onMove && drag
-                    ? (e) => {
-                        e.preventDefault();
-                        moveTo(drag.from, i);
-                        setDrag(null);
-                      }
-                    : undefined
-                }
-                className={clsx(
-                  'border-t border-border-subtle align-top first:border-t-0',
-                  invalid?.(i) && 'bg-danger-subtle/40',
-                  drag?.from === i && 'opacity-50',
-                  drag && drag.over === i && drag.from !== i && 'shadow-[inset_0_2px_0_var(--color-brand)]',
-                )}
-              >
-                {onMove ? (
-                  <td className="px-1 py-2" data-row-tool="">
-                    <button
-                      type="button"
-                      draggable
-                      aria-label={`Move line ${i + 1}`}
-                      title="Drag to reorder, or Alt+↑ / Alt+↓"
-                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                      onDragStart={(e) => {
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', String(i));
-                        setDrag({ from: i, over: i });
-                      }}
-                      onDragEnd={() => setDrag(null)}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                        e.preventDefault();
-                        const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                        if (to < 0 || to >= rows.length) return;
-                        onMove(i, to);
-                        requestAnimationFrame(() =>
-                          tbody.current
-                            ?.querySelector<HTMLButtonElement>(`tr[data-row-index="${to}"] [data-row-handle]`)
-                            ?.focus(),
-                        );
-                      }}
-                      data-row-handle=""
-                      className="inline-flex size-8 cursor-grab items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg active:cursor-grabbing [&_svg]:size-4"
-                    >
-                      <GripVertical aria-hidden="true" />
-                    </button>
-                  </td>
-                ) : null}
-                {numbered ? <td className="px-3 py-3 tabular-nums text-fg-muted">{i + 1}</td> : null}
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    data-col={c.key}
-                    className={clsx('px-3 py-2', c.align === 'right' && 'text-right tabular-nums')}
+            {rows.map((r, i) => {
+              const more = detail?.(r, i);
+              return (
+                <Fragment key={rowKey(r, i)}>
+                  <tr
+                    data-row-index={i}
+                    data-field-scope={editing ? `${fieldScope}.${i}` : undefined}
+                    onDragOver={
+                      onMove && drag
+                        ? (e) => {
+                            e.preventDefault();
+                            if (drag.over !== i) setDrag({ ...drag, over: i });
+                          }
+                        : undefined
+                    }
+                    onDrop={
+                      onMove && drag
+                        ? (e) => {
+                            e.preventDefault();
+                            moveTo(drag.from, i);
+                            setDrag(null);
+                          }
+                        : undefined
+                    }
+                    className={clsx(
+                      'border-t border-border-subtle align-top first:border-t-0',
+                      invalid?.(i) && 'bg-danger-subtle/40',
+                      drag?.from === i && 'opacity-50',
+                      drag &&
+                        drag.over === i &&
+                        drag.from !== i &&
+                        'shadow-[inset_0_2px_0_var(--color-brand)]',
+                    )}
                   >
-                    {cell(r, c, i)}
-                  </td>
-                ))}
-                {onRemove ? (
-                  <td className="px-2 py-2 text-right" data-row-tool="">
-                    <RemoveRowButton
-                      label={removeLabel(i)}
-                      disabled={canRemove ? !canRemove(i) : false}
-                      onClick={() => onRemove(i)}
-                    />
-                  </td>
-                ) : actions ? (
-                  <td className="px-2 py-1.5 text-right" data-row-tool="">
-                    {actions(r, i)}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
+                    {onMove ? (
+                      <td className="px-1 py-2" data-row-tool="">
+                        <button
+                          type="button"
+                          draggable
+                          aria-label={`Move line ${i + 1}`}
+                          title="Drag to reorder, or Alt+↑ / Alt+↓"
+                          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(i));
+                            setDrag({ from: i, over: i });
+                          }}
+                          onDragEnd={() => setDrag(null)}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                            e.preventDefault();
+                            const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+                            if (to < 0 || to >= rows.length) return;
+                            onMove(i, to);
+                            requestAnimationFrame(() =>
+                              tbody.current
+                                ?.querySelector<HTMLButtonElement>(
+                                  `tr[data-row-index="${to}"] [data-row-handle]`,
+                                )
+                                ?.focus(),
+                            );
+                          }}
+                          data-row-handle=""
+                          className="inline-flex size-8 cursor-grab items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg active:cursor-grabbing [&_svg]:size-4"
+                        >
+                          <GripVertical aria-hidden="true" />
+                        </button>
+                      </td>
+                    ) : null}
+                    {numbered ? <td className="px-3 py-3 tabular-nums text-fg-muted">{i + 1}</td> : null}
+                    {columns.map((c) => (
+                      <td
+                        key={c.key}
+                        data-col={c.key}
+                        className={clsx('px-3 py-2', c.align === 'right' && 'text-right tabular-nums')}
+                      >
+                        {cell(r, c, i)}
+                      </td>
+                    ))}
+                    {onRemove ? (
+                      <td className="px-2 py-2 text-right" data-row-tool="">
+                        <RemoveRowButton
+                          label={removeLabel(i)}
+                          disabled={canRemove ? !canRemove(i) : false}
+                          onClick={() => onRemove(i)}
+                        />
+                      </td>
+                    ) : actions ? (
+                      <td className="px-2 py-1.5 text-right" data-row-tool="">
+                        {actions(r, i)}
+                      </td>
+                    ) : null}
+                  </tr>
+                  {more ? (
+                    <tr
+                      id={more.id}
+                      data-detail-row=""
+                      className="border-t border-dashed border-border-subtle"
+                    >
+                      <td colSpan={columns.length + extraCols} className="bg-surface-muted/40 px-3 py-3">
+                        {more.content}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

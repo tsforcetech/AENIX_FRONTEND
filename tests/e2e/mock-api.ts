@@ -1559,7 +1559,9 @@ export async function mockApi(
       const lineRoute =
         /^\/api\/v1\/(commercial\/sales-orders\/[^/]+\/lines|operations\/purchase-orders\/[^/]+\/lines|operations\/jobs\/[^/]+\/services)\/[^/]+$/.test(
           path,
-        ) || /^\/api\/v1\/accounts\/(sales-invoices|purchase-invoices|journal-vouchers)\/[^/]+$/.test(path);
+        ) ||
+        /^\/api\/v1\/commercial\/(sales-orders|quotations)\/[^/]+\/full$/.test(path) ||
+        /^\/api\/v1\/accounts\/(sales-invoices|purchase-invoices|journal-vouchers)\/[^/]+$/.test(path);
       if (lineRoute && le.rejectNext) {
         const detail = le.rejectNext;
         le.rejectNext = undefined;
@@ -2079,6 +2081,94 @@ export async function mockApi(
           });
         quotes.splice(quotes.indexOf(x), 1);
         return route.fulfill({ status: 204, headers: cors, body: '' });
+      }
+      // R3-COM (B3): PUT /quotations/{id}/full — header + the complete line collection, all or nothing.
+      if (sub === '/full' && method === 'PUT') {
+        const problem = (status: number, detail: string) =>
+          json(route, status, { title: status === 403 ? 'Forbidden' : 'BadRequest', status, detail });
+        if (x.status !== 'Draft')
+          return json(route, 422, {
+            title: 'UnprocessableEntity',
+            status: 422,
+            detail: 'Cannot edit quotation in this status.',
+          });
+        const reqLines = body!.lines as Record<string, unknown>[] | null;
+        if (!Array.isArray(reqLines))
+          return problem(400, 'Lines collection is required for full quotation update.');
+        const seen = new Set<unknown>();
+        for (const l of reqLines) {
+          if (l.id == null) continue;
+          if (seen.has(l.id))
+            return problem(400, `Duplicate quotation line ID '${String(l.id)}' in request.`);
+          seen.add(l.id);
+          if (!lines.some((o) => o.id === l.id))
+            return problem(
+              400,
+              `Quotation line ${String(l.id)} does not belong to quotation ${String(id)} current draft revision.`,
+            );
+        }
+        const svcs = state.masters.services ?? [];
+        for (const l of reqLines) {
+          if (svcs.length && !svcs.some((v) => v.id === l.serviceId && v.status !== 'Inactive'))
+            return problem(400, `Service ${String(l.serviceId)} not found or is inactive.`);
+          if (!(Number(l.quantity) > 0)) return problem(400, 'Line quantity must be greater than zero.');
+          if (
+            l.rateSourceType === 'Manual' &&
+            !user.permissions.includes('commercial.quotation.manual_price')
+          )
+            return problem(403, 'Manual price requires commercial.quotation.manual_price.');
+          if (
+            l.costSourceType != null &&
+            !['commercial.project.cost_manage', 'operations.job.cost_manage'].some((p) =>
+              user.permissions.includes(p),
+            )
+          )
+            return problem(
+              403,
+              'Modifying or replacing an existing cost configuration requires cost management authority.',
+            );
+        }
+        const {
+          concurrencyStamp: _c,
+          lines: _l,
+          clearProposalDetails: _a,
+          clearCommercialTermClauses: _b,
+          clearRequiredDocuments: _d,
+          clearWarehouseId: _w,
+          clearRemittanceBankAccount: _r,
+          ...header
+        } = body!;
+        void [_c, _l, _a, _b, _d, _w, _r];
+        for (const [k, v] of Object.entries(header)) if (v !== null || k === 'contactPerson') x[k] = v;
+        let n = nextLineNo(lines, 'ql-');
+        x.lines = reqLines.map((l) => {
+          const was = lines.find((o) => o.id === l.id);
+          const fields = Object.fromEntries(Object.entries(l).filter(([, v]) => v !== undefined));
+          const merged: Record<string, unknown> = {
+            ...(was ?? { revisionNumber: 1, serviceCode: 'STOR', serviceName: 'Storage' }),
+            ...fields,
+            id: was ? was.id : `ql-${n++}`,
+          };
+          for (const k of [
+            'chargeKind',
+            'rateDisplayText',
+            'minimumCharge',
+            'chargingPeriod',
+            'plannedVendorId',
+          ])
+            if (l[k] === null && was) merged[k] = was[k];
+            else if (l[k] === '') merged[k] = null;
+          const gross = Number(merged.quantity) * Number(merged.unitSellingPrice);
+          const pct = merged.discountType === 'Percent' ? Number(merged.discountValue ?? 0) : 0;
+          merged.lineAmount = gross - (gross * pct) / 100;
+          return merged;
+        });
+        x.subtotalAmount = (x.lines as Record<string, unknown>[]).reduce(
+          (t, r) => t + Number(r.lineAmount),
+          0,
+        );
+        bump();
+        return json(route, 200, x);
       }
       if (sub === '/lines') {
         const l = {
@@ -2614,6 +2704,78 @@ export async function mockApi(
       const stamp = url.searchParams.get('concurrencyStamp') ?? body?.concurrencyStamp;
       if (stamp !== x.concurrencyStamp)
         return json(route, 409, { title: 'Conflict', status: 409, detail: 'Concurrency conflict.' });
+      // R3-COM (B3): PUT /sales-orders/{id}/full — header + the complete line collection, all or nothing.
+      if (sub === '/full' && method === 'PUT') {
+        const problem = (status: number, detail: string) =>
+          json(route, status, { title: status === 403 ? 'Forbidden' : 'BadRequest', status, detail });
+        if (x.commercialStatus !== 'Draft')
+          return problem(
+            400,
+            'Only Draft Sales Orders can be edited directly. Use Amendments for Confirmed orders.',
+          );
+        const reqLines = body!.lines as Record<string, unknown>[] | null;
+        if (!Array.isArray(reqLines))
+          return problem(400, 'Lines collection is required for full sales order update.');
+        const seen = new Set<unknown>();
+        for (const l of reqLines) {
+          if (l.id == null) continue;
+          if (seen.has(l.id))
+            return problem(400, `Duplicate sales order line ID '${String(l.id)}' in request.`);
+          seen.add(l.id);
+          const was = lines.find((o) => o.id === l.id);
+          if (!was)
+            return problem(
+              400,
+              `Sales Order line ${String(l.id)} does not belong to Sales Order ${String(id)} current version.`,
+            );
+          if (
+            (was.sourceQuotationLineId || was.sourceContractLineId) &&
+            (Number(l.orderedQuantity) !== Number(was.orderedQuantity) ||
+              Number(l.unitSellingPrice) !== Number(was.unitSellingPrice) ||
+              l.serviceId !== was.serviceId)
+          )
+            return problem(
+              400,
+              'Quotation-sourced Sales Order lines cannot be arbitrarily edited in place; adjust conversion allocation or create a new order.',
+            );
+          if (l.serviceId !== was.serviceId)
+            return problem(
+              400,
+              'Cannot change ServiceId of an existing sales order line; remove the line and add a new line instead.',
+            );
+        }
+        for (const l of reqLines) {
+          if (!(Number(l.orderedQuantity) > 0))
+            return problem(400, 'Ordered quantity must be greater than zero.');
+          if (
+            l.rateSourceType === 'Manual' &&
+            !user.permissions.includes('commercial.sales_order.manual_price')
+          )
+            return problem(403, 'Manual price requires commercial.sales_order.manual_price.');
+        }
+        const { concurrencyStamp: _c, lines: _l, ...header } = body!;
+        void [_c, _l];
+        // The whole save is applied only now that every line is valid.
+        Object.assign(x, header);
+        x.concurrencyStamp = `${String(x.concurrencyStamp)}+`;
+        let n = nextLineNo(lines, 'sol-');
+        x.lines = reqLines.map((l) => {
+          const was = lines.find((o) => o.id === l.id);
+          if (was && (was.sourceQuotationLineId || was.sourceContractLineId)) return was;
+          const fields = Object.fromEntries(
+            Object.entries(l).filter(([, v]) => v !== null && v !== undefined),
+          );
+          if (was)
+            return {
+              ...was,
+              ...fields,
+              commercialAmount: Number(l.orderedQuantity) * Number(l.unitSellingPrice),
+            };
+          return mkLine({ ...l }, n++);
+        });
+        total(x);
+        return json(route, 200, x);
+      }
       x.concurrencyStamp = `${String(x.concurrencyStamp)}+`;
       // Line POST/PUT answer with the line (SalesOrderLineDto), as the contract says; DELETE with the order.
       if (sub === '/lines' && method === 'POST') {

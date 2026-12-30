@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
+import { SELF_APPROVAL_MESSAGE } from '@/shared/api/problem-details';
 import { Badge, type Tone } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
@@ -39,6 +40,9 @@ export const OVERRIDES_VIEW = [OVERRIDE_PERM, 'pricing.selling_rate.view'];
  * BE-153 — "Price overrides": requests for a price different from the customer's agreed rate.
  * GET /api/v1/pricing/overrides?status&page; Approve / Reject (reason required) need
  * pricing.override.approve. A decided request answers 409; the server decides who may approve.
+ * BE-153 / C8: the requester (actorUserId = the signed-in user) cannot approve their own request — Approve
+ * is disabled with the reason and the server's 403 PriceOverrideSelfApprovalForbidden says the same.
+ * Reject stays available.
  */
 export function OverridesPage() {
   const { principal } = useSession();
@@ -75,6 +79,8 @@ export function OverridesPage() {
     tone: approve ? undefined : 'danger',
   });
   const items = q.data?.items ?? [];
+  /** The signed-in user asked for this price: another approver must approve it. */
+  const own = (r: PriceOverride) => !!principal && r.actorUserId === principal.userId;
   return (
     <ListPage
       title="Price overrides"
@@ -178,10 +184,18 @@ export function OverridesPage() {
             align: 'right',
             cell: (r) =>
               approver && r.status === 'Requested' ? (
-                <div className="flex justify-end gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  {own(r) ? (
+                    <span className="text-caption text-fg-muted" id={`self-${r.id}`}>
+                      {SELF_APPROVAL_MESSAGE}
+                    </span>
+                  ) : null}
                   <Button
                     size="sm"
                     aria-label={`Approve ${money(r.proposedRate, r.currency)}`}
+                    disabled={own(r)}
+                    aria-describedby={own(r) ? `self-${r.id}` : undefined}
+                    title={own(r) ? SELF_APPROVAL_MESSAGE : undefined}
                     onClick={() => {
                       write.reset();
                       setAction(decide(r, true));

@@ -3,9 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockApi, pick, signInReal, type MockState, type MockUser } from './mock-api';
 
 /**
- * DOC-EDIT-1: one Edit screen, one Save for quotations and sales orders. Edit opens the same full screen
- * as New with the saved header and lines; one Save sends header PUT → line DELETEs → line PUTs → line
- * POSTs in turn, each with the latest concurrency stamp.
+ * DOC-EDIT-1 / R3-COM: one Edit screen, one Save for quotations and sales orders. Edit opens the same full
+ * screen as New with the saved header and lines; one Save sends ONE atomic request —
+ * PUT …/quotations/{id}/full or PUT …/sales-orders/{id}/full — with the header and the complete line
+ * collection (saved id → update, left out → removed, id null → added). On a refusal nothing is saved and
+ * the edits stay on screen.
  */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
 
@@ -219,25 +221,26 @@ test('quotation: Edit changes the header, one line, removes one and adds one in 
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
   await expect(page.getByText('Quotation saved')).toBeVisible();
   const sent = state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
-  expect(sent.map((p) => p.url)).toEqual([
-    '/api/v1/commercial/quotations/qt-1',
-    '/api/v1/commercial/quotations/qt-1/lines/ql-3?concurrencyStamp=q%2B',
-    '/api/v1/commercial/quotations/qt-1/lines/ql-1?concurrencyStamp=q%2B%2B',
-    '/api/v1/commercial/quotations/qt-1/lines?concurrencyStamp=q%2B%2B%2B',
-  ]);
-  // Header: only the update request's fields; the proposal is untouched so it is not sent.
-  expect(sent[0]!.body).toMatchObject({
+  // ONE request for the whole save.
+  expect(sent.map((p) => p.url)).toEqual(['/api/v1/commercial/quotations/qt-1/full']);
+  const body = sent[0]!.body as Record<string, unknown> & { lines: Record<string, unknown>[] };
+  // Header: the update request's fields with the loaded stamp; the proposal is untouched so it is not sent.
+  expect(body).toMatchObject({
     contactPerson: 'Omar Saleh',
     contactEmail: 'rana@example.com',
     currency: 'AED',
     validUntil: '2026-12-31',
     paymentTermsDays: 30,
+    commercialTerms: null,
+    remarks: null,
     concurrencyStamp: 'q',
   });
-  expect(sent[0]!.body).not.toHaveProperty('proposalDetails');
-  expect(sent[0]!.body).not.toHaveProperty('customerId');
+  expect(body).not.toHaveProperty('proposalDetails');
+  expect(body).not.toHaveProperty('customerId');
+  // The complete line collection: line 3 is left out (removed), the new line has id null.
+  expect(body.lines.map((l) => l.id)).toEqual(['ql-1', 'ql-2', null]);
   // The changed line keeps its saved agreed rate.
-  expect(sent[2]!.body).toMatchObject({
+  expect(body.lines[0]).toMatchObject({
     serviceId: 'svc-1',
     description: 'Pallet storage, ambient',
     quantity: 10,
@@ -246,21 +249,130 @@ test('quotation: Edit changes the header, one line, removes one and adds one in 
     rateCardId: 'rc-1',
     rateLineId: 'rl-1',
     rateVersion: 2,
-    concurrencyStamp: 'q++',
   });
-  expect(sent[3]!.body).toMatchObject({
+  // The unchanged manual line goes back as saved; cost fields are left out (the server keeps the cost).
+  expect(body.lines[1]).toMatchObject({
+    rateSourceType: 'Manual',
+    unitSellingPrice: 5,
+    manualPriceReason: 'Spot deal',
+  });
+  for (const k of [
+    'costSourceType',
+    'estimatedUnitCost',
+    'costCurrency',
+    'costRateCardId',
+    'manualCostReason',
+  ])
+    expect(body.lines[1]).not.toHaveProperty(k);
+  expect(body.lines[2]).toMatchObject({
     serviceId: 'svc-1',
     description: 'Shrink wrap',
     quantity: 4,
     unitSellingPrice: 12.5,
-    concurrencyStamp: 'q+++',
   });
-  // The unchanged manual line (2) was not sent.
-  expect(sent.some((p) => p.url.includes('/lines/ql-2'))).toBe(false);
   const lines = page.getByRole('region', { name: 'Lines' });
   await expect(lines.getByText('Pallet storage, ambient')).toBeVisible();
   await expect(lines.getByText('Shrink wrap')).toBeVisible();
   await expect(lines.getByText('Labels')).toHaveCount(0);
+});
+
+test('quotation: a refused save keeps every edit and saves nothing; a stale stamp offers Reload', async ({
+  page,
+}) => {
+  const state = await mockApi(page, user);
+  seed(state);
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Description line 1' }).fill('Pallet storage, ambient');
+  await page.getByRole('button', { name: 'Remove line 3' }).click();
+
+  // 400: the server refuses one line — nothing is saved, the reason is shown, the edits stay.
+  state.masters.services![0]!.status = 'Inactive';
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Could not save: Service svc-1 not found or is inactive.')).toBeVisible();
+  await expect(page.getByText(/Nothing was saved\. Your changes are still here/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue(
+    'Pallet storage, ambient',
+  );
+  await expect(page.getByRole('textbox', { name: 'Description line 3' })).toHaveCount(0);
+  const q = state.masters.quotations![0]!;
+  expect((q.lines as { description: string }[]).map((l) => l.description)).toEqual([
+    'Pallet storage',
+    'Handling in',
+    'Labels',
+  ]);
+  expect(q.concurrencyStamp).toBe('q');
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // 409: someone else saved meanwhile — Reload opens the latest version.
+  state.masters.services![0]!.status = 'Active';
+  q.concurrencyStamp = 'q-other';
+  q.contactPerson = 'Changed elsewhere';
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/Someone changed this document after you opened it/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue(
+    'Pallet storage, ambient',
+  );
+  await page.getByRole('button', { name: 'Reload the latest version' }).click();
+  await expect(page.getByRole('textbox', { name: 'Attention' })).toHaveValue('Changed elsewhere');
+  await expect(page.getByRole('textbox', { name: 'Description line 1' })).toHaveValue('Pallet storage');
+});
+
+test('quotation: line details carry discount and charge wording in the same one Save', async ({ page }) => {
+  const state = await mockApi(page, user);
+  seed(state);
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('button', { name: 'Line details line 1' }).click();
+  const d1 = page.getByRole('group', { name: 'Line 1 details' });
+  await d1.getByRole('textbox', { name: 'Line discount (%)' }).fill('10');
+  await d1.getByRole('combobox', { name: 'Charge type' }).selectOption('Recurring');
+  await d1.getByRole('textbox', { name: 'Rate shown as' }).fill('AED 12.50 / pallet / month');
+  await d1.getByRole('textbox', { name: /Minimum charge/ }).fill('250');
+  await d1.getByRole('textbox', { name: 'Charging period' }).fill('Monthly');
+  // Without cost visibility only the planned vendor is offered (no cost source).
+  await expect(d1.getByLabel('Planned vendor')).toBeVisible();
+  await expect(d1.getByLabel('Estimated cost from')).toHaveCount(0);
+  await expect((await axe(page).analyze()).violations).toEqual([]);
+  const before = state.posts.length;
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Quotation saved')).toBeVisible();
+  const sent = state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
+  expect(sent).toHaveLength(1);
+  const lines = (sent[0]!.body as { lines: Record<string, unknown>[] }).lines;
+  expect(lines[0]).toMatchObject({
+    id: 'ql-1',
+    discountType: 'Percent',
+    discountValue: 10,
+    chargeKind: 'Recurring',
+    rateDisplayText: 'AED 12.50 / pallet / month',
+    minimumCharge: 250,
+    chargingPeriod: 'Monthly',
+  });
+  // Lines whose charge wording did not change leave it out.
+  expect(lines[1]).not.toHaveProperty('chargeKind');
+  await expect(
+    page.getByText(/Recurring · AED 12\.50 \/ pallet \/ month · Min\. AED 250\.00 · Monthly/),
+  ).toBeVisible();
+});
+
+test('quotation: without the manual price permission the price cannot be typed', async ({ page }) => {
+  const state = await mockApi(page, {
+    ...user,
+    permissions: user.permissions.filter((p) => p !== 'commercial.quotation.manual_price'),
+  });
+  seed(state);
+  await signInReal(page);
+  await page.goto('/crm/quotations/qt-1/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Price line 1' })).toHaveAttribute('readonly', '');
+  await page.getByRole('button', { name: 'Add new row' }).click();
+  state.noAgreedRate = ['svc-1'];
+  await pick(page.getByRole('combobox', { name: 'Service line 4' }), 'svc-1');
+  await expect(page.getByText('No agreed rate — ask a manager or price later.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Price line 4' })).toBeDisabled();
 });
 
 test('quotation: Edit is only for drafts', async ({ page }) => {
@@ -307,13 +419,9 @@ test('sales order: Edit changes the header, one line, removes one and adds one i
   await expect(page.getByRole('heading', { level: 1, name: 'Sales order SO-0001' })).toBeVisible();
   await expect(page.getByText('Sales order saved')).toBeVisible();
   const sent = state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
-  expect(sent.map((p) => p.url)).toEqual([
-    '/api/v1/commercial/sales-orders/so-1',
-    '/api/v1/commercial/sales-orders/so-1/lines/sol-2?concurrencyStamp=ss-1%2B',
-    '/api/v1/commercial/sales-orders/so-1/lines/sol-1',
-    '/api/v1/commercial/sales-orders/so-1/lines',
-  ]);
-  expect(sent[0]!.body).toMatchObject({
+  expect(sent.map((p) => p.url)).toEqual(['/api/v1/commercial/sales-orders/so-1/full']);
+  const body = sent[0]!.body as Record<string, unknown> & { lines: Record<string, unknown>[] };
+  expect(body).toMatchObject({
     customerContactId: 'ct-1',
     customerPoRef: 'PO-2',
     originLocation: 'Jebel Ali',
@@ -322,24 +430,45 @@ test('sales order: Edit changes the header, one line, removes one and adds one i
     projectId: null,
     concurrencyStamp: 'ss-1',
   });
-  expect(sent[2]!.body).toMatchObject({
+  // There is no header currency in the request (it cannot change).
+  expect(body).not.toHaveProperty('currency');
+  expect(body.lines.map((l) => l.id)).toEqual(['sol-1', 'sol-3', null]);
+  expect(body.lines[0]).toMatchObject({
     description: 'Pallet storage, chilled',
     orderedQuantity: 20,
     unitSellingPrice: 10,
     rateSourceType: 'Manual',
     manualPriceReason: 'Spot deal',
     billingProfileId: null,
-    concurrencyStamp: 'ss-1++',
   });
-  // The line PUT answers with the line only, so the order is read again for the next stamp.
-  expect(sent[3]!.body).toMatchObject({
-    line: { serviceId: 'svc-1', description: 'Shrink wrap', orderedQuantity: 2, unitSellingPrice: 12.5 },
-    concurrencyStamp: 'ss-1+++',
+  for (const k of ['discountType', 'plannedVendorId', 'costSourceType', 'estimatedUnitCost'])
+    expect(body.lines[0]).not.toHaveProperty(k);
+  expect(body.lines[2]).toMatchObject({
+    serviceId: 'svc-1',
+    description: 'Shrink wrap',
+    orderedQuantity: 2,
+    unitSellingPrice: 12.5,
   });
   const lines = page.getByRole('region', { name: 'Lines' });
   await expect(lines.getByText('Pallet storage, chilled')).toBeVisible();
   await expect(lines.getByText('Shrink wrap')).toBeVisible();
   await expect(lines.getByText('Handling in')).toHaveCount(0);
+});
+
+test('sales order: a stale stamp saves nothing and keeps the edits', async ({ page }) => {
+  const state = await mockApi(page, user);
+  seed(state);
+  await signInReal(page);
+  await page.goto('/crm/sales-orders/so-1/edit');
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit sales order SO-0001' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Customer PO reference' }).fill('PO-9');
+  state.masters.salesOrders![0]!.concurrencyStamp = 'ss-other';
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/Nothing was saved\. Someone changed this document/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload the latest version' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Customer PO reference' })).toHaveValue('PO-9');
+  expect(state.masters.salesOrders![0]!.customerPoRef).toBe('PO-1');
+  await expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
 test('sales order: Edit is only for drafts', async ({ page }) => {

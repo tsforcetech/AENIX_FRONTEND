@@ -16,7 +16,11 @@ export interface PricingDeltaMock {
   buyingCandidates?: Rec[];
   /** Selling-rate candidates for select-rate when a project/site scope is sent (BE-186). */
   scopedCandidates?: Rec[];
+  /** BE-153: approving this override answers 403 PriceOverrideSelfApprovalForbidden (as if requested by the caller). */
+  selfApprovalFor?: string;
 }
+/** The signed-in mock user's id (tests/e2e/mock-api.ts GET /auth/me). */
+export const SIGNED_IN_ID = '9a1b2c3d-0000-0000-0000-000000000001';
 export interface MockReply {
   status: number;
   body: unknown;
@@ -107,6 +111,16 @@ export function handlePricingDelta(
           title: 'Conflict',
           status: 409,
           detail: `Pricing override is already '${String(o.status)}'.`,
+        },
+      };
+    if (dm[2] === 'approve' && (o.actorUserId === SIGNED_IN_ID || m.selfApprovalFor === o.id))
+      return {
+        status: 403,
+        body: {
+          title: 'Forbidden',
+          status: 403,
+          detail: 'You cannot approve a pricing override that you requested.',
+          errorCode: 'PriceOverrideSelfApprovalForbidden',
         },
       };
     if (dm[2] === 'reject' && !String(b.reason ?? '').trim())

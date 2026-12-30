@@ -167,7 +167,7 @@ function seed(state: MockState) {
   ];
 }
 
-test('quotation: edit a line quantity and remove a line (PUT/DELETE lines/{lineId} with the stamp)', async ({
+test('quotation: change a line quantity and remove a line in one atomic Save (PUT …/full)', async ({
   page,
 }) => {
   const state = await mockApi(page, user);
@@ -176,32 +176,30 @@ test('quotation: edit a line quantity and remove a line (PUT/DELETE lines/{lineI
   await page.goto('/crm/quotations/qt-1');
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit line 1 – Pallet storage' }).click();
-  const dlg = page.getByRole('dialog', { name: 'Edit line 1 – Pallet storage' });
-  await expect(dlg.getByText(/Keep the current price/)).toBeVisible();
-  await dlg.getByRole('textbox', { name: 'Quantity' }).fill('12');
-  await dlg.getByRole('button', { name: 'Save line' }).click();
-  await expect(dlg).toBeHidden();
-  const put = state.posts.at(-1)!;
-  expect(put.url).toBe('/api/v1/commercial/quotations/qt-1/lines/ql-1?concurrencyStamp=q');
-  expect(put.body).toMatchObject({
-    serviceId: 'svc-1',
-    quantity: 12,
-    unitSellingPrice: 12.5,
-    rateSourceType: 'SellingNegotiated',
-    isUnpriced: false,
-  });
-
-  // Removing a line is done on the Edit screen (DOC-EDIT-1): only the DELETE is sent.
+  // R3-COM: changing and removing lines is done on the Edit screen in one Save.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Edit quotation QT-0001' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Quantity line 1' }).fill('12');
   await page.getByRole('button', { name: 'Remove line 2' }).click();
+  const before = state.posts.length;
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Quotation saved')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
-  expect(state.posts.filter((p) => !p.url.endsWith('/select-rate')).at(-1)!.url).toBe(
-    '/api/v1/commercial/quotations/qt-1/lines/ql-2?concurrencyStamp=q%2B',
-  );
+  const sent = state.posts.slice(before).filter((p) => !p.url.endsWith('/select-rate'));
+  expect(sent.map((p) => p.url)).toEqual(['/api/v1/commercial/quotations/qt-1/full']);
+  expect(sent[0]!.body).toMatchObject({
+    concurrencyStamp: 'q',
+    lines: [
+      {
+        id: 'ql-1',
+        serviceId: 'svc-1',
+        quantity: 12,
+        unitSellingPrice: 12.5,
+        rateSourceType: 'SellingNegotiated',
+        isUnpriced: false,
+      },
+    ],
+  });
   const q = state.masters.quotations[0] as { lines: unknown[]; subtotalAmount: number };
   expect(q.lines).toHaveLength(1);
   expect(q.subtotalAmount).toBe(150);
@@ -219,7 +217,8 @@ test('quotation: revision history failing (500, LIVE-042) leaves the page usable
   await expect(page.getByRole('heading', { level: 1, name: 'Quotation QT-0001' })).toBeVisible();
   await expect(page.getByText('Revision history is unavailable right now.')).toBeVisible();
   // The rest of the page still renders, with no page-level error.
-  await expect(page.getByRole('button', { name: 'Edit line 1 – Pallet storage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Lines' }).getByText('Pallet storage')).toBeVisible();
   await expect(page.getByText('Something went wrong')).toHaveCount(0);
   // No retry storm: one request per open.
   await page.waitForTimeout(1500);

@@ -20,7 +20,6 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, d, dt, type ActionSpec, type Row } from '@/features/ops-shared/ops-ui';
 import {
-  COM,
   comKey,
   PACKAGE,
   comPath,
@@ -40,22 +39,19 @@ import {
 import { EditLinkToPage, NextStep } from './commercial-ui';
 import { ProposalView } from './ProposalView';
 import { chargeKindLabel } from './proposal-api';
-import { PricedLineDialog } from './PricedLineDialog';
 import { QuoteStatus } from './QuotationsPage';
 import { usePrintExport } from '@/features/documents/PrintButton';
 import { useBrandedPrint } from './branded-print-hook';
 import { quotationDoc } from './branded-print';
 import { LinesNote, lineActionsColumn } from '@/shared/ui/LineItems';
-import { HIDDEN, editLineLabel, lineGate } from '@/shared/ui/line-items';
+import { HIDDEN } from '@/shared/ui/line-items';
 import { useToast } from '@/shared/ui/Toast';
-import { Plus } from 'lucide-react';
-import { currentPricing, quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
+import { quoteLineBody, quoteLinesEditable, quoteTotals, submitBlock } from './quote-lines';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { OverrideBadge, RequestOverrideDialog } from './PriceOverride';
 import { DocumentDiscountDialog, NetAmount, UnresolvedVatBadge } from './DiscountUi';
 import { LineCostCell, ServerCostPanel } from './LineCostSection';
-import { COST_MANAGE_PERMS } from './line-cost-save';
 import { documentDiscountText, hasServerTotals, lineDiscountText, serverTotalRows } from './discounts';
 import {
   OVERRIDES,
@@ -92,8 +88,6 @@ export function QuotationPage() {
   const history = useComGet<Row[]>(`${self}/status-history`, tab === 'history' && can('history.view'));
   const preview = useComGet<Row>(`${self}/preview`, tab === 'preview');
   const [action, setAction] = useState<ActionSpec>();
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<QuoteLine>();
   const [proposing, setProposing] = useState<QuoteLine>();
   const [docDiscount, setDocDiscount] = useState(false);
   const toast = useToast();
@@ -135,16 +129,8 @@ export function QuotationPage() {
   const unpriced = totals.unpricedCount;
   const ready = totals.complete;
   const blocked = submitBlock(x.lines);
-  // PUT/DELETE …/lines/{lineId} (handoff v1.7 §6.1): draft quotations, commercial.quotation.manage.
-  const quoteGate = lineGate({ permitted: can('quotation.manage'), statusAllows: draft });
   // BE-131: cost only when the server says this user may see it (false/null = hidden, never zero).
   const costVisible = x.costVisible === true;
-  const costProps = (l?: QuoteLine) => ({
-    visible: costVisible,
-    manual: COST_MANAGE_PERMS.some((p) => hasPermission(principal, p)),
-    vendorId: l?.plannedVendorId ?? null,
-    hasCost: !!l?.costSourceType,
-  });
   const viaQuery = (sub: string) => withQuery(`${self}${sub}`, { concurrencyStamp: stamp });
   const ovrOf = (l: QuoteLine) => overrideState(l, overrideForLine(l, overrides.data?.items ?? []));
   const applyOverride = (l: QuoteLine, o: PriceOverride) =>
@@ -235,7 +221,7 @@ export function QuotationPage() {
     draft && can('quotation.manage')
       ? () => void navigate({ to: '/crm/quotations/$id/edit', params: { id: x.id } })
       : undefined;
-  const canAddLine = draft && can('quotation.manage');
+  const canDiscount = draft && can('quotation.manage');
   const canAddPackage = draft && can('quotation.package_manage');
   return (
     <div className="space-y-5">
@@ -412,9 +398,9 @@ export function QuotationPage() {
         count={x.lines.length}
         actions={
           <>
-            {canAddLine || canAddPackage ? (
+            {canDiscount || canAddPackage ? (
               <div className="flex flex-wrap gap-2">
-                {canAddLine && x.lines.length ? (
+                {canDiscount && x.lines.length ? (
                   <Button size="sm" variant="secondary" onClick={() => setDocDiscount(true)}>
                     {documentDiscountText(x)
                       ? `Discount on total (${documentDiscountText(x)})`
@@ -454,16 +440,6 @@ export function QuotationPage() {
                     Add package
                   </Button>
                 ) : null}
-                {canAddLine ? (
-                  <Button
-                    size="sm"
-                    variant={ready ? 'secondary' : 'primary'}
-                    icon={<Plus aria-hidden="true" />}
-                    onClick={() => setAdding(true)}
-                  >
-                    Add line
-                  </Button>
-                ) : null}
               </div>
             ) : null}
           </>
@@ -475,7 +451,7 @@ export function QuotationPage() {
               {unpriced} line{unpriced > 1 ? 's are' : ' is'} not priced yet — the quotation can be submitted
               once every line has a price.
             </strong>
-            Use Edit to price or remove them, then save once (the pencil on a line also prices it).
+            Use Edit to price or remove them, then save once.
           </LinesNote>
         ) : null}
         <DataTable
@@ -494,6 +470,8 @@ export function QuotationPage() {
                     {d(l.serviceCode)} · {d(l.serviceName)}
                     {l.chargeKind ? ` · ${chargeKindLabel(l.chargeKind)}` : ''}
                     {l.rateDisplayText ? ` · ${l.rateDisplayText}` : ''}
+                    {l.minimumCharge != null ? ` · Min. ${money(l.minimumCharge, l.currency)}` : ''}
+                    {l.chargingPeriod ? ` · ${l.chargingPeriod}` : ''}
                   </span>
                   {l.plannedVendorName ? (
                     <span className="block text-caption text-fg-muted">Vendor: {l.plannedVendorName}</span>
@@ -558,15 +536,11 @@ export function QuotationPage() {
             lineActionsColumn<QuoteLine>({
               n: (l) => x.lines.indexOf(l) + 1,
               name: (l) => l.description,
-              // Lines are changed and removed on the Edit screen (DOC-EDIT-1). The pencil and Add line stay for
-              // what that grid does not edit: a line's discount (and the customer's default discount),
-              // project/site, planned vendor and cost. The bin would only repeat Edit, so it is gone.
-              edit: () => quoteGate,
+              // R3-COM: every line change (price, discount, charge wording, project/site, vendor and cost, add
+              // and remove) is made on the Edit screen and saved there in one atomic Save — so no pencil,
+              // Add line or bin here. Only the price-override actions stay on the line.
+              edit: () => HIDDEN,
               remove: () => HIDDEN,
-              onEdit: (l) => {
-                write.reset();
-                setEditing(l);
-              },
               extra: (l) => {
                 if (!draft) return null;
                 const st = ovrOf(l);
@@ -706,74 +680,6 @@ export function QuotationPage() {
             { key: 'r', header: 'Reason', cell: (r) => d(r.reason) },
             { key: 'w', header: 'When', cell: (r) => dt(r.createdAtUtc) },
           ]}
-        />
-      ) : null}
-      {adding ? (
-        <PricedLineDialog
-          customerId={x.customerId}
-          currency={x.currency}
-          effectiveDate={x.validFrom}
-          manual={can('quotation.manual_price')}
-          rateLookup={can('quotation.view')}
-          discount={{ suggest: true }}
-          cost={costProps()}
-          scope={{ projectId: x.customerProjectId, warehouseId: x.warehouseId }}
-          onClose={() => setAdding(false)}
-          write={write}
-          submit={(l) => ({
-            method: 'post',
-            path: withQuery(`${COM}/quotations/${encodeURIComponent(x.id)}/lines`, {
-              concurrencyStamp: x.concurrencyStamp,
-            }),
-            body: {
-              serviceId: l.serviceId,
-              description: l.description,
-              quantity: l.quantity,
-              unitOfMeasure: l.unitOfMeasure,
-              currency: x.currency,
-              pricingOverrideAuditId: null,
-              remarks: null,
-              concurrencyStamp: x.concurrencyStamp,
-              ...l.pricing,
-              ...l.extra,
-            },
-          })}
-        />
-      ) : null}
-      {editing ? (
-        <PricedLineDialog
-          key={editing.id}
-          customerId={x.customerId}
-          currency={x.currency}
-          effectiveDate={x.validFrom}
-          manual={can('quotation.manual_price')}
-          rateLookup={can('quotation.view')}
-          discount={{
-            type: editing.discountType ?? (editing.discountAmount ? 'Amount' : null),
-            value: editing.discountValue ?? editing.discountAmount,
-          }}
-          cost={costProps(editing)}
-          scope={{
-            projectId: editing.customerProjectId ?? x.customerProjectId,
-            warehouseId: editing.warehouseId ?? x.warehouseId,
-          }}
-          onClose={() => setEditing(undefined)}
-          write={write}
-          initial={{
-            label: editLineLabel(x.lines.indexOf(editing) + 1, editing.description),
-            serviceId: editing.serviceId,
-            description: editing.description,
-            quantity: Number(editing.quantity),
-            unitOfMeasure: editing.unitOfMeasure,
-            pricing: currentPricing(editing),
-          }}
-          submit={(l) => ({
-            method: 'put',
-            path: withQuery(comPath('quotations', x.id, `/lines/${encodeURIComponent(editing.id)}`), {
-              concurrencyStamp: stamp,
-            }),
-            body: quoteLineBody(editing, l, x.currency, stamp),
-          })}
         />
       ) : null}
       {docDiscount ? <DocumentDiscountDialog q={x} onClose={() => setDocDiscount(false)} /> : null}
