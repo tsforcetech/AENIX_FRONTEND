@@ -80,7 +80,9 @@ test('document lists: server-paged GRNs with status filter; no access without th
   seed(s2);
   await signInReal(other);
   await other.goto('/ops/warehouse/documents/grns');
-  await expect(other.getByText(/do not have permission|not allowed|no access/i).first()).toBeVisible();
+  await expect(
+    other.getByText(/do not have permission|do not have access|not allowed|no access/i).first(),
+  ).toBeVisible();
   expect(denied.queries).toEqual([]);
 });
 
@@ -296,7 +298,8 @@ test('multi-site storage: denied without the calculate right; single-site screen
   seed(state);
   await signInReal(page);
   await page.goto('/ops/warehouse/storage-multi-site');
-  await expect(page.getByText('You do not have permission to calculate storage charges')).toBeVisible();
+  // R3-PERM: the route itself now refuses a user without operations.warehouse.storage_calculate.
+  await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Preview' })).toHaveCount(0);
   expect(whOps.previews).toBe(0);
 });
@@ -361,7 +364,8 @@ test('stock reconciliation: denied without stock inquiry', async ({ page }) => {
   seed(state);
   await signInReal(page);
   await page.goto('/ops/warehouse/reconciliations');
-  await expect(page.getByText('You do not have permission to see stock reconciliations')).toBeVisible();
+  // R3-PERM: the route itself now refuses a user without operations.warehouse.stock_inquiry.
+  await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
 });
 
 test('stock statement and damage report: period query and server export', async ({ page }) => {

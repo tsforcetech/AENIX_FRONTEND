@@ -31,6 +31,11 @@ export interface MasterResource {
     | 'Accounts';
   path: string;
   view: string;
+  /**
+   * R3-PERM: when the list endpoint's x-permission is `anyOf`, every code that opens it (includes `view`).
+   * Use `masterViewCodes` rather than `view` to decide whether the screen is shown.
+   */
+  viewAny?: readonly string[];
   manage: string;
   /** Contract schema for POST (create). */
   create?: string;
@@ -1232,6 +1237,7 @@ export const MASTER_RESOURCES: readonly MasterResource[] = [
     group: 'Accounts',
     path: '/api/v1/accounts/numbering-series',
     view: 'finance.invoice.view',
+    viewAny: ['finance.invoice.view', 'master.company.view'],
     manage: 'finance.period.manage',
     create: 'CreateDocumentNumberingSeriesRequest',
     codeField: 'seriesCode',
@@ -1341,3 +1347,11 @@ export const LOOKUP_ONLY: Record<
 export function masterResource(key: string): MasterResource | undefined {
   return MASTER_RESOURCES.find((r) => r.key === key);
 }
+
+/** Codes that open a master's list (contract required code, or its anyOf). UX only. */
+export const masterViewCodes = (r: Pick<MasterResource, 'view' | 'viewAny'>): readonly string[] =>
+  r.viewAny ?? [r.view];
+
+/** Navigation gate of a master screen: one code, or any of several. */
+export const masterGate = (r: Pick<MasterResource, 'view' | 'viewAny'>) =>
+  r.viewAny ? { anyPermission: r.viewAny } : { permission: r.view };

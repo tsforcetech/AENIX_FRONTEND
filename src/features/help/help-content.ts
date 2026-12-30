@@ -107,8 +107,9 @@ export const HELP_MODULES: HelpModule[] = [
         s: [
           'Choose customer, service and date.',
           'The result shows the winning rate and its source (rate card, price list or standard price).',
+          'Buying rates need the buying rate view permission. Selling rates need selling rate view, price list view or quotation view/manage. You only see the rate types you may look up.',
         ],
-        perm: 'pricing.price_list.view',
+        perm: 'buying: pricing.buying_rate.view; selling: pricing.selling_rate.view, pricing.price_list.view or commercial.quotation.view / manage',
       },
       {
         n: 'Price overrides',
@@ -463,7 +464,7 @@ export const HELP_MODULES: HelpModule[] = [
         p: 'Purchases → Payables',
         w: 'What you owe, by vendor and age.',
         s: ['Filter by vendor; open to see open bills.'],
-        perm: 'finance.ap_settlement.view',
+        perm: 'finance.ap_settlement.view (ageing, open items, statement) or finance.ap.view (completed, not invoiced)',
       },
     ],
   },
@@ -582,7 +583,7 @@ export const HELP_MODULES: HelpModule[] = [
           'Pick the report and period; export or print.',
           'Also: collections, advance balances, realised FX, unbilled and deferred revenue, and settlement reconciliations (read only).',
         ],
-        perm: 'finance.statement.view',
+        perm: 'each tab has its own: finance.statement.view, journal, reconciliation, collection, advance, revenue review, VAT or AP settlement view',
       },
     ],
   },
@@ -631,7 +632,7 @@ export const HELP_MODULES: HelpModule[] = [
         p: 'Settings → Users & access → Privilege approvals',
         w: 'Requests to grant high-risk roles or permissions, waiting for an independent approver.',
         s: ["Open a request, check it, Approve or Reject. You can't approve your own."],
-        perm: 'identity.privilege.approve',
+        perm: 'identity.approvals.manage',
       },
       {
         n: 'Portal access, Portal administration',
@@ -640,7 +641,7 @@ export const HELP_MODULES: HelpModule[] = [
         s: [
           'Invite a portal user; the email status shows Queued, Delivered or Outcome unknown. Resend is hidden while unknown.',
         ],
-        perm: 'identity.users.view / portal.admin.view',
+        perm: 'identity.users.view or identity.parties.bind / portal.admin.view',
       },
       {
         n: 'Security audit, Sign-in security',

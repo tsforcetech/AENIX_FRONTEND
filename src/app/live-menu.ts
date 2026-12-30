@@ -12,9 +12,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ALL_MASTER_LINKS } from '@/features/master-data/AllMastersPage';
+import { masterViewCodes } from '@/features/master-data/registry';
 import { PERM as ACC_D } from '@/features/finance/accounts-d-api';
 import { KINDS } from '@/features/finance/docs-api';
 import { PERM as RPT } from '@/features/insights/reporting-api';
+import { FINANCE_REPORTS_ANY, PAYABLES_ANY, RATE_LOOKUP_ANY } from './gates';
+import { gateAllows } from '@/shared/permissions/permissions';
 import type { NavGroup, NavItem } from './navigation';
 
 /**
@@ -51,7 +54,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Price lists', '/pricing/price-lists', 'pricing.price_list.view'),
     item('Selling rate cards', '/pricing/selling', 'pricing.selling_rate.view'),
     item('Buying rate cards', '/pricing/buying', 'pricing.buying_rate.view'),
-    item('Rate lookup', '/pricing/lookup', 'pricing.price_list.view'),
+    { ...item('Rate lookup', '/pricing/lookup'), anyPermission: RATE_LOOKUP_ANY },
     {
       ...item('Price overrides', '/pricing/overrides'),
       anyPermission: ['pricing.override', 'pricing.selling_rate.view'],
@@ -118,7 +121,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('Payments made', '/finance/docs/vendor-payments', KINDS['vendor-payments'].perm.view),
     item('Vendor advances', '/finance/vendor-advances', ACC_D.vendorAdvance),
     item('Vendor refunds', '/finance/vendor-refunds', ACC_D.vendorRefund.view),
-    item('Payables', '/finance/payables', 'finance.ap_settlement.view'),
+    { ...item('Payables', '/finance/payables'), anyPermission: PAYABLES_ANY },
   ]),
   mod('Banking', Landmark, [
     item('Bank & cash accounts', '/data/company-bank-accounts', 'finance.funding_account.select'),
@@ -140,7 +143,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
     item('VAT', '/finance/vat', 'finance.vat.view'),
     item('Periods & closing', '/finance/periods', 'finance.invoice.view'),
     item('Exchange rates', '/data/fx-rates', 'finance.journal.view'),
-    item('Financial reports', '/finance/reports', 'finance.statement.view'),
+    { ...item('Financial reports', '/finance/reports'), anyPermission: FINANCE_REPORTS_ANY },
   ]),
   {
     label: 'Masters',
@@ -151,7 +154,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
         label: 'Masters',
         to: '/data',
         icon: Database,
-        anyPermission: [...new Set(ALL_MASTER_LINKS.map((l) => l.view))],
+        anyPermission: [...new Set(ALL_MASTER_LINKS.flatMap((l) => masterViewCodes(l)))],
         phase: 10,
       },
     ],
@@ -183,7 +186,7 @@ export function filterNav(groups: NavGroup[], can: (code: string) => boolean): N
     .map((g) => ({
       ...g,
       items: g.items
-        .filter((i) => ok(i.permission) && (!i.anyPermission || i.anyPermission.some((c) => can(c))))
+        .filter((i) => gateAllows(i, can))
         .map((i) => (i.create && !ok(i.create.permission) ? { ...i, create: undefined } : i)),
     }))
     .filter((g) => g.items.length > 0);
