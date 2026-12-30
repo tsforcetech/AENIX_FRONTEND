@@ -46,6 +46,53 @@ export type OutputKind = 'customer-grn' | 'delivery';
 export const outputPath = (kind: OutputKind, id: string) =>
   `/api/v1/operations/warehouse/${kind === 'customer-grn' ? 'customer-outputs' : 'delivery-outputs'}/${encodeURIComponent(id)}`;
 
+/**
+ * C4 stored output history (CONTRACT-001/R1–R3, AENIX main 38d52f3):
+ *   GET /operations/warehouse/grns/{grnId}/customer-outputs → CustomerGrnOutputSummaryDto[]
+ *     (operations.warehouse.customer_grn_output)
+ *   GET /operations/warehouse/pods/{podId}/customer-outputs → CustomerDeliveryOutputSummaryDto[]
+ *     (operations.warehouse.delivery_output)
+ * Listing never generates, enqueues or changes anything. The stored artifact is JSON (`contentType`); the screen
+ * never offers a PDF download from these rows.
+ */
+export interface OutputSummary {
+  id: string;
+  grnId?: string;
+  podId?: string;
+  outboundRequestId?: string;
+  dispatchId?: string;
+  documentNumber: string;
+  documentType: string;
+  fileName: string;
+  contentType: string;
+  outputVersion: number | string;
+  /** GRN outputs only. */
+  grnVersion?: number | string;
+  customerId: string;
+  warehouseId: string;
+  pdfRenderingStatus: string;
+  generatedByUserId: string;
+  generatedAtUtc: string;
+  retrievalPath: string;
+}
+
+/** GET path of the output history of one GRN or POD. */
+export const outputsListPath = (kind: OutputKind, sourceId: string) =>
+  `/api/v1/operations/warehouse/${kind === 'customer-grn' ? 'grns' : 'pods'}/${encodeURIComponent(sourceId)}/customer-outputs`;
+
+/**
+ * Where to reopen a saved output. The server's `retrievalPath` is used when it is the read-back route of this
+ * kind for this id; anything else (another host, another route) falls back to the known route by id.
+ */
+export function outputReadPath(kind: OutputKind, id: string, retrievalPath?: unknown): string {
+  const known = outputPath(kind, id);
+  if (typeof retrievalPath !== 'string') return known;
+  const base = `/api/v1/operations/warehouse/${kind === 'customer-grn' ? 'customer-outputs' : 'delivery-outputs'}/`;
+  if (!retrievalPath.startsWith(base)) return known;
+  const tail = retrievalPath.slice(base.length);
+  return /^[0-9A-Za-z-]+$/.test(tail) && tail.toLowerCase() === id.toLowerCase() ? retrievalPath : known;
+}
+
 /** Count of ids in a JSON array column (verificationEventIdsJson, movementIdsJson); unreadable → null. */
 export function jsonListCount(json: unknown): number | null {
   if (typeof json !== 'string' || !json.trim()) return 0;

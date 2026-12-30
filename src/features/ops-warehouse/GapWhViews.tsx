@@ -10,12 +10,14 @@ import { ErrorNote } from '@/features/master-data/master-ui';
 import { LookupPick, useNames } from '@/features/ops-shared/LineGrid';
 import { d, dt, type Row } from '@/features/ops-shared/ops-ui';
 import { CheckRow } from './WhForms';
-import { RowsTable, StatusBadge, col } from './WhCommon';
+import { DataTable } from '@/shared/ui/DataTable';
+import { Panel, RowsTable, StatusBadge, col } from './WhCommon';
 import { CUSTOMER, VENDOR, WAREHOUSE, WH, qty, useWhGet, useWhWrite, words } from './wh-api';
 import {
   DEFAULT_DIMENSION,
   jsonListCount,
-  outputPath,
+  outputReadPath,
+  outputsListPath,
   reconstructBody,
   reconstructProblems,
   snapshotEntries,
@@ -24,6 +26,7 @@ import {
   type CustomerGrnOutput,
   type OccupancyReconstruction,
   type OutputKind,
+  type OutputSummary,
   type ReconstructForm,
   type VendorSafeReleaseOrder,
 } from './gap-wh-logic';
@@ -43,7 +46,10 @@ export function OutputDialog({
   onClose: () => void;
 }) {
   const id = output?.id ? String(output.id) : '';
-  const q = useWhGet<CustomerGrnOutput & CustomerDeliveryOutput>(outputPath(kind, id), !!id);
+  const q = useWhGet<CustomerGrnOutput & CustomerDeliveryOutput>(
+    outputReadPath(kind, id, output?.retrievalPath),
+    !!id,
+  );
   const customers = useNames(CUSTOMER);
   const warehouses = useNames(WAREHOUSE);
   const o = (q.data ?? output) as (CustomerGrnOutput & CustomerDeliveryOutput) | undefined;
@@ -109,6 +115,57 @@ export function OutputDialog({
         </div>
       ) : null}
     </Dialog>
+  );
+}
+
+/**
+ * C4: the outputs already saved for one GRN or POD (newest data from the server, never generated here). A row
+ * reopens the saved copy through its retrieval path. The stored copy is JSON, so no PDF download is offered.
+ */
+export function OutputsPanel({
+  kind,
+  sourceId,
+  onOpen,
+}: {
+  kind: OutputKind;
+  sourceId: string;
+  onOpen: (o: OutputSummary) => void;
+}) {
+  const q = useWhGet<OutputSummary[]>(outputsListPath(kind, sourceId), !!sourceId);
+  const what = kind === 'customer-grn' ? 'customer GRN' : 'delivery confirmation';
+  return (
+    <Panel title="Outputs">
+      <p className="mb-2 text-caption text-fg-muted">
+        Every saved {what}. Opening one reads the saved copy; it does not create a new one.
+      </p>
+      {q.error ? <ErrorNote error={q.error} /> : null}
+      <DataTable<Row>
+        caption={kind === 'customer-grn' ? 'Customer GRN outputs' : 'Delivery confirmation outputs'}
+        emptyTitle="No generated outputs"
+        rows={q.error ? [] : (q.data as unknown as Row[] | undefined)}
+        loading={!q.error && q.isPending}
+        rowKey={(r) => String(r.id)}
+        columns={[
+          col('n', 'Number', (r) => <span className="font-medium">{d(r.documentNumber)}</span>),
+          col('v', 'Version', (r) => d(r.outputVersion)),
+          ...(kind === 'customer-grn' ? [col('sv', 'GRN version', (r) => d(r.grnVersion), false)] : []),
+          col('f', 'File', (r) => d(r.fileName), false),
+          col('g', 'Generated', (r) => dt(r.generatedAtUtc)),
+          col('t', 'Type', (r) => words(r.documentType), false),
+          col('p', 'PDF', (r) => <StatusBadge s={r.pdfRenderingStatus} />, false),
+          col('a', 'Open', (r) => (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={`Open ${d(r.documentNumber)} version ${d(r.outputVersion)}`}
+              onClick={() => onOpen(r as unknown as OutputSummary)}
+            >
+              Open
+            </Button>
+          )),
+        ]}
+      />
+    </Panel>
   );
 }
 

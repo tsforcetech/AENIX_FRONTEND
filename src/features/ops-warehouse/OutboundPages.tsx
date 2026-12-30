@@ -54,7 +54,7 @@ import {
   withSkuDefaults,
 } from './WhForms';
 import { ImportDialog } from './ImportDialog';
-import { OutputDialog, VendorViewDialog } from './GapWhViews';
+import { OutputDialog, OutputsPanel, VendorViewDialog } from './GapWhViews';
 import {
   CUSTOMER,
   OPERATOR_TYPES,
@@ -1854,6 +1854,9 @@ export function PodPage() {
               />
             </Panel>
             <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+            {can('delivery_output') ? (
+              <OutputsPanel kind="delivery" sourceId={id} onOpen={(o) => setOutput(o as unknown as Row)} />
+            ) : null}
             <OutputDialog kind="delivery" output={output} onClose={() => setOutput(undefined)} />
           </>
         );

@@ -240,12 +240,12 @@ export const LIVE_ROUTES: readonly LiveRoute[] = [
   },
   { path: '/finance/payables', actors: ['staff'], ids: ['FE-INT-05-B'] },
   { path: '/finance/vat', actors: ['staff'], permission: 'finance.vat.view', ids: ['FE-INT-05-B'] },
-  // GAP-B: pro-forma invoices (created from Sales invoices; view needs the sales invoice view code).
+  // GAP-B / C3: pro-forma register and detail (finance.sales_invoice.view; created from the register or Sales invoices).
   {
     path: '/finance/pro-forma',
     actors: ['staff'],
     permission: 'finance.sales_invoice.view',
-    ids: ['GAP-B'],
+    ids: ['GAP-B', 'C3'],
   },
   // Accounts (FE-INT-05-C): financial documents up to approval — never posted from here (FIN-001).
   ...(Object.values(KINDS).map((k) => ({

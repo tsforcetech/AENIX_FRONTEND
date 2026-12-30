@@ -186,3 +186,83 @@ export function csvRowCount(text: string): number {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
   return Math.max(0, lines.length - 1);
 }
+
+// ---------------------------------------------------------------- vendor GRN upload (C5, CONTRACT-001/R1–R3)
+
+/**
+ * The general jobs list (GET /portal/vendor/jobs without warehouseId) returns one row per job and purchase order,
+ * so a job with two POs appears twice. Rows are keyed by both.
+ */
+export const vendorJobKey = (j: { id: string; purchaseOrderId: string | null }) =>
+  `${j.id}:${j.purchaseOrderId ?? '-'}`;
+
+/** Why a warehouse is in the vendor's list (sourceRelation), in words. */
+export function warehouseRelationText(w: { sourceRelation: string; requiresJobId: boolean }): string {
+  if (w.requiresJobId) return 'Linked through a job assigned to you — choose the job.';
+  switch (w.sourceRelation) {
+    case 'WarehouseOperator':
+      return 'You operate this warehouse — a job is optional.';
+    case 'ReleaseOrderOperator':
+      return 'You handle release orders here — a job is optional.';
+    case 'GrnOperator':
+      return 'You handle goods receipts here — a job is optional.';
+    default:
+      return 'A job is optional.';
+  }
+}
+
+export interface GrnForm {
+  warehouseId: string;
+  jobId: string;
+  referenceNumber: string;
+  quantity: string;
+  uomCode: string;
+  notes: string;
+}
+
+/** Field problems before sending (the server repeats every check). */
+export function grnFormProblems(f: GrnForm, requiresJobId: boolean | undefined): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!f.warehouseId) e.warehouseId = 'Choose the warehouse';
+  else if (requiresJobId && !f.jobId) e.jobId = 'Choose the job the goods belong to';
+  if (!f.referenceNumber.trim()) e.referenceNumber = 'Enter your GRN reference';
+  if (f.quantity.trim() && !(Number(f.quantity) > 0)) e.quantity = 'Enter a quantity above zero';
+  return e;
+}
+
+/** VendorGrnUploadRequest. `jobId` is always sent (null when none); the idempotency key is reused on retry. */
+export function grnUploadBody(f: GrnForm, attachmentDocumentId: string | null, idempotencyKey: string) {
+  const t = (v: string) => (v.trim() ? v.trim() : null);
+  return {
+    warehouseId: f.warehouseId,
+    jobId: f.jobId || null,
+    referenceNumber: f.referenceNumber.trim(),
+    notes: t(f.notes),
+    attachmentDocumentId,
+    idempotencyKey,
+    quantity: f.quantity.trim() ? Number(f.quantity) : null,
+    uomCode: t(f.uomCode),
+  };
+}
+
+/**
+ * Text for a refused GRN upload. The server's reason (ProblemDetails.detail, "Code: message") is always kept;
+ * known codes get a plain-language lead.
+ */
+export function grnUploadRefusal(
+  status: number,
+  detail: string | undefined,
+): { title: string; reason?: string } {
+  const d = detail?.trim() || undefined;
+  const code = d?.match(/^([A-Za-z]+):/)?.[1];
+  const lead: Record<string, string> = {
+    JobIdRequiredForWarehouseGrn: 'This warehouse needs a job. Choose the job the goods belong to.',
+    UnauthorizedWarehouseGrn:
+      'You are not authorised to send a goods received note for this warehouse or job.',
+    UnauthorizedJobAssignment: 'This job is not assigned to you.',
+  };
+  if (code && lead[code]) return { title: lead[code], reason: d };
+  if (status === 403) return { title: 'The server refused this goods received note.', reason: d };
+  if (status === 400) return { title: 'The goods received note could not be accepted.', reason: d };
+  return { title: 'The goods received note was not sent.', reason: d };
+}

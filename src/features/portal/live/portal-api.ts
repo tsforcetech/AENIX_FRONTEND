@@ -338,6 +338,20 @@ export interface VendorJob {
   vendorSafeStatus: string;
   scheduledDate: string | null;
   serviceScopeSummary: string | null;
+  /** Set only when the job has one active warehouse; null for multi-warehouse jobs (R1). */
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+}
+
+/** VendorAuthorizedWarehouseDto — GET /portal/vendor/warehouse/authorized-warehouses (R2/R3). */
+export interface VendorAuthorizedWarehouse {
+  id: string;
+  code: string;
+  name: string;
+  /** WarehouseOperator | ReleaseOrderOperator | GrnOperator | AssignedJob. */
+  sourceRelation: string;
+  /** true: authorised only through an assigned job, so a job must be chosen for a GRN upload. */
+  requiresJobId: boolean;
 }
 
 export interface ReleaseOrder {
@@ -346,6 +360,8 @@ export interface ReleaseOrder {
   warehouseName: string;
   status: string;
   expectedDispatchDate: string | null;
+  /** Added by CONTRACT-001; null on legacy rows. */
+  warehouseId?: string | null;
 }
 
 export interface VendorPayment {
