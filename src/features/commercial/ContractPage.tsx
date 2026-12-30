@@ -56,6 +56,7 @@ import { lineActionsColumn } from '@/shared/ui/LineItems';
 import { lineGate } from '@/shared/ui/line-items';
 import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 import { useSession } from '@/shared/auth/session';
+import { rateLookupTypes } from '@/features/pricing-rates/rate-lookup-access';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { ContractConvertDialog, type ContractConvertKind } from './ContractConvertDialog';
 import { PERM_JOB_CONVERT } from './conversions';
@@ -728,7 +729,7 @@ export function ContractPage() {
           currency={c.currency}
           effectiveDate={c.effectiveFrom}
           manual={can('quotation.manual_price')}
-          rateLookup={can('quotation.view')}
+          rateLookup={rateLookupTypes(principal).includes('Selling')}
           later={false}
           onClose={() => setDialog(undefined)}
           write={write}

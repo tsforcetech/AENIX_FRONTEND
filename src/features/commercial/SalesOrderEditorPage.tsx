@@ -2,6 +2,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/shared/auth/session';
+import { rateLookupTypes } from '@/features/pricing-rates/rate-lookup-access';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { ButtonLink } from '@/shared/ui/Button';
 import { LinesNote } from '@/shared/ui/LineItems';
@@ -601,7 +602,7 @@ function SalesOrderEditor({ edit, onReload }: { edit?: SalesOrder; onReload?: ()
             currency={currency}
             date={h.orderDate}
             manualAllowed={can('sales_order.manual_price')}
-            rateLookup={can('quotation.view')}
+            rateLookup={rateLookupTypes(principal).includes('Selling')}
             enabled={allowed}
             fieldError={v.error}
             costBasis={cost.basis}

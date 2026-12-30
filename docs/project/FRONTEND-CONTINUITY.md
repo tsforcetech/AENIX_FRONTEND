@@ -1207,3 +1207,17 @@ Branch `feat/r3-perm` from `main` `6373174`. Bound to AENIX `main` `38d52f3` (`c
 - Existing e2e updated where the route now refuses before the page's own message: `production-delta-pricing` (overrides without codes), `production-delta-wh-ops` (GRN list, multi-site storage, reconciliations without their codes), `production-documents` (document settings without view codes).
 - Gate (on this branch): format, lint, typecheck clean; Vitest 96 files / 592 tests passed; build OK; Playwright 383 passed, 2 skipped (10.7m). `node scripts/audit-permissions.mjs`: 0 findings.
 - Next gate: lead review and PR; merge order with r3-com / r3-con / r3-ops (they touch `production-delta-pricing.spec.ts` area and commercial screens listed above). AENIX ledger/continuity entry requested for R3-PERM; backend ask: publish `documents.financial_report.print` in `x-permission` of `POST /documents/generate`.
+
+## R3 integration (2026-12-30): R3-COM + R3-CON + R3-OPS + R3-PERM
+
+- Merged feat/r3-com (9d96934), feat/r3-con (01b756f), feat/r3-ops (2929076, guard 7ff8951) and feat/r3-perm (ec6fc1d) on main 6373174. Backend contract: AENIX 38d52f3.
+- Cross-package permission fixes from the R3-PERM audit:
+  - Sales order editor and contract rate lookup now use the Selling branch: any of four codes.
+  - "Vendor rate" cost source is offered only with `pricing.buying_rate.view`, because the Buying branch is refused otherwise.
+  - The audit reports 0 findings.
+- Billing preview guard: the Development API reports commit 3b7524c, which predates `dryRun` and would create real charges for a preview. The Run now dialog stays closed until `/meta/version` names a commit outside the known pre-preview list.
+- Backend asks:
+  - publish Aenix.Api/Worker 38d52f3 (no migration);
+  - `documents.financial_report.print` is missing from the x-permission of POST /documents/generate;
+  - the vendor GRN attachment on a GrnOperator-only warehouse is refused by PortalSourceOwnershipResolver;
+  - C10: return null customerId for prospects.
