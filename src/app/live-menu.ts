@@ -77,6 +77,7 @@ export const LIVE_STAFF_MODULES: NavGroup[] = [
       permission: 'commercial.sales_order.manage',
     }),
     item('Invoices', '/finance/docs/sales-invoices', KINDS['sales-invoices'].perm.view),
+    item('Pro-forma invoices', '/finance/pro-forma', 'finance.sales_invoice.view'),
     item('Payments received', '/finance/docs/receipts', KINDS.receipts.perm.view),
     item('Customer advances', '/finance/customer-advances', ACC_D.customerAdvance),
     item('Customer refunds', '/finance/customer-refunds', ACC_D.customerRefund.view),

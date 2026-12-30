@@ -19,7 +19,7 @@ const ROUTES: [string, string][] = [
   ['/crm/pipelines', 'Enquiry pipelines'],
   ['/crm/quotation-templates', 'Quotation templates'],
   ['/finance/docs/sales-invoices', 'Invoices'],
-  ['/finance/pro-forma', 'Invoices'],
+  ['/finance/pro-forma', 'Pro-forma invoices'],
   ['/finance/docs/receipts', 'Payments received'],
   ['/finance/customer-advances', 'Customer advances'],
   ['/finance/customer-refunds', 'Customer refunds'],

@@ -1,10 +1,13 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Card } from '@/shared/ui/Card';
-import { DataTable } from '@/shared/ui/DataTable';
+import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { TextField, TextareaField } from '@/shared/ui/Field';
+import { ListPage, statusViews } from '@/shared/ui/ListPage';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { actionsColumn } from '@/shared/ui/RowActions';
+import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
 import {
   LineGrid,
@@ -18,7 +21,17 @@ import { today } from '@/features/commercial/commercial-api';
 import { aed, useFinCan, useFinGet, useFinWrite } from './finance-api';
 import { right, useNames } from './finance-ui';
 import { useOpts, useVatOpts, vatPair } from './DocForms';
-import { Denied, FormDialog, Problem, StatusBadge, formGrid, nul } from './accounts-d-ui';
+import { ErrorNote, PickField } from '@/features/master-data/master-ui';
+import { Denied, FormDialog, Money, Problem, StatusBadge, formGrid, nul } from './accounts-d-ui';
+import {
+  PRO_FORMA_SORTS,
+  PRO_FORMA_STATUSES,
+  proFormaListPath,
+  proFormaRangeProblem,
+  proFormaSource,
+  type ProFormaListItem,
+  type ProFormaListResponse,
+} from './pro-forma-list';
 import {
   GAP_PATH,
   GAP_PERM,
@@ -292,5 +305,196 @@ export function ProFormaPage() {
         )}
       </Loadable>
     </div>
+  );
+}
+
+const LIST_PAGE = 25;
+
+/**
+ * C3 pro-forma register: GET /accounts/pro-forma (finance.sales_invoice.view). The server filters, sorts and
+ * pages; a row opens the existing detail page. Read only — converting a pro-forma is not offered (FIN-001).
+ */
+export function ProFormaListPage() {
+  const can = useFinCan();
+  const navigate = useNavigate();
+  const allowed = can(GAP_PERM.proFormaView);
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [sortBy, setSortBy] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const range = proFormaRangeProblem(from, to);
+  const q = useFinGet<ProFormaListResponse>(
+    proFormaListPath({
+      customerId,
+      status,
+      dateFrom: from,
+      dateTo: to,
+      search,
+      sortBy,
+      sortDir,
+      page,
+      pageSize: LIST_PAGE,
+    }),
+    allowed && !range,
+  );
+  const at =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setPage(1);
+    };
+  const open = (r: ProFormaListItem) => void navigate({ to: '/finance/pro-forma/$id', params: { id: r.id } });
+  return (
+    <ListPage
+      title="Pro-forma invoices"
+      description="Priced documents with an estimated VAT. Not tax invoices; nothing here posts to the ledger."
+      crumbs={[...crumbs, { label: 'Pro-forma invoices' }]}
+      views={statusViews('Pro-forma invoices', PRO_FORMA_STATUSES)}
+      view={status}
+      viewLabel="Status"
+      onView={at(setStatus)}
+      newLabel={can(GAP_PERM.proFormaManage) ? 'New pro-forma' : undefined}
+      onNew={can(GAP_PERM.proFormaManage) ? () => setCreating(true) : undefined}
+      search={search}
+      onSearch={at(setSearch)}
+      searchPlaceholder="Number, customer or evidence…"
+      exportName="Pro-forma invoices"
+      filterCount={[customerId, from, to, sortBy].filter(Boolean).length}
+      onClearFilters={() => {
+        setCustomerId('');
+        setFrom('');
+        setTo('');
+        setSortBy('');
+        setSortDir('desc');
+        setPage(1);
+      }}
+      filters={
+        <>
+          <LookupPick
+            label="Customer"
+            spec={CUSTOMER}
+            value={customerId}
+            onChange={at(setCustomerId)}
+            allLabel="All customers"
+          />
+          <TextField
+            label="Issued from"
+            type="date"
+            value={from}
+            onChange={(e) => at(setFrom)(e.target.value)}
+          />
+          <TextField
+            label="Issued to"
+            type="date"
+            value={to}
+            error={range}
+            onChange={(e) => at(setTo)(e.target.value)}
+          />
+          <PickField
+            label="Sort by"
+            options={[{ value: '', label: 'Newest first (default)' }, ...PRO_FORMA_SORTS]}
+            value={sortBy}
+            onChange={at(setSortBy)}
+          />
+          {sortBy ? (
+            <PickField
+              label="Order"
+              options={[
+                { value: 'asc', label: 'Ascending' },
+                { value: 'desc', label: 'Descending' },
+              ]}
+              value={sortDir}
+              onChange={(v) => at(setSortDir)(v === 'asc' ? 'asc' : 'desc')}
+            />
+          ) : null}
+        </>
+      }
+    >
+      {!allowed ? (
+        <StatusMessage kind="denied" title="You do not have permission to see pro-forma invoices" />
+      ) : (
+        <>
+          {q.error ? <ErrorNote error={q.error} /> : null}
+          <DataTable<ProFormaListItem>
+            caption="Pro-forma invoices"
+            exportName="Pro-forma invoices"
+            rows={range ? [] : q.data?.items}
+            loading={!range && q.isPending}
+            rowKey={(r) => r.id}
+            onRowClick={open}
+            emptyTitle="No pro-forma invoices"
+            emptyDescription={range ?? 'Nothing matches these filters.'}
+            columns={[
+              {
+                key: 'n',
+                header: 'Number',
+                cell: (r) => <span className="font-medium">{r.proFormaNumber}</span>,
+              },
+              { key: 'i', header: 'Issued', cell: (r) => r.issueDate },
+              { key: 'v', header: 'Valid until', hideOnMobile: true, cell: (r) => d(r.validUntilDate) },
+              {
+                key: 'c',
+                header: 'Customer',
+                cell: (r) => d(r.customerName ?? r.customerCode),
+              },
+              { key: 's', header: 'Status', cell: (r) => <StatusBadge s={r.status} /> },
+              {
+                key: 'net',
+                header: 'Net',
+                align: right,
+                hideOnMobile: true,
+                cell: (r) => <Money v={r.netAmount} />,
+              },
+              {
+                key: 'tax',
+                header: 'Est. VAT',
+                align: right,
+                hideOnMobile: true,
+                cell: (r) => <Money v={r.estimatedTaxAmount} />,
+              },
+              {
+                key: 'g',
+                header: 'Total',
+                align: right,
+                cell: (r) => <Money v={r.grossAmount} cur={r.currencyCode} />,
+              },
+              {
+                key: 'src',
+                header: 'Source',
+                hideOnMobile: true,
+                cell: (r) => (
+                  <div>
+                    <span>{proFormaSource(r)}</span>
+                    {r.sourceEvidenceRef ? (
+                      <span className="block text-caption text-fg-muted">{r.sourceEvidenceRef}</span>
+                    ) : null}
+                  </div>
+                ),
+              },
+              actionsColumn<ProFormaListItem>(
+                (r) => r.proFormaNumber,
+                (r) => [{ kind: 'open', to: '/finance/pro-forma/$id', params: { id: r.id } }],
+              ),
+            ]}
+            footer={
+              q.data && !range ? (
+                <Pagination
+                  page={page}
+                  pageSize={LIST_PAGE}
+                  total={Number(q.data.totalCount)}
+                  onPageChange={setPage}
+                />
+              ) : null
+            }
+          />
+        </>
+      )}
+      {creating ? <ProFormaForm open={creating} onClose={() => setCreating(false)} /> : null}
+    </ListPage>
   );
 }

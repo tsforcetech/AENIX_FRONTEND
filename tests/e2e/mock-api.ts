@@ -8,6 +8,7 @@ import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
 import { handleWhOps, type WhOpsMock } from './mocks/wh-ops';
 import { handleWhStock } from './mocks/wh-stock';
 import { handleGapC, type GapCMock } from './mocks/gap-c';
+import { handleR3Con, type R3ConMock } from './mocks/r3-con';
 import { handleProposal, type ProposalMockState } from './mocks/proposal';
 
 /**
@@ -324,6 +325,13 @@ export async function mockApi(
     if (path === '/api/v1/identity/auth/logout') {
       state.authenticated = false;
       return json(route, 200, { message: 'Logged out successfully.' });
+    }
+    // R3-CON pro-forma register, output history, vendor GRN upload (see mocks/r3-con.ts).
+    const r3con = (state as MockState & { r3con?: R3ConMock }).r3con;
+    if (r3con && state.authenticated) {
+      const r = handleR3Con(r3con, req, url, method, user.permissions, state.portal?.permissions);
+      if (r?.abort) return route.abort('connectionreset');
+      if (r) return json(route, r.status, r.body);
     }
     // GAP-C warehouse outputs, vendor view, occupancy rebuild, billing runs (see mocks/gap-c.ts).
     const gapC = (state as MockState & { gapC?: GapCMock }).gapC;
