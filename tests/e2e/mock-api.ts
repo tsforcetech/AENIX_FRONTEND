@@ -2,6 +2,7 @@ import type { Locator, Page, Request, Route } from '@playwright/test';
 import { handleDocuments, type DocsMock } from './mock-documents';
 import { handlePortal, type PortalMockState } from './mock-portal';
 import { handlePlatform, type PlatformMock } from './mocks/platform';
+import { checkGrant, checkRevoke, checkRoleList, checkRolePermissions, type Actor } from './mocks/admin-002';
 import { handlePricingDelta, type PricingDeltaMock } from './mocks/pricing';
 import { handleFinanceDelta, type FinanceDeltaHost } from './mocks/finance-delta';
 import { handleFinanceGap, type FinanceGapHost } from './mocks/finance-gap';
@@ -1142,7 +1143,10 @@ export async function mockApi(
           ? null
           : ((req.postDataJSON() ?? {}) as Record<string, unknown>);
       if (method !== 'GET') state.posts.push({ url: path, body, csrf });
-      const highRiskRole = (name: string) => roles.find((r) => r.name === name)?.highRisk === true;
+      // DEC30-ADM: direct-save rules of backend 1121f58 (mocks/admin-002.ts).
+      const actor: Actor = { id: me().id, permissions: user.permissions, roles: me().roles };
+      const refused = (r: { status: number; body: unknown } | undefined) =>
+        r ? json(route, r.status, r.body) : undefined;
       if (area === 'permissions') return json(route, 200, perms);
       if (area === 'audit') {
         if (!P('identity.audit.view')) return forbid();
@@ -1158,13 +1162,31 @@ export async function mockApi(
           const items = users.filter((u) => !cat || u.userCategory === cat);
           return json(route, 200, { totalCount: items.length, page: 1, pageSize: 25, items });
         }
+        if (!id && method === 'POST') {
+          const no = refused(checkRoleList(actor, body!, body!.roles as string[] | null, roles));
+          if (no) return no;
+          const u = {
+            ...body,
+            password: undefined,
+            id: `usr-${users.length + 1}`,
+            isActive: true,
+            twoFactorEnabled: false,
+            roles: (body!.roles as string[] | null) ?? [],
+            scopes: [],
+            createdAtUtc: '2026-12-08T10:00:00Z',
+          };
+          users.push(u);
+          return json(route, 201, u);
+        }
         if (id === 'invite') {
+          const no = refused(checkRoleList(actor, body!, body!.roles as string[] | null, roles));
+          if (no) return no;
           const u = {
             ...body,
             id: `usr-${users.length + 1}`,
             isActive: true,
             twoFactorEnabled: false,
-            roles: [],
+            roles: (body!.roles as string[] | null) ?? [],
             scopes: [],
             createdAtUtc: '2026-12-08T10:00:00Z',
           };
@@ -1181,12 +1203,8 @@ export async function mockApi(
         if (method === 'GET' && !sub) return json(route, 200, u);
         if (sub === '/roles') {
           const names = body!.roleNames as string[];
-          const bad = names.find((n) => highRiskRole(n) && !(u.roles as string[]).includes(n));
-          if (bad)
-            return json(route, 403, {
-              error: `Role '${bad}' contains high-risk privileges and cannot be assigned directly, even with delegation authority. Independent approval is required (P3-R02, SEC-Q12).`,
-              code: 'HighRiskRoleRequiresApproval',
-            });
+          const no = refused(checkRoleList(actor, u, names, roles));
+          if (no) return no;
           u.roles = names;
           return json(route, 200, { message: 'Roles assigned.' });
         }
@@ -1241,22 +1259,8 @@ export async function mockApi(
                 status: 404,
                 body: { error: `Permission '${code}' not found.`, code: 'PermissionNotFound' },
               };
-            if (b.scopeType === 'Company' && b.scopeValue !== 'DEFAULT')
-              return {
-                status: 403,
-                body: {
-                  error: 'Cross-company access is strictly prohibited.',
-                  code: 'CrossCompanyScopeDenied',
-                },
-              };
-            if (b.isAllowed !== false && code.startsWith('identity.'))
-              return {
-                status: 403,
-                body: {
-                  error: `Granting high-risk security privilege '${code}' requires independent privilege approval.`,
-                  code: 'HighRiskGrantRequiresApproval',
-                },
-              };
+            const no = checkGrant(actor, u, b);
+            if (no) return no;
             const g = {
               ...b,
               id: `bg-${grants.length + 1}`,
@@ -1324,6 +1328,8 @@ export async function mockApi(
         if (!r) return json(route, 404, { title: 'NotFound', status: 404 });
         if (sub === '/permissions') {
           if (method === 'GET') return json(route, 200, r.codes);
+          const no = refused(checkRolePermissions(actor, r, body!.permissionCodes as string[], perms));
+          if (no) return no;
           r.codes = body!.permissionCodes;
           return json(route, 200, { message: 'Permissions updated.' });
         }
@@ -1436,6 +1442,16 @@ export async function mockApi(
       if (area === 'resource-assignments' || area === 'bound-grants') {
         const list = area === 'resource-assignments' ? assigns : grants;
         const x = list.find((y) => y.id === id)!;
+        if (area === 'bound-grants') {
+          const no = refused(
+            checkRevoke(
+              actor,
+              x,
+              users.find((y) => y.id === x?.userId),
+            ),
+          );
+          if (no) return no;
+        }
         Object.assign(x, {
           isActive: false,
           revokedAtUtc: '2026-12-08T11:00:00Z',
