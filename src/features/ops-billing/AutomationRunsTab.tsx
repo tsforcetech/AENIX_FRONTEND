@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isProblemDetailsError } from '@/shared/api/problem-details';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Button } from '@/shared/ui/Button';
@@ -20,13 +21,16 @@ import {
   RUN_TYPES,
   RUNS,
   groupPreview,
+  filterDenial,
   hasMorePages,
+  isPersistedRun,
   isPreviewRun,
   runBody,
   runInputsKey,
   runItemsPath,
   runProblems,
   runTypeLabel,
+  runUsesFilter,
   runsPath,
   type BillingRun,
   type BillingRunItem,
@@ -37,6 +41,8 @@ const PAGE = 25;
 const StateBadge = ({ s }: { s: unknown }) => (s ? <Badge tone={billTone(s)}>{words(s)}</Badge> : null);
 const CUSTOMER = { resource: 'customers', value: 'id' };
 const WAREHOUSE = { resource: 'warehouses', value: 'id' };
+const CONTRACT = { resource: 'contracts-lookup', value: 'id' };
+const CONTRACT_VIEW = 'commercial.contract.view';
 
 export const useRunCan = () => {
   const { principal } = useSession();
@@ -106,16 +112,18 @@ export function AutomationRunsTab() {
             key: 'a',
             header: <span className="sr-only">Actions</span>,
             align: 'right',
-            cell: (r) => (
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label={`Items of ${runTypeLabel(r.runType)} run ${d(r.billingPeriodStart)}`}
-                onClick={() => setOpen(r)}
-              >
-                Items
-              </Button>
-            ),
+            // A preview (zero id) is never a stored run: no items to open.
+            cell: (r) =>
+              isPersistedRun(r) ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={`Items of ${runTypeLabel(r.runType)} run ${d(r.billingPeriodStart)}`}
+                  onClick={() => setOpen(r)}
+                >
+                  Items
+                </Button>
+              ) : null,
           },
         ]}
       />
@@ -133,7 +141,7 @@ export function AutomationRunsTab() {
           Older runs
         </Button>
       </div>
-      {open ? <RunItemsDialog run={open} onClose={() => setOpen(undefined)} /> : null}
+      {open && isPersistedRun(open) ? <RunItemsDialog run={open} onClose={() => setOpen(undefined)} /> : null}
       {running ? <RunNowDialog onClose={() => setRunning(false)} /> : null}
     </Card>
   );
@@ -198,6 +206,8 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
   const previewWrite = useBillWrite();
   const runWrite = useBillWrite();
   const toast = useToast();
+  const { principal } = useSession();
+  const canPickContract = hasPermission(principal, CONTRACT_VIEW);
   const [f, setF] = useState<RunForm>({
     runType: 'ContractRecurring',
     billingPeriodStart: firstOfLastMonth(),
@@ -303,7 +313,16 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
               allLabel="All customers"
               onChange={set('customerId')}
             />
-            {f.runType === 'WarehouseStorage' ? (
+            {runUsesFilter(f.runType, 'contractId') && canPickContract ? (
+              <LookupPick
+                label="Contract"
+                spec={CONTRACT}
+                value={f.contractId}
+                allLabel="All contracts"
+                onChange={set('contractId')}
+              />
+            ) : null}
+            {runUsesFilter(f.runType, 'warehouseId') ? (
               <LookupPick
                 label="Warehouse"
                 spec={WAREHOUSE}
@@ -319,7 +338,7 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
             ) : null}
-            {previewWrite.error ? <ErrorNote error={previewWrite.error} /> : null}
+            {previewWrite.error ? <RunError error={previewWrite.error} /> : null}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant={current ? 'secondary' : 'primary'} busy={previewWrite.isPending}>
                 {current ? 'Preview again' : 'Preview'}
@@ -375,7 +394,7 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
                     Nothing is posted to the ledger.
                   </span>
                 </label>
-                {runWrite.error ? <ErrorNote error={runWrite.error} /> : null}
+                {runWrite.error ? <RunError error={runWrite.error} /> : null}
                 <Button type="submit" variant="danger" disabled={!ack} busy={runWrite.isPending}>
                   Run billing
                 </Button>
@@ -385,6 +404,20 @@ function RunNowDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** A refused preview or run. A refused customer/contract/warehouse filter is named; nothing is widened. */
+function RunError({ error }: { error: unknown }) {
+  const denied = filterDenial(error);
+  if (!denied) return <ErrorNote error={error} />;
+  const id = isProblemDetailsError(error) ? error.correlationId : undefined;
+  return (
+    <StatusMessage
+      kind="denied"
+      title={`You are not allowed to bill the chosen ${denied}`}
+      description={`The server refused the ${denied} filter, so nothing was previewed or created. It is not widened to everything you may bill: choose a ${denied} you can bill, or clear the filter.${id ? ` Reference for support: ${id}` : ''}`}
+    />
   );
 }
 

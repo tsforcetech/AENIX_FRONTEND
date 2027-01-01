@@ -91,6 +91,21 @@ export const SOD_MESSAGE = "You can't approve a document you created. Ask anothe
 export const SELF_APPROVAL_CODE = 'PriceOverrideSelfApprovalForbidden';
 export const SELF_APPROVAL_MESSAGE = 'Another approver must approve your own request.';
 
+/**
+ * 400 for a retried create whose idempotency key the server already holds for different (or, for an older
+ * conversion, unverifiable) details (JobService: "IdempotencyKey was already used with different …",
+ * "IdempotencyKey references a legacy conversion …"). Nothing new was created; the user decides what next.
+ */
+export function isIdempotencyMismatch(error: unknown): boolean {
+  return (
+    isProblemDetailsError(error) &&
+    error.status === 400 &&
+    /IdempotencyKey (was already used|references)/i.test(error.problem.detail ?? '')
+  );
+}
+export const IDEMPOTENCY_MISMATCH_MESSAGE =
+  'This was already sent once with different details, so nothing new was created.';
+
 export function isSodViolation(error: unknown): boolean {
   return isProblemDetailsError(error) && error.problem.code === SOD_CODE;
 }
@@ -103,6 +118,8 @@ export function userMessageFor(error: unknown): string {
   // Not a retry or a conflict: another person has to approve (no reload loop).
   if (isSodViolation(error)) return SOD_MESSAGE;
   if (error.problem.code === SELF_APPROVAL_CODE) return SELF_APPROVAL_MESSAGE;
+  if (isIdempotencyMismatch(error))
+    return `${IDEMPOTENCY_MISMATCH_MESSAGE} Server reason: ${error.problem.detail}`;
   switch (error.status) {
     case 401:
       return 'Your session has ended. Please sign in again.';

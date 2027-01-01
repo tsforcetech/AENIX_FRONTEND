@@ -1336,6 +1336,14 @@ export const LOOKUP_ONLY: Record<
     codeField: 'projectCode',
     nameField: 'projectName',
   },
+  // DEC30-CHK: contracts as a filter (billing automation run, contract recurring).
+  'contracts-lookup': {
+    path: '/api/v1/commercial/contracts',
+    view: 'commercial.contract.view',
+    paged: true,
+    codeField: 'contractNumber',
+    nameField: 'contractName',
+  },
   'lost-enquiry-reasons': {
     path: '/api/v1/commercial/lost-enquiry-reasons',
     view: 'commercial.config.view',

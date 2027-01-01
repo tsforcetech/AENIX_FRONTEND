@@ -1,4 +1,10 @@
-import { ProblemDetailsError, isSodViolation, toProblemDetails, userMessageFor } from './problem-details';
+import {
+  ProblemDetailsError,
+  isIdempotencyMismatch,
+  isSodViolation,
+  toProblemDetails,
+  userMessageFor,
+} from './problem-details';
 
 describe('toProblemDetails', () => {
   it('keeps typed RFC 9457 fields and validation errors', () => {
@@ -79,5 +85,47 @@ describe('segregation of duties (LIVE-011)', () => {
     expect(userMessageFor(plain)).toBe(
       'This record was changed by someone else. Reload to see the latest version.',
     );
+  });
+});
+
+describe('both error shapes and idempotency refusals (DEC30-CHK)', () => {
+  it('normalises ProblemDetails errorCode and identity {error, code}, keeping the correlation id', () => {
+    const pd = toProblemDetails(403, {
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Another approver must approve.',
+      errorCode: 'PriceOverrideSelfApprovalForbidden',
+      correlationId: 'corr-1',
+    });
+    expect(pd).toMatchObject({ code: 'PriceOverrideSelfApprovalForbidden', correlationId: 'corr-1' });
+    expect(new ProblemDetailsError(pd, 'header-corr').correlationId).toBe('corr-1');
+    const id = toProblemDetails(403, {
+      error: 'Cannot change your own access.',
+      code: 'SelfEscalationForbidden',
+    });
+    expect(id).toMatchObject({ code: 'SelfEscalationForbidden', detail: 'Cannot change your own access.' });
+    expect(new ProblemDetailsError(id, 'header-corr').correlationId).toBe('header-corr');
+    expect(userMessageFor(new ProblemDetailsError(id))).toBe('Cannot change your own access.');
+  });
+  it('explains a reused idempotency key with the server reason and no automatic retry', () => {
+    const e = new ProblemDetailsError({
+      status: 400,
+      detail: 'IdempotencyKey was already used with different request parameters.',
+    });
+    expect(isIdempotencyMismatch(e)).toBe(true);
+    expect(userMessageFor(e)).toBe(
+      'This was already sent once with different details, so nothing new was created. Server reason: IdempotencyKey was already used with different request parameters.',
+    );
+    const legacy = new ProblemDetailsError({
+      status: 400,
+      detail:
+        'IdempotencyKey references a legacy conversion whose original request equivalence cannot be reliably verified after subsequent job edits.',
+    });
+    expect(isIdempotencyMismatch(legacy)).toBe(true);
+    expect(
+      isIdempotencyMismatch(
+        new ProblemDetailsError({ status: 409, detail: 'IdempotencyKey was already used' }),
+      ),
+    ).toBe(false);
   });
 });

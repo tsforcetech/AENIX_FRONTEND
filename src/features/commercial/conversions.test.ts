@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import schemas from '@/shared/contract/schemas.json';
 import {
   contractSelections,
+  conversionKey,
+  conversionScope,
+  restartConversion,
+  settleConversion,
   defaultServiceDate,
   jobFromContractBody,
   jobFromSalesOrderExtra,
@@ -72,5 +76,20 @@ describe('GAP-A conversion request bodies', () => {
     expect(defaultServiceDate('2026-12-25', '2027-01-01', '2027-12-31')).toBe('2027-01-01');
     expect(defaultServiceDate('2028-01-05', '2027-01-01', '2027-12-31')).toBe('2027-12-31');
     expect(defaultServiceDate('2027-06-01', '2027-01-01', '2027-12-31')).toBe('2027-06-01');
+  });
+});
+
+describe('conversion idempotency keys (DEC30-CHK, FE-07)', () => {
+  it('keeps one key per source until the server confirms, and changes it only on request', () => {
+    const a = conversionScope('contract-job', 'con-1');
+    const b = conversionScope('contract-so', 'con-1');
+    const k1 = conversionKey(a);
+    expect(conversionKey(a)).toBe(k1); // reopened after a lost answer: same key
+    expect(conversionKey(b)).not.toBe(k1); // another conversion kind has its own
+    const k2 = restartConversion(a); // explicit "start a separate conversion"
+    expect(k2).not.toBe(k1);
+    expect(conversionKey(a)).toBe(k2);
+    settleConversion(a); // created: the next conversion is a new one
+    expect(conversionKey(a)).not.toBe(k2);
   });
 });

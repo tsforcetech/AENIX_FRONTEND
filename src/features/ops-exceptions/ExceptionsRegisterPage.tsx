@@ -1,13 +1,15 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api } from '@/shared/api/http';
+import { isProblemDetailsError } from '@/shared/api/problem-details';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
 import { Badge, type Tone } from '@/shared/ui/Badge';
 import { Card } from '@/shared/ui/Card';
 import { DataTable, Pagination } from '@/shared/ui/DataTable';
 import { Button } from '@/shared/ui/Button';
+import { DescriptionList } from '@/shared/ui/DescriptionList';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextareaField, TextField } from '@/shared/ui/Field';
 import { ListPage } from '@/shared/ui/ListPage';
@@ -27,7 +29,10 @@ import {
   canAssign,
   canResolveHere,
   domainLabel,
+  isSourceWorkflowConflict,
+  resolutionModeLabel,
   resolveBody,
+  resolvePermission,
   resolvePath,
   resolveProblem,
   resolvedOnSource,
@@ -87,6 +92,7 @@ export function ExceptionsRegisterPage() {
   const write = useOpsWrite(KEY);
   const [action, setAction] = useState<ActionSpec>();
   const [resolving, setResolving] = useState<CentralException>();
+  const [details, setDetails] = useState<CentralException>();
   const has = (p: string) => hasPermission(principal, p);
 
   if (!canView)
@@ -278,6 +284,12 @@ export function ExceptionsRegisterPage() {
               align: 'right',
               cell: (e) => {
                 const actions = [
+                  {
+                    kind: 'open' as const,
+                    verb: 'Details',
+                    label: `Resolution details: ${words(e.exceptionType) || 'exception'}`,
+                    onClick: () => setDetails(e),
+                  },
                   ...(canResolveHere(e, has)
                     ? [{ kind: 'other' as const, verb: 'Resolve', onClick: () => setResolving(e) }]
                     : []),
@@ -291,9 +303,7 @@ export function ExceptionsRegisterPage() {
                       ]
                     : []),
                 ];
-                return actions.length ? (
-                  <RowActions record={`exception ${words(e.exceptionType)}`} actions={actions} />
-                ) : null;
+                return <RowActions record={`exception ${words(e.exceptionType)}`} actions={actions} />;
               },
             },
           ]}
@@ -308,6 +318,7 @@ export function ExceptionsRegisterPage() {
       {resolving ? (
         <ResolveDialog exception={resolving} write={write} onClose={() => setResolving(undefined)} />
       ) : null}
+      {details ? <DetailsDialog exception={details} has={has} onClose={() => setDetails(undefined)} /> : null}
     </ListPage>
   );
 }
@@ -323,6 +334,8 @@ function ResolveDialog({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const qc = useQueryClient();
+  const link = sourceLink(e);
   const [f, setF] = useState<ResolveForm>({ reason: '', resolutionNotes: '', evidenceReference: '' });
   const [problem, setProblem] = useState<string>();
   const set = (k: keyof ResolveForm) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -352,6 +365,8 @@ function ResolveDialog({
             { method: 'post', path: resolvePath(e.id), body: resolveBody(e, f) },
             {
               onSuccess: () => {
+                // Reload the register and the source's own views (e.g. the billing workbench).
+                void qc.invalidateQueries({ queryKey: ['ops'] });
                 toast({ title: 'Exception resolved' });
                 onClose();
               },
@@ -376,7 +391,33 @@ function ResolveDialog({
             {problem}
           </p>
         ) : null}
-        {write.error ? <ErrorNote error={write.error} /> : null}
+        {isSourceWorkflowConflict(write.error) ? (
+          <StatusMessage
+            kind="error"
+            title="This exception must be resolved on its source screen"
+            description={
+              <>
+                The server keeps {domainLabel(e.sourceDomain).toLowerCase()} exceptions in their own workflow;
+                nothing was changed here.{' '}
+                {link ? (
+                  <Link to={link.to} params={link.params} className="text-brand underline">
+                    Open the source record
+                  </Link>
+                ) : (
+                  `Resolve it in ${domainLabel(e.sourceDomain)}.`
+                )}
+              </>
+            }
+          />
+        ) : isProblemDetailsError(write.error) && write.error.status === 409 ? (
+          <StatusMessage
+            kind="error"
+            title="This exception was changed or already resolved"
+            description="The list has been reloaded. Close this dialog and check the latest status before trying again."
+          />
+        ) : write.error ? (
+          <ErrorNote error={write.error} />
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" busy={write.isPending}>
             Resolve
@@ -386,6 +427,77 @@ function ResolveDialog({
           </Button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/**
+ * What the server says about resolving one exception (CentralExceptionItemDto, BE-039 / handoff FE-06):
+ * area, resolution mode, where it is resolved, the permission that needs and the server's guidance.
+ */
+function DetailsDialog({
+  exception: e,
+  has,
+  onClose,
+}: {
+  exception: CentralException;
+  has: (permission: string) => boolean;
+  onClose: () => void;
+}) {
+  const link = sourceLink(e);
+  const perm = resolvePermission(e);
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Resolution details"
+      description={`${domainLabel(e.sourceDomain)} · ${words(e.exceptionType)}${e.sourceReference ? ` · ${e.sourceReference}` : ''}`}
+      size="lg"
+    >
+      <div className="space-y-4">
+        <DescriptionList
+          items={[
+            { label: 'Area', value: domainLabel(e.sourceDomain) },
+            { label: 'Status', value: words(e.status) },
+            { label: 'Resolution', value: resolutionModeLabel(e.resolutionMode) },
+            {
+              label: 'Resolved from',
+              value: e.canResolveIndependently ? (
+                'This register'
+              ) : link ? (
+                <Link to={link.to} params={link.params} className="text-brand underline">
+                  Source record{e.sourceReference ? ` ${e.sourceReference}` : ''}
+                </Link>
+              ) : (
+                domainLabel(e.sourceDomain)
+              ),
+            },
+            {
+              label: 'Required permission',
+              value: perm ? (
+                <span>
+                  <code className="break-all">{perm}</code>
+                  <span className="block text-caption text-fg-muted">
+                    {has(perm) ? 'You have this permission.' : 'You do not have this permission.'}
+                  </span>
+                </span>
+              ) : null,
+            },
+            {
+              label: 'Server resolution route',
+              value: e.requiredResolutionRoute ? (
+                <code className="break-all">{e.requiredResolutionRoute}</code>
+              ) : null,
+            },
+          ]}
+        />
+        {e.resolutionGuidance ? (
+          <p className="text-body-s text-fg-muted">Server guidance: {e.resolutionGuidance}</p>
+        ) : null}
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </Dialog>
   );
 }

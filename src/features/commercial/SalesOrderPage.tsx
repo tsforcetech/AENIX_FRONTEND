@@ -50,13 +50,18 @@ import type { Quotation } from './commercial-api';
 import { LedgerSummaryPanel } from '@/features/ops-billing/billing-delta';
 import { useSession } from '@/shared/auth/session';
 import { hasPermission } from '@/shared/permissions/permissions';
-import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
+import { isIdempotencyMismatch } from '@/shared/api/problem-details';
 import {
   JOBS_FROM_SALES_ORDER,
   PERM_JOB_ALLOCATE,
   PERM_JOB_CONVERT,
+  START_SEPARATE_CONVERSION,
+  conversionKey,
+  conversionScope,
   jobFromSalesOrderExtra,
   jobReplayMessage,
+  restartConversion,
+  settleConversion,
 } from './conversions';
 
 /** OP006.02–.04 — sales order: lines, confirm, cancel, execution, billing (FIN-001), amendments, history. */
@@ -142,37 +147,45 @@ export function SalesOrderPage() {
         : undefined;
   // GAP-A: POST /operations/jobs/from-sales-order. The server accepts only a Confirmed order and allocates
   // the remaining quantity of every line when no allocations are sent.
+  // DEC30-CHK (FE-07): the idempotency key stays with this order until the server confirms the job, so a
+  // reopened dialog after a lost answer replays instead of creating a second job.
+  const jobScope = conversionScope('so-job', so.id);
+  const jobSpec = (key: string): ActionSpec => ({
+    title: 'Create job',
+    description:
+      'Creates a draft job with the remaining quantity of every line on this order. It is refused when nothing is left to allocate.',
+    schema: 'CreateJobFromSalesOrderRequest',
+    autoNumber: { field: 'jobNumber', prefix: 'JOB' },
+    include: ['jobNumber', 'jobDate', 'plannedStartUtc', 'plannedCompletionUtc', 'priority', 'remarks'],
+    required: ['jobNumber'],
+    initial: { jobDate: today() },
+    extra: jobFromSalesOrderExtra(so.id, key),
+    path: JOBS_FROM_SALES_ORDER,
+    submitLabel: 'Create job',
+    done: 'Job created as draft',
+    doneFor: jobReplayMessage,
+    errorAction: (e) =>
+      isIdempotencyMismatch(e)
+        ? {
+            label: START_SEPARATE_CONVERSION,
+            description:
+              "The job may already exist: check this order's jobs first. Start a separate conversion only if you want another job.",
+            onClick: () => {
+              write.reset();
+              setAction(jobSpec(restartConversion(jobScope)));
+            },
+          }
+        : undefined,
+    onDone: (r) => {
+      settleConversion(jobScope);
+      if (typeof r?.id === 'string') void navigate({ to: '/ops/jobs/$jobId', params: { jobId: r.id } });
+    },
+  });
   const createJob =
     so.commercialStatus === 'Confirmed' &&
     hasPermission(principal, PERM_JOB_CONVERT) &&
     hasPermission(principal, PERM_JOB_ALLOCATE)
-      ? () =>
-          setAction({
-            title: 'Create job',
-            description:
-              'Creates a draft job with the remaining quantity of every line on this order. It is refused when nothing is left to allocate.',
-            schema: 'CreateJobFromSalesOrderRequest',
-            autoNumber: { field: 'jobNumber', prefix: 'JOB' },
-            include: [
-              'jobNumber',
-              'jobDate',
-              'plannedStartUtc',
-              'plannedCompletionUtc',
-              'priority',
-              'remarks',
-            ],
-            required: ['jobNumber'],
-            initial: { jobDate: today() },
-            extra: jobFromSalesOrderExtra(so.id, newIdempotencyKey()),
-            path: JOBS_FROM_SALES_ORDER,
-            submitLabel: 'Create job',
-            done: 'Job created as draft',
-            doneFor: jobReplayMessage,
-            onDone: (r) => {
-              if (typeof r?.id === 'string')
-                void navigate({ to: '/ops/jobs/$jobId', params: { jobId: r.id } });
-            },
-          })
+      ? () => setAction(jobSpec(conversionKey(jobScope)))
       : undefined;
   // The header's Edit button and a list row's Edit link (UX-006) open the full edit screen (DOC-EDIT-1):
   // details and lines, one Save — on the same rule (draft + commercial.sales_order.manage).

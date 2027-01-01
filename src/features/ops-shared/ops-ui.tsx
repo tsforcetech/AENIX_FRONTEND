@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api } from '@/shared/api/http';
+import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { useToast } from '@/shared/ui/Toast';
@@ -38,6 +39,11 @@ export interface ActionSpec {
   doneFor?: (result: Row | undefined) => string | undefined;
   /** Optional check before sending; return an error message to block the request. */
   check?: (body: Record<string, unknown>) => string | undefined;
+  /**
+   * A follow-up the user may choose after a particular refusal (e.g. start a separate conversion after the
+   * server reports the idempotency key was used with different details). Never run automatically.
+   */
+  errorAction?: (error: unknown) => { label: string; description: string; onClick: () => void } | undefined;
   /** Called with the server's response after a successful write (e.g. to open the new record). */
   onDone?: (result: Row | undefined) => void;
   /** The document's own number is assigned automatically (not typed): field name and prefix, e.g. SO. */
@@ -153,6 +159,19 @@ export function Loadable<T>({
   return <>{children(q.data)}</>;
 }
 
+function ErrorFollowUp({ action, error }: { action: ActionSpec; error: unknown }) {
+  const next = action.errorAction?.(error);
+  if (!next) return null;
+  return (
+    <div className="mt-4 space-y-2 border-t border-border-subtle pt-4 text-body-s">
+      <p className="text-fg-muted">{next.description}</p>
+      <Button type="button" variant="secondary" onClick={next.onClick}>
+        {next.label}
+      </Button>
+    </div>
+  );
+}
+
 /** The dialog that runs one ActionSpec through OpsForm and the given write mutation. */
 export function ActionDialog({
   action,
@@ -225,6 +244,9 @@ export function ActionDialog({
             else write.mutate({ method: action.method ?? 'post', path: action.path, body }, { onSuccess });
           }}
         />
+      ) : null}
+      {action && write.error && !write.isPending ? (
+        <ErrorFollowUp action={action} error={write.error} />
       ) : null}
     </Dialog>
   );
