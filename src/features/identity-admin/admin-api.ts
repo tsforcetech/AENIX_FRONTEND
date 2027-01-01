@@ -9,8 +9,10 @@ import { useOpsWrite } from '@/features/ops-shared/ops-ui';
  *   Endpoints/IdentityEndpoints.cs (L674–L2345), Application/IdentityDtos.cs,
  *   Infrastructure/PrivilegeAuthorizationService.cs, PartyBindingService.cs,
  *   InternalResourceAssignmentService.cs, BoundGrantService.cs, Domain/ResourceAuthorizationContracts.cs.
- * The server is the only authority: high-risk roles and permissions need independent approval,
- * nobody may change their own scopes or approve their own request. The UI only explains this.
+ * The server is the only authority (backend 1121f58, ADMIN-SIMPLIFICATION-002 + R1/R2): authorized
+ * administrators save roles, role permissions and grants directly; independent approval is only the
+ * fallback after a 403 HighRisk*RequiresApproval (see access-rules.ts). Nobody may change their own
+ * access or approve their own request. The UI only explains this.
  */
 export const ID = '/api/v1/identity';
 export const userPath = (id: string, sub = '') => `${ID}/users/${encodeURIComponent(id)}${sub}`;
@@ -138,27 +140,6 @@ export const SCOPE_TYPES = [
 ];
 /** The only company scope value bound grants accept (BoundGrantService.cs L109–L116, handoff v1.6 §2). */
 export const COMPANY_SCOPE = 'DEFAULT';
-
-/**
- * Security privileges always need independent approval: the ten identity codes in
- * PrivilegeAuthorizationService.HighRiskSecurityPermissionCodes, or any high-risk identity permission
- * (BoundGrantService.cs L132–L142). Other high-risk (operational) permissions may be granted directly by
- * a delegating administrator; the server decides.
- */
-const SECURITY_CODES = new Set([
-  'identity.roles.manage',
-  'identity.approvals.manage',
-  'identity.users.manage',
-  'identity.audit.view',
-  'identity.scopes.manage',
-  'identity.grants.manage',
-  'identity.assignments.manage',
-  'identity.parties.bind',
-  'identity.privilege.delegate',
-  'identity.privilege.approve',
-]);
-export const needsIndependentApproval = (p: Pick<Permission, 'code' | 'module' | 'isHighRisk'>) =>
-  SECURITY_CODES.has(p.code.toLowerCase()) || (p.isHighRisk && p.module.toLowerCase() === 'identity');
 
 /** Resource assignments refuse Company (InternalResourceAssignmentService.cs L97). */
 export const ASSIGNABLE_TYPES = ['Branch', 'Warehouse', 'Customer', 'Vendor', 'Job'];

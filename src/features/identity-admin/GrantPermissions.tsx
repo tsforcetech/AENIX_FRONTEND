@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useSession } from '@/shared/auth/session';
-import { isProblemDetailsError, userMessageFor } from '@/shared/api/problem-details';
+import { isProblemDetailsError } from '@/shared/api/problem-details';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { useToast } from '@/shared/ui/Toast';
-import { ErrorNote } from '@/features/master-data/master-ui';
-import { RequestApproval, ResourceValueField } from './AccessForms';
+import { AccessErrorNote, RequestApproval, ResourceValueField } from './AccessForms';
+import { describeAccessError } from './access-rules';
 import {
   COMPANY_SCOPE,
   SCOPE_TYPES,
-  needsIndependentApproval,
   useAdminWrite,
   userPath,
   type BoundGrant,
@@ -24,7 +23,9 @@ import {
  * One permission → POST /users/{id}/bound-grants (201); several → POST /users/{id}/bound-grants/batch.
  * The batch is NOT atomic: on an error the grants before the failing one are kept. The dialog then shows
  * what was granted, which permission stopped it and why, and leaves only the rest selected — it never
- * re-sends the whole batch. Security permissions (identity.*) always need independent approval.
+ * re-sends the whole batch. Every permission can be picked (isHighRisk is only a badge): the server decides.
+ * “Ask for approval” is offered only after a 403 HighRiskGrantRequiresApproval, prefilled with the refused
+ * permission and scope (backend 1121f58, ADMIN-SIMPLIFICATION-002).
  */
 export function GrantPermissionsDialog({
   userId,
@@ -34,6 +35,7 @@ export function GrantPermissionsDialog({
   permissions,
   roles,
   grants,
+  onSaved,
 }: {
   userId: string;
   userName: string;
@@ -42,6 +44,8 @@ export function GrantPermissionsDialog({
   permissions: Permission[];
   roles: Role[];
   grants: BoundGrant[];
+  /** Called after a fully successful save (the parent shows the sessions-ended notice). */
+  onSaved?: () => void;
 }) {
   const { principal } = useSession();
   const self = principal?.userId === userId;
@@ -57,7 +61,7 @@ export function GrantPermissionsDialog({
   const [outcome, setOutcome] = useState<{
     granted: string[];
     failed?: string;
-    message: string;
+    error: unknown;
     left: number;
   }>();
   const [approval, setApproval] = useState<string>();
@@ -89,7 +93,7 @@ export function GrantPermissionsDialog({
         p.resource.toLowerCase().includes(term),
     )
     .sort((a, b) => a.code.localeCompare(b.code));
-  const pickable = (p: Permission) => !held.has(p.code) && !(isAllowed && needsIndependentApproval(p));
+  const pickable = (p: Permission) => !held.has(p.code);
   const groups = shown.reduce<Record<string, Permission[]>>((acc, p) => {
     (acc[p.module] ??= []).push(p);
     return acc;
@@ -105,6 +109,7 @@ export function GrantPermissionsDialog({
   const submit = () => {
     if (!selected.length || !scopeOk || self) return;
     setOutcome(undefined);
+    setApproval(undefined);
     const order = [...selected].sort();
     const item = (code: string) => ({
       roleId: roleId || null,
@@ -124,8 +129,10 @@ export function GrantPermissionsDialog({
           },
       {
         onSuccess: () => {
-          toast({ title: single ? 'Permission granted' : `${order.length} permissions granted` });
+          const what = isAllowed ? 'granted' : 'denied';
+          toast({ title: single ? `Permission ${what}` : `${order.length} permissions ${what}` });
           setSelected([]);
+          onSaved?.();
           onClose();
         },
         onError: (e) => {
@@ -137,7 +144,7 @@ export function GrantPermissionsDialog({
           setOutcome({
             granted,
             failed,
-            message: userMessageFor(e),
+            error: e,
             left: order.length - granted.length - 1,
           });
           write.reset();
@@ -152,12 +159,12 @@ export function GrantPermissionsDialog({
       onClose={onClose}
       size="xl"
       title={`Grant permissions to ${userName}`}
-      description="Tick the permissions this person needs. They apply to the scope below. Security permissions (users, roles, approvals) go through independent approval instead."
+      description="Tick the permissions, choose Allow or Deny and press the button. They apply to the scope below. The server checks what you may give; if a permission needs independent approval you can ask for it then."
     >
       <div className="space-y-4">
         {self ? (
           <p role="alert" className="text-body-s text-danger">
-            You cannot raise your own access. Another administrator must grant it.
+            You can’t change your own access. Another administrator must do it.
           </p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -189,8 +196,8 @@ export function GrantPermissionsDialog({
           <SelectField
             label="Effect"
             options={[
-              { value: 'allow', label: 'Allow' },
-              { value: 'deny', label: 'Deny (block even if a role allows it)' },
+              { value: 'allow', label: 'Allow (give access)' },
+              { value: 'deny', label: 'Deny (restrict: block even if a role allows it)' },
             ]}
             value={isAllowed ? 'allow' : 'deny'}
             onChange={(e) => {
@@ -200,8 +207,10 @@ export function GrantPermissionsDialog({
           />
         </div>
         {isAllowed ? null : (
-          <p className="text-body-s text-warning">
-            A deny is not a removal: to take away access that was granted here, revoke the grant instead.
+          <p role="note" className="rounded-md border border-warning/40 p-2 text-body-s text-warning">
+            You are adding a restriction. A deny blocks these permissions for this person even if a role
+            allows them. It is not a removal: to take away access that was granted here, revoke the grant
+            instead.
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -261,7 +270,6 @@ export function GrantPermissionsDialog({
                   <ul className="grid gap-1 md:grid-cols-2">
                     {list.map((p) => {
                       const has = held.has(p.code);
-                      const gated = isAllowed && needsIndependentApproval(p);
                       return (
                         <li
                           key={p.code}
@@ -272,25 +280,15 @@ export function GrantPermissionsDialog({
                             type="checkbox"
                             className="mt-1 size-4"
                             checked={selected.includes(p.code)}
-                            disabled={has || gated}
+                            disabled={has}
                             onChange={(e) => toggle(p.code, e.target.checked)}
                           />
                           <label htmlFor={`perm-${p.code}`} className="min-w-0 flex-1 text-body-s">
                             <code className="text-caption">{p.code}</code>
                             <span className="block text-caption text-fg-muted">{p.description}</span>
                           </label>
+                          {p.isHighRisk ? <Badge tone="warning">High risk</Badge> : null}
                           {has ? <Badge tone="success">Already granted</Badge> : null}
-                          {gated && !has ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setApproval(p.code)}
-                              aria-label={`Ask for approval: ${p.code}`}
-                            >
-                              Ask for approval
-                            </Button>
-                          ) : null}
                         </li>
                       );
                     })}
@@ -311,7 +309,7 @@ export function GrantPermissionsDialog({
           />
         ) : null}
         {outcome ? (
-          <div role="alert" className="space-y-1 rounded-lg border border-danger/30 p-3 text-body-s">
+          <div role="alert" className="space-y-2 text-body-s">
             <p className="font-semibold">
               {outcome.granted.length
                 ? `${outcome.granted.length} granted, then it stopped.`
@@ -319,20 +317,32 @@ export function GrantPermissionsDialog({
             </p>
             {outcome.failed ? (
               <p>
-                <code className="text-caption">{outcome.failed}</code>: {outcome.message}
+                Stopped at <code className="text-caption">{outcome.failed}</code>:
               </p>
-            ) : (
-              <p>{outcome.message}</p>
-            )}
+            ) : null}
+            <AccessErrorNote
+              nested
+              error={outcome.error}
+              approvals={
+                outcome.failed && isAllowed
+                  ? [
+                      {
+                        label: `Ask for approval: ${outcome.failed}`,
+                        onClick: () => setApproval(outcome.failed),
+                      },
+                    ]
+                  : []
+              }
+            />
             {outcome.left > 0 ? (
               <p className="text-fg-muted">
-                {outcome.left} more were not sent and are still selected. Untick the one that failed (or ask
-                for approval) and press Grant again.
+                {outcome.left} more were not sent and are still selected. Untick the one that failed
+                {describeAccessError(outcome.error).offerApproval ? ' (or ask for approval)' : ''} and press
+                the button again.
               </p>
             ) : null}
           </div>
         ) : null}
-        {write.error ? <ErrorNote error={write.error} /> : null}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-4">
           <span className="mr-auto text-body-s text-fg-muted" aria-live="polite">
             {selected.length} selected

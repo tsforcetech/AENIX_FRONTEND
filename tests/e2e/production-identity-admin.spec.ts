@@ -108,6 +108,9 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
 
   await page.getByRole('button', { name: 'Invite user' }).click();
   const dlg = page.getByRole('dialog');
+  // DEC-019: email delivery is not accepted yet — the dialog never claims an email is sent.
+  await expect(dlg).toContainText('Email delivery isn’t confirmed yet');
+  await expect(dlg).not.toContainText('gets an email');
   await dlg.getByRole('button', { name: 'Send invitation' }).click();
   await expect(dlg.getByText('Enter user name')).toBeVisible();
   await dlg.getByRole('textbox', { name: 'User name' }).fill('sara.k');
@@ -119,6 +122,8 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
   await dlg.getByRole('textbox', { name: 'Email' }).fill('sara@example.com');
   await dlg.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Khan' })).toBeVisible();
+  await expect(page.getByText(/^Invitation created\. Email delivery isn’t confirmed yet/)).toBeVisible();
+  await expect(page.getByText(/token/i)).toHaveCount(0);
   expect(state.posts.find((p) => p.url.endsWith('/users/invite'))?.body).toEqual({
     userName: 'sara.k',
     email: 'sara@example.com',
@@ -130,19 +135,17 @@ test('users: invite, give a role, high-risk role goes to approval, data scope, r
 
   await page.getByRole('checkbox', { name: /Dispatcher/ }).check();
   await page.getByRole('button', { name: 'Save roles' }).click();
-  await expect(page.getByText('Roles saved')).toBeVisible();
+  await expect(page.getByText('Roles saved', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'must sign in again' })).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/usr-3/roles'))?.body).toEqual({
     roleNames: ['Dispatcher'],
   });
 
   await page.getByRole('checkbox', { name: /Finance Admin/ }).check();
   await page.getByRole('button', { name: 'Save roles' }).click();
+  // DEC30-ADM: no up-front approval gate; the offer appears only after the server's HighRisk refusal.
   await expect(page.getByText(/contains high-risk privileges/)).toBeVisible();
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: 'Finance Admin' })
-    .getByRole('button', { name: 'Ask for approval' })
-    .click();
+  await page.getByRole('button', { name: 'Ask for approval: Finance Admin' }).click();
   await page.getByRole('textbox', { name: 'Notes for the approver' }).fill('Month-end cover');
   await page.getByRole('button', { name: 'Send for approval' }).click();
   await expect(page.getByText('Sent for approval')).toBeVisible();
@@ -222,7 +225,7 @@ test('roles, approvals, portal link and audit: permission matrix, delete refusal
   await expect(page.getByText('High risk')).toBeVisible();
   await page.getByRole('checkbox', { name: /operations\.fleet\.dispatch/ }).check();
   await page.getByRole('button', { name: 'Save permissions' }).click();
-  await expect(page.getByText('Permissions saved')).toBeVisible();
+  await expect(page.getByText('Permissions saved', { exact: true })).toBeVisible();
   expect(state.posts.find((p) => p.url.endsWith('/role-4/permissions'))?.body).toEqual({
     permissionCodes: ['operations.fleet.dispatch'],
   });

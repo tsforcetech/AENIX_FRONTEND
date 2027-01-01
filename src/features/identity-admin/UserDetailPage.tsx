@@ -15,7 +15,22 @@ import { useToast } from '@/shared/ui/Toast';
 import { RowActions } from '@/shared/ui/RowActions';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, Loadable, Section, d, dt, type ActionSpec } from '@/features/ops-shared/ops-ui';
-import { InlineForm, RequestApproval, ResourceName, ResourceValueField } from './AccessForms';
+import {
+  AccessErrorNote,
+  InlineForm,
+  RequestApproval,
+  ResourceName,
+  ResourceValueField,
+} from './AccessForms';
+import {
+  SESSIONS_ENDED,
+  addedRoles,
+  describeAccessError,
+  isExternalCategory,
+  isProtectedSystemIdentity,
+  refusedRoles,
+  roleSaveBody,
+} from './access-rules';
 import { GrantPermissionsDialog } from './GrantPermissions';
 import {
   ASSIGNABLE_TYPES,
@@ -40,12 +55,6 @@ import { OpenEditorFromLink } from '@/shared/ui/edit-link';
 
 /** GET /users/{id} (IdentityEndpoints.cs L753–L766): the user plus roles and scopes. */
 type UserDetail = AdminUser & { scopes: UserScope[]; createdAtUtc: string };
-
-const isHighRiskRefusal = (e: unknown) =>
-  !!e &&
-  typeof e === 'object' &&
-  'problem' in e &&
-  /RequiresApproval/.test(String((e as { problem: { code?: string } }).problem.code));
 
 /** A no-body user action (POST users/{id}/activate|deactivate|revoke-sessions), confirmed in a dialog. */
 export const userAction = (
@@ -210,7 +219,7 @@ export function UserDetailPage() {
           {tab === 'roles' ? <RolesTab user={u} self={self} /> : null}
           {tab === 'scopes' ? <ScopesTab user={u} self={self} /> : null}
           {tab === 'records' ? <RecordsTab userId={id} internal={u.userCategory === 'Internal'} /> : null}
-          {tab === 'grants' ? <GrantsTab user={u} /> : null}
+          {tab === 'grants' ? <GrantsTab user={u} self={self} /> : null}
           {tab === 'portal' ? <PortalTab user={u} /> : null}
         </div>
       </Card>
@@ -219,42 +228,67 @@ export function UserDetailPage() {
   );
 }
 
-/** PUT /users/{id}/roles replaces the whole set (AssignRolesRequest). */
+/**
+ * PUT /users/{id}/roles replaces the whole set (AssignRolesRequest). Save is the default for every role,
+ * System Administrator included: the server decides (backend 1121f58, ADMIN-SIMPLIFICATION-002). Only a
+ * 403 HighRiskRoleRequiresApproval offers “Ask for approval”, prefilled with the refused role.
+ */
 function RolesTab({ user, self }: { user: UserDetail; self: boolean }) {
   const { principal } = useSession();
-  const canManage = hasPermission(principal, 'identity.roles.manage');
+  const protectedSystem = isProtectedSystemIdentity(user);
+  const external = isExternalCategory(user.userCategory);
+  const canManage = hasPermission(principal, 'identity.roles.manage') && !self && !protectedSystem;
   const roles = useIdGet<Role[]>(`${ID}/roles`, hasPermission(principal, 'identity.roles.view'));
   const write = useAdminWrite();
   const toast = useToast();
   const [picked, setPicked] = useState<string[]>(user.roles);
   const [approval, setApproval] = useState<Role>();
-  const changed = picked.slice().sort().join('|') !== user.roles.slice().sort().join('|');
-  const refusedHighRisk = isHighRiskRefusal(write.error);
+  const [saved, setSaved] = useState(false);
+  const body = roleSaveBody(user, picked);
+  const refused = write.error
+    ? refusedRoles(addedRoles(user.roles, picked), describeAccessError(write.error).detail)
+    : [];
+  const roleByName = (n: string) => roles.data?.find((r) => r.name.toUpperCase() === n.toUpperCase());
   return (
     <Section title="Roles">
-      <p className="text-body-s text-fg-muted">
-        Saving replaces all roles and signs the user out of open sessions. Roles with high-risk permissions
-        need independent approval: use “Ask for approval”.{self ? ' You cannot raise your own access.' : ''}
-      </p>
+      {self ? (
+        <p className="text-body-s text-warning">
+          You can’t change your own roles. Another administrator must do it.
+        </p>
+      ) : protectedSystem ? (
+        <p className="text-body-s text-warning">
+          This is a protected system account. Its roles can’t be changed here.
+        </p>
+      ) : (
+        <p className="text-body-s text-fg-muted">
+          Tick the roles this person should have and press Save roles. Saving replaces all roles; untick every
+          role to remove them all. The person is signed out and gets the new access at their next sign-in.
+          {external ? ' Portal accounts cannot hold internal staff roles.' : ''}
+        </p>
+      )}
       <Loadable q={roles}>
         {(list) => (
           <ul className="grid gap-2 sm:grid-cols-2">
             {list.map((r) => {
-              const on = picked.includes(r.name);
+              const on = picked.some((p) => p.toUpperCase() === r.name.toUpperCase());
               return (
-                <li
-                  key={r.id}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-border-subtle p-3"
-                >
+                <li key={r.id} className="rounded-lg border border-border-subtle p-3">
                   <label className="flex items-start gap-2 text-body-s">
                     <input
                       type="checkbox"
                       className="mt-0.5 size-4"
                       disabled={!canManage}
                       checked={on}
-                      onChange={() =>
-                        setPicked(on ? picked.filter((x) => x !== r.name) : [...picked, r.name])
-                      }
+                      onChange={() => {
+                        setSaved(false);
+                        write.reset();
+                        setApproval(undefined);
+                        setPicked(
+                          on
+                            ? picked.filter((x) => x.toUpperCase() !== r.name.toUpperCase())
+                            : [...picked, r.name],
+                        );
+                      }}
                     />
                     <span>
                       <span className="font-medium">{r.name}</span>
@@ -264,35 +298,53 @@ function RolesTab({ user, self }: { user: UserDetail; self: boolean }) {
                       ) : null}
                     </span>
                   </label>
-                  {!user.roles.includes(r.name) && canManage && !self ? (
-                    <Button size="sm" variant="ghost" onClick={() => setApproval(r)}>
-                      Ask for approval
-                    </Button>
-                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
       </Loadable>
-      {write.error ? <ErrorNote error={write.error} /> : null}
-      {refusedHighRisk ? (
-        <p className="text-body-s text-fg-muted">Use “Ask for approval” on the high-risk role instead.</p>
+      {saved ? (
+        <p role="status" className="text-body-s text-success">
+          Roles saved. {SESSIONS_ENDED}
+        </p>
+      ) : null}
+      {write.error ? (
+        <AccessErrorNote
+          error={write.error}
+          approvals={refused.flatMap((n) => {
+            const r = roleByName(n);
+            return r ? [{ label: `Ask for approval: ${r.name}`, onClick: () => setApproval(r) }] : [];
+          })}
+        />
       ) : null}
       {canManage ? (
         <div className="flex gap-2">
           <Button
-            disabled={!changed || write.isPending}
+            disabled={!body || write.isPending}
             onClick={() =>
+              body &&
               write.mutate(
-                { method: 'put', path: userPath(user.id, '/roles'), body: { roleNames: picked } },
-                { onSuccess: () => toast({ title: 'Roles saved' }) },
+                { method: 'put', path: userPath(user.id, '/roles'), body },
+                {
+                  onSuccess: () => {
+                    setSaved(true);
+                    toast({ title: 'Roles saved' });
+                  },
+                },
               )
             }
           >
             Save roles
           </Button>
-          <Button variant="secondary" disabled={!changed} onClick={() => setPicked(user.roles)}>
+          <Button
+            variant="secondary"
+            disabled={!body}
+            onClick={() => {
+              write.reset();
+              setPicked(user.roles);
+            }}
+          >
             Undo changes
           </Button>
         </div>
@@ -405,9 +457,10 @@ function ScopesTab({ user, self }: { user: UserDetail; self: boolean }) {
           },
         ]}
       />
-      {write.error && !adding ? <ErrorNote error={write.error} /> : null}
+      {write.error && !adding ? <AccessErrorNote error={write.error} /> : null}
       {adding ? (
         <InlineForm
+          accessError
           title="Add data scope"
           submitLabel="Save scopes"
           pending={write.isPending}
@@ -525,6 +578,7 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
       </Loadable>
       {adding ? (
         <InlineForm
+          accessError
           title="Assign record"
           submitLabel="Assign"
           pending={write.isPending}
@@ -565,6 +619,7 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
       ) : null}
       {revoking ? (
         <InlineForm
+          accessError
           title={`Revoke ${revoking.resourceType} ${revoking.resourceId}`}
           submitLabel="Revoke"
           pending={write.isPending}
@@ -595,11 +650,13 @@ function RecordsTab({ userId, internal }: { userId: string; internal: boolean })
 }
 
 /** Bound grants (BoundGrantService): permissions given to the user, each limited to one scope. */
-function GrantsTab({ user }: { user: UserDetail }) {
+function GrantsTab({ user, self }: { user: UserDetail; self: boolean }) {
   const userId = user.id;
   const { principal } = useSession();
+  const protectedSystem = isProtectedSystemIdentity(user);
   const canManage =
     hasPermission(principal, 'identity.grants.manage') || hasPermission(principal, 'identity.users.manage');
+  const canGrant = canManage && !self && !protectedSystem;
   const q = useIdGet<BoundGrant[]>(userPath(userId, '/bound-grants'));
   const perms = useIdGet<Permission[]>(`${ID}/permissions`, canManage);
   const roles = useIdGet<Role[]>(`${ID}/roles`, canManage && hasPermission(principal, 'identity.roles.view'));
@@ -609,12 +666,22 @@ function GrantsTab({ user }: { user: UserDetail }) {
   const [showRevoked, setShowRevoked] = useState(false);
   const [revoking, setRevoking] = useState<BoundGrant>();
   const [reason, setReason] = useState('');
+  const [notice, setNotice] = useState('');
+  // Removing an explicit deny restores access (R2): labelled and confirmed differently from a revoke.
+  const restriction = revoking ? !revoking.isAllowed : false;
   return (
     <Section
       title="Permissions"
       action={
-        canManage ? (
-          <Button size="sm" onClick={() => setAdding(true)} disabled={!perms.data}>
+        canGrant ? (
+          <Button
+            size="sm"
+            onClick={() => {
+              setNotice('');
+              setAdding(true);
+            }}
+            disabled={!perms.data}
+          >
             Grant permissions
           </Button>
         ) : null
@@ -623,8 +690,24 @@ function GrantsTab({ user }: { user: UserDetail }) {
       <p className="text-body-s text-fg-muted">
         Permissions given to this person directly (or through one of their roles), each for the whole company
         or for one branch, warehouse, customer, vendor or job. A role on its own gives access only if the role
-        has permissions mapped to it. Changes apply after the person signs in again.
+        has permissions mapped to it. A deny blocks a permission even if a role allows it. Changes apply after
+        the person signs in again.
       </p>
+      {self ? (
+        <p className="text-body-s text-warning">
+          You can’t grant yourself permissions or remove a restriction (deny) on your own account. Another
+          administrator must do it.
+        </p>
+      ) : protectedSystem ? (
+        <p className="text-body-s text-warning">
+          This is a protected system account. Its permissions can’t be changed here.
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="text-body-s text-success">
+          {notice}
+        </p>
+      ) : null}
       <label className="flex items-center gap-2 text-body-s">
         <input
           type="checkbox"
@@ -681,11 +764,25 @@ function GrantsTab({ user }: { user: UserDetail }) {
                 key: 'x',
                 header: <span className="sr-only">Actions</span>,
                 cell: (r) =>
-                  r.isActive && canManage ? (
+                  // Own denies cannot be removed (SelfEscalationForbidden); own allows may still be given up.
+                  r.isActive && canManage && !protectedSystem && (r.isAllowed || !self) ? (
                     <RowActions
                       record={r.permissionCode}
-                      actions={[{ kind: 'cancel', verb: 'Revoke', onClick: () => setRevoking(r) }]}
+                      actions={[
+                        {
+                          kind: 'cancel',
+                          verb: r.isAllowed ? 'Revoke' : 'Remove restriction',
+                          onClick: () => {
+                            write.reset();
+                            setNotice('');
+                            setReason('');
+                            setRevoking(r);
+                          },
+                        },
+                      ]}
                     />
+                  ) : r.isActive && !r.isAllowed && self ? (
+                    <span className="text-caption text-fg-muted">Another administrator must remove this</span>
                   ) : null,
               },
             ]}
@@ -701,12 +798,19 @@ function GrantsTab({ user }: { user: UserDetail }) {
           permissions={perms.data}
           roles={roles.data ?? []}
           grants={q.data ?? []}
+          onSaved={() => setNotice(`Permissions saved. ${SESSIONS_ENDED}`)}
         />
       ) : null}
       {revoking ? (
         <InlineForm
-          title={`Revoke ${revoking.permissionCode}`}
-          submitLabel="Revoke"
+          accessError
+          tone={restriction ? undefined : 'danger'}
+          title={
+            restriction
+              ? `Remove restriction: ${revoking.permissionCode}`
+              : `Revoke ${revoking.permissionCode}`
+          }
+          submitLabel={restriction ? 'Remove restriction' : 'Revoke'}
           pending={write.isPending}
           error={write.error}
           onCancel={() => setRevoking(undefined)}
@@ -719,7 +823,10 @@ function GrantsTab({ user }: { user: UserDetail }) {
               },
               {
                 onSuccess: () => {
-                  toast({ title: 'Permission revoked' });
+                  toast({ title: restriction ? 'Restriction removed' : 'Permission revoked' });
+                  setNotice(
+                    `${restriction ? 'Restriction removed.' : 'Permission revoked.'} ${SESSIONS_ENDED}`,
+                  );
                   setRevoking(undefined);
                   setReason('');
                 },
@@ -727,6 +834,13 @@ function GrantsTab({ user }: { user: UserDetail }) {
             )
           }
         >
+          {restriction ? (
+            <p className="text-body-s sm:col-span-2">
+              This deny currently blocks <code className="text-caption">{revoking.permissionCode}</code> for{' '}
+              {user.firstName || user.userName}. Removing it gives back any access their roles or grants
+              allow.
+            </p>
+          ) : null}
           <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </InlineForm>
       ) : null}

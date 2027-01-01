@@ -3,8 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockApi, signInReal, type MockState } from './mock-api';
 
 /**
- * Handoff v1.6 (backend 433978c): grant many permissions at once (non-atomic batch), security
- * permissions only through independent approval, cancel a pending request, no self-approval.
+ * Handoff v1.6 (backend 433978c): grant many permissions at once (non-atomic batch), cancel a pending
+ * request, no self-approval. DEC30-ADM (backend 1121f58): every permission can be picked; independent
+ * approval is offered only after the server refuses with HighRiskGrantRequiresApproval.
  */
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
 const SELF = '9a1b2c3d-0000-0000-0000-000000000001';
@@ -71,7 +72,7 @@ async function openGrants(page: Page) {
   return page.getByRole('dialog', { name: 'Grant permissions to Sara Khan' });
 }
 
-test('grant several permissions for the whole company in one batch; security ones need approval', async ({
+test('grant several permissions for the whole company in one batch; approval only after a refusal', async ({
   page,
 }) => {
   const state = await mockApi(page, admin);
@@ -79,8 +80,8 @@ test('grant several permissions for the whole company in one batch; security one
   await signInReal(page);
   const dlg = await openGrants(page);
   await expect(dlg.getByRole('textbox', { name: 'Company' })).toHaveValue('This company (DEFAULT)');
-  await expect(dlg.getByRole('button', { name: 'Ask for approval: identity.users.manage' })).toBeVisible();
-  await expect(dlg.getByRole('checkbox', { name: /identity\.users\.manage/ })).toBeDisabled();
+  await expect(dlg.getByRole('button', { name: /Ask for approval/ })).toHaveCount(0);
+  await expect(dlg.getByRole('checkbox', { name: /identity\.users\.manage/ })).toBeEnabled();
   await dlg.getByRole('searchbox', { name: /Search permissions/ }).fill('customer');
   await dlg.getByRole('button', { name: 'Select all shown' }).click();
   await expect(dlg.getByText('2 selected', { exact: true })).toBeVisible();
@@ -118,9 +119,14 @@ test('grant several permissions for the whole company in one batch; security one
   await expect(again).toBeHidden();
   expect(state.posts.at(-1)!.url).toBe('/api/v1/identity/users/usr-emp/bound-grants');
 
-  // Security permission → independent approval; nobody can approve yet → bootstrap notice.
+  // Security permission: this admin has no delegation authority, so the server refuses with
+  // HighRiskGrantRequiresApproval; only then is approval offered. Nobody can approve yet → bootstrap notice.
   state.eligibleApprovers = 0;
   const third = await openGrants(page);
+  await third.getByRole('checkbox', { name: /identity\.users\.manage/ }).check();
+  await third.getByRole('button', { name: 'Grant permission' }).click();
+  await expect(third.getByText(/can’t give this security permission directly/)).toBeVisible();
+  await expect(third.getByText(/requires independent privilege approval/)).toBeVisible();
   await third.getByRole('button', { name: 'Ask for approval: identity.users.manage' }).click();
   await third.getByRole('button', { name: 'Send for approval' }).click();
   await expect(page.getByText(/no independent approver exists yet/)).toBeVisible();
