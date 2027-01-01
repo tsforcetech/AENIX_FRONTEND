@@ -8,6 +8,8 @@ import { ErrorNote, PickField } from '@/features/master-data/master-ui';
 import { useLookup } from '@/features/master-data/master-api';
 import { masterResource } from '@/features/master-data/registry';
 import { RESOURCE_LOOKUP, useAdminWrite } from './admin-api';
+import { isProblemDetailsError } from '@/shared/api/problem-details';
+import { describeAccessError } from './access-rules';
 
 /**
  * A scoped record shown by its code and name when the user may read that master; otherwise the
@@ -101,8 +103,13 @@ export function InlineForm({
   onSubmit,
   onCancel,
   problem,
+  accessError = false,
+  tone,
 }: {
   title: string;
+  /** Show identity refusals in plain language (AccessErrorNote). */
+  accessError?: boolean;
+  tone?: 'danger';
   children: ReactNode;
   submitLabel: string;
   pending: boolean;
@@ -127,9 +134,9 @@ export function InlineForm({
           {problem}
         </p>
       ) : null}
-      {error ? <ErrorNote error={error} /> : null}
+      {error ? accessError ? <AccessErrorNote error={error} /> : <ErrorNote error={error} /> : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} variant={tone === 'danger' ? 'danger' : undefined}>
           {submitLabel}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel}>
@@ -210,5 +217,43 @@ export function RequestApproval({
         />
       </div>
     </InlineForm>
+  );
+}
+
+/**
+ * An identity-admin refusal in plain language, with the server's own text underneath. The approval
+ * action appears only when the server answered 403 HighRisk*RequiresApproval and the screen can prefill
+ * a request (`approvals`); every other refusal is a plain authorization error.
+ */
+export function AccessErrorNote({
+  error,
+  approvals = [],
+  nested = false,
+}: {
+  error: unknown;
+  approvals?: { label: string; onClick: () => void }[];
+  /** Inside a container that is already an alert: no second live region. */
+  nested?: boolean;
+}) {
+  const r = describeAccessError(error);
+  const ref = isProblemDetailsError(error) ? error.correlationId : undefined;
+  return (
+    <div
+      role={nested ? undefined : 'alert'}
+      className="space-y-2 rounded-lg border border-danger/30 p-3 text-body-s"
+    >
+      <p className="font-semibold text-danger">{r.message}</p>
+      {r.detail ? <p className="text-fg-muted">Server: {r.detail}</p> : null}
+      {ref ? <p className="text-caption text-fg-muted">Reference for support: {ref}</p> : null}
+      {r.offerApproval && approvals.length ? (
+        <div className="flex flex-wrap gap-2">
+          {approvals.map((a) => (
+            <Button key={a.label} size="sm" variant="secondary" onClick={a.onClick}>
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

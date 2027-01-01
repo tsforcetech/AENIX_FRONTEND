@@ -1221,3 +1221,76 @@ Branch `feat/r3-perm` from `main` `6373174`. Bound to AENIX `main` `38d52f3` (`c
   - `documents.financial_report.print` is missing from the x-permission of POST /documents/generate;
   - the vendor GRN attachment on a GrnOperator-only warehouse is refused by PortalSourceOwnershipResolver;
   - C10: return null customerId for prospects.
+
+## DEC30-CHK — consolidated handoff verification (2026-12-31)
+
+Branch `feat/dec30-chk` from `main` `2eef0fd` (R3 merged). Bound to AENIX `1121f58` (`openapi` at that commit, backend source read only) and the consolidated frontend handoff of 2026-12-30 (§3, §4 FE-02 … FE-08, §5.2, Part II). Handoff text was checked against the contract and source; where they differ, source wins. No new endpoints, DTOs or permission codes.
+
+Checklist (✅ already correct · 🔧 fixed here · ⛔ not possible from the frontend):
+
+- §3.1/3.2 common rules
+  - ✅ 401 clears every cached query and the session; RequireSession returns to sign-in, which reloads `auth/me`; writes are never replayed (`src/app/providers.tsx:36-39`, `src/shared/api/http.ts:143-146`, mutations `retry: false`).
+  - ✅ 403 is shown as an authorization message, not a field error (`problem-details.ts` `userMessageFor` 403; field errors come only from `errors`, `FormValidation.tsx`).
+  - ✅ 404 / any error on a detail read shows the error instead of cached data (`EnquiryPage.tsx:95`, `ContractPage.tsx:159`, `Loadable` in `ops-ui.tsx`); 401 also clears the cache.
+  - ✅ Duplicate Save/Run disabled while pending (`useDocEdit.tsx:38`, `EnquiryForm.tsx:304`, `Button busy` → disabled; billing Preview/Run `busy`).
+  - ✅ ProblemDetails `{detail, errorCode}` and identity `{error, code}` both normalised; the body's `correlationId` is kept, else the response header's (`problem-details.ts:38,63`); new unit test covers both shapes.
+  - ✅ null shown as "—", not 0 (`ops-ui.tsx` `d()`, billing preview amount/quantity cells).
+- FE-02 enquiry
+  - ✅ One PUT with the complete `requirements` list (saved id = update, `id: null` = add, left out = removed, `[]` clears) (`enquiry-edit-save.ts:134`); the FE never omits the list, so "omitted = unchanged" is not relied on.
+  - ✅ Pipeline selector only while there is no stage history (`EnquiryForm.tsx:607`); create leaves the pipeline to the server default.
+  - ✅ Delete with the stamp as an encoded query value (`DeleteDocument.tsx:34`, `URLSearchParams`), confirmation, rows removed after success.
+  - ✅ Prospect sends `customerId: null` (`enquiry-edit-save.ts:124`); the Company:DEFAULT scope is enforced by the server.
+- FE-03 ✅ one `PUT …/full`; lines `[]` allowed on a quotation edit (`QuotationEditorPage.tsx:373`); unchanged cost fields left out; four charge fields sent when changed and reloaded from the answer (`doc-full-save.ts`, e2e `production-doc-edit`).
+- FE-04
+  - ✅ Pro-forma query uses `dateFrom`/`dateTo` (`pro-forma-list.ts:83-84`, unit test).
+  - ✅ Outputs listed with GET only, never generate; 🔧 the stored **content type** is now a column next to the PDF status (`GapWhViews.tsx` OutputsPanel; e2e `production-r3-con` asserts `application/json`).
+  - ✅ Vendor GRN per R3 precedence: authorized warehouses, `requiresJobId`, separate `jobs?warehouseId=` selector, general jobs list unchanged (`VendorLive.tsx:672-801`).
+- FE-05 billing preview
+  - ✅ `dryRun` always explicit: `true` for Preview, `false` for Run billing (`automation-runs.ts` `runBody`; unit test checks both).
+  - 🔧 Filters per run type (source `RecurringBillingAutomationService`): Contract recurring — customer **and contract** (new Contract picker, shown with `commercial.contract.view`, from `GET /commercial/contracts`); Warehouse storage — customer and warehouse; Handling — customer. A filter the chosen type does not read is no longer sent (before, a warehouse chosen for storage was still sent after switching to handling).
+  - 🔧 A preview (zero id / `isPreview` / status Preview) is never treated as a stored run: no Items button, the items dialog never opens, `runItemsPath` refuses the zero id (`isPersistedRun`).
+  - ✅ Generic `ExecutionRestricted` rows are text only (no links anywhere in preview tables).
+  - 🔧 A 403 "Access denied for requested customer/contract/warehouse" now says which filter was refused, that nothing was previewed/created and that it is not widened (before: the generic "no permission" text).
+  - ✅ Server-version guard kept; 🔧 its unit test now allows `1121f58`.
+- FE-06 exceptions
+  - 🔧 New **Resolution details** row action: area, status, resolution mode (plain words), where it is resolved (this register or the source record link), required permission (and whether the user holds it), the server's `requiredResolutionRoute` and guidance.
+  - 🔧 Resolve uses the server's `requiredResolutionPermission` when present (contract rule as fallback).
+  - 🔧 A 409 from the source workflow ("cannot be resolved directly…") now says to resolve on the source screen with a link; another 409 says it changed or was already resolved (before: the generic "changed by someone else").
+  - 🔧 After success every `['ops', …]` query is refreshed — the register and the source views (billing workbench) — not only the register.
+- FE-07 conversions
+  - ✅ Key kept across number-taken retries and while the dialog is open (R3).
+  - 🔧 The key now stays with the source (sales order → job, contract → job, contract → sales order) in memory until the server confirms, so closing and reopening after a lost answer/timeout resends the same key (`conversionKey`/`settleConversion`).
+  - 🔧 A 400 "IdempotencyKey was already used with different …" / legacy "cannot be reliably verified" now shows "This was already sent once with different details, so nothing new was created. Server reason: …", and a **Start a separate conversion** button — the only way to get a new key. Nothing is retried automatically.
+  - ✅ Replay wording "This job was already created — opening it." and the original job opens; a new job says "created".
+- FE-08
+  - ✅ Override self-approval (R3): Approve disabled for `actorUserId === userId`, 403 code mapped (`OverridesPage.tsx:83,190`).
+  - ✅ DEC-019: "Forgot password?" only says to contact the administrator; the `forgot-password`/`reset-password` endpoints are not called, no email is claimed and no token is shown (`LoginPage.tsx:219-225`).
+  - ✅ FIN-001: pro-forma conversion, posting and similar actions are not offered (`ProFormaPages.tsx`, billing runs never post).
+  - ⛔ Not changed here (out of this package): staff **Invite user** in identity admin says "The person gets an email to set their own password" (`UsersPage.tsx`); under DEC-019 delivery is not accepted. Handed to the identity-admin package.
+- ⛔ The changed-payload 400 does not carry the original job id, so the screen cannot open that job directly; it points the user to the record's jobs.
+- ⛔ A full page reload loses the in-memory conversion key (kept out of web storage on purpose); after a reload the server-side checks (nothing left to allocate) still apply.
+- ⛔ §5.2 UAT runtime evidence (live Development at 1121f58) is not produced from here: tests run against the simulated API only.
+
+- Help: Billing workbench (filters per run type, refused filter), Exceptions (Resolution details), Contracts and Sales orders (Start a separate conversion).
+- Tests: unit `automation-runs.test.ts` (+3), `preview-support.test.ts` (1121f58), `exceptions-api.test.ts` (+2), `conversions.test.ts` (+1), `problem-details.test.ts` (+2). E2E new `production-dec30.spec.ts` (4, axe) with `tests/e2e/mocks/dec30.ts`; `production-r3-con` content type assertion. `node scripts/audit-permissions.mjs`: 0 findings.
+- Gate (on this branch, `PW_PORT_BASE=6530`, before commit): format, lint, typecheck clean; Vitest 101 files / 621 tests passed; build OK; Playwright 404 passed, 2 skipped (12.0m), exit 0.
+- Next gate: lead review and PR; AENIX ledger/continuity entry requested for DEC30-CHK against `1121f58`.
+
+## DEC30-ADM — direct admin save, approval fallback only (2026-12-31)
+
+Branch `feat/dec30-adm` from `main` `2eef0fd`. Bound to AENIX `1121f58` (`openapi-v1.json`, identical to `38d52f3` for identity). Handoff 2026-12-30 Part II §5 (BACKEND-ADMIN-SIMPLIFICATION-002 / A1-FOLLOWUP, R1, R2). Error codes and bodies (`{ error, code }`) confirmed in `IdentityEndpoints.cs`, `PrivilegeAuthorizationService.cs`, `BoundGrantService.cs` at `1121f58`. No new endpoints, DTOs or codes.
+
+- **No client-side high-risk gate.** `needsIndependentApproval` is removed. High-risk and `identity.*` permissions can be picked in Grant permissions; System Administrator / Management / Finance Approver roles are saved like any other role. `isHighRisk` is only a "High risk" badge. The up-front "Ask for approval" buttons on every role are gone.
+- **Save is the default:** `PUT /identity/users/{id}/roles` (complete list, `[]` removes all for ordinary users), `PUT /identity/roles/{id}/permissions` (complete list, held codes keep their place), `POST .../bound-grants` / `.../bound-grants/batch` (Allow "give access" vs Deny "restrict" clearly labelled), create/invite with initial `roles` (new `NewUserDialog`: staff-only role checkboxes, `roles: null` when none).
+- **Approval fallback only:** `access-rules.ts` `describeAccessError` maps codes to plain language and keeps the server text. "Ask for approval" (`POST /identity/privilege-requests`) appears only after a 403 `HighRiskRoleRequiresApproval` (prefilled with the refused role, parsed from the server text or the newly added roles) or `HighRiskGrantRequiresApproval` (prefilled with the failing permission and scope). `SelfEscalationForbidden`, `ScopeDelegationExceeded`, `DelegationAuthorityRequired`, `CrossCompanyScopeDenied`, `IncompatibleUserCategory`, `UnauthorizedGrantor`, `BoundGrantNotFound` (404), `BoundGrantAlreadyRevoked` (409) are explained with no approval offer.
+- **Self and protected identities:** own roles and grants are read-only with an explanation; an own explicit deny shows "Another administrator must remove this" (no revoke). Another user's deny is removed with "Remove restriction" (own confirmation text, non-danger button), distinct from "Revoke" of an allow. Protected `System` identities: roles read-only, no role list is ever sent (not even `[]`), no grant changes.
+- **After a save:** identity queries are refreshed (unchanged `useOpsWrite` invalidation) and the screen says "This user's sessions were ended; they must sign in again to get the new access." 401 keeps the existing session-expiry flow.
+- **DEC-019:** the Invite dialog and its success message no longer claim an email is sent ("An invitation is created. Email delivery isn't confirmed yet — give the person their sign-in details another way if they don't receive it."). No token is shown.
+- Routes: only `/identity/privilege-requests` and `/identity/roles/{id}/permissions` are used; no stale `/privilege-approvals` or `/api/v1/roles/` calls existed.
+- A11y: role matrix "Tick all" / "Clear" accessible names now contain the visible text (axe `label-content-name-mismatch`).
+- Help: Users, Roles & permissions, Privilege approvals rewritten for direct save.
+- Tests: unit `access-rules.test.ts` (18: code → message/offer, role list and body builders incl. `[]` and System identity, refused-role detection, permission list builder). E2E new `production-admin-002.spec.ts` (8, axe) with rules in `tests/e2e/mocks/admin-002.ts` wired into the identity mock: system admin assigns System Administrator in one PUT with no privilege request and then `[]`; company admin gets ScopeDelegationExceeded (message, server text, no offer); actor without delegation gets HighRiskRoleRequiresApproval → Ask for approval → request posted; own deny not removable; other user's deny removed directly, then 409 explained; protected system identity read-only; role permission save with a high-risk code direct; create with initial roles, refused role explained. Updated `production-identity-admin.spec.ts` (approval only after refusal, invite wording) and `production-identity-grants.spec.ts` (security permission pickable; approval after HighRiskGrantRequiresApproval).
+- Mock simplification: ordinary roles and operational grants are accepted without `identity.privilege.delegate` (the real server answers DelegationAuthorityRequired there).
+- Not possible from the frontend: an approval request for a role-permission change — `CreatePrivilegeApprovalRequest` needs a `targetUserId` and only role/grant request types, so a 403 `HighRiskPermissionRequiresApproval` on the role matrix is explained without an offer. A refused initial role during create/invite cannot be sent for approval (no user exists yet); the dialog says to create the user without it and ask from the Roles tab.
+- Gate (on this branch, `PW_PORT_BASE=6500`): format, lint, typecheck clean; Vitest 102 files / 631 tests passed; build OK; Playwright 408 passed, 2 skipped (9.1m).
+- Next gate: lead review and PR. AENIX ledger/continuity entry requested for DEC30-ADM against `1121f58`.

@@ -1,3 +1,4 @@
+import { newIdempotencyKey } from '@/features/ops-shared/ops-ui';
 import { COM } from './commercial-api';
 
 /**
@@ -21,6 +22,35 @@ export const SALES_ORDERS_FROM_CONTRACT = `${COM}/sales-orders/from-contract`;
 export const JOB_REPLAY_MESSAGE = 'This job was already created — opening it.';
 export const jobReplayMessage = (r: { wasExistingConversion?: unknown } | null | undefined) =>
   r?.wasExistingConversion === true ? JOB_REPLAY_MESSAGE : undefined;
+
+/**
+ * DEC30-CHK (handoff FE-07): one idempotency key per intended conversion, kept until the server confirms
+ * it. Closing and reopening the dialog after a lost answer, a timeout or a refusal resends the SAME key, so
+ * the server replays the job it may already have created instead of making a second one. The key is
+ * dropped only after success, or when the user explicitly starts a separate conversion after the server
+ * reports the key was used with different details — never automatically. Memory only (not web storage).
+ */
+const pendingKeys = new Map<string, string>();
+export const conversionScope = (kind: 'so-job' | 'contract-job' | 'contract-so', sourceId: string) =>
+  `${kind}:${sourceId}`;
+export function conversionKey(scope: string): string {
+  let key = pendingKeys.get(scope);
+  if (!key) {
+    key = newIdempotencyKey();
+    pendingKeys.set(scope, key);
+  }
+  return key;
+}
+/** The server created (or replayed) the record: the next conversion gets a new key. */
+export function settleConversion(scope: string): void {
+  pendingKeys.delete(scope);
+}
+/** The user chose to start a separate conversion: a new key, on request only. */
+export function restartConversion(scope: string): string {
+  pendingKeys.delete(scope);
+  return conversionKey(scope);
+}
+export const START_SEPARATE_CONVERSION = 'Start a separate conversion';
 
 /** Permission codes the server checks for each conversion (shape the UI only). */
 export const PERM_JOB_CONVERT = 'operations.job.convert';

@@ -6,18 +6,24 @@ import { TextField } from '@/shared/ui/Field';
 import { useToast } from '@/shared/ui/Toast';
 import { AUTO_NUMBER_HINT } from '@/shared/utils/docNumber';
 import { ConflictNote, ErrorNote, isConflict } from '@/features/master-data/master-ui';
-import { mutateNumbered, newIdempotencyKey, useOpsWrite } from '@/features/ops-shared/ops-ui';
+import { mutateNumbered, useOpsWrite } from '@/features/ops-shared/ops-ui';
+import { isIdempotencyMismatch } from '@/shared/api/problem-details';
 import { jobsKey } from '@/features/ops-jobs/jobs-api';
 import { comKey, today } from './commercial-api';
 import type { Contract } from './contract-api';
 import {
   JOBS_FROM_CONTRACT,
   SALES_ORDERS_FROM_CONTRACT,
+  START_SEPARATE_CONVERSION,
   contractSelections,
+  conversionKey,
+  conversionScope,
   defaultServiceDate,
   jobFromContractBody,
   jobReplayMessage,
+  restartConversion,
   salesOrderFromContractBody,
+  settleConversion,
 } from './conversions';
 
 export type ContractConvertKind = 'job' | 'salesOrder';
@@ -39,7 +45,9 @@ export function ContractConvertDialog({
   const toast = useToast();
   const navigate = useNavigate();
   const write = useOpsWrite(kind === 'job' ? jobsKey : comKey);
-  const [idem] = useState(newIdempotencyKey);
+  // DEC30-CHK (FE-07): the key stays with this contract until the server confirms (see conversionKey).
+  const scope = conversionScope(kind === 'job' ? 'contract-job' : 'contract-so', c.id);
+  const [idem, setIdem] = useState(() => conversionKey(scope));
   const [date, setDate] = useState(today);
   const [eff, setEff] = useState(() => defaultServiceDate(today(), c.effectiveFrom, c.effectiveTo));
   const [qty, setQty] = useState<Record<string, string>>(() =>
@@ -92,6 +100,7 @@ export function ContractConvertDialog({
             }),
             {
               onSuccess: (r, n) => {
+                settleConversion(scope);
                 toast({
                   title: job
                     ? (jobReplayMessage(r) ?? `Job ${n} created as draft`)
@@ -144,6 +153,24 @@ export function ContractConvertDialog({
           </p>
         ) : null}
         {isConflict(write.error) ? <ConflictNote /> : write.error ? <ErrorNote error={write.error} /> : null}
+        {isIdempotencyMismatch(write.error) && !write.isPending ? (
+          <div className="space-y-2 text-body-s">
+            <p className="text-fg-muted">
+              The {noun} may already exist: check this contract&apos;s {job ? 'jobs' : 'sales orders'} first.
+              Start a separate conversion only if you want another {noun}.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                write.reset();
+                setIdem(restartConversion(scope));
+              }}
+            >
+              {START_SEPARATE_CONVERSION}
+            </Button>
+          </div>
+        ) : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={write.isPending}>
             {write.isPending ? 'Creating…' : job ? 'Create job' : 'Create sales order'}

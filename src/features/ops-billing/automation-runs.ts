@@ -1,3 +1,5 @@
+import { isProblemDetailsError } from '@/shared/api/problem-details';
+
 /**
  * GAP-C billing automation runs (contract openapi-v1.json, tag "Billing Automation"):
  *   GET  /api/v1/billing/automation-runs?page&pageSize   → RecurringBillingRun[]      (billing.automation.view)
@@ -98,6 +100,16 @@ export function groupPreview(items: readonly BillingPreviewCandidate[] | null | 
 export const isPreviewRun = (r: Pick<BillingRun, 'isPreview' | 'status'> | undefined) =>
   !!r && (r.isPreview === true || r.status === 'Preview');
 
+/** The all-zero id the server gives a preview (dryRun): never a stored run. */
+export const ZERO_GUID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * A run the server stored (DEC30-CHK, handoff FE-05): a preview answer (zero id, isPreview, status
+ * "Preview") is never treated as a run — it has no items endpoint and is never listed or opened.
+ */
+export const isPersistedRun = (r: Pick<BillingRun, 'id' | 'isPreview' | 'status'> | undefined) =>
+  !!r && typeof r.id === 'string' && !!r.id.trim() && r.id.toLowerCase() !== ZERO_GUID && !isPreviewRun(r);
+
 /** RecurringBillingRunItem. */
 export interface BillingRunItem {
   id: string;
@@ -123,7 +135,23 @@ export const runTypeLabel = (t: unknown) =>
   RUN_TYPES.find((x) => x.value === t)?.label ?? String(t ?? '—').replace(/([a-z])([A-Z])/g, '$1 $2');
 
 export const runsPath = (page: number, pageSize: number) => `${RUNS}?page=${page}&pageSize=${pageSize}`;
-export const runItemsPath = (runId: string) => `${RUNS}/${encodeURIComponent(runId)}/items`;
+export const runItemsPath = (runId: string) => {
+  if (!runId || runId.toLowerCase() === ZERO_GUID) throw new Error('A billing preview has no run items.');
+  return `${RUNS}/${encodeURIComponent(runId)}/items`;
+};
+
+/**
+ * The filters each run type reads (RecurringBillingAutomationService at backend 1121f58): contract
+ * recurring — customer and contract; warehouse storage — warehouse and customer; handling — customer.
+ * A filter a type does not read is not sent, so a hidden choice can never narrow or refuse a run.
+ */
+export const RUN_FILTERS: Record<string, readonly ('contractId' | 'warehouseId' | 'customerId')[]> = {
+  ContractRecurring: ['customerId', 'contractId'],
+  WarehouseStorage: ['customerId', 'warehouseId'],
+  HandlingOperational: ['customerId'],
+};
+export const runUsesFilter = (runType: string, k: 'contractId' | 'warehouseId' | 'customerId') =>
+  (RUN_FILTERS[runType] ?? []).includes(k);
 
 export interface RunForm {
   runType: string;
@@ -152,11 +180,22 @@ export function runBody(f: RunForm, dryRun: boolean) {
     runType: f.runType,
     billingPeriodStart: f.billingPeriodStart,
     billingPeriodEnd: f.billingPeriodEnd,
-    contractId: f.contractId || null,
-    warehouseId: f.warehouseId || null,
-    customerId: f.customerId || null,
+    contractId: (runUsesFilter(f.runType, 'contractId') && f.contractId) || null,
+    warehouseId: (runUsesFilter(f.runType, 'warehouseId') && f.warehouseId) || null,
+    customerId: (runUsesFilter(f.runType, 'customerId') && f.customerId) || null,
+    // Always explicit: the server runs billing for real when dryRun is left out.
     dryRun,
   };
+}
+
+/**
+ * A 403 for a chosen customer, contract or warehouse (the server's "Access denied for requested …"): the
+ * run is refused for that filter; it is never widened to everything the user may bill.
+ */
+export function filterDenial(error: unknown): string | undefined {
+  if (!isProblemDetailsError(error) || error.status !== 403) return undefined;
+  const m = /requested (customer|contract|warehouse)/i.exec(error.problem.detail ?? '');
+  return m ? m[1]!.toLowerCase() : undefined;
 }
 
 /** Identity of the inputs a preview was made for: the real run is offered only for the same inputs. */

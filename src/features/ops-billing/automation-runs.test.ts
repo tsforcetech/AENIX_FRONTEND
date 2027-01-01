@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { ProblemDetailsError } from '@/shared/api/problem-details';
 import {
+  ZERO_GUID,
+  filterDenial,
   groupPreview,
+  isPersistedRun,
   hasMorePages,
   isPreviewRun,
   outcomeLabel,
@@ -81,5 +85,41 @@ describe('billing automation runs', () => {
     expect(runTypeLabel('SomethingNew')).toBe('Something New');
     expect(hasMorePages(new Array(25), 25)).toBe(true);
     expect(hasMorePages([], 25)).toBe(false);
+  });
+  it('sends only the filters the run type reads, and dryRun explicitly both ways (DEC30-CHK)', () => {
+    const all = { ...f, contractId: 'k1', warehouseId: 'w1', customerId: 'c1' };
+    expect(runBody(all, true)).toMatchObject({
+      contractId: 'k1',
+      warehouseId: null,
+      customerId: 'c1',
+      dryRun: true,
+    });
+    expect(runBody({ ...all, runType: 'WarehouseStorage' }, false)).toMatchObject({
+      contractId: null,
+      warehouseId: 'w1',
+      customerId: 'c1',
+      dryRun: false,
+    });
+    expect(runBody({ ...all, runType: 'HandlingOperational' }, true)).toMatchObject({
+      contractId: null,
+      warehouseId: null,
+      customerId: 'c1',
+      dryRun: true,
+    });
+    expect(Object.keys(runBody(f, false))).toContain('dryRun');
+  });
+  it('never treats a preview as a stored run or asks for its items', () => {
+    expect(isPersistedRun({ id: ZERO_GUID, status: 'Completed' })).toBe(false);
+    expect(isPersistedRun({ id: 'r1', status: 'Preview' })).toBe(false);
+    expect(isPersistedRun({ id: 'r1', status: 'Completed', isPreview: true })).toBe(false);
+    expect(isPersistedRun({ id: 'r1', status: 'Completed' })).toBe(true);
+    expect(() => runItemsPath(ZERO_GUID)).toThrow();
+  });
+  it("names a refused filter only for the server's filter denials", () => {
+    const p = (status: number, detail: string) => new ProblemDetailsError({ status, detail });
+    expect(filterDenial(p(403, 'Access denied for requested contract.'))).toBe('contract');
+    expect(filterDenial(p(403, 'Access denied for requested customer.'))).toBe('customer');
+    expect(filterDenial(p(403, 'Initiating user lacks permission.'))).toBeUndefined();
+    expect(filterDenial(p(400, 'Access denied for requested warehouse.'))).toBeUndefined();
   });
 });

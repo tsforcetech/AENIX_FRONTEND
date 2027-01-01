@@ -224,6 +224,8 @@ test('warehouse: GRN and POD output history lists saved outputs, reopens them, a
   await expect(outputs.getByRole('row')).toHaveCount(3);
   await expect(outputs).toContainText('AEN-CGRN-GRN-0009-v2.json');
   await expect(outputs).toContainText('Preview Only Pending P10');
+  // DEC30-CHK (FE-04): the stored content type is shown as sent, not as a PDF.
+  await expect(outputs).toContainText('application/json');
   await expect(page.getByRole('link', { name: /download/i })).toHaveCount(0);
   expect(r3.reads).toContain('/api/v1/operations/warehouse/grns/grn-9/customer-outputs');
   await page.waitForTimeout(400);

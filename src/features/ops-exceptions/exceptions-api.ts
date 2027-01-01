@@ -1,3 +1,5 @@
+import { isProblemDetailsError } from '@/shared/api/problem-details';
+
 /**
  * Central exceptions register (BE-039, WORKBENCH-001 / V000043). Source: WarehouseEndpoints.cs group
  * /api/v1/operations/exceptions — list and detail need operations.warehouse.outbound_view, assign needs
@@ -95,6 +97,35 @@ export const RESOLVE_PERM: Record<string, string> = {
   Portal: 'portal.admin.submissions.review',
 };
 
+/** The permission resolving needs: the server's `requiredResolutionPermission`, else the contract's rule. */
+export const resolvePermission = (
+  e: Pick<CentralException, 'sourceDomain'> & Partial<Pick<CentralException, 'requiredResolutionPermission'>>,
+): string | undefined => e.requiredResolutionPermission?.trim() || RESOLVE_PERM[e.sourceDomain];
+
+/** CentralExceptionItemDto.resolutionMode in plain words. */
+export function resolutionModeLabel(mode: string | null | undefined): string {
+  switch (mode) {
+    case 'Independent':
+      return 'Can be resolved here';
+    case 'SourceWorkflowRequired':
+      return 'Must be resolved on the source screen';
+    case 'AlreadyResolved':
+      return 'Already resolved';
+    default:
+      return mode ? mode.replace(/([a-z])([A-Z])/g, '$1 $2') : 'Not stated by the server';
+  }
+}
+
+/**
+ * 409 from resolve because the exception belongs to a source workflow (WarehouseService: "cannot be
+ * resolved directly from the general register. Use the authoritative source workflow …"), as opposed to a
+ * stale stamp or an exception someone already resolved.
+ */
+export const isSourceWorkflowConflict = (error: unknown) =>
+  isProblemDetailsError(error) &&
+  error.status === 409 &&
+  /source workflow|cannot be resolved directly/i.test(error.problem.detail ?? '');
+
 const isClosed = (status: string) => /resolved|closed|cancel/i.test(status);
 
 /**
@@ -105,10 +136,11 @@ export function canResolveHere(
   e: Pick<
     CentralException,
     'status' | 'concurrencyStamp' | 'sourceDomain' | 'canResolveIndependently' | 'resolutionMode'
-  >,
+  > &
+    Partial<Pick<CentralException, 'requiredResolutionPermission'>>,
   has: (permission: string) => boolean,
 ) {
-  const perm = RESOLVE_PERM[e.sourceDomain];
+  const perm = resolvePermission(e);
   return (
     e.canResolveIndependently === true &&
     e.resolutionMode !== 'AlreadyResolved' &&

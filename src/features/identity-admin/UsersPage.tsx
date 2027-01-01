@@ -12,10 +12,11 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatusMessage } from '@/shared/ui/StatusMessage';
 import { ErrorNote } from '@/features/master-data/master-ui';
 import { ActionDialog, type ActionSpec } from '@/features/ops-shared/ops-ui';
-import { ID, USER_CATEGORIES, categoryLabel, useAdminWrite, useUsers, type AdminUser } from './admin-api';
+import { USER_CATEGORIES, categoryLabel, useAdminWrite, useUsers, type AdminUser } from './admin-api';
 import { actionsColumn } from '@/shared/ui/RowActions';
 import { EDIT_SEARCH } from '@/shared/ui/edit-link';
 import { activateUser, deactivateUser } from './UserDetailPage';
+import { NewUserDialog } from './NewUserDialog';
 
 const PAGE_SIZE = 25;
 
@@ -56,8 +57,6 @@ const CATEGORY_TABS = ['All', ...USER_CATEGORIES].map((c) => ({
   label: c === 'All' ? 'All' : categoryLabel(c),
 }));
 
-const ROLES_HINT = 'Roles are given on the user page, which opens next.';
-
 /** M076 user register (live). */
 export function UsersPage() {
   const { principal } = useSession();
@@ -66,6 +65,7 @@ export function UsersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<ActionSpec>();
+  const [newUser, setNewUser] = useState<'create' | 'invite'>();
   const write = useAdminWrite();
   const list = useUsers({ search, category, page, pageSize: PAGE_SIZE });
   const canManage = hasPermission(principal, 'identity.users.manage');
@@ -78,16 +78,7 @@ export function UsersPage() {
       </div>
     );
 
-  const base = {
-    choices: { userCategory: USER_CATEGORIES },
-    initial: { userCategory: 'Internal' },
-    required: ['userName', 'email', 'firstName', 'lastName', 'userCategory'],
-    check: (b: Record<string, unknown>) =>
-      typeof b.email === 'string' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)
-        ? 'Enter a valid email'
-        : undefined,
-  };
-  // Roles are set on the user page, where high-risk roles can be sent for independent approval.
+  // Initial roles go with create/invite (NewUserDialog); the server decides what the actor may give.
   const open = (id: unknown) => {
     if (typeof id === 'string' && id) void navigate({ to: '/admin/users/$userId', params: { userId: id } });
   };
@@ -103,41 +94,11 @@ export function UsersPage() {
               <Button
                 variant="secondary"
                 icon={<UserPlus aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    ...base,
-                    title: 'Create user with a password',
-                    description: `Use only when the person cannot receive an invitation email. ${ROLES_HINT}`,
-                    schema: 'CreateUserRequest',
-                    required: [...base.required, 'password'],
-                    exclude: ['roles'],
-                    extra: { roles: null },
-                    path: `${ID}/users`,
-                    submitLabel: 'Create user',
-                    done: 'User created',
-                    onDone: (r) => open(r?.id),
-                  })
-                }
+                onClick={() => setNewUser('create')}
               >
                 Create
               </Button>
-              <Button
-                icon={<MailPlus aria-hidden="true" />}
-                onClick={() =>
-                  setAction({
-                    ...base,
-                    title: 'Invite user',
-                    description: `The person gets an email to set their own password. ${ROLES_HINT}`,
-                    schema: 'InviteUserRequest',
-                    exclude: ['roles'],
-                    extra: { roles: null },
-                    path: `${ID}/users/invite`,
-                    submitLabel: 'Send invitation',
-                    done: 'Invitation created',
-                    onDone: (r) => open(r?.userId),
-                  })
-                }
-              >
+              <Button icon={<MailPlus aria-hidden="true" />} onClick={() => setNewUser('invite')}>
                 Invite user
               </Button>
             </div>
@@ -208,6 +169,15 @@ export function UsersPage() {
         )}
       </Card>
       <ActionDialog action={action} onClose={() => setAction(undefined)} write={write} />
+      {newUser ? (
+        <NewUserDialog
+          key={newUser}
+          mode={newUser}
+          open
+          onClose={() => setNewUser(undefined)}
+          onCreated={open}
+        />
+      ) : null}
     </div>
   );
 }

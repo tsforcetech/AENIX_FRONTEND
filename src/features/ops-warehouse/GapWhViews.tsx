@@ -152,6 +152,7 @@ export function OutputsPanel({
           col('f', 'File', (r) => d(r.fileName), false),
           col('g', 'Generated', (r) => dt(r.generatedAtUtc)),
           col('t', 'Type', (r) => words(r.documentType), false),
+          col('ct', 'Content type', (r) => d(r.contentType), false),
           col('p', 'PDF', (r) => <StatusBadge s={r.pdfRenderingStatus} />, false),
           col('a', 'Open', (r) => (
             <Button
